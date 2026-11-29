@@ -18,6 +18,9 @@ use KompanieApp\Core\App;
  * - Gespeichert: Uhrzeit, Art, Methode, Adresse ohne Werte der Parameter, Dauer, Statuscode, angemeldet ja/nein,
  *   User-Agent und die gekürzte IP-Adresse (IPv4 ohne letzten Teil, IPv6 nur die ersten 48 Bit): Netze von Crawlern
  *   und Diensten lassen sich erkennen, einzelne Besucher nicht. Keine Konten, keine Inhalte, keine Cookies.
+ * - Bei Aufrufen von WP-Cron zusätzlich, welche Aufgaben (Hooks) darin liefen und wie lange: Ein Lauf kann viele
+ *   Sekunden dauern, und ohne diese Aufteilung bleibt offen, ob die App, ein anderes Plugin oder WordPress selbst die
+ *   Zeit braucht.
  * - Die Dateien liegen in der geschützten Ablage (wie interne Bilder) unter einem zufälligen Namen und werden nach
  *   KEEP_DAYS Tagen gelöscht; ausschalten lässt sie stehen, „Löschen“ entfernt sie sofort.
  */
@@ -31,6 +34,10 @@ final class RequestLogService
     public const MAX_BYTES_PER_DAY = 20_000_000;
     /** Längster gespeicherter User-Agent bzw. längste Adresse */
     private const MAX_FIELD = 300;
+    /** Höchstens so viele Aufgaben je Cron-Lauf in einer Zeile (mehr laufen praktisch nie, schützt die Dateigröße) */
+    private const MAX_HOOKS = 40;
+    /** Name in der Übersicht für die Zeit eines Cron-Laufs außerhalb der Aufgaben (WordPress laden, Plan lesen) */
+    public const CRON_REST = '';
     /** Höchstens so viele Einträge in den Listen der Übersicht */
     private const TOP = 15;
     /** Arten von Anfragen (der Adapter ordnet zu) */
@@ -116,7 +123,8 @@ final class RequestLogService
     /**
      * Eine Anfrage aufzeichnen (nur, wenn an). Fehler bleiben still: Das Protokoll darf keine Anfrage stören.
      *
-     * @param array{at: float, kind: string, method: string, uri: string, ms: int, status: int, auth: bool, agent: string, ip: string} $r
+     * @param array{at: float, kind: string, method: string, uri: string, ms: int, status: int, auth: bool, agent: string, ip: string, hooks?: array<string, int>} $r
+     *        hooks: bei WP-Cron die Aufgaben dieses Laufs (Name → Millisekunden)
      */
     public function record(array $r): void
     {
@@ -128,7 +136,7 @@ final class RequestLogService
             if (is_file($file) && (int) @filesize($file) >= self::MAX_BYTES_PER_DAY) {
                 return;
             }
-            $line = json_encode([
+            $entry = [
                 't' => round($r['at'], 3),
                 'k' => in_array($r['kind'], self::KINDS, true) ? $r['kind'] : 'other',
                 'm' => substr(strtoupper($r['method']), 0, 10),
@@ -138,7 +146,15 @@ final class RequestLogService
                 'a' => $r['auth'] ? 1 : 0,
                 'u' => mb_substr($r['agent'], 0, self::MAX_FIELD),
                 'ip' => self::shortenIp($r['ip']),
-            ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+            ];
+            $hooks = [];
+            foreach (array_slice($r['hooks'] ?? [], 0, self::MAX_HOOKS, true) as $name => $ms) {
+                $hooks[] = [mb_substr((string) $name, 0, 100), max(0, (int) $ms)];
+            }
+            if ($hooks !== []) {
+                $entry['c'] = $hooks;
+            }
+            $line = json_encode($entry, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
             if ($line !== false) {
                 @file_put_contents($file, $line . "\n", FILE_APPEND | LOCK_EX);
             }
@@ -172,6 +188,7 @@ final class RequestLogService
         $paths = [];
         $agents = [];
         $cron = [];
+        $hooks = [];
         $tz = $this->app->time()->timezone();
         $first = null;
         $last = null;
@@ -211,6 +228,15 @@ final class RequestLogService
                 if ($kind === 'cron') {
                     $from = $agent . "\n" . (string) ($e['ip'] ?? '');
                     $cron[$from] = ($cron[$from] ?? 0) + 1;
+                    // Aufgaben des Laufs; was übrig bleibt, ist WordPress laden und den Plan lesen (CRON_REST)
+                    $inHooks = 0;
+                    foreach (is_array($e['c'] ?? null) ? $e['c'] : [] as $h) {
+                        if (is_array($h) && is_string($h[0] ?? null) && is_numeric($h[1] ?? null)) {
+                            self::addHook($hooks, $h[0], (int) $h[1]);
+                            $inHooks += (int) $h[1];
+                        }
+                    }
+                    self::addHook($hooks, self::CRON_REST, max(0, $ms - $inHooks));
                 }
             }
             fclose($fp);
@@ -224,7 +250,7 @@ final class RequestLogService
         $top = $list($paths, static fn (array $a, array $b): int => $b['count'] <=> $a['count']);
         // Langsamste: nur Adressen mit mindestens drei Aufrufen, sonst zählt ein einzelner Ausreißer
         $slow = $list(array_filter($paths, static fn (array $p): bool => $p['count'] >= 3), static fn (array $a, array $b): int => $b['ms'] / $b['count'] <=> $a['ms'] / $a['count']);
-        $named = static fn (array $rows): array => array_map(static fn (string $k, array $r): array => ['name' => $k] + $withAvg($r), array_keys($rows), array_values($rows));
+        $named = static fn (array $rows): array => array_map(static fn (int|string $k, array $r): array => ['name' => (string) $k] + $withAvg($r), array_keys($rows), array_values($rows));
         arsort($cron);
         return $this->state() + [
             'total' => $total,
@@ -236,6 +262,8 @@ final class RequestLogService
             'paths' => $named($top),
             'slowest' => $named($slow),
             'agents' => $named($list($agents, static fn (array $a, array $b): int => $b['count'] <=> $a['count'])),
+            // Was in den Cron-Läufen Zeit braucht, nach Dauer gesamt; count = Läufe, in denen die Aufgabe dran war
+            'cron_hooks' => $named($list($hooks, static fn (array $a, array $b): int => $b['ms'] <=> $a['ms'])),
             // Woher die Aufrufe von wp-cron.php kommen: der Server selbst (WP-Cron), ein Cronjob des Hosters oder ein Dienst
             'cron' => array_map(static function (string $k, int $n): array {
                 [$agent, $ip] = explode("\n", $k, 2);
@@ -267,6 +295,15 @@ final class RequestLogService
         $keys = array_values(array_unique($keys));
         sort($keys);
         return mb_substr($path . ($keys !== [] ? '?' . implode('&', $keys) : ''), 0, self::MAX_FIELD);
+    }
+
+    /** @param array<string, array{count: int, ms: int, max: int}> $hooks */
+    private static function addHook(array &$hooks, string $name, int $ms): void
+    {
+        $hooks[$name] ??= ['count' => 0, 'ms' => 0, 'max' => 0];
+        $hooks[$name]['count']++;
+        $hooks[$name]['ms'] += $ms;
+        $hooks[$name]['max'] = max($hooks[$name]['max'], $ms);
     }
 
     /** IPv4 ohne letzten Teil (203.0.113.x), IPv6 nur die ersten 48 Bit (2001:db8:1::x); sonst leer. */

@@ -4088,7 +4088,7 @@ export interface RequestLogRow {
   /** Dauer gesamt und im Schnitt in Millisekunden */
   ms: number;
   avg: number;
-  /** nur bei Adressen: Art, längste Dauer, Aufrufe ohne Browser */
+  /** Art und Aufrufe ohne Browser nur bei Adressen; längste Dauer bei Adressen und Aufgaben im Cron-Lauf */
   kind?: RequestKind;
   max?: number;
   bots?: number;
@@ -4107,6 +4107,11 @@ export interface RequestLogSummary extends RequestLogState {
   agents: RequestLogRow[];
   /** Herkunft der Aufrufe von wp-cron.php: User-Agent und gekürzte IP */
   cron: { agent: string; ip: string; count: number }[];
+  /**
+   * Was in den Läufen von wp-cron.php Zeit braucht: Hook (App-Aufgaben als kompanie_app_task:<Aufgabe>), count = Läufe
+   * mit dieser Aufgabe. Name '' ist der Rest (WordPress laden, Plan lesen).
+   */
+  cron_hooks: RequestLogRow[];
 }
 
 export interface ErrorLogEntry {
