@@ -132,6 +132,11 @@ function Overview({ s }: { s: RequestLogSummary }) {
         title={t('Wer fragt an (User-Agent)')}
         rows={s.agents.map((a) => ({ key: a.name, label: agent(a.name), note: t('Ø {avg}', { avg: ms(a.avg) }), value: a.count }))}
       />
+      <Rows
+        title={t('Was braucht in den Läufen von wp-cron.php Zeit?')}
+        rows={s.cron_hooks.map((h) => ({ ...h, name: h.name || t('Rest: WordPress laden, Plan lesen') }))}
+        total={s.kinds.cron.ms}
+      />
       {s.cron.length > 0 && (
         <>
           <h4 className="usage-subtitle">{t('Woher kommen die Aufrufe von wp-cron.php?')}</h4>
@@ -172,8 +177,11 @@ function Bars({ title, rows }: { title: string; rows: { key: string; label: stri
   );
 }
 
-/** Adressen mit Anzahl, Dauer im Schnitt und höchstens, Anteil ohne Browser (Crawler, Cronjobs, Dienste). */
-function Rows({ title, rows }: { title: string; rows: RequestLogRow[] }) {
+/**
+ * Adressen bzw. Aufgaben mit Anzahl, Dauer im Schnitt und höchstens, Anteil ohne Browser (Crawler, Cronjobs, Dienste).
+ * Mit total auch der Anteil an dieser Gesamtdauer (bei den Aufgaben: an der Dauer aller Cron-Läufe).
+ */
+function Rows({ title, rows, total }: { title: string; rows: RequestLogRow[]; total?: number }) {
   if (rows.length === 0) return null;
   return (
     <>
@@ -189,6 +197,7 @@ function Rows({ title, rows }: { title: string; rows: RequestLogRow[] }) {
                 tn('{count} Aufruf', '{count} Aufrufe', r.count),
                 t('Ø {avg}', { avg: ms(r.avg) }),
                 r.max !== undefined ? t('höchstens {max}', { max: ms(r.max) }) : null,
+                total ? t('{percent} % der Zeit', { percent: num(Math.round((r.ms / total) * 100)) }) : null,
                 r.bots ? t('{count} ohne Browser', { count: num(r.bots) }) : null,
               ]
                 .filter(Boolean)

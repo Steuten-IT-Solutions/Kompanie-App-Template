@@ -123,6 +123,27 @@ final class RequestLogTest extends TestCase
         $this->assertFalse($this->app->requestLog()->active());
     }
 
+    public function testCronRunsWithTheirTasks(): void
+    {
+        $log = $this->app->requestLog();
+        $log->set(true);
+        $cron = ['kind' => 'cron', 'uri' => '/wp-cron.php', 'agent' => 'Wget/1.21'];
+        $log->record($this->entry($cron + ['ms' => 12_000, 'hooks' => ['kompanie_app_task:gallery_sync' => 9_000, 'jetpack_sync_cron' => 2_000]]));
+        $log->record($this->entry($cron + ['ms' => 3_000, 'hooks' => ['kompanie_app_task:gallery_sync' => 2_500]]));
+        $log->record($this->entry($cron + ['ms' => 500]));
+        $s = $log->summary();
+        $this->assertSame(
+            [
+                ['name' => 'kompanie_app_task:gallery_sync', 'count' => 2, 'ms' => 11_500, 'max' => 9_000, 'avg' => 5_750],
+                ['name' => 'jetpack_sync_cron', 'count' => 1, 'ms' => 2_000, 'max' => 2_000, 'avg' => 2_000],
+                ['name' => RequestLogService::CRON_REST, 'count' => 3, 'ms' => 2_000, 'max' => 1_000, 'avg' => 667],
+            ],
+            $s['cron_hooks'],
+            'nach Dauer gesamt; der Rest (WordPress laden) je Lauf aus Dauer minus Aufgaben',
+        );
+        $this->assertSame([], $this->call('DELETE', '/admin/request-log')->data['cron_hooks']);
+    }
+
     public function testPath(): void
     {
         $this->assertSame('/wp-json/kompanie-app/v1/events/{n}', RequestLogService::path('/wp-json/kompanie-app/v1/events/42'));

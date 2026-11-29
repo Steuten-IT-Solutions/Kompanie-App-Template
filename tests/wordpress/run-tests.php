@@ -608,6 +608,17 @@ $c->ok(
     && $kind('/blog/2026/11/fest/') === 'page' && $kind('/blog/apple/') === 'page',
     'Anfragen-Protokoll: Art der Anfrage aus der Adresse'
 );
+// Cron-Lauf: Jede Aufgabe meldet sich vor ihrem Hook zweimal (neu einplanen, austragen), die nächste schließt sie ab.
+\KompanieApp\WordPress\WpRequestLog::cronHooks(0.0);
+\KompanieApp\WordPress\WpRequestLog::markCron('kompanie_app_task', ['gallery_sync'], 100, 10.0);
+\KompanieApp\WordPress\WpRequestLog::markCron('kompanie_app_task', ['gallery_sync'], 100, 10.2);
+\KompanieApp\WordPress\WpRequestLog::markCron('wp_version_check', [], 100, 12.5);
+\KompanieApp\WordPress\WpRequestLog::markCron('kompanie_app_task', ['gallery_sync'], 200, 13.0);
+$c->ok(
+    \KompanieApp\WordPress\WpRequestLog::cronHooks(13.25) === ['kompanie_app_task:gallery_sync' => 2750, 'wp_version_check' => 500]
+    && \KompanieApp\WordPress\WpRequestLog::cronHooks(14.0) === [],
+    'Anfragen-Protokoll: Dauer je Aufgabe im Cron-Lauf (App-Aufgaben mit Namen, mehrfache zusammengezählt)'
+);
 global $wpdb;
 $wpdb->query($wpdb->prepare("INSERT INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')", 'kompanie_app_lock_' . $mailTask, (string) (time() - 600)));
 $c->ok(\KompanieApp\WordPress\WpScheduler::lock($mailTask), 'Verwaiste Sperre (älter als fünf Minuten) gilt nicht mehr');

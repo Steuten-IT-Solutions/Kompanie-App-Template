@@ -11343,7 +11343,7 @@ components:
         ms: { type: integer, description: Dauer gesamt in Millisekunden }
         avg: { type: integer, description: Dauer im Schnitt in Millisekunden }
         kind: { $ref: '#/components/schemas/RequestKind' }
-        max: { type: integer, description: Längste Dauer (nur Adressen) }
+        max: { type: integer, description: Längste Dauer (Adressen und Aufgaben im Cron-Lauf) }
         bots: { type: integer, description: Aufrufe ohne Browser (nur Adressen) }
     RequestKind:
       type: string
@@ -11355,7 +11355,7 @@ components:
       allOf:
         - { $ref: '#/components/schemas/RequestLogState' }
         - type: object
-          required: [total, from, to, kinds, days, hours, paths, slowest, agents, cron]
+          required: [total, from, to, kinds, days, hours, paths, slowest, agents, cron, cron_hooks]
           properties:
             total: { type: integer }
             from: { type: [integer, 'null'] }
@@ -11395,6 +11395,13 @@ components:
                   agent: { type: string }
                   ip: { type: string, description: Gekürzte IP-Adresse, leer wenn unbekannt }
                   count: { type: integer }
+            cron_hooks:
+              type: array
+              description: |
+                Was in den Läufen von wp-cron.php Zeit braucht, nach Dauer gesamt (höchstens 15). name ist der Hook,
+                App-Aufgaben als kompanie_app_task:<Aufgabe>; der leere Name ist der Rest des Laufs (WordPress laden,
+                Plan lesen). count = Läufe, in denen die Aufgabe dran war.
+              items: { $ref: '#/components/schemas/RequestLogRow' }
     ErrorLog:
       type: array
       description: |
