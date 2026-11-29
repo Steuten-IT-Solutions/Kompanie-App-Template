@@ -6,6 +6,7 @@ namespace KompanieApp\WordPress;
 
 use KompanieApp\Core\App;
 use KompanieApp\Core\Auth\Preview;
+use KompanieApp\Core\Http\DeviceReset;
 use KompanieApp\Core\Http\FileCache;
 use KompanieApp\Core\Http\ManifestIcons;
 use KompanieApp\Core\I18n\I18n;
@@ -36,6 +37,9 @@ use KompanieApp\Core\I18n\I18n;
 final class AppPage
 {
     public const QUERY_VAR = 'kompanie_app';
+
+    /** Daten der App auf dem Gerät zurücksetzen (Http\DeviceReset) */
+    public const RESET_PATH = 'zuruecksetzen';
 
     public static function init(): void
     {
@@ -146,6 +150,8 @@ final class AppPage
             self::sendServiceWorker($app);
         } elseif ($path === 'csrf') {
             self::sendCsrf($app);
+        } elseif ($path === self::RESET_PATH) {
+            self::sendReset();
         } elseif (preg_match('#^foto/(\d+)/(thumb|large|original)$#', $path, $m)) {
             self::sendPhoto($app, (int) $m[1], $m[2]);
         } elseif (preg_match('#^foto/(\d+)/(video|einreichung)/?$#', $path, $m)) {
@@ -230,6 +236,28 @@ final class AppPage
             return;
         }
         echo wp_json_encode(['token' => $app->authenticator->csrfToken(), 'expiresAt' => $app->authenticator->csrfExpiresAt()]);
+    }
+
+    /**
+     * Daten der App auf dem Gerät zurücksetzen (Http\DeviceReset): Clear-Site-Data, dazu die Anmelde-Cookies von
+     * WordPress ausdrücklich ablaufen lassen (für Browser, die den Header nicht kennen). Hier sieht WordPress die
+     * Anmeldung am Cookie, anders als in der REST-API ohne Nonce.
+     */
+    private static function sendReset(): void
+    {
+        if (!defined('DONOTCACHEPAGE')) {
+            define('DONOTCACHEPAGE', true);
+        }
+        nocache_headers();
+        header('Content-Type: application/json; charset=utf-8');
+        $method = isset($_SERVER['REQUEST_METHOD']) && is_string($_SERVER['REQUEST_METHOD']) ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_METHOD'])) : 'GET';
+        $site = isset($_SERVER['HTTP_SEC_FETCH_SITE']) && is_string($_SERVER['HTTP_SEC_FETCH_SITE']) ? sanitize_text_field(wp_unslash($_SERVER['HTTP_SEC_FETCH_SITE'])) : null;
+        $reset = DeviceReset::allowed($method, $site, is_user_logged_in());
+        if ($reset) {
+            header('Clear-Site-Data: ' . DeviceReset::HEADER_VALUE);
+            wp_clear_auth_cookie();
+        }
+        echo wp_json_encode(['reset' => $reset]);
     }
 
     private static function sendPhoto(App $app, int $id, string $size): void

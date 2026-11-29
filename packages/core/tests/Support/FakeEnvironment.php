@@ -87,4 +87,9 @@ final class FakeEnvironment implements Environment
     {
         return 'https://example.org/app/sicherung';
     }
+
+    public function resetUrl(): string
+    {
+        return 'https://example.org/app/zuruecksetzen';
+    }
 }

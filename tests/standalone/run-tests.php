@@ -264,6 +264,15 @@ try {
     $c->ok($as($old, 'GET', 'me')[0] === 401 && $as($renewed, 'GET', 'me')[0] === 200, 'Alter Schlüssel ungültig, neuer gültig');
     $c->ok($as($renewed, 'GET', 'auth/csrf')[1]['token'] === $r[1]['csrf']['token'], 'CSRF-Token der Antwort passt zur neuen Sitzung');
 
+    // Daten der App auf dem Gerät zurücksetzen (Http\DeviceReset): nur per POST, nur ohne Anmeldung, nicht von fremden Seiten
+    $reset = static fn (string $method, array $h = []) => $d->send($method, $base . 'index.php?r=/zuruecksetzen', $h, null);
+    $rs = $reset('POST', ['Sec-Fetch-Site' => 'same-origin']);
+    $c->ok($rs[0] === 200 && ($rs[2]['clear-site-data'] ?? '') === '"cache", "cookies", "storage"' && $rs[1] === ['reset' => true], 'Zurücksetzen ohne Anmeldung: Clear-Site-Data');
+    $c->ok(!isset($reset('GET')[2]['clear-site-data']), 'Zurücksetzen nicht per GET');
+    $c->ok(!isset($reset('POST', ['Sec-Fetch-Site' => 'cross-site'])[2]['clear-site-data']), 'Zurücksetzen nicht von fremden Seiten');
+    $c->ok(!isset($reset('POST', ['Cookie' => Sessions::COOKIE . '=' . $renewed])[2]['clear-site-data']), 'Zurücksetzen meldet Angemeldete nicht ab');
+    $c->ok(($as(null, 'GET', 'config')[1]['resetUrl'] ?? '') === $base . 'index.php?r=/zuruecksetzen', 'Konfiguration nennt die Adresse zum Zurücksetzen');
+
     $c->section('App-Seite, Manifest, Service Worker, Cron');
     $page = $d->send('GET', $base, [], null);
     [$status, , $headers] = $page;

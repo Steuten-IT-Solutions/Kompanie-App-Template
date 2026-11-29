@@ -33,6 +33,14 @@ Rechte wirken nur in eingeschalteten Bereichen. Außerdem sieht jede Rolle nur, 
 
 Siehe auch [Mitglied anlegen](seite:mitglieder-anlegen).
 
+## Jemand meldet sich an und ist danach trotzdem nicht angemeldet
+Das kam vor allem nach einem Handywechsel vor, bei dem alle Daten samt installierter App auf das neue Handy kopiert wurden. Die App erkennt das selbst: Kommt die Anmeldung nicht an, setzt sie ihre gespeicherten Daten auf diesem Gerät zurück (Einstellungen und noch nicht gesendete Änderungen bleiben) und bittet mit dem Fenster **Bitte noch einmal anmelden**, sich erneut anzumelden. Danach klappt es in der Regel.
+
+Erscheint stattdessen **Anmeldung klappt nicht**, liegt es am Gerät selbst. Die Person prüft dann:
+1. In den Einstellungen des Handys, ob Datum und Uhrzeit automatisch gestellt werden.
+2. Im Browser, ob Cookies für die Seite erlaubt sind.
+3. Hilft das nicht: die App vom Home-Bildschirm entfernen, sich im Browser anmelden und die App danach neu installieren (siehe [Die App aufs Handy holen](seite:app-installieren)).
+
 ## Bilder der {bereich.gallery} erscheinen grau
 Neue Bilder bereitet die App beim ersten Abruf und im Hintergrund auf. Bei vielen neuen Bildern zeigt sie für einige kurz einen grauen Platzhalter und lädt sie dann von selbst nach. Meist genügt es zu warten.
 

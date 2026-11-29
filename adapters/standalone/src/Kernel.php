@@ -9,6 +9,7 @@ use KompanieApp\Core\Auth\Preview;
 use KompanieApp\Core\Config\KompanieConfig;
 use KompanieApp\Core\Http\Api;
 use KompanieApp\Core\Http\ApiError;
+use KompanieApp\Core\Http\DeviceReset;
 use KompanieApp\Core\Http\FileCache;
 use KompanieApp\Core\Http\ManifestIcons;
 use KompanieApp\Core\Http\Request;
@@ -345,6 +346,8 @@ final class Kernel
             $this->sendManifest();
         } elseif ($path === '/sw.js') {
             $this->sendServiceWorker();
+        } elseif ($path === '/zuruecksetzen') {
+            $this->sendReset();
         } elseif (preg_match('#^/foto/(\d+)/(thumb|large|original)$#', $path, $m)) {
             $this->beginPreview();
             $this->sendPhoto((int) $m[1], $m[2]);
@@ -571,6 +574,18 @@ final class Kernel
             return;
         }
         echo $body;
+    }
+
+    /** Daten der App auf dem Gerät zurücksetzen (Http\DeviceReset): nur per POST von der eigenen Seite, ohne Anmeldung. */
+    private function sendReset(): void
+    {
+        $reset = DeviceReset::allowed($this->http->method(), $this->http->header('Sec-Fetch-Site'), $this->app()->authContext->currentUser() !== null);
+        header('Cache-Control: no-store');
+        header('Content-Type: application/json; charset=utf-8');
+        if ($reset) {
+            header('Clear-Site-Data: ' . DeviceReset::HEADER_VALUE);
+        }
+        echo json_encode(['reset' => $reset]);
     }
 
     /** Normalerweise liefert der Webserver sw.js direkt; das hier ist der Weg über index.php. */

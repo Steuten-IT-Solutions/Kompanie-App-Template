@@ -82,4 +82,10 @@ interface Environment
 
     /** Adresse zum Herunterladen der Datensicherung (nur Admins, Domain\BackupDownload): <App>/sicherung. */
     public function backupUrl(): string;
+
+    /**
+     * Adresse, unter der der Browser die Daten der App auf dem Gerät zurücksetzt (Cookies, Speicher, Service Worker):
+     * <App>/zuruecksetzen. Die App ruft sie, wenn die Anmeldung auf dem Gerät nicht ankommt (loginRepair.ts).
+     */
+    public function resetUrl(): string;
 }

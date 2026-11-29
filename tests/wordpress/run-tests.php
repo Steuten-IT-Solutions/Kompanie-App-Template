@@ -683,6 +683,9 @@ $c->ok($config['csrf']['header'] === 'X-WP-Nonce' && wp_verify_nonce($config['cs
 $exp = $config['csrf']['expiresAt'] ?? null;
 $c->ok(is_int($exp) && $exp >= time() + DAY_IN_SECONDS / 2 - 1 && $exp <= time() + DAY_IN_SECONDS, 'Ablauf des REST-Nonce zwischen 12 und 24 Stunden');
 $c->ok($config['auth']['mode'] === 'redirect' && str_contains((string) $config['auth']['loginUrl'], 'wp-login.php'), 'Anmeldung über wp-login.php');
+// Zurück in die App mit ?anmeldung=1: Dort prüft die App, ob die Anmeldung auf dem Gerät ankam (loginRepair.ts).
+$c->ok(str_contains(rawurldecode((string) $config['auth']['loginUrl']), 'anmeldung=1'), 'Nach der Anmeldung zurück mit ?anmeldung=1');
+$c->ok(str_contains((string) ($config['resetUrl'] ?? ''), 'zuruecksetzen'), 'Konfiguration nennt die Adresse zum Zurücksetzen');
 $c->ok($config['features']['calendar'] === true && $config['features']['gallery'] === true && $config['features']['news'] === true, 'Eingerichtete Bereiche sind eingeschaltet');
 $c->ok($config['apiBase'] === rest_url('kompanie-app/v1/'), 'API-Adresse der WordPress-REST-API');
 $c->ok(str_starts_with($app->db->table('points'), $GLOBALS['wpdb']->prefix . 'kompanie_'), 'Tabellen mit WordPress-Präfix');

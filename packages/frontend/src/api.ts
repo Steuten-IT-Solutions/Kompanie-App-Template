@@ -150,6 +150,8 @@ export interface AppConfig {
   version: string;
   /** expiresAt: bis wann das Token sicher gilt (Unix-Zeit, Sekunden), null ohne Ablauf; fehlt bei älteren Servern */
   csrf: { header: string; token: string; expiresAt?: number | null; refreshUrl: string };
+  /** Daten der App auf dem Gerät zurücksetzen, wenn die Anmeldung dort nicht ankommt (loginRepair.ts); fehlt bei älteren Servern */
+  resetUrl?: string;
   auth: { mode: 'form' | 'redirect'; loginUrl: string | null; logoutUrl: string | null };
   features: Record<Feature, boolean>;
   /** Handbuch auf der Webseite der Kompanie (GitHub Pages); null ohne Update-Adresse */
