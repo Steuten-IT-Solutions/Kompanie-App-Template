@@ -150,5 +150,25 @@ Admins können es kopieren und bei Bedarf an uns schicken.
 
 Das Lebenszeichen wird in jedem Fall beim nächsten Lauf neu erzeugt.
 
+## Wartungsvertrag in der Antwort
+
+Auf eine angenommene Meldung (Format 2 und 3) antwortet das Cockpit mit dem Wartungsvertrag der Kompanie, wenn er
+dort gepflegt ist:
+
+```json
+{"ok": true, "nonce": "<nonce der Meldung>", "maintenance": {"until": "2026-12-31",
+  "renewal": {"date": "2027-01-01", "months": 12, "amountCents": 12000, "currency": "EUR"}}}
+```
+
+- `until`: letzter Tag mit Wartung. `renewal`: nächste Verlängerung mit Zeitraum und Betrag; `null`, wenn sich der
+  Vertrag nicht verlängert (dann endet die Wartung nach `until`).
+- `maintenance: null`: kein Vertrag im Cockpit, die App entfernt ihre Angabe. Fehlt das Feld, behält sie die bisherige.
+- Header `X-Cockpit-Signature: sha256=<hex>`: HMAC-SHA256 über den Text der Antwort mit dem Geheimnis der Installation.
+  Die App übernimmt die Angabe nur mit gültiger Signatur und ihrer eigenen `nonce`
+  (`Update\StatusReporter::takeContract`) und zeigt sie Admins unter *Einstellungen → Zustand und Updates*, vor der
+  Angabe „Wartung bis“ aus der Update-Liste. Der Betrag steht so nirgends öffentlich (anders als die Update-Liste und
+  die Protokolle des Kern-Repos).
+- Ohne Zustimmung zu Statusmeldungen bekommt die App diese Angabe nicht; dann gilt nur die Update-Liste.
+
 Format 1 (täglich, ohne Signatur) und Format 2 (wie Format 3, ohne `usage`) nimmt das Cockpit übergangsweise weiter
 an, bis alle Installationen aktualisiert sind.

@@ -3995,6 +3995,13 @@ export interface BackupEncryptionStatus {
   min_length: number;
 }
 
+export interface MaintenanceContract {
+  /** Letzter Tag mit Wartung (JJJJ-MM-TT) */
+  until: string;
+  /** Nächste Verlängerung; null = verlängert sich nicht */
+  renewal: { date: string; months: number; amountCents: number; currency: string } | null;
+}
+
 export interface UpdateStatus {
   configured: boolean;
   current: string;
@@ -4013,6 +4020,10 @@ export interface UpdateStatus {
   maintenance: string | null;
   /** Das Wartungsabo ist abgelaufen: keine neuen Versionen mehr. */
   maintenanceEnded: boolean;
+  /** Wartungsvertrag laut Cockpit (Antwort auf die Statusmeldung); null = keine Angabe, dann gilt maintenance. */
+  contract?: MaintenanceContract | null;
+  /** Der Vertrag verlängert sich nicht und sein letzter Tag ist vorbei. */
+  contractEnded?: boolean;
   /** Nach dem Zurückrollen: latest wird nicht automatisch eingespielt. */
   skipped: boolean;
   /** Automatische Updates sind hier erlaubt (WordPress kann sie sperren). */

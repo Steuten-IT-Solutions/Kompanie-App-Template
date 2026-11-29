@@ -11383,7 +11383,8 @@ components:
               description: Anfragen je Stunde 0-23 (Ortszeit der Kompanie)
               items: { type: integer }
             paths: { type: array, items: { $ref: '#/components/schemas/RequestLogRow' } }
-            slowest: { type: array, description: 'Nur Adressen mit mindestens 3 Aufrufen', items: { $ref: '#/components/schemas/RequestLogRow' } }
+            slowest:
+              { type: array, description: 'Nur Adressen mit mindestens 3 Aufrufen', items: { $ref: '#/components/schemas/RequestLogRow' } }
             agents: { type: array, items: { $ref: '#/components/schemas/RequestLogRow' } }
             cron:
               type: array
@@ -11441,6 +11442,20 @@ components:
           }
         maintenanceEnded:
           { type: boolean, description: 'Das Wartungsabo ist abgelaufen; neue Versionen gibt es erst nach einer Verlängerung' }
+        contract:
+          type: [object, 'null']
+          description: 'Wartungsvertrag laut Cockpit (Antwort auf die Statusmeldung); null = keine Angabe'
+          properties:
+            until: { type: string, format: date, description: 'Letzter Tag mit Wartung' }
+            renewal:
+              type: [object, 'null']
+              description: 'Nächste Verlängerung; null = verlängert sich nicht, die Wartung endet nach until'
+              properties:
+                date: { type: string, format: date }
+                months: { type: integer }
+                amountCents: { type: integer }
+                currency: { type: string, example: EUR }
+        contractEnded: { type: boolean, description: 'Der Wartungsvertrag verlängert sich nicht und ist abgelaufen' }
         skipped: { type: boolean, description: 'latest wird nach dem Zurückrollen nicht automatisch eingespielt' }
         autoAllowed: { type: boolean, description: 'Automatische Updates sind hier erlaubt (WordPress kann sie sperren)' }
         problems: { type: array, items: { type: string }, description: Gründe, warum die neue Version hier nicht läuft }
