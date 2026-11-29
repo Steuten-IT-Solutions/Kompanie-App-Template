@@ -7,6 +7,7 @@ namespace KompanieApp\Standalone;
 use KompanieApp\Core\App;
 use KompanieApp\Core\Auth\Preview;
 use KompanieApp\Core\Config\KompanieConfig;
+use KompanieApp\Core\Domain\LoginProblemLog;
 use KompanieApp\Core\Http\Api;
 use KompanieApp\Core\Http\ApiError;
 use KompanieApp\Core\Http\DeviceReset;
@@ -579,7 +580,17 @@ final class Kernel
     /** Daten der App auf dem Gerät zurücksetzen (Http\DeviceReset): nur per POST von der eigenen Seite, ohne Anmeldung. */
     private function sendReset(): void
     {
-        $reset = DeviceReset::allowed($this->http->method(), $this->http->header('Sec-Fetch-Site'), $this->app()->authContext->currentUser() !== null);
+        $app = $this->app();
+        $loggedIn = $app->authContext->currentUser() !== null;
+        $in = DeviceReset::parse((string) file_get_contents('php://input'));
+        // Grund festhalten (Domain\LoginProblemLog), bevor das Zurücksetzen das Cookie löscht. Ein Sitzungs-Cookie ohne
+        // Anmeldung gehört zu einer beendeten oder unbekannten Sitzung; welches Konto, weiß der Server dann nicht mehr.
+        if (DeviceReset::fromOwnPage($this->http->method(), $this->http->header('Sec-Fetch-Site')) && !$loggedIn) {
+            $sent = $this->http->cookie(Sessions::COOKIE) !== null ? 1 : 0;
+            $facts = ['sent' => $sent, 'other' => 0, 'reason' => $sent > 0 ? 'unknown_session' : null];
+            (new LoginProblemLog($app))->note($in['step'], $in['client'], $facts, null, (string) $this->http->header('User-Agent'));
+        }
+        $reset = DeviceReset::allowed($this->http->method(), $this->http->header('Sec-Fetch-Site'), $loggedIn, $in['step']);
         header('Cache-Control: no-store');
         header('Content-Type: application/json; charset=utf-8');
         if ($reset) {

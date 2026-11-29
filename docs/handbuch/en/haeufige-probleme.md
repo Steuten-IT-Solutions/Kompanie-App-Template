@@ -34,6 +34,8 @@ See also [Create member](seite:mitglieder-anlegen).
 ## Someone logs in but is still not logged in afterwards
 This happened mainly after switching phones, when all data including the installed app was copied to the new phone. The app detects this itself: if the login does not arrive, it resets its stored data on this device (settings and changes not yet sent are kept) and asks the person to log in again with the window **Please log in again**. After that it usually works.
 
+What caused it is shown in the [change log](seite:admin-aenderungen) under **Anmeldung kam auf einem Gerät nicht an** (login did not reach a device), e.g. whether the login cookie did not arrive at all or the device clock is wrong.
+
 If **Login not working** appears instead, the cause is the device itself. The person then checks:
 1. In the phone’s settings, that date and time are set automatically.
 2. In the browser, that cookies are allowed for the site.

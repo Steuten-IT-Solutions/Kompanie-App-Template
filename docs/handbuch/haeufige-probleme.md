@@ -36,6 +36,8 @@ Siehe auch [Mitglied anlegen](seite:mitglieder-anlegen).
 ## Jemand meldet sich an und ist danach trotzdem nicht angemeldet
 Das kam vor allem nach einem Handywechsel vor, bei dem alle Daten samt installierter App auf das neue Handy kopiert wurden. Die App erkennt das selbst: Kommt die Anmeldung nicht an, setzt sie ihre gespeicherten Daten auf diesem Gerät zurück (Einstellungen und noch nicht gesendete Änderungen bleiben) und bittet mit dem Fenster **Bitte noch einmal anmelden**, sich erneut anzumelden. Danach klappt es in der Regel.
 
+Woran es lag, steht im [Änderungsprotokoll](seite:admin-aenderungen) unter **Anmeldung kam auf einem Gerät nicht an**, z. B. ob das Anmelde-Cookie gar nicht ankam oder die Uhr am Gerät falsch geht.
+
 Erscheint stattdessen **Anmeldung klappt nicht**, liegt es am Gerät selbst. Die Person prüft dann:
 1. In den Einstellungen des Handys, ob Datum und Uhrzeit automatisch gestellt werden.
 2. Im Browser, ob Cookies für die Seite erlaubt sind.

@@ -92,7 +92,10 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   samt installierter App kopiert wurden), musste bisher selbst die Websitedaten löschen. Jetzt erkennt die App das: Sie
   setzt ihre gespeicherten Daten auf diesem Gerät zurück (Cookies, Zwischenspeicher; Einstellungen und noch nicht
   gesendete Änderungen bleiben) und bittet, sich noch einmal anzumelden. Klappt es dann immer noch nicht, nennt sie, was
-  am Gerät zu prüfen ist (Datum und Uhrzeit, Cookies). Mehr unter „Häufige Probleme“ im Handbuch.
+  am Gerät zu prüfen ist (Datum und Uhrzeit, Cookies). Woran es lag, steht im
+  [Änderungsprotokoll](app:verwaltung/aenderungen) unter „Anmeldung kam auf einem Gerät nicht an“: ob das
+  Anmelde-Cookie ankam (und wenn ja, warum es nicht gilt), ob die Uhr am Gerät stimmt, ob Cookies erlaubt sind, ob als
+  installierte App geöffnet und welcher Browser. Mehr unter „Häufige Probleme“ im Handbuch.
 
 ## [0.13.0] – 2026-11-22
 

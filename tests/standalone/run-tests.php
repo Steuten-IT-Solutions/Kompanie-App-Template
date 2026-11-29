@@ -272,6 +272,19 @@ try {
     $c->ok(!isset($reset('POST', ['Sec-Fetch-Site' => 'cross-site'])[2]['clear-site-data']), 'Zurücksetzen nicht von fremden Seiten');
     $c->ok(!isset($reset('POST', ['Cookie' => Sessions::COOKIE . '=' . $renewed])[2]['clear-site-data']), 'Zurücksetzen meldet Angemeldete nicht ab');
     $c->ok(($as(null, 'GET', 'config')[1]['resetUrl'] ?? '') === $base . 'index.php?r=/zuruecksetzen', 'Konfiguration nennt die Adresse zum Zurücksetzen');
+    // Grund im Änderungsprotokoll (Domain\LoginProblemLog): mit den Angaben vom Gerät und dem, was am Cookie ankam
+    $logged = static fn (): array => $kernel->db()->select("SELECT label, changes FROM {change_log} WHERE type = 'Anmeldung' ORDER BY id");
+    $before = count($logged());
+    $rs = $reset('POST', ['Sec-Fetch-Site' => 'same-origin', 'Content-Type' => 'application/json', 'Cookie' => Sessions::COOKIE . '=' . str_repeat('0', 64)]);
+    $entries = $logged();
+    $last = (string) (end($entries)['changes'] ?? '');
+    $c->ok(count($entries) === $before + 1 && str_contains($last, 'Sitzung auf dem Server beendet oder unbekannt'), 'Zurücksetzen hält den Grund im Änderungsprotokoll fest');
+    $hint = $d->send('POST', $base . 'index.php?r=/zuruecksetzen', ['Sec-Fetch-Site' => 'same-origin', 'Content-Type' => 'application/json'], (string) json_encode(['step' => 'hint', 'clientTime' => (time() + 7200) * 1000, 'cookieEnabled' => true]));
+    $entries = $logged();
+    $last = (string) (end($entries)['changes'] ?? '');
+    $c->ok(!isset($hint[2]['clear-site-data']) && $hint[1] === ['reset' => false] && count($entries) === $before + 2 && str_contains($last, 'geht 2 Stunden vor') && str_contains($last, 'nicht angekommen'), 'Hinweis: nur festhalten, nicht noch einmal zurücksetzen');
+    $reset('POST', ['Sec-Fetch-Site' => 'cross-site']);
+    $c->ok(count($logged()) === $before + 2, 'Von fremden Seiten kein Eintrag');
 
     $c->section('App-Seite, Manifest, Service Worker, Cron');
     $page = $d->send('GET', $base, [], null);

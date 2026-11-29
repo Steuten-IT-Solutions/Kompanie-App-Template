@@ -2,6 +2,7 @@ import { config, toLogin } from './api';
 import { alertAsk, confirmAsk } from './ask';
 import { t } from './i18n';
 import { previewRole } from './preview';
+import { isStandalone } from './install';
 import {
   AFTER_RESET,
   RESET_KEY,
@@ -52,6 +53,8 @@ async function checkServer(): Promise<void> {
   } else if (action === 'reset') {
     await resetDevice();
   } else if (action === 'hint') {
+    // Nur melden, nicht noch einmal zurücksetzen: Der Grund steht dann im Änderungsprotokoll.
+    await report('hint');
     await alertAsk(
       t(
         'Deine Anmeldung wird auf diesem Gerät nicht gespeichert. Bitte prüfe in den Einstellungen des Handys, ob Datum und Uhrzeit automatisch gestellt werden und ob der Browser Cookies für diese Seite erlaubt. Hilft das nicht, melde dich im Browser an statt in der installierten App.',
@@ -69,6 +72,8 @@ async function checkServer(): Promise<void> {
 async function resetDevice(): Promise<void> {
   const local = storage();
   const saved = snapshot(local);
+  // Vor dem Abmelden des Service Workers festhalten, ob er die Seite geliefert hat.
+  const facts = deviceFacts();
   try {
     const regs = (await navigator.serviceWorker?.getRegistrations?.()) ?? [];
     await Promise.all(regs.map((r) => r.unregister()));
@@ -81,14 +86,8 @@ async function resetDevice(): Promise<void> {
   } catch {
     // ohne Zwischenspeicher nichts zu tun
   }
-  if (config!.resetUrl) {
-    try {
-      // Der Browser löscht erst, dann kommt die Antwort an.
-      await fetch(config!.resetUrl, { method: 'POST', credentials: 'same-origin', cache: 'no-store' });
-    } catch {
-      // keine Verbindung: Was die App selbst zurücksetzen konnte, ist trotzdem weg.
-    }
-  }
+  // Der Browser löscht erst, dann kommt die Antwort an. Ohne Verbindung ist trotzdem weg, was die App selbst zurücksetzen konnte.
+  await report('reset', facts);
   restore(local, saved);
   try {
     local?.setItem(RESET_KEY, String(Date.now()));
@@ -96,6 +95,33 @@ async function resetDevice(): Promise<void> {
     // Ohne Speicher gibt es beim nächsten Fehlschlag kein zweites Zurücksetzen-Verbot; harmlos, nur einmal je Anmeldung.
   }
   window.location.replace(withLoginParam(config!.appUrl, AFTER_RESET, window.location.href));
+}
+
+/** Was die App über das Gerät weiß; der Server ergänzt, was er am Anmelde-Cookie sieht (Domain/LoginProblemLog.php). */
+function deviceFacts(): Record<string, number | boolean> {
+  return {
+    // Uhr des Geräts: Geht sie stark falsch, verwirft der Browser Cookies mit Ablaufdatum sofort.
+    clientTime: Date.now(),
+    cookieEnabled: navigator.cookieEnabled,
+    standalone: isStandalone(),
+    controlled: !!navigator.serviceWorker?.controller,
+  };
+}
+
+/** An die Adresse zum Zurücksetzen melden: reset setzt zurück und hält den Grund fest, hint hält ihn nur fest. */
+async function report(step: 'reset' | 'hint', facts = deviceFacts()): Promise<void> {
+  if (!config!.resetUrl) return;
+  try {
+    await fetch(config!.resetUrl, {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ step, ...facts }),
+    });
+  } catch {
+    // keine Verbindung: nichts zu melden
+  }
 }
 
 async function askLoginAgain(): Promise<void> {
