@@ -31,6 +31,14 @@ Permissions only work in sections that are switched on. Besides, each role only 
 
 See also [Create member](seite:mitglieder-anlegen).
 
+## Someone logs in but is still not logged in afterwards
+This happened mainly after switching phones, when all data including the installed app was copied to the new phone. The app detects this itself: if the login does not arrive, it resets its stored data on this device (settings and changes not yet sent are kept) and asks the person to log in again with the window **Please log in again**. After that it usually works.
+
+If **Login not working** appears instead, the cause is the device itself. The person then checks:
+1. In the phone’s settings, that date and time are set automatically.
+2. In the browser, that cookies are allowed for the site.
+3. If that does not help: remove the app from the home screen, log in in the browser and then install the app again (see [Get the app on your phone](seite:app-installieren)).
+
 ## Photos in the {bereich.gallery} appear grey
 The app processes new photos when they are first requested and in the background. With many new photos it briefly shows a grey placeholder for some and then loads them by itself. Usually waiting is enough.
 

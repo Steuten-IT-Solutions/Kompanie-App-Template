@@ -25,6 +25,7 @@ import { t } from './i18n';
 import { initTileLayouts } from './tileStore';
 import { afterLoad } from './afterLoad';
 import { onServiceWorkerMessage } from './earlyMessages';
+import { checkLoginOnStart } from './loginCheck';
 // Gewählte Schrift aus kompanie.json, lokal gebündelt (kein Abruf bei Google).
 import './generated/fonts';
 import './generated/theme.css';
@@ -45,6 +46,8 @@ function sharedInstallLink(): boolean {
 if (config && sharedInstallLink()) {
   history.replaceState(null, '', config.appUrl + '#/installieren');
 }
+// Gerade angemeldet oder Daten zurückgesetzt (?anmeldung=…): Kam die Anmeldung auf dem Gerät an? (loginRepair.ts)
+checkLoginOnStart();
 // Gerade angemeldet: zurück auf die Seite, von der aus es zur Anmeldung ging (z. B. ein geteilter Link).
 if (config?.user) {
   const route = takeRememberedRoute();

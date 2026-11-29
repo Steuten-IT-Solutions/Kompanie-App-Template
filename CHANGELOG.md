@@ -86,6 +86,14 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 - Das Fenster **+ Block einfügen** ordnet die Blöcke in Gruppen: *Text und Medien* (Text, Bild, Album, Dokument),
   *Termine und Ablauf*, *Personen und Zahlen*, *Mitmachen und Links* und *Gestaltung*.
 
+### Behoben
+
+- Wer sich anmeldete und danach trotzdem nicht angemeldet war (vor allem nach einem Handywechsel, bei dem alle Daten
+  samt installierter App kopiert wurden), musste bisher selbst die Websitedaten löschen. Jetzt erkennt die App das: Sie
+  setzt ihre gespeicherten Daten auf diesem Gerät zurück (Cookies, Zwischenspeicher; Einstellungen und noch nicht
+  gesendete Änderungen bleiben) und bittet, sich noch einmal anzumelden. Klappt es dann immer noch nicht, nennt sie, was
+  am Gerät zu prüfen ist (Datum und Uhrzeit, Cookies). Mehr unter „Häufige Probleme“ im Handbuch.
+
 ## [0.13.0] – 2026-11-22
 
 ### Neu

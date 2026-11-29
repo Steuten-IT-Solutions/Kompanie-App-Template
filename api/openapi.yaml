@@ -11643,6 +11643,13 @@ components:
               description: |
                 GET liefert {token}. Funktioniert allein mit dem Sitzungs-Cookie, auch wenn das
                 alte Token abgelaufen ist (WordPress: /app/csrf, Standalone: {apiBase}auth/csrf).
+        resetUrl:
+          type: string
+          description: |
+            Daten der App auf dem Gerät zurücksetzen (<App>/zuruecksetzen, nicht unter der API). POST von der
+            eigenen Seite ohne gültige Anmeldung antwortet mit `Clear-Site-Data: "cache", "cookies", "storage"`
+            und `{reset: true}`, sonst `{reset: false}`. Die App ruft sie, wenn die Anmeldung auf dem Gerät nicht
+            ankommt. Fehlt bei älteren Servern.
         auth:
           type: object
           required: [mode]
@@ -11650,7 +11657,9 @@ components:
             mode:
               type: string
               enum: [form, redirect]
-            loginUrl: { type: [string, 'null'], description: Nur bei `redirect` }
+            loginUrl:
+              type: [string, 'null']
+              description: 'Nur bei `redirect`; leitet nach der Anmeldung zurück zur App mit `?anmeldung=1`'
             logoutUrl: { type: [string, 'null'], description: Nur bei `redirect` und Anmeldung }
         roles:
           type: array

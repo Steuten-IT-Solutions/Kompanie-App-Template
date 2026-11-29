@@ -4,6 +4,7 @@ import brand from '../generated/brand';
 import logoUrl from '../generated/logo.png';
 import { LegalLinks } from '../legal';
 import { navigate } from '../router';
+import { withLoginParam } from '../loginRepair';
 import { t } from '../i18n';
 
 /** Anmeldeformular der eigenständigen Version (bei WordPress geht es zu wp-login.php). */
@@ -21,8 +22,9 @@ export default function Anmelden() {
     setBusy(true);
     try {
       await api.login(username.trim(), password, remember);
-      // Neu laden, damit die App mit der Anmeldung startet.
-      window.location.href = config?.appUrl ?? './';
+      // Neu laden, damit die App mit der Anmeldung startet. Mit ?anmeldung=1: Fehlt die Anmeldung danach, kam das
+      // Cookie auf dem Gerät nicht an (loginRepair.ts).
+      window.location.href = withLoginParam(config?.appUrl ?? './', '1', window.location.href);
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);

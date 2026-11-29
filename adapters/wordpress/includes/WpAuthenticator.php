@@ -25,9 +25,13 @@ final class WpAuthenticator implements Authenticator
         return 'redirect';
     }
 
+    /**
+     * Zurück in die App mit ?anmeldung=1: wp-login.php leitet nur nach einer erfolgreichen Anmeldung dorthin. Fehlt
+     * danach die Anmeldung in der App, kam das Cookie auf dem Gerät nicht an (loginRepair.ts in der App).
+     */
     public function loginUrl(): ?string
     {
-        return wp_login_url($this->env->appUrl());
+        return wp_login_url(add_query_arg('anmeldung', '1', $this->env->appUrl()));
     }
 
     public function logoutUrl(): ?string

@@ -826,6 +826,8 @@ final class Api
                 'expiresAt' => $a->authenticator->csrfExpiresAt(),
                 'refreshUrl' => $a->authenticator->csrfRefreshUrl(),
             ],
+            // Daten der App auf dem Gerät zurücksetzen, wenn die Anmeldung dort nicht ankommt (Http\DeviceReset)
+            'resetUrl' => $a->env->resetUrl(),
             'auth' => [
                 'mode' => $a->authenticator->mode(),
                 'loginUrl' => $a->authenticator->loginUrl(),
