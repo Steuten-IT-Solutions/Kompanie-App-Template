@@ -11649,7 +11649,10 @@ components:
             Daten der App auf dem Gerät zurücksetzen (<App>/zuruecksetzen, nicht unter der API). POST von der
             eigenen Seite ohne gültige Anmeldung antwortet mit `Clear-Site-Data: "cache", "cookies", "storage"`
             und `{reset: true}`, sonst `{reset: false}`. Die App ruft sie, wenn die Anmeldung auf dem Gerät nicht
-            ankommt. Fehlt bei älteren Servern.
+            ankommt. Inhalt (JSON, optional): `step` (`reset` oder `hint`; `hint` setzt nicht zurück), `clientTime`
+            (Uhr des Geräts, ms), `cookieEnabled`, `standalone`, `controlled`. Daraus und aus dem, was am
+            Anmelde-Cookie ankommt, entsteht ein Eintrag im Änderungsprotokoll (höchstens 30 je Tag).
+            Fehlt bei älteren Servern.
         auth:
           type: object
           required: [mode]
