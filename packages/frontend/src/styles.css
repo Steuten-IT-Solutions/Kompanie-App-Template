@@ -2656,6 +2656,12 @@ code {
   display: grid;
   gap: 10px;
 }
+/* Lange Adressen ohne Leerzeichen (z. B. im Anfragen-Protokoll) umbrechen: Sonst wird die Seite am Handy breiter als
+   der Bildschirm und lässt sich herauszoomen. min-width: 0, weil ein Rasterelement sonst nicht schmaler als sein Inhalt wird. */
+.error-log > li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .server-backups {
   list-style: none;
   margin: 0;
