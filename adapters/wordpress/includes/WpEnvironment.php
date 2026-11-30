@@ -112,4 +112,9 @@ final class WpEnvironment implements Environment
     {
         return $this->appUrl('sicherung');
     }
+
+    public function resetUrl(): string
+    {
+        return $this->appUrl(AppPage::RESET_PATH);
+    }
 }

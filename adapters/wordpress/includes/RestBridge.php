@@ -40,6 +40,46 @@ final class RestBridge
         }
     }
 
+    /**
+     * Header Authorization (Zugang für KI-Assistenten, Bearer-Token). Apache mit CGI/FPM reicht ihn oft nur weiter, wenn
+     * die .htaccess ihn als Umgebungsvariable setzt (die Standardregeln von WordPress tun das); dann heißt er nach der
+     * internen Weiterleitung REDIRECT_HTTP_AUTHORIZATION.
+     */
+    private static function authorization(\WP_REST_Request $wp): ?string
+    {
+        $value = $wp->get_header('authorization');
+        foreach (['HTTP_AUTHORIZATION', 'REDIRECT_HTTP_AUTHORIZATION'] as $key) {
+            if (!is_string($value) || $value === '') {
+                $value = isset($_SERVER[$key]) && is_string($_SERVER[$key]) ? $_SERVER[$key] : null;
+            }
+        }
+        return is_string($value) && $value !== '' ? $value : null;
+    }
+
+    /**
+     * Metadaten für die Anmeldung per OAuth unter /.well-known/ an der Wurzel der Domain (RFC 8414, RFC 9728): Dort suchen
+     * Programme wie Claude zuerst. Antwortet und beendet die Anfrage, wenn die Adresse dazu passt (Domain\OAuthService).
+     */
+    public static function wellKnown(App $app): void
+    {
+        $uri = isset($_SERVER['REQUEST_URI']) && is_string($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '';
+        $path = rawurldecode((string) parse_url($uri, PHP_URL_PATH));
+        if (!str_starts_with($path, '/.well-known/') && !str_contains($path, '/.well-known/')) {
+            return;
+        }
+        $route = $app->oauth()->wellKnownRoute($path);
+        if ($route === null) {
+            return;
+        }
+        $res = $app->api()->handle(new Request('GET', $route));
+        status_header($res->status);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        header('Access-Control-Allow-Origin: *');
+        echo wp_json_encode($res->data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
     /** '/events/{id}' → '/events/(?P<id>\d+)' */
     public static function wpPattern(string $path): string
     {
@@ -64,7 +104,7 @@ final class RestBridge
         $preview = $wp->get_header('X-Kompanie-Preview');
         // Sprache der App (Plan „Mehrsprachigkeit“); ob sie gilt, entscheidet der Kern.
         $locale = $wp->get_header(I18n::HEADER);
-        $request = new Request($wp->get_method(), $route->path, $wp->get_query_params(), is_array($body) ? $body : [], $params, $client, is_string($preview) ? $preview : null, is_string($locale) ? $locale : null);
+        $request = new Request($wp->get_method(), $route->path, $wp->get_query_params(), is_array($body) ? $body : [], $params, $client, is_string($preview) ? $preview : null, is_string($locale) ? $locale : null, Request::bearerFrom(self::authorization($wp)), Request::headersFrom(static fn (string $name): mixed => $wp->get_header($name)));
         $res = $app->api()->dispatch($route, $request);
         $out = new \WP_REST_Response($res->data, $res->status);
         foreach ($res->headers as $name => $value) {

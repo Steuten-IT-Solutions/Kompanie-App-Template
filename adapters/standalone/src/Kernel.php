@@ -7,7 +7,10 @@ namespace KompanieApp\Standalone;
 use KompanieApp\Core\App;
 use KompanieApp\Core\Auth\Preview;
 use KompanieApp\Core\Config\KompanieConfig;
+use KompanieApp\Core\Domain\LoginProblemLog;
+use KompanieApp\Core\Http\Api;
 use KompanieApp\Core\Http\ApiError;
+use KompanieApp\Core\Http\DeviceReset;
 use KompanieApp\Core\Http\FileCache;
 use KompanieApp\Core\Http\ManifestIcons;
 use KompanieApp\Core\Http\Request;
@@ -331,7 +334,12 @@ final class Kernel
             return;
         }
 
-        if (str_starts_with($path, '/api/v1/') || $path === '/api/v1') {
+        // Metadaten für die Anmeldung per OAuth unter /.well-known/ (nur wenn die App an der Wurzel der Domain liegt;
+        // sonst finden Programme sie unter der Adresse der API)
+        $wellKnown = str_starts_with($path, '/.well-known/') ? $this->app()->oauth()->wellKnownRoute(rtrim($this->http->basePath, '/') . $path) : null;
+        if ($wellKnown !== null) {
+            $this->sendApi($wellKnown);
+        } elseif (str_starts_with($path, '/api/v1/') || $path === '/api/v1') {
             $this->sendApi(substr($path, strlen('/api/v1')) ?: '/');
         } elseif ($path === '/webseite.css') {
             $this->sendWebsiteCss();
@@ -339,6 +347,8 @@ final class Kernel
             $this->sendManifest();
         } elseif ($path === '/sw.js') {
             $this->sendServiceWorker();
+        } elseif ($path === '/zuruecksetzen') {
+            $this->sendReset();
         } elseif (preg_match('#^/foto/(\d+)/(thumb|large|original)$#', $path, $m)) {
             $this->beginPreview();
             $this->sendPhoto((int) $m[1], $m[2]);
@@ -484,6 +494,9 @@ final class Kernel
         return $path === '/' ? '/' : rtrim($path, '/');
     }
 
+    /** Anfragen von Programmen bei der Anmeldung per OAuth: ohne Cookie und CSRF-Token, Tokens auch als Formular */
+    private const OAUTH_FORM_PATHS = ['/oauth/token', '/oauth/register'];
+
     private function sendApi(string $path): void
     {
         $method = $this->http->method();
@@ -492,11 +505,21 @@ final class Kernel
         header('X-Robots-Tag: noindex');
         $this->securityHeaders();
         try {
-            // Erst Herkunft, Inhaltstyp und CSRF-Token prüfen, dann den Inhalt lesen.
-            $this->auth()->verifyRequest();
+            // Erst Herkunft, Inhaltstyp und CSRF-Token prüfen, dann den Inhalt lesen. Ausnahme: Tokens holen und Programm
+            // eintragen bei der Anmeldung per OAuth (Programme ohne Cookie; Tokens kommen nach OAuth als Formular).
+            $oauth = in_array($path, self::OAUTH_FORM_PATHS, true);
+            // Der MCP-Endpunkt gilt nur mit Zugriffstoken (nie mit dem Cookie); KI-Assistenten dürfen eine eigene Herkunft
+            // (Origin) mitschicken.
+            if (!$oauth && $path !== Api::MCP_PATH) {
+                $this->auth()->verifyRequest();
+            }
             $body = [];
             $raw = (string) file_get_contents('php://input');
-            if ($raw !== '') {
+            $type = strtolower(trim(explode(';', (string) $this->http->header('Content-Type'))[0]));
+            if ($raw !== '' && $oauth && $type === 'application/x-www-form-urlencoded') {
+                parse_str($raw, $form);
+                $body = array_filter($form, 'is_string');
+            } elseif ($raw !== '') {
                 $body = json_decode($raw, true);
                 if (!is_array($body)) {
                     throw ApiError::invalid(I18n::t('Die Anfrage enthält kein gültiges JSON.'));
@@ -508,7 +531,7 @@ final class Kernel
             }
             $query = $_GET;
             unset($query['r']);
-            $res = $this->app()->api()->handle(new Request($method, $path, $query, $body, [], $this->http->clientIp(), $this->http->header(Preview::HEADER), $this->http->header(I18n::HEADER)));
+            $res = $this->app()->api()->handle(new Request($method, $path, $query, $body, [], $this->http->clientIp(), $this->http->header(Preview::HEADER), $this->http->header(I18n::HEADER), Request::bearerFrom($this->http->header('Authorization')), Request::headersFrom(fn (string $name): ?string => $this->http->header($name))));
         } catch (ApiError $e) {
             $res = Response::error($e);
         }
@@ -516,6 +539,10 @@ final class Kernel
         header('Content-Type: application/json; charset=utf-8');
         foreach ($res->headers as $k => $v) {
             header($k . ': ' . $v);
+        }
+        // Ohne Inhalt (z. B. 202 auf eine Benachrichtigung an den MCP-Endpunkt)
+        if ($res->status === 202 && $res->data === null) {
+            return;
         }
         echo json_encode($res->data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
     }
@@ -548,6 +575,28 @@ final class Kernel
             return;
         }
         echo $body;
+    }
+
+    /** Daten der App auf dem Gerät zurücksetzen (Http\DeviceReset): nur per POST von der eigenen Seite, ohne Anmeldung. */
+    private function sendReset(): void
+    {
+        $app = $this->app();
+        $loggedIn = $app->authContext->currentUser() !== null;
+        $in = DeviceReset::parse((string) file_get_contents('php://input'));
+        // Grund festhalten (Domain\LoginProblemLog), bevor das Zurücksetzen das Cookie löscht. Ein Sitzungs-Cookie ohne
+        // Anmeldung gehört zu einer beendeten oder unbekannten Sitzung; welches Konto, weiß der Server dann nicht mehr.
+        if (DeviceReset::fromOwnPage($this->http->method(), $this->http->header('Sec-Fetch-Site')) && !$loggedIn) {
+            $sent = $this->http->cookie(Sessions::COOKIE) !== null ? 1 : 0;
+            $facts = ['sent' => $sent, 'other' => 0, 'reason' => $sent > 0 ? 'unknown_session' : null];
+            (new LoginProblemLog($app))->note($in['step'], $in['client'], $facts, null, (string) $this->http->header('User-Agent'));
+        }
+        $reset = DeviceReset::allowed($this->http->method(), $this->http->header('Sec-Fetch-Site'), $loggedIn, $in['step']);
+        header('Cache-Control: no-store');
+        header('Content-Type: application/json; charset=utf-8');
+        if ($reset) {
+            header('Clear-Site-Data: ' . DeviceReset::HEADER_VALUE);
+        }
+        echo json_encode(['reset' => $reset]);
     }
 
     /** Normalerweise liefert der Webserver sw.js direkt; das hier ist der Weg über index.php. */

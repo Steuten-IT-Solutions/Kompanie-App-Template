@@ -102,6 +102,10 @@ final class Plugin
         // Erst auf init: Dann hat auch das Theme seine Filter (z. B. upload_dir) gesetzt.
         add_action('init', [self::class, 'upgrade'], 1);
         add_action('rest_api_init', static fn () => RestBridge::register(self::app()));
+        // Anfragen-Protokoll für Admins (Einstellungen → Zustand): nur, wenn eingeschaltet
+        WpRequestLog::register(static fn (): ?App => WpUpdateTarget::$installed ? null : self::app());
+        // Metadaten für die Anmeldung per OAuth an der Wurzel der Domain (/.well-known/…, Plan „MCP-Server“)
+        add_action('parse_request', static fn () => RestBridge::wellKnown(self::app()), 0);
         // Nach einem Update im selben Aufruf keine weiteren Aufgaben: Im Speicher ist noch der alte Code.
         add_filter('cron_schedules', [WpScheduler::class, 'schedules']);
         // News im Editor von WordPress schreiben: Wer in der App „News schreiben“ hat, bekommt die Rechte für Beiträge.
@@ -128,7 +132,14 @@ final class Plugin
             $user = get_current_user_id();
             wp_set_current_user(0);
             try {
-                self::app()->runTask($task);
+                $run = static fn () => self::app()->runTask($task);
+                // Benachrichtigungen und Mails laufen auch nach der Antwort einer Anfrage (WpScheduler::runAfterResponse):
+                // nie zweimal gleichzeitig. Läuft die Aufgabe gerade, kommt sie mit dem nächsten Cron-Lauf.
+                if (!in_array($task, WpScheduler::AFTER_RESPONSE, true)) {
+                    $run();
+                } elseif (!WpScheduler::exclusive($task, $run)) {
+                    (new WpScheduler())->runSoon($task);
+                }
             } finally {
                 wp_set_current_user($user);
             }

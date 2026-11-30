@@ -24,6 +24,85 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ## [Unveröffentlicht]
 
+## [0.14.0] – 2026-11-30
+
+### Neu
+
+- Unter [Einstellungen → Zustand und Updates](app:einstellungen/zustand) steht jetzt, wann sich der Wartungsvertrag
+  verlängert und für welchen Betrag, oder, wenn er nicht verlängert wird, an welchem Tag er ausläuft. Die Angabe kommt
+  mit der Antwort auf die stündliche Statusmeldung und ist deshalb nur bei eingeschalteten Statusmeldungen zu sehen;
+  sonst steht dort „Ablauf Wartungsvertrag: …“ (ein Datum oder „unbefristet“) statt bisher „Wartung bis …“ bzw.
+  „Wartung: unbefristet“.
+- Mit WordPress lässt sich unter [Einstellungen → Zustand und Updates](app:einstellungen/zustand) ein
+  Anfragen-Protokoll einschalten (Vorgabe aus). Es zeichnet eine Woche lang auf, welche Anfragen mit PHP beim Webspace
+  ankommen, auch von Crawlern, Cronjobs und WordPress selbst, und schaltet sich dann von selbst aus. Die Übersicht zeigt
+  die Anfragen nach Art, je Tag und Stunde, die häufigsten und langsamsten Adressen, die User-Agents, woher die
+  Aufrufe von wp-cron.php kommen und welche Aufgaben in diesen Läufen wie lange brauchen (Aufgaben der App, anderer
+  Plugins und von WordPress, mit Anteil an der Zeit aller Cron-Läufe). Gespeichert werden Adressen ohne Werte der Parameter und gekürzte IP-Adressen, auf dem
+  eigenen Server; nach 14 Tagen wird alles gelöscht.
+- Alle Benachrichtigungen kommen jetzt auch per E-Mail, nicht nur aufs Gerät: Termine, Erinnerungen, Umfragen,
+  Geburtstage, Punkte, Strafen, Dienstgrad, Galerie, Anfragen und Fehlermeldungen. Die Mail enthält Titel und Text der
+  Benachrichtigung und einen Link in die App. Voraussetzung ist der Mailversand unter
+  [Einstellungen → E-Mail](app:einstellungen/email). Anfangs sind alle Arten für alle Konten mit Mailadresse an; jede
+  Person schaltet einzelne Arten unter [Meins → Benachrichtigungen](app:meins/benachrichtigungen) auf der Karte
+  „Per E-Mail“ ab. Dort steht jetzt auch der Schalter für die Mails vom Brett (bisher direkt unter Konto). Die Mails
+  gehen in denselben Portionen wie die übrigen Mails raus.
+- KI-Assistenten wie Claude lassen sich mit der App verbinden. Ein Admin schaltet das unter
+  [Einstellungen → KI-Assistenten](app:einstellungen/ki-zugang) ein (Vorgabe aus); dort steht auch die Adresse, die man
+  im KI-Assistenten einträgt, und die Liste aller verbundenen Zugänge zum Entfernen. Beim Verbinden meldet man sich in
+  der App an und wählt, ob der KI-Assistent nur lesen oder auch ändern darf. Er handelt mit den Rechten dieser Person;
+  Änderungen stehen im Änderungsprotokoll als „Name über Claude“. Die eigenen Zugänge stehen unter
+  [Meins → Konto](app:meins/konto). Die Anmeldung aus dem KI-Assistenten braucht schöne Adressen (WordPress: Permalinks;
+  eigenständige Version: Adressen ohne `index.php?r=`).
+- Das [Änderungsprotokoll](app:verwaltung/aenderungen) zeigt, wenn die Benachrichtigungen einer Person auf einem Gerät
+  wegfallen, mit Grund: selbst ausgeschaltet, vom Konto abgemeldet, App ohne Anmeldung geöffnet (z. B. Sitzung
+  abgelaufen), anderes Konto auf dem Gerät, mehr als 10 Geräte oder der Push-Dienst kennt das Gerät nicht mehr (z. B.
+  nach dem Löschen der Browserdaten). Dazu stehen dort der Push-Dienst (z. B. Google für Chrome und Android), seit wann
+  die Benachrichtigungen an waren und wann zuletzt eine ankam. So lässt sich klären, warum jemand plötzlich keine
+  Benachrichtigungen mehr bekommt. Auch das Einschalten und Ändern auf einem Gerät steht dort, mit altem und neuem
+  Wert: je Art „an“ oder „aus“ (beim Ändern nur die geänderten Arten, z. B. „Geburtstage: am Tag selbst: an → aus“)
+  und ob Betrag und Grund in der Nachricht stehen. Neue Arten, die die App von selbst
+  einschaltet, stehen mit „System (automatisch)“ da. Benachrichtigungen von Gästen ohne Konto werden nicht aufgezeichnet.
+- **Neuer Block: Bild** für [eigene Seiten](app:verwaltung/seiten), News in der App und das Schwarze Brett: ein eigenes
+  Bild hochladen, das nicht in der Galerie liegen muss, mit Bildunterschrift, Beschreibung für Screenreader und Größe
+  (volle Breite, mittel, klein). Es sieht, wer den Block sehen darf; Bildunterschrift und Beschreibung lassen sich
+  übersetzen. Entfernt man den Block, wird das Bild gelöscht.
+
+### Geändert
+
+- Die App schickt beim Start viel weniger Anfragen an den Server (gemessen: 4 statt 18). Bisher lud sie im Hintergrund
+  die Daten aller anderen Bereiche neu; jetzt nur noch, was auf dem Gerät noch nicht gespeichert ist. Öffnet man einen
+  Bereich, erscheint er wie bisher sofort mit dem gespeicherten Stand und wird dabei aktualisiert. Das entlastet vor
+  allem kleine Webspaces, auf denen viele gleichzeitige Anfragen warten müssen.
+- WordPress: War die App länger als etwa einen halben Tag nicht offen, lehnte der Server die ersten Anfragen ab
+  (abgelaufenes Sicherheitstoken), und jede holte sich ein eigenes neues Token und fragte noch einmal. Aus drei Anfragen
+  an den Server wurden so neun. Jetzt holt die App einmal ein neues Token, bevor sie fragt, meist sogar ohne eigene
+  Anfrage aus der ohnehin aktualisierten App-Seite.
+- Die App startet auf Handys schneller: Die Übersetzungen einer weiteren Sprache (z. B. Englisch) lädt sie nur noch,
+  wenn beim Start diese Sprache gilt. Auf Deutsch ist das Startpaket damit etwa halb so groß.
+- WordPress: Benachrichtigungen und Mails (vom Brett, aus dem Bereich E-Mail und Benachrichtigungen per E-Mail) gehen
+  direkt nach der Anfrage raus, die sie auslöst, statt auf den nächsten Lauf von WP-Cron zu warten (auf Servern mit
+  PHP-FPM oder LiteSpeed, das haben die meisten Hoster). Ein Cronjob beim Hoster alle 15 Minuten zusammen mit
+  `define('DISABLE_WP_CRON', true);` in der `wp-config.php` reicht damit; ein Cronjob jede Minute belastet den Webspace
+  nur unnötig.
+- Der Knopf **Abgleichen** in den Einstellungen der Galerie hält jede Anfrage an den Server kurz (höchstens etwa 20
+  Sekunden für Abgleich und Aufbereiten zusammen) und fragt dafür öfter nach. Bisher konnte die erste Anfrage auf
+  kleinen Webspaces in das Zeitlimit des Hosters laufen. Was danach noch aufzubereiten ist, erledigt die App im
+  Hintergrund, auch wenn man die Seite schließt.
+- Das Fenster **+ Block einfügen** ordnet die Blöcke in Gruppen: *Text und Medien* (Text, Bild, Album, Dokument),
+  *Termine und Ablauf*, *Personen und Zahlen*, *Mitmachen und Links* und *Gestaltung*.
+
+### Behoben
+
+- Wer sich anmeldete und danach trotzdem nicht angemeldet war (vor allem nach einem Handywechsel, bei dem alle Daten
+  samt installierter App kopiert wurden), musste bisher selbst die Websitedaten löschen. Jetzt erkennt die App das: Sie
+  setzt ihre gespeicherten Daten auf diesem Gerät zurück (Cookies, Zwischenspeicher; Einstellungen und noch nicht
+  gesendete Änderungen bleiben) und bittet, sich noch einmal anzumelden. Klappt es dann immer noch nicht, nennt sie, was
+  am Gerät zu prüfen ist (Datum und Uhrzeit, Cookies). Woran es lag, steht im
+  [Änderungsprotokoll](app:verwaltung/aenderungen) unter „Anmeldung kam auf einem Gerät nicht an“: ob das
+  Anmelde-Cookie ankam (und wenn ja, warum es nicht gilt), ob die Uhr am Gerät stimmt, ob Cookies erlaubt sind, ob als
+  installierte App geöffnet und welcher Browser. Mehr unter „Häufige Probleme“ im Handbuch.
+
 ## [0.13.0] – 2026-11-22
 
 ### Neu

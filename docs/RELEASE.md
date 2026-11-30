@@ -113,6 +113,11 @@ Veröffentlichte Versionen werden nie ersetzt; neue müssen neuer sein als alle 
 
 ## Wartungsabo
 
+Gepflegt werden die Wartungsverträge im ERP des Cockpits (wiederkehrende Rechnung als *Wartungsvertrag einer
+Kompanie-App*): Es schreibt die Variable unten per GitHub App und sagt der App in der Antwort auf ihre Statusmeldung, wann
+sich die Wartung für welchen Betrag verlängert ([STATUSMELDUNGEN.md](STATUSMELDUNGEN.md#wartungsvertrag-in-der-antwort)).
+Zeilen von Kompanien ohne Vertrag im ERP lässt es stehen; von Hand pflegen geht also weiterhin.
+
 Neue Versionen bekommen nur Kompanien mit laufender Wartung. Die Liste steht in der **Variable `KOMPANIE_WARTUNG`
 des Kern-Repos** (*Settings → Secrets and variables → Actions → Variables*, nicht in der Environment), eine Kompanie
 je Zeile: Name des Kompanie-Repos, dann das letzte Datum mit Wartung (JJJJ-MM-TT, UTC, einschließlich) oder

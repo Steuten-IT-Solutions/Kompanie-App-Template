@@ -121,6 +121,7 @@ try {
     $r = $login('anna', 'anna-passwort');
     $token = $cookieOf($r);
     $c->ok($r[0] === 200 && $r[1]['user']['login'] === 'anna' && $r[1]['csrf']['token'] !== '', 'Anmelden liefert Konfiguration mit Benutzer und CSRF-Token');
+    $c->ok(array_key_exists('expiresAt', $r[1]['csrf']) && $r[1]['csrf']['expiresAt'] === null, 'Token der Sitzung ohne eigenen Ablauf');
     $c->ok($token !== null && stripos($r[2]['set-cookie'], 'HttpOnly') !== false && stripos($r[2]['set-cookie'], 'SameSite=Lax') !== false && stripos($r[2]['set-cookie'], 'path=/') !== false, 'Cookie HttpOnly, SameSite=Lax, Pfad der Installation');
     $c->ok(substr_count($r[2]['set-cookie'], Sessions::COOKIE . '=') === 1, 'Nur ein Sitzungs-Cookie (kein überflüssiges Löschen)');
     $c->ok((bool) preg_match('/expires=([^;]+)/i', $lastCookie($r), $m) && abs(strtotime($m[1]) - (time() + Sessions::LIFETIME)) < 120, 'Angemeldet bleiben: rund 400 Tage');
@@ -147,6 +148,41 @@ try {
     $c->ok($login('anna', 'anna-passwort', true, ['Sec-Fetch-Site' => 'cross-site'])[0] === 403, 'Sec-Fetch-Site: cross-site → 403');
     $raw = $d->send('POST', $base . 'index.php?r=/api/v1/auth/login', [], (string) json_encode(['username' => 'anna', 'password' => 'anna-passwort']));
     $c->ok($raw[0] === 415, 'Anmeldung ohne Content-Type → 415');
+
+    $c->section('Zugang für KI-Assistenten (Bearer-Token)');
+    $kernel->app()->accessTokens()->setEnabled(true);
+    $grant = $kernel->app()->accessTokens()->issue($anna, 'Test', 'write');
+    $bearer = ['Authorization' => 'Bearer ' . $grant['access_token']];
+    $me = $as(null, 'GET', 'me', null, $bearer);
+    $c->ok($me[0] === 200 && $me[1]['name'] === 'Anna Admin', 'Token im Header Authorization gilt für /me ohne Cookie');
+    $c->ok($as(null, 'GET', 'members', null, $bearer)[1]['code'] === 'token_not_allowed', 'Routen ohne Freigabe für Tokens → 403');
+    $bad = $as(null, 'GET', 'me', null, ['Authorization' => 'Bearer kat_falsch']);
+    $c->ok($bad[0] === 401 && $bad[1]['code'] === 'invalid_token' && str_contains($bad[2]['www-authenticate'] ?? '', 'invalid_token'), 'Falsches Token → 401 mit WWW-Authenticate');
+
+    $c->section('MCP-Endpunkt');
+    $mcpHeaders = $bearer + ['Accept' => 'application/json, text/event-stream'];
+    $init = $as(null, 'POST', 'mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize', 'params' => ['protocolVersion' => '2025-06-18', 'capabilities' => new \stdClass(), 'clientInfo' => ['name' => 'test', 'version' => '1']]], $mcpHeaders);
+    $c->ok($init[0] === 200 && ($init[1]['result']['protocolVersion'] ?? null) === '2025-06-18' && str_starts_with($init[2]['content-type'] ?? '', 'application/json'), 'initialize ohne Cookie und CSRF-Token, Antwort als JSON');
+    $c->ok($as(null, 'POST', 'mcp', ['jsonrpc' => '2.0', 'method' => 'notifications/initialized'], $mcpHeaders)[0] === 202, 'Benachrichtigung → 202');
+    $call = $as(null, 'POST', 'mcp', ['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/call', 'params' => ['name' => 'whoami', 'arguments' => new \stdClass()]], $mcpHeaders + ['Mcp-Method' => 'tools/call', 'Mcp-Name' => 'whoami']);
+    $c->ok($call[0] === 200 && ($call[1]['result']['structuredContent']['person']['name'] ?? null) === 'Anna Admin', 'tools/call whoami mit den Headern Mcp-Method und Mcp-Name');
+    $c->ok($as(null, 'POST', 'mcp', ['jsonrpc' => '2.0', 'id' => 3, 'method' => 'tools/list'], $mcpHeaders + ['Mcp-Method' => 'tools/call'])[0] === 400, 'Header passt nicht zum Inhalt → 400');
+    $c->ok($as(null, 'POST', 'mcp', ['jsonrpc' => '2.0', 'id' => 4, 'method' => 'tools/list'], $mcpHeaders + ['Origin' => 'https://claude.ai', 'Sec-Fetch-Site' => 'cross-site'])[0] === 200, 'Fremde Herkunft (z. B. claude.ai) mit Token → 200');
+    $c->ok($as(null, 'POST', 'mcp', ['jsonrpc' => '2.0', 'id' => 4, 'method' => 'tools/list'], ['Origin' => 'https://claude.ai'])[0] === 401, 'Fremde Herkunft ohne Token → 401');
+    $noToken = $as(null, 'POST', 'mcp', ['jsonrpc' => '2.0', 'id' => 5, 'method' => 'tools/list']);
+    $c->ok($noToken[0] === 401 && ($noToken[2]['www-authenticate'] ?? '') === 'Bearer', 'Ohne Token → 401 mit WWW-Authenticate');
+    $c->ok($as(null, 'GET', 'mcp', null, $mcpHeaders)[0] === 405, 'GET → 405');
+
+    $c->section('Anmeldung per OAuth');
+    // Ohne schöne Adressen (index.php?r=…) hat die API ein „?“ in der Adresse: OAuth geht dann nicht, Tokens bleiben
+    $form = $d->send('POST', $base . 'index.php?r=/api/v1/oauth/token', ['Content-Type' => 'application/x-www-form-urlencoded', 'Accept' => 'application/json'], 'grant_type=refresh_token&refresh_token=' . $grant['refresh_token']);
+    $c->ok($form[0] === 400 && ($form[1]['error'] ?? null) === 'invalid_grant' && ($form[2]['cache-control'] ?? '') === 'no-store', 'Token-Anfrage als Formular ohne Cookie und CSRF-Token → OAuth-Fehler als JSON');
+    $c->ok($as(null, 'GET', 'oauth/protected-resource')[0] === 404, 'Ohne schöne Adressen keine Metadaten für OAuth');
+    $c->ok(($noToken[2]['www-authenticate'] ?? '') === 'Bearer', 'Ohne schöne Adressen kein Verweis auf Metadaten im WWW-Authenticate');
+
+    $kernel->app()->accessTokens()->setEnabled(false);
+    $c->ok($as(null, 'GET', 'me', null, $bearer)[0] === 401, 'Schalter aus → Token gilt nicht');
+    $c->ok($as(null, 'POST', 'mcp', ['jsonrpc' => '2.0', 'id' => 6, 'method' => 'tools/list'], $mcpHeaders)[0] === 404, 'Schalter aus → MCP-Endpunkt 404');
 
     $c->section('Begrenzung fehlgeschlagener Anmeldungen');
     $fails = [];
@@ -227,6 +263,28 @@ try {
     $c->ok($renewed !== null && $renewed !== $old, 'Nach 30 Tagen verlängert sich die Sitzung beim Öffnen (neuer Schlüssel)');
     $c->ok($as($old, 'GET', 'me')[0] === 401 && $as($renewed, 'GET', 'me')[0] === 200, 'Alter Schlüssel ungültig, neuer gültig');
     $c->ok($as($renewed, 'GET', 'auth/csrf')[1]['token'] === $r[1]['csrf']['token'], 'CSRF-Token der Antwort passt zur neuen Sitzung');
+
+    // Daten der App auf dem Gerät zurücksetzen (Http\DeviceReset): nur per POST, nur ohne Anmeldung, nicht von fremden Seiten
+    $reset = static fn (string $method, array $h = []) => $d->send($method, $base . 'index.php?r=/zuruecksetzen', $h, null);
+    $rs = $reset('POST', ['Sec-Fetch-Site' => 'same-origin']);
+    $c->ok($rs[0] === 200 && ($rs[2]['clear-site-data'] ?? '') === '"cache", "cookies", "storage"' && $rs[1] === ['reset' => true], 'Zurücksetzen ohne Anmeldung: Clear-Site-Data');
+    $c->ok(!isset($reset('GET')[2]['clear-site-data']), 'Zurücksetzen nicht per GET');
+    $c->ok(!isset($reset('POST', ['Sec-Fetch-Site' => 'cross-site'])[2]['clear-site-data']), 'Zurücksetzen nicht von fremden Seiten');
+    $c->ok(!isset($reset('POST', ['Cookie' => Sessions::COOKIE . '=' . $renewed])[2]['clear-site-data']), 'Zurücksetzen meldet Angemeldete nicht ab');
+    $c->ok(($as(null, 'GET', 'config')[1]['resetUrl'] ?? '') === $base . 'index.php?r=/zuruecksetzen', 'Konfiguration nennt die Adresse zum Zurücksetzen');
+    // Grund im Änderungsprotokoll (Domain\LoginProblemLog): mit den Angaben vom Gerät und dem, was am Cookie ankam
+    $logged = static fn (): array => $kernel->db()->select("SELECT label, changes FROM {change_log} WHERE type = 'Anmeldung' ORDER BY id");
+    $before = count($logged());
+    $rs = $reset('POST', ['Sec-Fetch-Site' => 'same-origin', 'Content-Type' => 'application/json', 'Cookie' => Sessions::COOKIE . '=' . str_repeat('0', 64)]);
+    $entries = $logged();
+    $last = (string) (end($entries)['changes'] ?? '');
+    $c->ok(count($entries) === $before + 1 && str_contains($last, 'Sitzung auf dem Server beendet oder unbekannt'), 'Zurücksetzen hält den Grund im Änderungsprotokoll fest');
+    $hint = $d->send('POST', $base . 'index.php?r=/zuruecksetzen', ['Sec-Fetch-Site' => 'same-origin', 'Content-Type' => 'application/json'], (string) json_encode(['step' => 'hint', 'clientTime' => (time() + 7200) * 1000, 'cookieEnabled' => true]));
+    $entries = $logged();
+    $last = (string) (end($entries)['changes'] ?? '');
+    $c->ok(!isset($hint[2]['clear-site-data']) && $hint[1] === ['reset' => false] && count($entries) === $before + 2 && str_contains($last, 'geht 2 Stunden vor') && str_contains($last, 'nicht angekommen'), 'Hinweis: nur festhalten, nicht noch einmal zurücksetzen');
+    $reset('POST', ['Sec-Fetch-Site' => 'cross-site']);
+    $c->ok(count($logged()) === $before + 2, 'Von fremden Seiten kein Eintrag');
 
     $c->section('App-Seite, Manifest, Service Worker, Cron');
     $page = $d->send('GET', $base, [], null);

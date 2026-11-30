@@ -305,6 +305,50 @@ final class StatusReportTest extends TestCase
         $this->assertArrayNotHasKey('key', json_decode((string) $this->http->calls[array_key_last($this->http->calls)]['body'], true));
     }
 
+    public function testMaintenanceContractFromTheSignedAnswer(): void
+    {
+        $app = $this->app();
+        $secret = $app->statusReporter()->secret();
+        $answer = function (array $maintenance, ?string $nonce = null, ?string $key = null) use (&$secret): \Closure {
+            return function (string $method, string $url, array $headers, ?string $body) use ($maintenance, $nonce, $key, &$secret): array {
+                $text = (string) json_encode(['ok' => true, 'nonce' => $nonce ?? json_decode((string) $body, true)['nonce']] + $maintenance);
+                return ['status' => 201, 'body' => $text, 'headers' => [StatusReporter::ANSWER_HEADER => StatusReporter::sign($text, $key ?? $secret)]];
+            };
+        };
+        $renewal = ['until' => '2026-12-31', 'renewal' => ['date' => '2027-01-01', 'months' => 12, 'amountCents' => 12000, 'currency' => 'EUR']];
+        $this->http->handler = $answer(['maintenance' => $renewal]);
+        $app->runTask(StatusReporter::TASK);
+        $this->assertSame($renewal, StatusReporter::contract($this->settings));
+        $this->assertSame($renewal, $app->updates()->status()['contract']);
+
+        // Falsch signiert, fremde Nonce oder ungültige Angaben: bleibt, wie es war.
+        foreach ([
+            $answer(['maintenance' => ['until' => '2026-01-31', 'renewal' => null]], key: str_repeat('0', 64)),
+            $answer(['maintenance' => ['until' => '2026-01-31', 'renewal' => null]], nonce: 'abcdef0123456789'),
+            $answer(['maintenance' => ['until' => 'morgen', 'renewal' => null]]),
+            $answer([]),
+        ] as $handler) {
+            $this->later(3600);
+            $this->http->handler = $handler;
+            $app->runTask(StatusReporter::TASK);
+            $this->assertSame($renewal, StatusReporter::contract($this->settings));
+        }
+
+        // Verlängerung aus: nach dem letzten Tag abgelaufen.
+        $this->later(3600);
+        $this->http->handler = $answer(['maintenance' => ['until' => '2026-09-30', 'renewal' => null]]);
+        $app->runTask(StatusReporter::TASK);
+        $this->assertSame(['until' => '2026-09-30', 'renewal' => null], $app->updates()->status()['contract']);
+        $this->assertTrue($app->updates()->status()['contractEnded']);
+
+        // Kein Vertrag mehr im Cockpit: Angabe entfernt.
+        $this->later(3600);
+        $this->http->handler = $answer(['maintenance' => null]);
+        $app->runTask(StatusReporter::TASK);
+        $this->assertNull(StatusReporter::contract($this->settings));
+        $this->assertContains(StatusReporter::CONTRACT_SETTING, \KompanieApp\Core\Storage\Backup::LOCAL_SETTINGS);
+    }
+
     public function testFailedSendIsRetriedNextRunAndEventsKept(): void
     {
         $app = $this->app();

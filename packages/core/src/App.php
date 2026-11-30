@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace KompanieApp\Core;
 
+use KompanieApp\Core\Auth\AccessTokenContext;
 use KompanieApp\Core\Auth\Preview;
 use KompanieApp\Core\Auth\PreviewEnvironment;
 use KompanieApp\Core\Auth\User;
 use KompanieApp\Core\Config\KompanieConfig;
+use KompanieApp\Core\Domain\AccessTokenService;
 use KompanieApp\Core\Domain\ActivityService;
 use KompanieApp\Core\Domain\LanguageService;
 use KompanieApp\Core\Domain\ChangeLogService;
@@ -18,6 +20,7 @@ use KompanieApp\Core\Domain\PersonalDataExport;
 use KompanieApp\Core\Domain\ReportService;
 use KompanieApp\Core\Domain\BirthdayService;
 use KompanieApp\Core\Domain\BoardMailService;
+use KompanieApp\Core\Domain\NotificationMailService;
 use KompanieApp\Core\Domain\BoardService;
 use KompanieApp\Core\Domain\BugReportService;
 use KompanieApp\Core\Domain\CalendarService;
@@ -45,6 +48,7 @@ use KompanieApp\Core\Domain\MemberService;
 use KompanieApp\Core\Domain\PollService;
 use KompanieApp\Core\Domain\RankService;
 use KompanieApp\Core\Domain\RegistrationService;
+use KompanieApp\Core\Domain\RequestLogService;
 use KompanieApp\Core\Domain\RoleService;
 use KompanieApp\Core\Domain\ScoreService;
 use KompanieApp\Core\Domain\SettingsService;
@@ -166,6 +170,9 @@ final class App
 
     private readonly Preview $preview;
 
+    /** Zugriffstoken für KI-Assistenten der laufenden Anfrage (Auth\AccessTokenContext); liegt unter der Vorschau. */
+    private readonly AccessTokenContext $tokenContext;
+
     public function __construct(
         public readonly Connection $db,
         public readonly Settings $settings,
@@ -195,7 +202,9 @@ final class App
         // über die Vorschau – so gilt sie überall gleich, ohne dass Dienste oder Adapter sie kennen müssen.
         // Basissprache der Kompanie: Sprache der Inhalte und Vorgabe, bis die Anfrage ihre Sprache setzt (Http\Api)
         I18n::setBase($config->language());
-        $this->preview = new Preview($authContext, fn (): RoleService => $this->roles(), fn (): UserDirectory => $this->users);
+        // Zugang für KI-Assistenten: Trägt die Anfrage ein Token, stellt sie die Person des Zugangs (AccessTokenService).
+        $this->tokenContext = new AccessTokenContext($authContext, fn (): AccessTokenService => $this->accessTokens());
+        $this->preview = new Preview($this->tokenContext, fn (): RoleService => $this->roles(), fn (): UserDirectory => $this->users);
         $this->authContext = $this->preview;
         $this->env = new PreviewEnvironment($env, $this->preview);
         // Eigene Bereichsnamen der Installation (Issue #362) gehen überall vor kompanie.json.
@@ -319,13 +328,14 @@ final class App
             StatusReporter::TASK => $this->statusReporter()->enabled(),
             // Versand: stündlich als Rückfall, sonst nach dem Einreihen vorgezogen (Scheduler::runSoon).
             PushService::TASK_SEND => $this->push()->supported(),
-            PushService::TASK_WATCH => $this->push()->supported()
+            // Abgleich auch ohne Push, wenn Benachrichtigungen per Mail möglich sind.
+            PushService::TASK_WATCH => ($this->push()->supported() || $this->mail()->configured())
                 && ($this->features()->enabled('calendar') || $this->features()->enabled('news') || $this->features()->enabled('events')),
             // Schwarzes Brett: abgelaufene Nachrichten stündlich löschen (die API liefert sie ohnehin nicht mehr).
             BoardService::TASK => $this->features()->enabled('board'),
             // Mails vom Brett (Issue #172): alle 15 Minuten als Rückfall, nach dem Einreihen vorgezogen; nur eingerichtet.
-            // Dieselbe Aufgabe versendet die E-Mails aus der Verwaltung (MailService::runQueue).
-            BoardMailService::TASK => ($this->features()->enabled('board') || $this->features()->enabled(MailingService::FEATURE)) && $this->mail()->configured(),
+            // Dieselbe Aufgabe versendet die E-Mails aus der Verwaltung und die Benachrichtigungen per Mail (MailService::runQueue).
+            BoardMailService::TASK => $this->mail()->configured(),
             // E-Mails aus der Verwaltung: täglich die nach einem Jahr löschen (auch bei ausgeschaltetem Bereich).
             MailingService::CLEANUP_TASK => true,
             // Umfragen: stündlich prüfen, ob eine in höchstens 24 Stunden endet (Erinnerung, einmal je Umfrage).
@@ -445,6 +455,7 @@ final class App
                 $this->mail()->runQueue();
             } elseif ($task === MailingService::CLEANUP_TASK) {
                 $this->mailings()->cleanup();
+                $this->notificationMails()->cleanup();
             } elseif ($task === PollService::TASK && $this->features()->enabled('polls')) {
                 $this->polls()->remind();
             } elseif ($task === BirthdayService::TASK && $this->features()->enabled('birthdays')) {
@@ -467,6 +478,8 @@ final class App
                 }
             } elseif ($task === ActivityService::TASK) {
                 $this->activity()->prune();
+                // Anfragen-Protokoll: Dateien nach der Frist löschen
+                $this->requestLog()->prune();
             } elseif ($task === ChangeLogService::TASK) {
                 $this->changeLog()->prune();
             } elseif ($task === FormerMemberService::RETENTION_TASK) {
@@ -722,6 +735,12 @@ final class App
         return $this->service(BoardMailService::class, fn () => new BoardMailService($this));
     }
 
+    /** Benachrichtigungen zusätzlich per E-Mail */
+    public function notificationMails(): NotificationMailService
+    {
+        return $this->service(NotificationMailService::class, fn () => new NotificationMailService($this));
+    }
+
     /** Datensicherung als Datei herunterladen (<App>/sicherung) */
     public function backupDownload(): BackupDownload
     {
@@ -807,9 +826,38 @@ final class App
     }
 
     /** Nutzungsauswertung (Issue #175) */
+    /** Zugriffstoken der laufenden Anfrage (Zugang für KI-Assistenten) */
+    public function tokenContext(): AccessTokenContext
+    {
+        return $this->tokenContext;
+    }
+
+    /** Zugänge für KI-Assistenten (Plan „MCP-Server“) */
+    public function accessTokens(): AccessTokenService
+    {
+        return $this->service(AccessTokenService::class, fn () => new AccessTokenService($this));
+    }
+
+    /** Anmeldung per OAuth für KI-Assistenten (Plan „MCP-Server“, Schritt 3) */
+    public function oauth(): \KompanieApp\Core\Domain\OAuthService
+    {
+        return $this->service(\KompanieApp\Core\Domain\OAuthService::class, fn () => new \KompanieApp\Core\Domain\OAuthService($this));
+    }
+
+    /** MCP-Endpunkt für KI-Assistenten (Plan „MCP-Server“, Schritt 2) */
+    public function mcp(): \KompanieApp\Core\Mcp\McpServer
+    {
+        return $this->service(\KompanieApp\Core\Mcp\McpServer::class, fn () => new \KompanieApp\Core\Mcp\McpServer($this));
+    }
+
     public function activity(): ActivityService
     {
         return $this->service(ActivityService::class, fn () => new ActivityService($this));
+    }
+
+    public function requestLog(): RequestLogService
+    {
+        return $this->service(RequestLogService::class, fn () => new RequestLogService($this));
     }
 
     /** Änderungsprotokoll: wer wann was angelegt, geändert oder gelöscht hat */

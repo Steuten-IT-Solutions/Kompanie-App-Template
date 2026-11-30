@@ -23,6 +23,9 @@ import { setLeaveGuard } from './router';
 import { confirmAsk } from './ask';
 import { t } from './i18n';
 import { initTileLayouts } from './tileStore';
+import { afterLoad } from './afterLoad';
+import { onServiceWorkerMessage } from './earlyMessages';
+import { checkLoginOnStart } from './loginCheck';
 // Gewählte Schrift aus kompanie.json, lokal gebündelt (kein Abruf bei Google).
 import './generated/fonts';
 import './generated/theme.css';
@@ -43,6 +46,8 @@ function sharedInstallLink(): boolean {
 if (config && sharedInstallLink()) {
   history.replaceState(null, '', config.appUrl + '#/installieren');
 }
+// Gerade angemeldet oder Daten zurückgesetzt (?anmeldung=…): Kam die Anmeldung auf dem Gerät an? (loginRepair.ts)
+checkLoginOnStart();
 // Gerade angemeldet: zurück auf die Seite, von der aus es zur Anmeldung ging (z. B. ein geteilter Link).
 if (config?.user) {
   const route = takeRememberedRoute();
@@ -91,12 +96,12 @@ void Promise.all([preparePreview(), restoreSkeletons()]).then(([notice]) => {
 const cfg = config;
 if ('serviceWorker' in navigator && cfg) {
   // Neue Daten aus dem Hintergrund (public/sw.js, Issue #108): offene Ansichten neu laden.
-  navigator.serviceWorker.addEventListener('message', (e: MessageEvent) => {
+  onServiceWorkerMessage((e: MessageEvent) => {
     if (e.data?.type === 'kompanie-data') dataUpdated();
     // Aktuelle App-Seite aus dem Hintergrund (Seite kam sofort aus dem Speicher)
     else if (e.data?.type === 'kompanie-page') handlePageMessage(e.data);
   });
-  window.addEventListener('load', () => {
+  afterLoad(() => {
     // Der Service Worker erfährt so, wo API und Programmdateien liegen.
     const src = document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.src ?? location.href;
     const assets = src.includes('/assets/') ? src.slice(0, src.lastIndexOf('/assets/') + 1) : new URL('.', src).href;

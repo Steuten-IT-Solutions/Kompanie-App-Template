@@ -7,7 +7,9 @@ namespace KompanieApp\Core\Push;
 use KompanieApp\Core\App;
 use KompanieApp\Core\Auth\Capability;
 use KompanieApp\Core\Auth\User;
+use KompanieApp\Core\ChangeLog\Item;
 use KompanieApp\Core\Domain\BoardService;
+use KompanieApp\Core\Domain\ChangeLogService;
 use KompanieApp\Core\Http\ApiError;
 use KompanieApp\Core\I18n\I18n;
 use KompanieApp\Core\Port\ExtendedHttpClient;
@@ -34,6 +36,10 @@ use KompanieApp\Core\Storage\PushRepository;
  * - Standardmäßig an: Neue Abos bekommen alle angebotenen Arten. Jedes Abo merkt sich, welche Arten es schon angeboten
  *   bekam (offered); kommt später eine Art dazu (neue Rolle, Bereich eingeschaltet), schaltet addNewTypes sie ein.
  *   Arten, die jemand selbst abgeschaltet hat, bleiben aus.
+ *
+ * Zusätzlich per E-Mail (NotificationMailService): notifyUsers, notifyAll und notifyAudience reihen für alle Konten, die
+ * die Art per Mail bekommen, auch eine Mail ein, unabhängig von Geräten und davon, ob der Server Push kann; das
+ * Schwarze Brett nicht (dafür BoardMailService).
  *
  * Die Nachricht enthält Titel, Text, Ziel in der App (route) und tag; das Symbol setzt der Service Worker. Optional
  * image: vollständige Adresse eines Bildes (Abzeichen bei Beförderungen, Issue #17), das der Service Worker als Bild
@@ -111,6 +117,8 @@ final class PushService
     /** Push-Dienste der Browser (wie im Projekt-Cockpit). */
     private const PUSH_HOSTS = ['/^fcm\.googleapis\.com$/', '/(^|\.)push\.services\.mozilla\.com$/', '/(^|\.)push\.apple\.com$/', '/(^|\.)notify\.windows\.com$/'];
     public const MAX_PER_USER = 10;
+    /** Grund im Änderungsprotokoll, wenn ein Abo an ein anderes Konto auf demselben Gerät geht */
+    private const REASON_OTHER_ACCOUNT = 'Auf dem Gerät hat sich ein anderes Konto angemeldet';
     private const GUEST_EXPIRY_DAYS = 180;
     public const MAX_GUESTS = 2000;
     /** Neue Gast-Abos je Gerät/Adresse und Stunde */
@@ -315,17 +323,29 @@ final class PushService
             $repo->update($existing['id'], ['user_id' => $userId, 'p256dh' => $p256dhText, 'auth' => $authText, 'types' => $types, 'offered' => $offered, 'details' => $details], $now);
             if (!$same) {
                 $repo->clearQueueFor($existing['id']); // Nachrichten für das vorige Konto nicht mehr zustellen
+                $this->noteRemoved([[$existing, self::REASON_OTHER_ACCOUNT]], $user ?? ChangeLogService::SYSTEM);
+            }
+            $after = $repo->byEndpoint($endpoint);
+            if ($user !== null && $after !== null) {
+                $this->noteChanged([[$same ? $existing : null, $after]], $user);
             }
         } else {
             if ($userId === 0) {
                 $this->guestLimit($client);
             }
             $repo->insert($userId, $endpoint, $p256dhText, $authText, $types, $details, $now, $offered);
+            $after = $repo->byEndpoint($endpoint);
+            if ($user !== null && $after !== null) {
+                $this->noteChanged([[null, $after]], $user);
+            }
             if ($userId > 0) {
                 $subs = $repo->forUser($userId);
+                $removed = [];
                 foreach (array_slice($subs, 0, max(0, count($subs) - self::MAX_PER_USER)) as $old) {
                     $repo->delete($old['id']);
+                    $removed[] = [$old, 'Mehr als ' . self::MAX_PER_USER . ' Geräte mit Benachrichtigungen: das älteste wurde entfernt'];
                 }
+                $this->noteRemoved($removed, $user ?? ChangeLogService::SYSTEM);
             }
         }
         return $repo->byEndpoint($endpoint) ?? throw ApiError::invalid(I18n::t('Das Abo konnte nicht gespeichert werden.'));
@@ -364,10 +384,15 @@ final class PushService
             $values['details'] = (bool) $details;
         }
         $this->repository()->update($sub['id'], $values, $this->app->time()->nowUtc());
-        return $this->repository()->byEndpoint($sub['endpoint']) ?? $sub;
+        $after = $this->repository()->byEndpoint($sub['endpoint']) ?? $sub;
+        if ($user !== null) {
+            $this->noteChanged([[$sub, $after]], $user);
+        }
+        return $after;
     }
 
-    public function unsubscribe(?User $user, mixed $endpoint, mixed $auth): bool
+    /** @param bool $logout beim Abmelden vom Konto (nur für den Grund im Änderungsprotokoll) */
+    public function unsubscribe(?User $user, mixed $endpoint, mixed $auth, bool $logout = false): bool
     {
         try {
             $sub = $this->own($user, $endpoint, $auth);
@@ -378,6 +403,9 @@ final class PushService
             throw $e;
         }
         $this->repository()->delete($sub['id']);
+        if ($user !== null) {
+            $this->noteRemoved([[$sub, $logout ? 'Vom Konto abgemeldet' : 'Auf dem Gerät ausgeschaltet']], $user);
+        }
         return true;
     }
 
@@ -505,6 +533,9 @@ final class PushService
             return false;
         }
         $this->repository()->delete($sub['id']);
+        $this->noteRemoved([[$sub, $user === null
+            ? 'App auf dem Gerät ohne Anmeldung geöffnet (Sitzung abgelaufen oder anderswo abgemeldet)'
+            : self::REASON_OTHER_ACCOUNT]]);
         return true;
     }
 
@@ -538,6 +569,9 @@ final class PushService
      */
     public function notifyUsers(string $type, array $messages): int
     {
+        if ($messages !== [] && $this->typeActive($type)) {
+            $this->app->notificationMails()->toUsers($type, $messages);
+        }
         if ($messages === [] || !$this->typeEnabled($type)) {
             return 0;
         }
@@ -575,6 +609,10 @@ final class PushService
      */
     public function notifyAll(string $type, array $message, ?bool $calendar = null, ?\Closure $include = null): int
     {
+        if ($this->typeActive($type)) {
+            $this->app->notificationMails()->toAudience($type, $message, fn (User $u): bool => ($include === null || $include($u->id))
+                && ($calendar === null || $this->usesCalendar($u) === $calendar));
+        }
         if (!$this->typeEnabled($type)) {
             return 0;
         }
@@ -656,6 +694,10 @@ final class PushService
      */
     public function notifyAudience(string $type, array $message, \Closure $include, string $urgency = self::URGENCY, int $ttl = self::TTL, int $maxTtl = self::TTL): int
     {
+        // Mails nur, wenn die Nachricht noch gilt; der Empfängerkreis steckt in den angebotenen Arten des Kontos.
+        if ($ttl > 0 && $this->typeActive($type)) {
+            $this->app->notificationMails()->toAudience($type, $message, static fn (User $u): bool => $include($u->id));
+        }
         if (!$this->typeEnabled($type) || $ttl <= 0) {
             return 0;
         }
@@ -737,15 +779,20 @@ final class PushService
         $accounts = $this->accountsOf($subs);
         $available = [];
         $count = 0;
+        $changed = [];
         foreach ($subs as $sub) {
             $uid = $sub['user_id'];
             if ($uid > 0 && !isset($accounts[$uid])) {
                 continue; // Konto gibt es nicht mehr; das Abo räumt das Löschen des Kontos auf.
             }
             $available[$uid] ??= $this->availableTypes($uid > 0 ? $accounts[$uid] : null);
-            $before = $sub['types'];
-            $count += $this->applyNewTypes($sub, $available[$uid])['types'] !== $before ? 1 : 0;
+            $after = $this->applyNewTypes($sub, $available[$uid]);
+            if ($after['types'] !== $sub['types']) {
+                $count++;
+                $changed[] = [$sub, $after];
+            }
         }
+        $this->noteChanged($changed);
         return $count;
     }
 
@@ -757,7 +804,11 @@ final class PushService
      */
     public function addNewTypesTo(array $sub, ?User $user): array
     {
-        return $this->applyNewTypes($sub, $this->availableTypes($user));
+        $after = $this->applyNewTypes($sub, $this->availableTypes($user));
+        if ($after['types'] !== $sub['types']) {
+            $this->noteChanged([[$sub, $after]]);
+        }
+        return $after;
     }
 
     /**
@@ -802,8 +853,14 @@ final class PushService
 
     private function typeEnabled(string $type): bool
     {
+        return $this->supported() && $this->typeActive($type);
+    }
+
+    /** Art bekannt und ihr Bereich an (auch ohne Push auf diesem Server: für die Benachrichtigungen per Mail). */
+    private function typeActive(string $type): bool
+    {
         $t = $this->types()[$type] ?? null;
-        return $t !== null && $this->supported() && $this->active($t);
+        return $t !== null && $this->active($t);
     }
 
     /** @param list<array{subscription_id: int, payload: string}> $items */
@@ -856,6 +913,7 @@ final class PushService
         $tokens = []; // VAPID-Token je Push-Dienst, einmal je Lauf signiert
         $rejected = 0;
         $reason = '';
+        $gone = []; // abgemeldete Abos von Konten fürs Änderungsprotokoll, je Abo einmal
         // In Teilen senden und jeden Teil gleich abschließen: Bricht der Lauf ab, kommt höchstens ein Teil doppelt.
         foreach (array_chunk($rows, $parallel ? 25 : 5) as $chunk) {
             $done = [];
@@ -895,6 +953,10 @@ final class PushService
                     $repo->delete($row['subscription_id']);
                     $rejected++;
                     $reason = self::reason($responses[$row['id']] ?? null, true);
+                    if (($row['user_id'] ?? 0) > 0) {
+                        $gone[$row['subscription_id']] = [['user_id' => (int) $row['user_id'], 'endpoint' => (string) $row['endpoint'],
+                            'created_at' => (string) $row['subscribed_at'], 'last_sent_at' => $row['last_sent_at'], 'types' => $row['types']], self::goneReason($responses[$row['id']] ?? null)];
+                    }
                 } elseif ($status === 'retry' && $row['attempts'] < self::MAX_ATTEMPTS) {
                     $repo->retry($row['id'], gmdate('Y-m-d H:i:s', $ts + 300 * $row['attempts']));
                 } else {
@@ -906,6 +968,7 @@ final class PushService
             $repo->markSentMany($delivered, $now);
             $repo->dequeue($done);
         }
+        $this->noteRemoved(array_values($gone));
         if ($sent > 0 || $rejected > 0) {
             $this->log(static function (array $log) use ($sent, $rejected, $reason, $ts): array {
                 if ($sent > 0) {
@@ -940,6 +1003,7 @@ final class PushService
         $status = self::classify($res, $sub['endpoint']);
         if ($status === 'gone') {
             $this->repository()->delete($sub['id']);
+            $this->noteRemoved([[$sub, self::goneReason($res)]]);
             throw new ApiError(410, 'push_gone', I18n::t('Der Push-Dienst kennt dieses Gerät nicht mehr. Bitte Benachrichtigungen neu aktivieren.'));
         }
         if (is_array($res) && $res['status'] === 403 && parse_url($sub['endpoint'], PHP_URL_HOST) === 'fcm.googleapis.com') {
@@ -1027,6 +1091,119 @@ final class PushService
     {
         $code = is_array($res) ? 'HTTP ' . (int) $res['status'] : 'keine Verbindung';
         return $gone ? 'Gerät beim Push-Dienst abgemeldet (' . $code . ')' : $code;
+    }
+
+    /** Grund fürs Änderungsprotokoll, wenn der Push-Dienst ein Gerät nicht mehr kennt. */
+    private static function goneReason(array|\RuntimeException|null $res): string
+    {
+        $code = is_array($res) ? 'HTTP ' . (int) $res['status'] : '';
+        return 'Der Push-Dienst kennt das Gerät nicht mehr (' . $code . '), z. B. nach dem Löschen der Browserdaten, '
+            . 'einer Neuinstallation der App oder wenn die Erlaubnis für Benachrichtigungen entzogen wurde';
+    }
+
+    /** Push-Dienst zur Adresse, damit man im Änderungsprotokoll erkennt, welches Gerät gemeint ist. */
+    private static function serviceLabel(string $endpoint): string
+    {
+        $host = strtolower((string) parse_url($endpoint, PHP_URL_HOST));
+        return match (true) {
+            $host === 'fcm.googleapis.com' => 'Google (Chrome, Edge oder Android)',
+            preg_match('/(^|\.)push\.services\.mozilla\.com$/', $host) === 1 => 'Mozilla (Firefox)',
+            preg_match('/(^|\.)push\.apple\.com$/', $host) === 1 => 'Apple (iPhone, iPad oder Mac)',
+            preg_match('/(^|\.)notify\.windows\.com$/', $host) === 1 => 'Windows (Edge)',
+            default => $host,
+        };
+    }
+
+    /**
+     * Hält im Änderungsprotokoll fest, dass die Benachrichtigungen eines Kontos auf einem Gerät entfernt wurden: mit
+     * Grund, Push-Dienst, seit wann sie an waren und wann zuletzt etwas ankam. Gäste nicht (keine Person dazu). So lässt
+     * sich nachvollziehen, warum jemand plötzlich keine Benachrichtigungen mehr bekommt.
+     *
+     * @param list<array{0: array{user_id: int, endpoint: string, created_at: string, last_sent_at: string|null, types?: list<string>}, 1: string}> $removed Abo und Grund
+     * @param User|string $actor wer es ausgelöst hat; ohne Anfrage einer Person ChangeLogService::SYSTEM
+     */
+    private function noteRemoved(array $removed, User|string $actor = ChangeLogService::SYSTEM): void
+    {
+        $removed = array_values(array_filter($removed, static fn (array $x): bool => $x[0]['user_id'] > 0));
+        if ($removed === []) {
+            return;
+        }
+        try {
+            $users = $this->app->users->findMany(array_values(array_unique(array_map(static fn (array $x): int => $x[0]['user_id'], $removed))));
+        } catch (\Throwable) {
+            $users = [];
+        }
+        $changes = [];
+        foreach ($removed as [$sub, $reason]) {
+            $name = isset($users[$sub['user_id']]) ? $users[$sub['user_id']]->name : '';
+            $label = $name === '' ? 'Benachrichtigungen auf einem Gerät entfernt' : 'Benachrichtigungen von ' . $name . ' auf einem Gerät entfernt';
+            $changes[] = ['event', null, new Item('Benachrichtigungen', '', mb_substr($label, 0, 191), [
+                'Grund' => $reason,
+                'Arten' => $this->typeLabels($sub['types'] ?? []),
+                'Push-Dienst' => self::serviceLabel($sub['endpoint']),
+                'Eingeschaltet am' => $this->localTime($sub['created_at']),
+                'Zuletzt zugestellt' => $sub['last_sent_at'] === null ? 'noch nie' : $this->localTime($sub['last_sent_at']),
+            ], [], [], $sub['user_id']), true];
+        }
+        $this->app->changeLog()->recordMany($actor, 'app', $changes);
+    }
+
+    /**
+     * Hält Einschalten (ohne Stand davor) und Ändern der Benachrichtigungen eines Kontos auf einem Gerät mit altem und
+     * neuem Wert im Änderungsprotokoll fest: je Art „an“ oder „aus“ und ob Betrag und Grund in der Nachricht stehen.
+     * Gäste nicht. Ohne Unterschied entsteht kein Eintrag (ChangeLogService::recordMany).
+     *
+     * @param list<array{0: Subscription|null, 1: Subscription}> $changes Stand davor (null = neu eingeschaltet) und danach
+     * @param User|string $actor die Person selbst; neu angebotene Arten, die die App von selbst einschaltet: SYSTEM
+     */
+    private function noteChanged(array $changes, User|string $actor = ChangeLogService::SYSTEM): void
+    {
+        $changes = array_values(array_filter($changes, static fn (array $x): bool => $x[1]['user_id'] > 0));
+        if ($changes === []) {
+            return;
+        }
+        $ids = array_values(array_unique(array_map(static fn (array $x): int => $x[1]['user_id'], $changes)));
+        try {
+            $users = $actor instanceof User && $ids === [$actor->id] ? [$actor->id => $actor] : $this->app->users->findMany($ids);
+        } catch (\Throwable) {
+            $users = [];
+        }
+        $rows = [];
+        foreach ($changes as [$before, $after]) {
+            $name = isset($users[$after['user_id']]) ? $users[$after['user_id']]->name : '';
+            $label = mb_substr(($name === '' ? '' : $name . ', ') . self::serviceLabel($after['endpoint']), 0, 191);
+            // Je Art ein eigenes Feld „an“/„aus“ (über dieselben Arten vorher und nachher): Die Ansicht zeigt so nur die Arten,
+            // die sich geändert haben, statt zweier langer Listen.
+            $keys = $this->sorted([...$after['types'], ...($after['offered'] ?? []), ...($before['types'] ?? []), ...($before['offered'] ?? [])]);
+            $labels = $this->types();
+            $item = static function (array $sub) use ($label, $keys, $labels): Item {
+                $fields = [];
+                foreach ($keys as $k) {
+                    $fields[$labels[$k]['label'] ?? $k] = in_array($k, $sub['types'], true) ? 'an' : 'aus';
+                }
+                $fields['Betrag und Grund zeigen'] = $sub['details'] ? 'an' : 'aus';
+                return new Item('Benachrichtigungen', (string) $sub['id'], $label, $fields, [], [], $sub['user_id']);
+            };
+            $rows[] = [$before === null ? 'create' : 'update', $before === null ? null : $item($before), $item($after), false];
+        }
+        $this->app->changeLog()->recordMany($actor, 'app', $rows);
+    }
+
+    /**
+     * @param list<string> $types
+     * @return list<string> Bezeichnungen der Arten in der üblichen Reihenfolge (unbekannte mit ihrem Schlüssel)
+     */
+    private function typeLabels(array $types): array
+    {
+        $labels = $this->types();
+        return array_map(static fn (string $t): string => $labels[$t]['label'] ?? $t, $this->sorted($types));
+    }
+
+    /** UTC-Zeit aus der Datenbank (JJJJ-MM-TT HH:MM:SS) als Ortszeit für das Protokoll; leer bleibt leer. */
+    private function localTime(string $utc): ?string
+    {
+        $ts = $utc === '' ? false : strtotime($utc . ' UTC');
+        return $ts === false ? null : $this->app->time()->format($ts, 'd.m.Y H:i');
     }
 
     /**

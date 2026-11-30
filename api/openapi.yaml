@@ -32,6 +32,16 @@ info:
     `GET`/`HEAD` ist, lehnt der Server mit 403 `preview_readonly` ab (Antwort `PreviewReadonly`), außer
     `POST /auth/logout`.
 
+    **Zugang für KI-Assistenten (Plan „MCP-Server“):** Statt des Cookies kann eine Anfrage ein Zugriffstoken im Header
+    `Authorization: Bearer kat_…` tragen (Sicherheitsschema `bearer`). Dann stellt die Person des Zugangs die Anfrage,
+    mit ihren aktuellen Rechten, auch wenn derselbe Aufruf ein Cookie trägt; eine Vorschau gilt dann nicht. Nur Routen
+    mit `x-token: true` nehmen Tokens an (`GET /me`, `POST /mcp` und die Routen, die die Werkzeuge des MCP-Endpunkts
+    aufrufen), alle anderen antworten 403 `token_not_allowed`. Ein ungültiges, abgelaufenes
+    oder widerrufenes Token ergibt 401 `invalid_token` mit `WWW-Authenticate: Bearer error="invalid_token"`; ist der
+    Zugang in der App ausgeschaltet (`/admin/ai-access`), gilt kein Token. Mit dem Umfang `read` lehnt der Server jede
+    Anfrage außer `GET`/`HEAD` (und `POST /mcp`) mit 403 `token_readonly` ab. Ein Zugriffstoken gilt 1 Stunde, das Erneuern 30 Tage ab dem
+    letzten Erneuern; ein neues Passwort (eigenes oder Startpasswort) beendet alle Zugänge der Person.
+
     **Beträge** sind immer ganze Cent. **Datumsangaben** `YYYY-MM-DD`, Uhrzeiten `HH:MM`
     in der Zeitzone der Kompanie.
 servers:
@@ -96,6 +106,9 @@ paths:
                 required: [token]
                 properties:
                   token: { type: string }
+                  expiresAt:
+                    type: [integer, 'null']
+                    description: Wie `csrf.expiresAt` in `/config`
         '401': { $ref: '#/components/responses/Error' }
 
   /auth/login:
@@ -143,6 +156,11 @@ paths:
     get:
       tags: [Eigene Daten]
       summary: Eigene Übersicht
+      description: Auch mit Zugriffstoken für KI-Assistenten (zeigt, als wer der Zugang handelt).
+      x-token: true
+      security:
+        - session: []
+        - bearer: []
       responses:
         '200':
           description: OK
@@ -433,7 +451,7 @@ paths:
   /me/mail:
     get:
       tags: [Eigene Daten]
-      summary: Nachrichten vom Schwarzen Brett per E-Mail (Issue #172)
+      summary: Mails vom Schwarzen Brett (Issue #172) und Benachrichtigungen per E-Mail
       responses:
         '200':
           description: OK
@@ -463,6 +481,32 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
+
+  /me/mail/notifications:
+    put:
+      tags: [Eigene Daten]
+      summary: Benachrichtigungen per E-Mail wählen (je Konto, Standard alle Arten an)
+      description: >-
+        types sind die Arten, die das Konto per Mail bekommen möchte (Schlüssel wie bei Push, ohne board und
+        board_public); alle anderen angebotenen Arten werden abgeschaltet. Unbekannte oder nicht angebotene Arten werden
+        ignoriert, eine leere Liste schaltet alle ab.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [types]
+              properties:
+                types: { type: array, items: { type: string } }
+      responses:
+        '200':
+          description: Gespeichert
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MailPreference' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
 
   /me/account:
     get:
@@ -572,7 +616,9 @@ paths:
     post:
       tags: [Eigene Daten]
       summary: Eigenes Passwort ändern
-      description: Meldet alle anderen Geräte ab. Dieses Gerät bekommt eine neue Sitzung; danach ein neues CSRF-Token holen.
+      description: |
+        Meldet alle anderen Geräte ab und beendet alle Zugänge für KI-Assistenten. Dieses Gerät bekommt eine neue
+        Sitzung; danach ein neues CSRF-Token holen.
       requestBody:
         required: true
         content:
@@ -594,6 +640,311 @@ paths:
                   changed: { type: boolean }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
+
+  /me/ai-access:
+    get:
+      tags: [Eigene Daten]
+      summary: Eigene Zugänge für KI-Assistenten
+      description: Ob der Zugang in der App an ist, und die eigenen Zugänge, neueste zuerst.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AiAccess' }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /me/ai-access/{id}:
+    delete:
+      tags: [Eigene Daten]
+      summary: Eigenen Zugang für KI-Assistenten widerrufen
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200': { $ref: '#/components/responses/Deleted' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /mcp:
+    post:
+      tags: [Eigene Daten]
+      summary: MCP-Endpunkt für KI-Assistenten (JSON-RPC 2.0)
+      description: |
+        Model Context Protocol, Transport Streamable HTTP ohne Sitzung: eine JSON-RPC-Anfrage je POST, Antwort immer
+        `application/json`. Nur mit Zugriffstoken (`bearer`); ohne → 401 mit `WWW-Authenticate: Bearer` und `resource_metadata` (Verweis auf `/oauth/protected-resource`, wenn OAuth möglich ist). Ist der Zugang
+        in der App aus (`/admin/ai-access`) → 404. Ein Header `Origin` einer anderen Seite (z. B. claude.ai) wird nicht abgelehnt: Es gilt nur das Token, nie das Cookie.
+
+        Versionen: `2026-07-28` (Version und Fähigkeiten in `params._meta` jeder Anfrage, `server/discover`) und ältere ab
+        `2025-03-26` mit `initialize`. Unbekannte Version in `_meta` → 400 mit Fehler -32022 und `data.supported`.
+        Header `Mcp-Method`, `MCP-Protocol-Version` und `Mcp-Name` sind freiwillig; passen sie nicht zur Anfrage → 400
+        mit -32020. Methoden: `server/discover`, `initialize`, `ping`, `tools/list`, `tools/call`; Benachrichtigungen
+        (ohne `id`) → 202 ohne Inhalt; Stapel (JSON-Array) → 400.
+
+        Werkzeuge (Mcp\Tools) rufen je eine Route dieser API auf, mit denselben Rechten, Bereichen und demselben
+        Änderungsprotokoll (Feld `via`). `tools/list` zeigt nur Werkzeuge, die die Person mit diesem Zugang nutzen darf;
+        ändernde nur mit Umfang `write`. Fehler einer Route kommen als Ergebnis mit `isError: true`. Listen höchstens
+        `limit` Einträge (Vorgabe 50, höchstens 200) mit `total` und `truncated`. Nachrichten ans Brett gehen nie per Mail.
+      x-token: true
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [jsonrpc, method]
+              properties:
+                jsonrpc: { type: string, const: '2.0' }
+                id: { type: [string, integer] }
+                method: { type: string }
+                params: { type: object }
+      responses:
+        '200':
+          description: JSON-RPC-Antwort (result oder error)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [jsonrpc]
+                properties:
+                  jsonrpc: { type: string, const: '2.0' }
+                  id: { type: [string, integer, 'null'] }
+                  result: { type: object }
+                  error:
+                    type: object
+                    required: [code, message]
+                    properties:
+                      code: { type: integer }
+                      message: { type: string }
+                      data: {}
+        '202': { description: Benachrichtigung angenommen (ohne Inhalt) }
+        '400': { description: 'Ungültige Anfrage, unbekannte Version oder Header passen nicht (JSON-RPC-Fehler)' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { description: 'Zugang ausgeschaltet bzw. unbekannte Methode (Version 2026-07-28, JSON-RPC-Fehler -32601)' }
+
+  /oauth/protected-resource:
+    get:
+      tags: [Anmeldung]
+      summary: Metadaten des MCP-Endpunkts für OAuth (RFC 9728)
+      description: |
+        Auf diese Adresse verweist `WWW-Authenticate` (`resource_metadata`) bei 401 am MCP-Endpunkt. Dieselben Daten unter
+        `/.well-known/oauth-protected-resource` (in WordPress und an der Wurzel der Domain auch mit dem Pfad des
+        Endpunkts dahinter). 404, wenn der Zugang für KI-Assistenten aus ist oder die API-Adresse ein `?` enthält
+        (eigenständige Version ohne schöne Adressen, WordPress ohne Permalinks).
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [resource, authorization_servers]
+                properties:
+                  resource: { type: string, description: Adresse des MCP-Endpunkts }
+                  authorization_servers: { type: array, items: { type: string }, description: Aussteller (Adresse der API ohne / am Ende) }
+                  scopes_supported: { type: array, items: { type: string } }
+                  bearer_methods_supported: { type: array, items: { type: string } }
+                  resource_name: { type: string }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /.well-known/oauth-protected-resource:
+    get:
+      tags: [Anmeldung]
+      summary: Metadaten des MCP-Endpunkts (gleich /oauth/protected-resource)
+      security: []
+      responses:
+        '200': { description: 'Wie /oauth/protected-resource' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /.well-known/oauth-authorization-server:
+    get:
+      tags: [Anmeldung]
+      summary: Metadaten des Anmeldedienstes (RFC 8414)
+      description: |
+        Aussteller (`issuer`) ist die Adresse der API ohne / am Ende. Programme suchen die Metadaten an der Wurzel der
+        Domain mit dem Pfad des Ausstellers dahinter (`/.well-known/oauth-authorization-server/<Pfad>`) oder unter der
+        API. PKCE nur mit `S256`, Programme ohne Geheimnis (`token_endpoint_auth_methods_supported: [none]`), Programme
+        per Metadaten-Dokument (`client_id` ist eine https-Adresse) oder Registrierung (`/oauth/register`).
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [issuer, authorization_endpoint, token_endpoint, code_challenge_methods_supported]
+                properties:
+                  issuer: { type: string }
+                  authorization_endpoint: { type: string }
+                  token_endpoint: { type: string }
+                  registration_endpoint: { type: string }
+                  scopes_supported: { type: array, items: { type: string } }
+                  response_types_supported: { type: array, items: { type: string } }
+                  grant_types_supported: { type: array, items: { type: string } }
+                  token_endpoint_auth_methods_supported: { type: array, items: { type: string } }
+                  code_challenge_methods_supported: { type: array, items: { type: string } }
+                  client_id_metadata_document_supported: { type: boolean }
+                  authorization_response_iss_parameter_supported: { type: boolean }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /.well-known/openid-configuration:
+    get:
+      tags: [Anmeldung]
+      summary: Metadaten des Anmeldedienstes (gleich /.well-known/oauth-authorization-server)
+      security: []
+      responses:
+        '200': { description: 'Wie /.well-known/oauth-authorization-server' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /oauth/authorize:
+    get:
+      tags: [Anmeldung]
+      summary: Anmeldung eines KI-Assistenten beginnen (OAuth 2.1, Code mit PKCE)
+      description: |
+        Prüft Programm, Rücksprung-Adresse, PKCE (`S256`), Umfang und `resource` (muss der MCP-Endpunkt sein, wenn
+        angegeben). Unbekanntes Programm oder fremde Rücksprung-Adresse → 400 (nie eine Weiterleitung an eine fremde
+        Adresse). Andere Fehler → 302 zur Rücksprung-Adresse mit `error` und `state`. Sonst → 302 in die App
+        (`#/ki-zugang/<Schlüssel>`), wo die angemeldete Person zustimmt (10 Minuten gültig).
+      security: []
+      parameters:
+        - { name: response_type, in: query, required: true, schema: { type: string, enum: [code] } }
+        - { name: client_id, in: query, required: true, schema: { type: string } }
+        - { name: redirect_uri, in: query, required: true, schema: { type: string } }
+        - { name: code_challenge, in: query, required: true, schema: { type: string } }
+        - { name: code_challenge_method, in: query, required: true, schema: { type: string, enum: [S256] } }
+        - { name: state, in: query, schema: { type: string } }
+        - { name: scope, in: query, schema: { type: string, description: '`read` und/oder `write`, durch Leerzeichen getrennt' } }
+        - { name: resource, in: query, schema: { type: string } }
+      responses:
+        '302': { description: Weiterleitung zur Zustimmung in der App oder mit Fehler zum Programm }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /oauth/requests/{key}:
+    parameters:
+      - { name: key, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Anmeldung]
+      summary: Offene Anfrage eines KI-Assistenten für die Zustimmung zeigen
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [client, client_host, redirect_host, scope, installation]
+                properties:
+                  client: { type: string, description: Name des Programms (aus seinen Metadaten) }
+                  client_host: { type: string }
+                  redirect_host: { type: string, description: 'Wohin die Antwort geht' }
+                  scope: { type: string, enum: [read, write], description: 'Höchster erbetener Umfang' }
+                  installation: { type: string }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Anmeldung]
+      summary: Anfrage eines KI-Assistenten annehmen oder ablehnen
+      description: |
+        Beim Annehmen wählt die Person den Umfang (höchstens den erbetenen). Antwort ist die Adresse, zu der die App
+        weiterleitet: mit einmaligem Code (60 Sekunden gültig), `state` und `iss`, oder mit `error=access_denied`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [approve]
+              properties:
+                approve: { type: boolean }
+                scope: { type: string, enum: [read, write] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [redirect]
+                properties:
+                  redirect: { type: string }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /oauth/token:
+    post:
+      tags: [Anmeldung]
+      summary: Code oder Erneuerungs-Token gegen Zugriffstoken tauschen
+      description: |
+        Als Formular (`application/x-www-form-urlencoded`) oder JSON, ohne Cookie und CSRF-Token. `authorization_code`
+        prüft `code_verifier`, `redirect_uri`, `client_id` und `resource`; ein Code gilt nur einmal (auch ein Fehlversuch
+        verbraucht ihn). `refresh_token` nur mit demselben `client_id`. Zugriffstoken gilt 1 Stunde, Erneuern bis 30 Tage.
+        Fehler nach OAuth (`error`, `error_description`), Antworten mit `Cache-Control: no-store`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: '#/components/schemas/OAuthTokenRequest' }
+          application/json:
+            schema: { $ref: '#/components/schemas/OAuthTokenRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [access_token, refresh_token, token_type, expires_in, scope]
+                properties:
+                  access_token: { type: string }
+                  refresh_token: { type: string }
+                  token_type: { type: string, const: Bearer }
+                  expires_in: { type: integer }
+                  scope: { type: string }
+        '400': { $ref: '#/components/responses/OAuthError' }
+
+  /oauth/register:
+    post:
+      tags: [Anmeldung]
+      summary: Programm selbst eintragen (Dynamic Client Registration, RFC 7591)
+      description: |
+        Für Programme ohne Metadaten-Dokument. Nur öffentliche Programme (`token_endpoint_auth_method: none`), höchstens
+        10 Rücksprung-Adressen (https, http nur für localhost). Lange nicht benutzte Einträge werden entfernt.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [redirect_uris]
+              properties:
+                redirect_uris: { type: array, items: { type: string } }
+                client_name: { type: string }
+      responses:
+        '201':
+          description: Eingetragen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [client_id, redirect_uris, token_endpoint_auth_method]
+                properties:
+                  client_id: { type: string }
+                  client_id_issued_at: { type: integer }
+                  client_name: { type: string }
+                  redirect_uris: { type: array, items: { type: string } }
+                  grant_types: { type: array, items: { type: string } }
+                  response_types: { type: array, items: { type: string } }
+                  token_endpoint_auth_method: { type: string }
+        '400': { $ref: '#/components/responses/OAuthError' }
 
   /reports/form:
     get:
@@ -1025,6 +1376,11 @@ paths:
     delete:
       tags: [Benachrichtigungen]
       summary: Gerät abmelden (Konto)
+      description: |
+        Einschalten und Ändern (POST/PUT /me/push) kommen mit altem und neuem Wert ins Änderungsprotokoll, das Entfernen
+        mit Grund (Benachrichtigungen auf einem Gerät entfernt), ebenso
+        wenn der Server ein Abo selbst entfernt (Push-Dienst kennt das Gerät nicht mehr, App ohne Anmeldung geöffnet,
+        anderes Konto auf dem Gerät, mehr als 10 Geräte).
       requestBody:
         required: true
         content:
@@ -1034,6 +1390,9 @@ paths:
               required: [endpoint]
               properties:
                 endpoint: { type: string }
+                logout:
+                  type: boolean
+                  description: true, wenn das Gerät beim Abmelden vom Konto entfernt wird (nur für den Grund im Protokoll)
       responses:
         '200': { $ref: '#/components/responses/Deleted' }
         '401': { $ref: '#/components/responses/Error' }
@@ -1138,6 +1497,7 @@ paths:
 
   /calendar:
     get:
+      x-token: true
       tags: [Termine]
       summary: Alle Termine des internen Kalenders (Mitglieder und Anwärter)
       description: |
@@ -1243,6 +1603,7 @@ paths:
           description: 'Kennung des Termins wie in `GET /calendar` (`id`) oder seine stabile Kennung (`responses.key`)',
         }
     get:
+      x-token: true
       tags: [Termine]
       summary: Wer zu- oder abgesagt hat und wer sich noch nicht gemeldet hat
       description: Namen und Hinweise; gezählt werden alle, die zusagen dürfen (`respond_calendar`).
@@ -1328,6 +1689,7 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
     post:
+      x-token: true
       tags: [Termine]
       summary: Internen Termin anlegen
       description: Nur mit der Quelle `app` (sonst 409 `not_in_app`). Benachrichtigt wie bei jeder Quelle über neue Termine.
@@ -1351,6 +1713,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/Id'
     patch:
+      x-token: true
       tags: [Termine]
       summary: Internen Termin ändern
       x-capability: manage_calendar
@@ -1381,6 +1744,7 @@ paths:
 
   /events:
     get:
+      x-token: true
       tags: [Termine]
       summary: Kommende öffentliche Termine
       description: |
@@ -1403,6 +1767,7 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/PublicEvent' }
     post:
+      x-token: true
       tags: [Termine]
       summary: Öffentlichen Termin anlegen
       x-capability: manage_events
@@ -1424,6 +1789,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/Id'
     patch:
+      x-token: true
       tags: [Termine]
       summary: Öffentlichen Termin ändern
       x-capability: manage_events
@@ -2801,6 +3167,7 @@ paths:
 
   /board:
     get:
+      x-token: true
       tags: [Schwarzes Brett]
       summary: Gültige Einträge am Schwarzen Brett, neueste zuerst (Issue #5, #172)
       description: |
@@ -2834,6 +3201,7 @@ paths:
                         - $ref: '#/components/schemas/BoardPollItem'
         '403': { $ref: '#/components/responses/Error' }
     post:
+      x-token: true
       tags: [Schwarzes Brett]
       summary: Nachricht ans Schwarze Brett schreiben
       description: |
@@ -3430,6 +3798,7 @@ paths:
 
   /polls:
     get:
+      x-token: true
       tags: [Umfragen]
       summary: Alle Umfragen (laufende und beendete), neueste zuerst (Issue #4)
       description: |
@@ -3450,6 +3819,7 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
     post:
+      x-token: true
       tags: [Umfragen]
       summary: Umfrage anlegen
       description: |
@@ -3475,6 +3845,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/Id'
     get:
+      x-token: true
       tags: [Umfragen]
       summary: Eine Umfrage (wie in der Liste)
       x-capability: 'vote_polls oder view_poll_results'
@@ -3863,6 +4234,7 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
   /attendance:
     get:
+      x-token: true
       tags: [Verwaltung]
       summary: Die letzten 50 Anwesenheitslisten (Issue #21)
       x-capability: view_attendance
@@ -3876,6 +4248,7 @@ paths:
                 items: { $ref: '#/components/schemas/AttendanceSummary' }
         '403': { $ref: '#/components/responses/Error' }
     put:
+      x-token: true
       tags: [Verwaltung]
       summary: Liste anlegen oder ändern und Status setzen
       description: |
@@ -3901,7 +4274,8 @@ paths:
                 title: { type: string, maxLength: 191 }
                 date: { type: string, format: date }
                 kinds: { type: array, maxItems: 30, items: { type: string, maxLength: 40 }, description: Terminarten (leer = keine) }
-                kind: { type: [string, 'null'], maxLength: 40, description: 'Ältere Oberflächen: eine Terminart statt `kinds` (leer = keine)' }
+                kind:
+                  { type: [string, 'null'], maxLength: 40, description: 'Ältere Oberflächen: eine Terminart statt `kinds` (leer = keine)' }
                 entries:
                   type: object
                   description: Benutzer-ID → Status
@@ -3990,6 +4364,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/Id'
     get:
+      x-token: true
       tags: [Verwaltung]
       summary: Liste mit allen Personen, Status, gebuchten Punkten und Zählern
       x-capability: view_attendance
@@ -4787,6 +5162,7 @@ paths:
 
   /directory:
     get:
+      x-token: true
       tags: [Mitgliederliste]
       summary: Mitgliederliste (Bereich directory), öffentlich
       x-capability: 'view_directory (ohne Anmeldung die Rechte der Rolle guest)'
@@ -7343,16 +7719,62 @@ paths:
                       type: object
                       required: [kind, items]
                       properties:
-                        kind: { type: string, enum: [nav, role, rank, office, office_group, event_kind, menu, event, calendar_entry, poll, document, document_category, album, page, board] }
+                        kind:
+                          {
+                            type: string,
+                            enum:
+                              [
+                                nav,
+                                role,
+                                rank,
+                                office,
+                                office_group,
+                                event_kind,
+                                menu,
+                                event,
+                                calendar_entry,
+                                poll,
+                                document,
+                                document_category,
+                                album,
+                                page,
+                                board,
+                              ],
+                          }
                         items:
                           type: array
                           items:
                             type: object
                             required: [kind, ref, field, source, text, fallback, max]
                             properties:
-                              kind: { type: string, enum: [nav, role, rank, office, office_group, event_kind, menu, event, calendar_entry, poll, document, document_category, album, page, board] }
+                              kind:
+                                {
+                                  type: string,
+                                  enum:
+                                    [
+                                      nav,
+                                      role,
+                                      rank,
+                                      office,
+                                      office_group,
+                                      event_kind,
+                                      menu,
+                                      event,
+                                      calendar_entry,
+                                      poll,
+                                      document,
+                                      document_category,
+                                      album,
+                                      page,
+                                      board,
+                                    ],
+                                }
                               ref: { type: string }
-                              field: { type: string, description: '`label` bei Namen; bei Inhalten title, location, description oder option:<n>' }
+                              field:
+                                {
+                                  type: string,
+                                  description: '`label` bei Namen; bei Inhalten title, location, description oder option:<n>',
+                                }
                               source: { type: string }
                               text: { type: string }
                               fallback: { type: string }
@@ -8155,6 +8577,7 @@ paths:
 
   /admin/status:
     get:
+      x-token: true
       tags: [Wartung]
       summary: Zustand der Installation (Ampel), Updates, Statusmeldungen, Fehlerprotokoll
       x-capability: manage_settings
@@ -8209,6 +8632,54 @@ paths:
                 required: [errorLog]
                 properties:
                   errorLog: { $ref: '#/components/schemas/ErrorLog' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /admin/request-log:
+    get:
+      tags: [Wartung]
+      summary: Anfragen-Protokoll (nur WordPress zeichnet auf) - Stand und Übersicht
+      x-capability: manage_settings
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RequestLogSummary' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [Wartung]
+      summary: Anfragen-Protokoll ein- (für 7 Tage ab jetzt) oder ausschalten
+      x-capability: manage_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: ['on']
+              properties:
+                'on': { type: boolean }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RequestLogState' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Wartung]
+      summary: Alle aufgezeichneten Anfragen sofort löschen
+      x-capability: manage_settings
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RequestLogSummary' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
 
@@ -8665,6 +9136,60 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
 
+  /admin/ai-access:
+    get:
+      tags: [Verwaltung]
+      summary: Zugang für KI-Assistenten – Schalter und alle Zugänge
+      description: Alle Zugänge aller Personen (mit `user_id` und `user_name`), neueste zuerst.
+      x-capability: manage_settings
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AiAccess' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [Verwaltung]
+      summary: Zugang für KI-Assistenten ein- oder ausschalten (Vorgabe aus)
+      description: Aus heißt, kein Zugang gilt und es wird keiner ausgestellt; die Zugänge bleiben und gelten nach dem Einschalten wieder.
+      x-capability: manage_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  enabled: { type: boolean }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /admin/ai-access/{id}:
+    delete:
+      tags: [Verwaltung]
+      summary: Zugang für KI-Assistenten einer Person widerrufen
+      x-capability: manage_settings
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200': { $ref: '#/components/responses/Deleted' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
   /admin/former/retention:
     get:
       tags: [Verwaltung]
@@ -8872,6 +9397,10 @@ components:
       in: cookie
       name: session
       description: Name und Inhalt des Cookies hängen vom Adapter ab (WordPress-Anmelde-Cookie bzw. eigene Sitzung).
+    bearer:
+      type: http
+      scheme: bearer
+      description: 'Zugriffstoken für KI-Assistenten (`kat_…`), nur für Routen mit `x-token` = true.'
 
   parameters:
     Preview:
@@ -8902,6 +9431,16 @@ components:
       schema: { type: integer, minimum: 1 }
 
   responses:
+    OAuthError:
+      description: 'Fehler nach OAuth 2.1 (z. B. `invalid_grant`, `invalid_request`, `unsupported_grant_type`, `invalid_client_metadata`)'
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error: { type: string }
+              error_description: { type: string }
     PreviewReadonly:
       description: 'In der Vorschau (Header `X-Kompanie-Preview` oder Parameter `vorschau`) ist nur Ansehen möglich: `code: preview_readonly`, „In der Vorschau kannst du nichts ändern.“'
       content:
@@ -9153,6 +9692,39 @@ components:
               deleted: { type: boolean }
 
   schemas:
+    OAuthTokenRequest:
+      type: object
+      required: [grant_type]
+      properties:
+        grant_type: { type: string, enum: [authorization_code, refresh_token] }
+        code: { type: string }
+        redirect_uri: { type: string }
+        client_id: { type: string }
+        code_verifier: { type: string }
+        resource: { type: string }
+        refresh_token: { type: string }
+    AiAccess:
+      type: object
+      description: Zugang für KI-Assistenten (Plan „MCP-Server“); Zeiten als Unix-Zeit (Sekunden, UTC).
+      properties:
+        enabled: { type: boolean, description: 'Zugang in der App eingeschaltet (Vorgabe aus)' }
+        mcp_url: { type: string, description: Adresse des MCP-Endpunkts zum Eintragen im KI-Assistenten }
+        oauth: { type: boolean, description: 'Anmeldung per OAuth möglich (eingeschaltet und API-Adresse ohne `?`)' }
+        tokens:
+          type: array
+          items:
+            type: object
+            required: [id, client, scope, created_at, last_used_at, valid_until, expired]
+            properties:
+              id: { type: integer }
+              client: { type: string, description: 'Name des Programms, z. B. Claude' }
+              scope: { type: string, enum: [read, write] }
+              created_at: { type: integer }
+              last_used_at: { type: [integer, 'null'] }
+              valid_until: { type: integer, description: 'Bis dahin lässt sich der Zugang ohne neue Freigabe erneuern' }
+              expired: { type: boolean }
+              user_id: { type: integer, description: 'Nur in /admin/ai-access' }
+              user_name: { type: string, description: 'Nur in /admin/ai-access' }
     NameTranslations:
       type: object
       description: 'Eigene Namen je weiterer eingeschalteter Sprache: Sprache => Art (nav, role) => Kennung => Feld => Text. Ohne weitere Sprache leer.'
@@ -9506,11 +10078,27 @@ components:
                 updated_at: { type: [string, 'null'], format: date-time }
     MailPreference:
       type: object
-      required: [board, available, email]
+      required: [board, available, email, notifications]
       properties:
         board: { type: boolean, description: 'Mails vom Brett gewünscht (Standard true)' }
         available: { type: boolean, description: Mailversand eingerichtet und das Konto ist Empfänger des Bretts }
         email: { type: boolean, description: Mailadresse hinterlegt }
+        notifications:
+          type: object
+          description: Benachrichtigungen per E-Mail (NotificationMailService)
+          required: [available, types, selected]
+          properties:
+            available: { type: boolean, description: Mailversand eingerichtet }
+            types:
+              type: array
+              description: Arten, die das Konto per Mail bekommen kann
+              items:
+                type: object
+                required: [key, label]
+                properties:
+                  key: { type: string }
+                  label: { type: string }
+            selected: { type: array, items: { type: string }, description: 'eingeschaltete Arten (Standard: alle)' }
     MailSettings:
       type: object
       properties:
@@ -9667,9 +10255,16 @@ components:
                   text: { type: string }
                   name: { type: string, description: Nur bei namentlichen Umfragen }
         untranslated:
-          { type: string, enum: [all, some], description: 'In einer weiteren Sprache (X-Kompanie-Lang), wenn dort etwas fehlt (dann deutsch)' }
+          {
+            type: string,
+            enum: [all, some],
+            description: 'In einer weiteren Sprache (X-Kompanie-Lang), wenn dort etwas fehlt (dann deutsch)',
+          }
         source:
-          { $ref: '#/components/schemas/PollTranslation', description: 'Nur mit manage_polls in einer weiteren Sprache: die deutsche Fassung zum Bearbeiten' }
+          {
+            $ref: '#/components/schemas/PollTranslation',
+            description: 'Nur mit manage_polls in einer weiteren Sprache: die deutsche Fassung zum Bearbeiten',
+          }
         translations:
           type: object
           description: 'Nur mit manage_polls, wenn eine weitere Sprache an ist: Fassungen je weiterer Sprache (leere Möglichkeit = deutsch)'
@@ -9868,7 +10463,7 @@ components:
               items: { $ref: '#/components/schemas/ChangeEntry' }
     ChangeEntry:
       type: object
-      required: [id, at, actor_id, actor_name, area, area_label, type, item, label, action, subject_user_id, batch, changes]
+      required: [id, at, actor_id, actor_name, area, area_label, type, item, label, action, subject_user_id, batch, via, changes]
       properties:
         id: { type: integer }
         at: { type: integer, description: Unix-Zeit }
@@ -9887,6 +10482,11 @@ components:
           }
         subject_user_id: { type: [integer, 'null'], description: 'Konto, um das es geht (Mitglieder, Punkte, Strafen)' }
         batch: { type: string, description: 'Gemeinsame Kennung der Einträge einer Aktion mit mehreren Einträgen, sonst leer' }
+        via:
+          {
+            type: string,
+            description: 'Programm des Zugangs für KI-Assistenten (MCP), über den die Änderung kam, z. B. Claude; leer bei Änderungen in der App',
+          }
         changes:
           type: array
           items:
@@ -10186,7 +10786,7 @@ components:
         drive_photos: { type: integer, description: Anzahl Bilder aus Drive }
         translations:
           type: object
-          description: 'Mit weiteren Sprachen, zum Bearbeiten: Titel je Sprache (alle eingeschalteten, '''' = deutsch)'
+          description: "Mit weiteren Sprachen, zum Bearbeiten: Titel je Sprache (alle eingeschalteten, '' = deutsch)"
           additionalProperties: { type: object, properties: { title: { type: string } } }
     GalleryAdminAlbumDetail:
       type: object
@@ -10198,7 +10798,7 @@ components:
         source: { type: string, enum: [app, drive] }
         translations:
           type: object
-          description: 'Mit weiteren Sprachen, zum Bearbeiten: Titel je Sprache (alle eingeschalteten, '''' = deutsch)'
+          description: "Mit weiteren Sprachen, zum Bearbeiten: Titel je Sprache (alle eingeschalteten, '' = deutsch)"
           additionalProperties: { type: object, properties: { title: { type: string } } }
         uploads:
           type: array
@@ -10459,7 +11059,11 @@ components:
               }
             deletable: { type: boolean, description: 'false für guest, member und admin' }
             admission_extra: { type: boolean, description: 'Anwärter-Rolle (als Grund- oder Zusatzrolle, auch mit Mitgliederbereich)' }
-            admission_kind: { type: [string, 'null'], description: 'Frühere Form (Teilnahmen einer Art UND Dauer); null/0, wenn admission_rule mehr ausdrückt' }
+            admission_kind:
+              {
+                type: [string, 'null'],
+                description: 'Frühere Form (Teilnahmen einer Art UND Dauer); null/0, wenn admission_rule mehr ausdrückt',
+              }
             admission_count: { type: integer }
             admission_months: { type: integer }
             admission_rule: { $ref: '#/components/schemas/AdmissionRule' }
@@ -10630,7 +11234,11 @@ components:
         months_on: { type: [string, 'null'], description: Tag, ab dem die erste Mindestdauer erfüllt ist }
         fulfilled_on: { type: [string, 'null'], description: Tag, an dem alles erfüllt war }
         status: { type: string, enum: [fulfilled, open, none], description: 'none: Rolle ohne Voraussetzung' }
-        soon: { type: boolean, description: 'Noch nicht erfüllt, aber kurz davor (status open, result.soon); unter „Bald erfüllt“ und im zweiten Kreis der Kachel' }
+        soon:
+          {
+            type: boolean,
+            description: 'Noch nicht erfüllt, aber kurz davor (status open, result.soon); unter „Bald erfüllt“ und im zweiten Kreis der Kachel',
+          }
         result:
           description: Ausgewertete Voraussetzung; null ohne Voraussetzung
           oneOf:
@@ -10647,8 +11255,7 @@ components:
         level: { $ref: '#/components/schemas/Level' }
         extra_roles: { $ref: '#/components/schemas/ExtraRoles' }
         photo_url: { $ref: '#/components/schemas/PhotoUrl' }
-        locale:
-          { type: [string, 'null'], enum: [de, en, null], description: 'Sprache am Konto (PUT /me/locale); null = nichts gewählt' }
+        locale: { type: [string, 'null'], enum: [de, en, null], description: 'Sprache am Konto (PUT /me/locale); null = nichts gewählt' }
         create_roles:
           type: array
           items: { $ref: '#/components/schemas/Level' }
@@ -10719,6 +11326,83 @@ components:
               ]
           description: 'Wirksame Rechte aller Rollen zusammen (Grundrolle und Zusatzrollen); member bringt calendar mit.'
 
+    RequestLogState:
+      type: object
+      required: ['on', until, on_days, keep_days]
+      properties:
+        'on': { type: boolean }
+        until: { type: [integer, 'null'], description: Läuft bis (Unix-Zeit), null wenn aus }
+        on_days: { type: integer, description: So viele Tage läuft es nach dem Einschalten }
+        keep_days: { type: integer, description: Nach so vielen Tagen werden Einträge gelöscht }
+    RequestLogRow:
+      type: object
+      required: [name, count, ms, avg]
+      properties:
+        name: { type: string, description: Methode und Adresse ohne Werte der Parameter bzw. Name des User-Agents }
+        count: { type: integer }
+        ms: { type: integer, description: Dauer gesamt in Millisekunden }
+        avg: { type: integer, description: Dauer im Schnitt in Millisekunden }
+        kind: { $ref: '#/components/schemas/RequestKind' }
+        max: { type: integer, description: Längste Dauer (Adressen und Aufgaben im Cron-Lauf) }
+        bots: { type: integer, description: Aufrufe ohne Browser (nur Adressen) }
+    RequestKind:
+      type: string
+      enum: [app-api, app, cron, admin, login, rest, page, other]
+    RequestLogSummary:
+      description: |
+        Übersicht über alle gespeicherten Tage (höchstens 14). Gespeichert sind je Anfrage Zeit, Art, Methode, Adresse
+        ohne Werte der Parameter, Dauer, Statuscode, angemeldet ja/nein, User-Agent und die gekürzte IP-Adresse.
+      allOf:
+        - { $ref: '#/components/schemas/RequestLogState' }
+        - type: object
+          required: [total, from, to, kinds, days, hours, paths, slowest, agents, cron, cron_hooks]
+          properties:
+            total: { type: integer }
+            from: { type: [integer, 'null'] }
+            to: { type: [integer, 'null'] }
+            kinds:
+              type: object
+              additionalProperties:
+                type: object
+                required: [count, ms, avg]
+                properties:
+                  count: { type: integer }
+                  ms: { type: integer }
+                  avg: { type: integer }
+            days:
+              type: array
+              description: Anfragen je Tag (Ortszeit der Kompanie) und Art
+              items:
+                type: object
+                required: [date]
+                properties:
+                  date: { type: string, format: date }
+                additionalProperties: { type: integer }
+            hours:
+              type: array
+              description: Anfragen je Stunde 0-23 (Ortszeit der Kompanie)
+              items: { type: integer }
+            paths: { type: array, items: { $ref: '#/components/schemas/RequestLogRow' } }
+            slowest:
+              { type: array, description: 'Nur Adressen mit mindestens 3 Aufrufen', items: { $ref: '#/components/schemas/RequestLogRow' } }
+            agents: { type: array, items: { $ref: '#/components/schemas/RequestLogRow' } }
+            cron:
+              type: array
+              description: Herkunft der Aufrufe von wp-cron.php
+              items:
+                type: object
+                required: [agent, ip, count]
+                properties:
+                  agent: { type: string }
+                  ip: { type: string, description: Gekürzte IP-Adresse, leer wenn unbekannt }
+                  count: { type: integer }
+            cron_hooks:
+              type: array
+              description: |
+                Was in den Läufen von wp-cron.php Zeit braucht, nach Dauer gesamt (höchstens 15). name ist der Hook,
+                App-Aufgaben als kompanie_app_task:<Aufgabe>; der leere Name ist der Rest des Laufs (WordPress laden,
+                Plan lesen). count = Läufe, in denen die Aufgabe dran war.
+              items: { $ref: '#/components/schemas/RequestLogRow' }
     ErrorLog:
       type: array
       description: |
@@ -10751,8 +11435,27 @@ components:
         majorVersion: { type: string }
         withdrawn: { type: boolean, description: Die installierte Version wurde zurückgezogen }
         fallback: { type: [string, 'null'], description: 'Bei withdrawn: Ziel des automatischen Wechsels; null = keins vorhanden' }
-        maintenance: { type: [string, 'null'], description: 'Wartungsabo laut Update-Liste: letzter Tag (JJJJ-MM-TT, UTC) oder „unbefristet“; null = keine Angabe' }
-        maintenanceEnded: { type: boolean, description: 'Das Wartungsabo ist abgelaufen; neue Versionen gibt es erst nach einer Verlängerung' }
+        maintenance:
+          {
+            type: [string, 'null'],
+            description: 'Wartungsabo laut Update-Liste: letzter Tag (JJJJ-MM-TT, UTC) oder „unbefristet“; null = keine Angabe',
+          }
+        maintenanceEnded:
+          { type: boolean, description: 'Das Wartungsabo ist abgelaufen; neue Versionen gibt es erst nach einer Verlängerung' }
+        contract:
+          type: [object, 'null']
+          description: 'Wartungsvertrag laut Cockpit (Antwort auf die Statusmeldung); null = keine Angabe'
+          properties:
+            until: { type: string, format: date, description: 'Letzter Tag mit Wartung' }
+            renewal:
+              type: [object, 'null']
+              description: 'Nächste Verlängerung; null = verlängert sich nicht, die Wartung endet nach until'
+              properties:
+                date: { type: string, format: date }
+                months: { type: integer }
+                amountCents: { type: integer }
+                currency: { type: string, example: EUR }
+        contractEnded: { type: boolean, description: 'Der Wartungsvertrag verlängert sich nicht und ist abgelaufen' }
         skipped: { type: boolean, description: 'latest wird nach dem Zurückrollen nicht automatisch eingespielt' }
         autoAllowed: { type: boolean, description: 'Automatische Updates sind hier erlaubt (WordPress kann sie sperren)' }
         problems: { type: array, items: { type: string }, description: Gründe, warum die neue Version hier nicht läuft }
@@ -10925,7 +11628,8 @@ components:
             properties:
               id: { type: integer }
               title: { type: string }
-              title_i18n: { type: object, additionalProperties: { type: string }, description: 'Titel je weiterer Sprache, soweit eingetragen' }
+              title_i18n:
+                { type: object, additionalProperties: { type: string }, description: 'Titel je weiterer Sprache, soweit eingetragen' }
         birthdays:
           type: [object, 'null']
           description: 'Geburtstage (Issue #1): Vorlauf der Karte „Anstehende Geburtstage“ in Tagen (Einstellungen → Geburtstage); null ohne den Bereich'
@@ -10950,11 +11654,27 @@ components:
           properties:
             header: { type: string, description: 'Name des Headers, z. B. X-CSRF-Token oder X-WP-Nonce' }
             token: { type: string, description: Leer für Gäste ohne Anmeldung }
+            expiresAt:
+              type: [integer, 'null']
+              description: |
+                Bis wann (Unix-Zeit, Sekunden) das Token sicher gilt; null, wenn es mit der Sitzung gilt
+                (eigenständige Version, Gäste). Danach holt die App vor der nächsten Anfrage ein neues
+                (WordPress: Nonce, gilt 12 bis 24 Stunden).
             refreshUrl:
               type: string
               description: |
                 GET liefert {token}. Funktioniert allein mit dem Sitzungs-Cookie, auch wenn das
                 alte Token abgelaufen ist (WordPress: /app/csrf, Standalone: {apiBase}auth/csrf).
+        resetUrl:
+          type: string
+          description: |
+            Daten der App auf dem Gerät zurücksetzen (<App>/zuruecksetzen, nicht unter der API). POST von der
+            eigenen Seite ohne gültige Anmeldung antwortet mit `Clear-Site-Data: "cache", "cookies", "storage"`
+            und `{reset: true}`, sonst `{reset: false}`. Die App ruft sie, wenn die Anmeldung auf dem Gerät nicht
+            ankommt. Inhalt (JSON, optional): `step` (`reset` oder `hint`; `hint` setzt nicht zurück), `clientTime`
+            (Uhr des Geräts, ms), `cookieEnabled`, `standalone`, `controlled`. Daraus und aus dem, was am
+            Anmelde-Cookie ankommt, entsteht ein Eintrag im Änderungsprotokoll (höchstens 30 je Tag).
+            Fehlt bei älteren Servern.
         auth:
           type: object
           required: [mode]
@@ -10962,7 +11682,9 @@ components:
             mode:
               type: string
               enum: [form, redirect]
-            loginUrl: { type: [string, 'null'], description: Nur bei `redirect` }
+            loginUrl:
+              type: [string, 'null']
+              description: 'Nur bei `redirect`; leitet nach der Anmeldung zurück zur App mit `?anmeldung=1`'
             logoutUrl: { type: [string, 'null'], description: Nur bei `redirect` und Anmeldung }
         roles:
           type: array
@@ -11132,7 +11854,11 @@ components:
         respond_until:
           { type: [string, 'null'], format: date, description: 'Nur Termine des internen Kalenders (`/calendar/entries`): Anmeldeschluss' }
         untranslated:
-          { type: string, enum: [all, some], description: 'In einer weiteren Sprache, wenn dort Titel, Ort oder Beschreibung fehlt (dann deutsch)' }
+          {
+            type: string,
+            enum: [all, some],
+            description: 'In einer weiteren Sprache, wenn dort Titel, Ort oder Beschreibung fehlt (dann deutsch)',
+          }
         translations:
           type: object
           description: 'Nur zum Bearbeiten (`?source=1`, `/calendar/entries`, Antwort auf POST und PATCH, mit weiterer Sprache): deutsche Fassung oben, hier die Fassungen je weiterer Sprache'
@@ -11191,7 +11917,11 @@ components:
             description: 'Nur Einzelansicht, WordPress mit Quelle site, mit manage_news: Adresse des Beitrags im Editor von WordPress',
           }
         untranslated:
-          { type: string, enum: [all, some], description: 'In einer weiteren Sprache (X-Kompanie-Lang), wenn dort etwas fehlt (dann deutsch). Quelle app: nur Einzelansicht. Beiträge der WordPress-Seite: all ohne veröffentlichte Übersetzung in Polylang (ohne Polylang immer). Andere Webseite oder RSS: immer all' }
+          {
+            type: string,
+            enum: [all, some],
+            description: 'In einer weiteren Sprache (X-Kompanie-Lang), wenn dort etwas fehlt (dann deutsch). Quelle app: nur Einzelansicht. Beiträge der WordPress-Seite: all ohne veröffentlichte Übersetzung in Polylang (ohne Polylang immer). Andere Webseite oder RSS: immer all',
+          }
         translations:
           type: object
           description: 'Nur mit source bzw. nach PATCH mit translations: Fassungen je weiterer Sprache'
@@ -12525,7 +13255,7 @@ components:
         title: { type: string, description: 'Höchstens so lang wie auf Deutsch erlaubt (Seiten 100, News 150 Zeichen, Brett 1000)' }
         blocks:
           type: object
-          description: 'Kennung des Blocks => übersetzte Felder (text: html; countdown: title, running_text, after_text; button: label; events, contacts, sponsors, map: title; notice: title, text; schedule, facts: title, items mit so vielen Einträgen wie auf Deutsch)'
+          description: 'Kennung des Blocks => übersetzte Felder (text: html; countdown: title, running_text, after_text; button: label; events, contacts, sponsors, map: title; notice: title, text; image: alt, caption; schedule, facts: title, items mit so vielen Einträgen wie auf Deutsch)'
           additionalProperties: { type: object }
     PageDetail:
       allOf:
@@ -12572,6 +13302,7 @@ components:
         - $ref: '#/components/schemas/BlockDocument'
         - $ref: '#/components/schemas/BlockSponsors'
         - $ref: '#/components/schemas/BlockMap'
+        - $ref: '#/components/schemas/BlockImage'
       discriminator:
         propertyName: type
         mapping:
@@ -12589,6 +13320,7 @@ components:
           document: '#/components/schemas/BlockDocument'
           sponsors: '#/components/schemas/BlockSponsors'
           map: '#/components/schemas/BlockMap'
+          image: '#/components/schemas/BlockImage'
     BlockBase:
       type: object
       required: [type]
@@ -12906,6 +13638,27 @@ components:
             title: { type: string, maxLength: 100 }
             place:
               { type: string, minLength: 1, maxLength: 200, description: 'Ort oder Adresse als freier Text, wie der Ort eines Termins' }
+    BlockImage:
+      description: 'Eigenes Bild, nicht aus der Galerie: vorher mit POST /rich-images hochladen (Entwurf) und die Kennung angeben; beim Speichern gehört es dem Inhalt (wie Bilder in Textblöcken, aus anderen Inhalten kopiert). Sichtbar wie der Block (members: nur Mitglieder). Fehlt das Bild, fällt der Block weg; mit Recht zum Pflegen kommt er mit url null.'
+      allOf:
+        - $ref: '#/components/schemas/BlockBase'
+        - type: object
+          required: [image]
+          properties:
+            type: { type: string, const: image }
+            image: { type: string, pattern: '^[a-f0-9]{32}$', description: 'Kennung aus POST /rich-images' }
+            alt: { type: string, maxLength: 200, description: 'Beschreibung für Screenreader (übersetzbar)' }
+            caption: { type: string, maxLength: 200, description: 'Bildunterschrift (übersetzbar)' }
+            size:
+              {
+                type: string,
+                enum: [small, medium, full],
+                default: full,
+                description: 'Breite: klein, mittel oder volle Breite (nie größer als das Bild)',
+              }
+            url: { type: [string, 'null'], readOnly: true, description: 'Nur in Antworten: Adresse des Bilds' }
+            width: { type: integer, readOnly: true, description: 'Nur in Antworten: Breite in Pixeln (0, wenn das Bild fehlt)' }
+            height: { type: integer, readOnly: true, description: 'Nur in Antworten: Höhe in Pixeln (0, wenn das Bild fehlt)' }
 
     Title:
       type: object
@@ -12933,7 +13686,7 @@ components:
         sort: { type: integer }
         translations:
           type: object
-          description: 'Mit weiteren Sprachen, zum Bearbeiten: Titel je Sprache (alle eingeschalteten, '''' = deutsch)'
+          description: "Mit weiteren Sprachen, zum Bearbeiten: Titel je Sprache (alle eingeschalteten, '' = deutsch)"
           additionalProperties: { type: object, properties: { title: { type: string } } }
 
     TitleTranslationsInput:
@@ -12958,7 +13711,7 @@ components:
         updated_at: { type: string }
         translations:
           type: object
-          description: 'Mit weiteren Sprachen, zum Bearbeiten: Titel je Sprache (alle eingeschalteten, '''' = deutsch)'
+          description: "Mit weiteren Sprachen, zum Bearbeiten: Titel je Sprache (alle eingeschalteten, '' = deutsch)"
           additionalProperties: { type: object, properties: { title: { type: string } } }
 
     DocumentFile:
@@ -13039,7 +13792,8 @@ components:
                     enum: ['yes', 'no', null]
                     description: Zu- oder Absage zum Termin (nur Listen aus dem Kalender, solange es den Termin gibt)
                   response_note: { type: string, description: Hinweis zur Zu- oder Absage }
-                  response_late: { type: boolean, description: 'Zu- oder Absage nachträglich übertragen (vor der Frist getippt, danach angekommen)' }
+                  response_late:
+                    { type: boolean, description: 'Zu- oder Absage nachträglich übertragen (vor der Frist getippt, danach angekommen)' }
                   may_respond: { type: boolean, description: Darf bei Terminen zu- und absagen (nur dann lässt sich etwas eintragen) }
             counts_by_group:
               type: object
@@ -13105,7 +13859,8 @@ components:
         id: { type: integer, description: 'Für PATCH /members/{id}/rank-history/{entry}' }
         from: { type: [string, 'null'] }
         to: { type: [string, 'null'] }
-        from_rank_id: { type: [integer, 'null'], description: 'Dienstgrad vorher (null ohne); from/to sind die deutschen Bezeichnungen von damals' }
+        from_rank_id:
+          { type: [integer, 'null'], description: 'Dienstgrad vorher (null ohne); from/to sind die deutschen Bezeichnungen von damals' }
         to_rank_id: { type: [integer, 'null'], description: 'Dienstgrad nachher (null ohne), für seinen Namen in einer weiteren Sprache' }
         to_badge_url:
           description: Heutiges Abzeichen des neuen Dienstgrads (der Verlauf speichert nur Bezeichnungen); null ohne

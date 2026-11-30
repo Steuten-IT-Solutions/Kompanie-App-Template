@@ -555,6 +555,74 @@ $c->ok(!wp_next_scheduled($hook, $task), 'Normaler Seitenaufruf plant keine Aufg
 delete_option('kompanie_app_' . \KompanieApp\Core\App::PLAN_SETTING);
 Plugin::upgrade(); // nach einem Update passt die vermerkte Version nicht mehr
 $c->ok((bool) wp_next_scheduled($hook, $task), 'Nach einem Update werden die Aufgaben neu eingeplant');
+// Benachrichtigungen und Mails nach der Antwort der auslösenden Anfrage, nicht erst mit dem nächsten Cron-Lauf.
+$sched = new \KompanieApp\WordPress\WpScheduler();
+$sendTask = \KompanieApp\Core\Push\PushService::TASK_SEND;
+$sched->schedule($sendTask, 3600);
+$singleRuns = static function (string $t) use ($hook): int {
+    $n = 0;
+    foreach (_get_cron_array() ?: [] as $cron) {
+        $e = $cron[$hook][md5(serialize([$t]))] ?? null;
+        $n += is_array($e) && empty($e['schedule']) ? 1 : 0;
+    }
+    return $n;
+};
+// Was das API-Szenario davor ausgelöst hat, zählt hier nicht.
+\KompanieApp\WordPress\WpScheduler::runAfterResponse(static fn (): bool => false);
+// Einmaliger Lauf direkt in den Plan: wp_schedule_single_event legt keinen an, solange der stündliche Lauf in den
+// nächsten zehn Minuten kommt.
+$crons = _get_cron_array() ?: [];
+$crons[time() - 5][$hook][md5(serialize([$sendTask]))] = ['schedule' => false, 'args' => [$sendTask]];
+ksort($crons);
+_set_cron_array($crons);
+$sched->runSoon($sendTask);
+$c->ok(\KompanieApp\WordPress\WpScheduler::runAfterResponse(static fn (): bool => false) === [] && $singleRuns($sendTask) >= 1, 'Ohne abgeschlossene Antwort (kein PHP-FPM) bleibt es beim Lauf über WP-Cron');
+$sched->runSoon($sendTask);
+$c->ok(\KompanieApp\WordPress\WpScheduler::runAfterResponse(static fn (): bool => true) === [$sendTask], 'Nach der Antwort: Benachrichtigungen gleich verschickt');
+$c->ok($singleRuns($sendTask) === 0 && wp_get_schedule($hook, [$sendTask]) === 'hourly', 'Einmaliger Lauf übernommen, der stündliche bleibt');
+$c->ok(\KompanieApp\WordPress\WpScheduler::runAfterResponse(static fn (): bool => true) === [], 'Ohne neuen Anlass nichts nach der Antwort');
+$doingCron = static fn (): bool => true;
+add_filter('wp_doing_cron', $doingCron);
+$sched->runSoon($sendTask);
+remove_filter('wp_doing_cron', $doingCron);
+$c->ok(\KompanieApp\WordPress\WpScheduler::runAfterResponse(static fn (): bool => true) === [], 'Im Cron-Lauf selbst: nichts zusätzlich nach der Antwort');
+$mailTask = \KompanieApp\Core\Domain\BoardMailService::TASK;
+$c->ok(\KompanieApp\WordPress\WpScheduler::lock($mailTask) && !\KompanieApp\WordPress\WpScheduler::lock($mailTask), 'Sperre je Aufgabe: zweiter Versuch scheitert');
+$ranLocked = false;
+$c->ok(!\KompanieApp\WordPress\WpScheduler::exclusive($mailTask, static function () use (&$ranLocked): void {
+    $ranLocked = true;
+}) && !$ranLocked, 'Läuft die Aufgabe gerade, startet sie nicht noch einmal');
+\KompanieApp\WordPress\WpScheduler::unlock($mailTask);
+$c->ok(\KompanieApp\WordPress\WpScheduler::exclusive($mailTask, static function () use (&$ranLocked): void {
+    $ranLocked = true;
+}) && $ranLocked && \KompanieApp\WordPress\WpScheduler::lock($mailTask), 'Nach dem Freigeben läuft sie, danach ist die Sperre wieder frei');
+\KompanieApp\WordPress\WpScheduler::unlock($mailTask);
+$kind = static fn (string $uri, bool $cron = false, bool $admin = false): string => \KompanieApp\WordPress\WpRequestLog::kind($uri, '/blog/', 'wp-json', $cron, $admin);
+$c->ok(
+    $kind('/blog/wp-json/kompanie-app/v1/config') === 'app-api'
+    && $kind('/blog/index.php?rest_route=/kompanie-app/v1/news') === 'app-api'
+    && $kind('/blog/app/termine') === 'app' && $kind('/blog/?kompanie_app=sw.js') === 'app'
+    && $kind('/blog/wp-cron.php?doing_wp_cron=1') === 'cron' && $kind('/blog/', true) === 'cron'
+    && $kind('/blog/wp-login.php') === 'login' && $kind('/blog/wp-admin/admin-ajax.php', false, false) === 'admin'
+    && $kind('/blog/wp-json/wp/v2/posts') === 'rest' && $kind('/blog/xmlrpc.php') === 'other'
+    && $kind('/blog/2026/11/fest/') === 'page' && $kind('/blog/apple/') === 'page',
+    'Anfragen-Protokoll: Art der Anfrage aus der Adresse'
+);
+// Cron-Lauf: Jede Aufgabe meldet sich vor ihrem Hook zweimal (neu einplanen, austragen), die nächste schließt sie ab.
+\KompanieApp\WordPress\WpRequestLog::cronHooks(0.0);
+\KompanieApp\WordPress\WpRequestLog::markCron('kompanie_app_task', ['gallery_sync'], 100, 10.0);
+\KompanieApp\WordPress\WpRequestLog::markCron('kompanie_app_task', ['gallery_sync'], 100, 10.2);
+\KompanieApp\WordPress\WpRequestLog::markCron('wp_version_check', [], 100, 12.5);
+\KompanieApp\WordPress\WpRequestLog::markCron('kompanie_app_task', ['gallery_sync'], 200, 13.0);
+$c->ok(
+    \KompanieApp\WordPress\WpRequestLog::cronHooks(13.25) === ['kompanie_app_task:gallery_sync' => 2750, 'wp_version_check' => 500]
+    && \KompanieApp\WordPress\WpRequestLog::cronHooks(14.0) === [],
+    'Anfragen-Protokoll: Dauer je Aufgabe im Cron-Lauf (App-Aufgaben mit Namen, mehrfache zusammengezählt)'
+);
+global $wpdb;
+$wpdb->query($wpdb->prepare("INSERT INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')", 'kompanie_app_lock_' . $mailTask, (string) (time() - 600)));
+$c->ok(\KompanieApp\WordPress\WpScheduler::lock($mailTask), 'Verwaiste Sperre (älter als fünf Minuten) gilt nicht mehr');
+\KompanieApp\WordPress\WpScheduler::unlock($mailTask);
 // Schwarzes Brett (Issue #5, #172): stündlich über WP-Cron; der Hook löscht Nachrichten 30 Tage nach ihrem Ende.
 $boardTask = \KompanieApp\Core\Domain\BoardService::TASK;
 $c->ok(wp_get_schedule($hook, [$boardTask]) === 'hourly', 'Schwarzes Brett: Aufräumen stündlich über WP-Cron');
@@ -622,7 +690,13 @@ $c->section('Laufzeit-Konfiguration und App-Seite');
 wp_set_current_user($member);
 $config = $app->api()->config();
 $c->ok($config['csrf']['header'] === 'X-WP-Nonce' && wp_verify_nonce($config['csrf']['token'], 'wp_rest') !== false, 'CSRF-Token ist ein gültiger REST-Nonce');
+// Ablauf: mindestens die halbe nonce_life (12 h) ab jetzt, höchstens die ganze (wp_verify_nonce: dieser und der nächste Abschnitt).
+$exp = $config['csrf']['expiresAt'] ?? null;
+$c->ok(is_int($exp) && $exp >= time() + DAY_IN_SECONDS / 2 - 1 && $exp <= time() + DAY_IN_SECONDS, 'Ablauf des REST-Nonce zwischen 12 und 24 Stunden');
 $c->ok($config['auth']['mode'] === 'redirect' && str_contains((string) $config['auth']['loginUrl'], 'wp-login.php'), 'Anmeldung über wp-login.php');
+// Zurück in die App mit ?anmeldung=1: Dort prüft die App, ob die Anmeldung auf dem Gerät ankam (loginRepair.ts).
+$c->ok(str_contains(rawurldecode((string) $config['auth']['loginUrl']), 'anmeldung=1'), 'Nach der Anmeldung zurück mit ?anmeldung=1');
+$c->ok(str_contains((string) ($config['resetUrl'] ?? ''), 'zuruecksetzen'), 'Konfiguration nennt die Adresse zum Zurücksetzen');
 $c->ok($config['features']['calendar'] === true && $config['features']['gallery'] === true && $config['features']['news'] === true, 'Eingerichtete Bereiche sind eingeschaltet');
 $c->ok($config['apiBase'] === rest_url('kompanie-app/v1/'), 'API-Adresse der WordPress-REST-API');
 $c->ok(str_starts_with($app->db->table('points'), $GLOBALS['wpdb']->prefix . 'kompanie_'), 'Tabellen mit WordPress-Präfix');
@@ -1113,6 +1187,46 @@ $app->maintenance()->set(false, null, $app->users->find($admin));
 wp_set_current_user($member);
 $c->ok(rest_do_request(new WP_REST_Request('GET', '/kompanie-app/v1/me'))->get_status() === 200, 'Danach wieder normal');
 wp_set_current_user(0);
+
+$c->section('MCP-Endpunkt mit Zugriffstoken');
+wp_set_current_user(0);
+$app->accessTokens()->setEnabled(true);
+$grant = $app->accessTokens()->issue($member, 'Test', 'read');
+$mcp = static function (array $body, array $headers = []) use ($grant): WP_REST_Response {
+    $req = new WP_REST_Request('POST', '/kompanie-app/v1/mcp');
+    $req->set_header('Content-Type', 'application/json');
+    $req->set_header('Authorization', 'Bearer ' . $grant['access_token']);
+    foreach ($headers as $name => $value) {
+        $req->set_header($name, $value);
+    }
+    $req->set_body((string) wp_json_encode($body));
+    return rest_ensure_response(rest_do_request($req));
+};
+$who = $mcp(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'whoami', 'arguments' => new stdClass()]], ['Mcp-Method' => 'tools/call', 'Mcp-Name' => 'whoami']);
+$c->ok($who->get_status() === 200 && ($who->get_data()['result']['structuredContent']['person']['id'] ?? null) === $member, 'Token im Header Authorization: whoami ohne Anmeldung bei WordPress');
+$c->ok($mcp(['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/list'], ['Mcp-Method' => 'tools/call'])->get_status() === 400, 'Header Mcp-Method kommt beim Kern an (passt nicht → 400)');
+$c->ok($mcp(['jsonrpc' => '2.0', 'method' => 'notifications/initialized'])->get_status() === 202, 'Benachrichtigung → 202');
+
+$c->section('Anmeldung per OAuth');
+$prm = rest_do_request(new WP_REST_Request('GET', '/kompanie-app/v1/oauth/protected-resource'));
+$issuer = rtrim(rest_url('kompanie-app/v1/'), '/');
+$c->ok($prm->get_status() === 200 && ($prm->get_data()['authorization_servers'] ?? null) === [$issuer], 'Metadaten unter der API, Aussteller = Adresse der API');
+$issuerPath = (string) parse_url($issuer, PHP_URL_PATH);
+$c->ok($app->oauth()->wellKnownRoute('/.well-known/oauth-authorization-server' . $issuerPath) === '/.well-known/oauth-authorization-server', 'Wurzel der Domain: Pfad des Ausstellers dahinter wird erkannt');
+$noToken = rest_ensure_response(rest_do_request((static function (): WP_REST_Request {
+    $req = new WP_REST_Request('POST', '/kompanie-app/v1/mcp');
+    $req->set_header('Content-Type', 'application/json');
+    $req->set_body('{"jsonrpc":"2.0","id":9,"method":"tools/list"}');
+    return $req;
+})()));
+$c->ok($noToken->get_status() === 401 && str_contains((string) ($noToken->get_headers()['WWW-Authenticate'] ?? ''), 'resource_metadata="' . rest_url('kompanie-app/v1/oauth/protected-resource') . '"'), 'Ohne Token: WWW-Authenticate verweist auf die Metadaten');
+$form = new WP_REST_Request('POST', '/kompanie-app/v1/oauth/token');
+$form->set_header('Content-Type', 'application/x-www-form-urlencoded');
+$form->set_body_params(['grant_type' => 'refresh_token', 'refresh_token' => $grant['refresh_token'], 'client_id' => 'https://client.example/meta.json']);
+$renewed = rest_ensure_response(rest_do_request($form));
+$c->ok($renewed->get_status() === 200 && str_starts_with((string) ($renewed->get_data()['access_token'] ?? ''), 'kat_'), 'Token-Anfrage als Formular ohne Anmeldung bei WordPress');
+$app->accessTokens()->revokeAllFor($member);
+$app->accessTokens()->setEnabled(false);
 
 $c->section('Alias-Namensraum (Übernahme einer früheren App)');
 KompanieApp\WordPress\RestBridge::register($app, 'kpwp-alt/v1');

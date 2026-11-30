@@ -2231,6 +2231,155 @@ WHERE title IS NULL",
                 'mysql' => ['ALTER TABLE {translations} MODIFY text mediumtext NOT NULL'],
                 'sqlite' => [],
             ],
+            // Zugänge für KI-Assistenten (Plan „MCP-Server“, Domain\AccessTokenService): je Person und Programm ein Zugang mit
+            // Umfang (read, write), nur die SHA-256-Hashes der Tokens; Zeiten als Unix-Zeit.
+            76 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {access_tokens} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  user_id bigint(20) unsigned NOT NULL,
+  client varchar(100) NOT NULL DEFAULT \'\',
+  scope varchar(10) NOT NULL,
+  token_hash char(64) NOT NULL,
+  refresh_hash char(64) NOT NULL,
+  expires_at bigint(20) NOT NULL,
+  refresh_expires_at bigint(20) NOT NULL,
+  created_at bigint(20) NOT NULL,
+  last_used_at bigint(20) DEFAULT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY token_hash (token_hash),
+  UNIQUE KEY refresh_hash (refresh_hash),
+  KEY user_id (user_id)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {access_tokens} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  client TEXT NOT NULL DEFAULT \'\',
+  scope TEXT NOT NULL,
+  token_hash TEXT NOT NULL,
+  refresh_hash TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  refresh_expires_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  last_used_at INTEGER DEFAULT NULL
+)',
+                    'CREATE UNIQUE INDEX IF NOT EXISTS {access_tokens}_token ON {access_tokens} (token_hash)',
+                    'CREATE UNIQUE INDEX IF NOT EXISTS {access_tokens}_refresh ON {access_tokens} (refresh_hash)',
+                    'CREATE INDEX IF NOT EXISTS {access_tokens}_user ON {access_tokens} (user_id)',
+                ],
+            ],
+            // Änderungsprotokoll: Änderung über einen Zugang für KI-Assistenten (MCP, Domain\AccessTokenService); via = Name des
+            // Programms des Zugangs (z. B. Claude), leer bei Änderungen in der App selbst.
+            77 => [
+                'mysql' => ['ALTER TABLE {change_log} ADD COLUMN via varchar(100) NOT NULL DEFAULT \'\''],
+                'sqlite' => ['ALTER TABLE {change_log} ADD COLUMN via TEXT NOT NULL DEFAULT \'\''],
+            ],
+            // Anmeldung per OAuth für KI-Assistenten (Domain\OAuthService, Plan „MCP-Server“, Schritt 3): Programme (selbst
+            // registriert per DCR oder Metadaten-Dokument unter ihrer Adresse, CIMD), Freigaben im Gang (Anfrage, danach
+            // einmaliger Code; nur Hashes) und je Zugang die Kennung des Programms, das ihn erneuern darf.
+            78 => [
+                'mysql' => [
+                    'ALTER TABLE {access_tokens} ADD COLUMN client_id varchar(255) NOT NULL DEFAULT \'\'',
+                    'CREATE TABLE IF NOT EXISTS {oauth_clients} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  client_id varchar(255) NOT NULL,
+  kind varchar(10) NOT NULL,
+  name varchar(100) NOT NULL DEFAULT \'\',
+  redirect_uris text NOT NULL,
+  created_at bigint(20) NOT NULL,
+  fetched_at bigint(20) DEFAULT NULL,
+  last_used_at bigint(20) DEFAULT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY client_id (client_id(191))
+) {options}',
+                    'CREATE TABLE IF NOT EXISTS {oauth_grants} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  request_hash char(64) NOT NULL,
+  code_hash char(64) DEFAULT NULL,
+  client_id varchar(255) NOT NULL,
+  redirect_uri text NOT NULL,
+  code_challenge varchar(128) NOT NULL,
+  state text NOT NULL,
+  scope varchar(20) NOT NULL DEFAULT \'\',
+  user_id bigint(20) unsigned DEFAULT NULL,
+  expires_at bigint(20) NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY request_hash (request_hash),
+  UNIQUE KEY code_hash (code_hash)
+) {options}',
+                ],
+                'sqlite' => [
+                    'ALTER TABLE {access_tokens} ADD COLUMN client_id TEXT NOT NULL DEFAULT \'\'',
+                    'CREATE TABLE IF NOT EXISTS {oauth_clients} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  client_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  name TEXT NOT NULL DEFAULT \'\',
+  redirect_uris TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  fetched_at INTEGER DEFAULT NULL,
+  last_used_at INTEGER DEFAULT NULL
+)',
+                    'CREATE UNIQUE INDEX IF NOT EXISTS {oauth_clients}_client ON {oauth_clients} (client_id)',
+                    'CREATE TABLE IF NOT EXISTS {oauth_grants} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  request_hash TEXT NOT NULL,
+  code_hash TEXT DEFAULT NULL,
+  client_id TEXT NOT NULL,
+  redirect_uri TEXT NOT NULL,
+  code_challenge TEXT NOT NULL,
+  state TEXT NOT NULL,
+  scope TEXT NOT NULL DEFAULT \'\',
+  user_id INTEGER DEFAULT NULL,
+  expires_at INTEGER NOT NULL
+)',
+                    'CREATE UNIQUE INDEX IF NOT EXISTS {oauth_grants}_request ON {oauth_grants} (request_hash)',
+                    'CREATE UNIQUE INDEX IF NOT EXISTS {oauth_grants}_code ON {oauth_grants} (code_hash)',
+                ],
+            ],
+            // Benachrichtigungen per E-Mail (Domain\NotificationMailService): Warteschlange und kurzes Protokoll je Mail;
+            // die Einstellung je Konto steht in user_settings (notify_mail_off).
+            79 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {notification_mails} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  user_id bigint(20) unsigned NOT NULL,
+  type varchar(40) NOT NULL,
+  email varchar(191) NOT NULL,
+  title varchar(255) NOT NULL,
+  body text NOT NULL,
+  route varchar(255) NOT NULL,
+  status varchar(10) NOT NULL,
+  attempts int(11) NOT NULL DEFAULT 0,
+  error text DEFAULT NULL,
+  created_at datetime NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY (id),
+  KEY user_id (user_id),
+  KEY status (status)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {notification_mails} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  type TEXT NOT NULL,
+  email TEXT NOT NULL,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  route TEXT NOT NULL,
+  status TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  error TEXT DEFAULT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+)',
+                    'CREATE INDEX IF NOT EXISTS {notification_mails}_user ON {notification_mails} (user_id)',
+                    'CREATE INDEX IF NOT EXISTS {notification_mails}_status ON {notification_mails} (status)',
+                ],
+            ],
         ];
     }
 

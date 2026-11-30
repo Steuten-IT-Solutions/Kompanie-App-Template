@@ -15,6 +15,7 @@ import type { AdminOrder, NavigationSetting, NavNames, NavStart } from './naviga
 import type { TileLayouts, TilePlace } from './tileGrid';
 import { nameIn, setNameTranslations, type NameKind, type NameTranslations } from './names';
 import { presetRoleLabel } from './brandLocale';
+import { CsrfToken, type FetchResult } from './csrfToken';
 
 /** Schlüssel einer Rolle: guest, member, admin, früher fest (organizer, manager, candidate) oder vom Admin angelegt (r1, r2, …). */
 export type Level = string;
@@ -147,7 +148,10 @@ export interface AppConfig {
   base_language?: Locale;
   variant: 'wordpress' | 'standalone';
   version: string;
-  csrf: { header: string; token: string; refreshUrl: string };
+  /** expiresAt: bis wann das Token sicher gilt (Unix-Zeit, Sekunden), null ohne Ablauf; fehlt bei älteren Servern */
+  csrf: { header: string; token: string; expiresAt?: number | null; refreshUrl: string };
+  /** Daten der App auf dem Gerät zurücksetzen, wenn die Anmeldung dort nicht ankommt (loginRepair.ts); fehlt bei älteren Servern */
+  resetUrl?: string;
   auth: { mode: 'form' | 'redirect'; loginUrl: string | null; logoutUrl: string | null };
   features: Record<Feature, boolean>;
   /** Handbuch auf der Webseite der Kompanie (GitHub Pages); null ohne Update-Adresse */
@@ -382,7 +386,19 @@ export type Block =
   | AlbumBlock
   | DocumentBlock
   | SponsorsBlock
-  | MapBlock;
+  | MapBlock
+  | ImageBlock;
+/** Eigenes Bild (nicht aus der Galerie), hochgeladen über POST /rich-images; url null nur für die Pflege, wenn es fehlt */
+export interface ImageBlock extends BlockBase {
+  type: 'image';
+  image: string;
+  alt: string;
+  caption: string;
+  size: 'small' | 'medium' | 'full';
+  url: string | null;
+  width: number;
+  height: number;
+}
 /** Karte zur Anfahrt: Ort als Text, die App öffnet ihn in der Karten-App des Geräts */
 export interface MapBlock extends BlockBase {
   type: 'map';
@@ -435,7 +451,8 @@ export type BlockInput =
   | (Omit<AlbumBlock, 'id' | 'album'> & { id?: string })
   | (Omit<DocumentBlock, 'id' | 'document'> & { id?: string })
   | (Omit<SponsorsBlock, 'id' | 'sponsors'> & { id?: string })
-  | (Omit<MapBlock, 'id'> & { id?: string });
+  | (Omit<MapBlock, 'id'> & { id?: string })
+  | (Omit<ImageBlock, 'id' | 'url' | 'width' | 'height'> & { id?: string });
 
 /** Einstellungen → Navigation (Issue #277): gespeicherte Navigation und was der Server erlaubt. */
 export interface NavigationAdmin {
@@ -528,6 +545,8 @@ export interface ChangeEntry {
   subject_user_id: number | null;
   /** Gemeinsame Kennung der Einträge einer Aktion mit mehreren Einträgen (z. B. Punkte für alle), sonst leer */
   batch: string;
+  /** Programm eines Zugangs für KI-Assistenten (MCP), über den die Änderung kam, z. B. Claude; leer in der App selbst */
+  via?: string;
   changes: ChangeField[];
 }
 
@@ -2008,11 +2027,19 @@ export interface Signature {
   updated_at: string | null;
 }
 
-/** Mails vom Brett: gewünscht, möglich, Adresse hinterlegt */
+/** Mails vom Brett (gewünscht, möglich, Adresse hinterlegt) und Benachrichtigungen per Mail */
 export interface MailPreference {
   board: boolean;
   available: boolean;
   email: boolean;
+  notifications: {
+    /** Mailversand eingerichtet */
+    available: boolean;
+    /** Arten, die das Konto per Mail bekommen kann (wie bei Push, ohne das Brett) */
+    types: { key: PushType; label: string }[];
+    /** davon eingeschaltet (Standard: alle) */
+    selected: PushType[];
+  };
 }
 
 /** Einstellungen → E-Mail (Kompanieadresse und SMTP) */
@@ -2714,7 +2741,26 @@ export class ApiError extends Error {
   }
 }
 
-let csrfToken = config?.csrf.token ?? '';
+/** CSRF-Token und sein Erneuern (csrfToken.ts): vorab, wenn es abgelaufen ist; nach einer Ablehnung gemeinsam. */
+const csrfState = new CsrfToken({
+  initial: { token: config?.csrf.token ?? '', expiresAt: config?.csrf.expiresAt ?? null },
+  fetchToken: fetchCsrfToken,
+  // Gesteuert vom Service Worker: Er holt beim Start die aktuelle App-Seite und meldet ihre Tokens (pageUpdate.ts).
+  pageExpected: () => typeof navigator !== 'undefined' && !!navigator.serviceWorker?.controller,
+  online: () => typeof navigator === 'undefined' || navigator.onLine !== false,
+});
+
+async function fetchCsrfToken(): Promise<FetchResult> {
+  let res: Response;
+  try {
+    res = await fetch(config!.csrf.refreshUrl, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+  } catch {
+    return { ok: false, offline: true };
+  }
+  const data = await res.json().catch(() => null);
+  if (!res.ok || typeof data?.token !== 'string' || data.token === '') return { ok: false, offline: false };
+  return { ok: true, state: { token: data.token, expiresAt: typeof data.expiresAt === 'number' ? data.expiresAt : null } };
+}
 
 /**
  * Tokens aus der aktuellen App-Seite übernehmen (pageUpdate.ts): Der Service Worker zeigt beim Start die gespeicherte
@@ -2724,7 +2770,7 @@ export function takeTokens(csrf: AppConfig['csrf'], auth: AppConfig['auth']): vo
   if (!config || !csrf?.token) return;
   config.csrf = csrf;
   config.auth = auth;
-  csrfToken = csrf.token;
+  csrfState.take({ token: csrf.token, expiresAt: csrf.expiresAt ?? null });
 }
 
 /** Zur Anmeldung: Weiterleitung (WordPress) oder Anmeldeformular in der App. */
@@ -2745,18 +2791,11 @@ function sessionExpired(): never {
 
 /** Holt ein neues CSRF-Token (nur mit dem Sitzungs-Cookie). quiet: ohne Weiterleitung zur Anmeldung. */
 export async function refreshCsrf(quiet = false): Promise<void> {
-  let res: Response;
-  try {
-    res = await fetch(config!.csrf.refreshUrl, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
-  } catch {
-    throw new ApiError(t('Keine Verbindung. Bitte später erneut versuchen.'), 0);
-  }
-  const data = await res.json().catch(() => null);
-  if (!res.ok || !data?.token) {
-    if (quiet) throw new ApiError(t('Sitzung abgelaufen.'), 401, 'not_logged_in');
-    sessionExpired();
-  }
-  csrfToken = data.token;
+  const res = await csrfState.refresh();
+  if (res.ok) return;
+  if (res.offline) throw new ApiError(t('Keine Verbindung. Bitte später erneut versuchen.'), 0);
+  if (quiet) throw new ApiError(t('Sitzung abgelaufen.'), 401, 'not_logged_in');
+  sessionExpired();
 }
 
 function url(path: string, query?: Record<string, string>): string {
@@ -2802,6 +2841,28 @@ export const WRITE_TIMEOUT_MS = 20000;
 
 /** Header für den Service Worker (public/sw.js): Antwort darf zuerst aus seinem Speicher kommen. */
 const STALE_OK_HEADER = 'X-Kompanie-Stale-Ok';
+/**
+ * Header für den Service Worker: Vorabladen im Leerlauf. Hat er eine gültige gespeicherte Antwort, gibt er nur sie zurück
+ * und fragt nicht im Hintergrund nach; zum Server geht nur, was auf dem Gerät noch fehlt. Das spart beim Start der App
+ * die meisten Anfragen; die Ansicht fragt beim Öffnen ohnehin selbst nach.
+ */
+const PREFETCH_HEADER = 'X-Kompanie-Prefetch';
+
+/** Zähler für storedFirst: Anfragen, die beginnen, solange er über 0 steht, tragen PREFETCH_HEADER. */
+let storedFirstCount = 0;
+
+/**
+ * Vorabladen im Leerlauf: Die Anfragen, die `start` sofort beginnt (vor dem ersten await), nimmt der Service Worker aus
+ * seinem Speicher, wenn er eine gültige Antwort hat, und fragt dann nicht beim Server nach.
+ */
+export function storedFirst<T>(start: () => Promise<T>): Promise<T> {
+  storedFirstCount++;
+  try {
+    return start();
+  } finally {
+    storedFirstCount--;
+  }
+}
 const USER_HEADER = 'X-Kompanie-User';
 
 async function requestFull<T>(
@@ -2826,6 +2887,11 @@ async function requestFull<T>(
   // letzten eigenen Änderung gespeichert wurde, holt er zuerst aus dem Netz (public/sw.js). Nicht /config: Damit prüft
   // die App den aktuellen Stand (z. B. „Erneut versuchen“ auf der Wartungsseite).
   const staleOk = method === 'GET' && !previewRole() && path !== '/config';
+  // Vor dem ersten await festhalten: storedFirst zählt nur Anfragen, die sofort beginnen.
+  const prefetch = staleOk && storedFirstCount > 0;
+  // Abgelaufenes Token (gespeicherte App-Seite): kurz auf ein neues warten, statt abgelehnt zu werden (csrfToken.ts).
+  await csrfState.ready();
+  const sentToken = csrfState.token();
   const abort = timeoutMs > 0 && typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = abort ? setTimeout(() => abort.abort(), timeoutMs) : null;
   try {
@@ -2840,7 +2906,8 @@ async function requestFull<T>(
         ...(method === 'GET' ? { [USER_HEADER]: String(config.user?.id ?? 0) + (locale() === SOURCE_LOCALE ? '' : `:${locale()}`) } : {}),
         [LOCALE_HEADER]: locale(),
         ...(staleOk ? { [STALE_OK_HEADER]: '1' } : {}),
-        ...(csrfToken ? { [config.csrf.header]: csrfToken } : {}),
+        ...(prefetch ? { [PREFETCH_HEADER]: '1' } : {}),
+        ...(sentToken ? { [config.csrf.header]: sentToken } : {}),
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         // Vorschau (Issue #63): bei jeder Anfrage, der Server wendet dann die Rechte der Rolle an.
         ...(previewRole() ? { [PREVIEW_HEADER]: previewRole()! } : {}),
@@ -2869,7 +2936,8 @@ async function requestFull<T>(
   const data = await res.json().catch(() => null);
 
   if (res.status === 403 && retry && CSRF_ERRORS.includes(data?.code)) {
-    await refreshCsrf(quiet);
+    // Hat eine andere Anfrage das Token inzwischen erneuert, gleich damit noch einmal; sonst gemeinsam ein neues holen.
+    if (csrfState.token() === sentToken) await refreshCsrf(quiet);
     return requestFull<T>(method, path, body, query, false, quiet, silent, timeoutMs);
   }
   if (res.status === 401 && config.user && !quiet) {
@@ -2921,6 +2989,38 @@ async function request<T>(method: string, path: string, body?: unknown, query?: 
 /** Änderung, die die App bei einem Fehler vormerkt und später gefahrlos noch einmal sendet: mit Zeitlimit. */
 async function requestRepeatable<T>(method: string, path: string, body?: unknown): Promise<T> {
   return (await requestFull<T>(method, path, body, undefined, true, false, background > 0, WRITE_TIMEOUT_MS)).data;
+}
+
+/** Ein Zugang für KI-Assistenten (Plan „MCP-Server“); Zeiten als Unix-Zeit (Sekunden). */
+export interface AiToken {
+  id: number;
+  client: string;
+  scope: 'read' | 'write';
+  created_at: number;
+  last_used_at: number | null;
+  valid_until: number;
+  expired: boolean;
+  /** Nur in der Liste aller Zugänge (Einstellungen) */
+  user_id?: number;
+  user_name?: string;
+}
+
+export interface AiAccess {
+  enabled: boolean;
+  /** Adresse des MCP-Endpunkts zum Eintragen im KI-Assistenten (ältere Server: fehlt) */
+  mcp_url?: string;
+  /** Anmeldung per OAuth möglich (ältere Server: fehlt) */
+  oauth?: boolean;
+  tokens: AiToken[];
+}
+
+/** Anfrage eines KI-Assistenten, die die angemeldete Person annimmt oder ablehnt (#/ki-zugang/<Schlüssel>). */
+export interface OAuthRequest {
+  client: string;
+  client_host: string;
+  redirect_host: string;
+  scope: 'read' | 'write';
+  installation: string;
 }
 
 export const api = {
@@ -3170,6 +3270,7 @@ export const api = {
   deleteSignature: () => request<{ signature: null }>('DELETE', '/me/signature'),
   mailPreference: () => request<MailPreference>('GET', '/me/mail'),
   setMailPreference: (board: boolean) => request<MailPreference>('PUT', '/me/mail', { board }),
+  setNotificationMails: (types: PushType[]) => request<MailPreference>('PUT', '/me/mail/notifications', { types }),
   polls: () => request<Poll[]>('GET', '/polls'),
   poll: (id: number) => request<Poll>('GET', `/polls/${id}`),
   createPoll: (data: PollInput) => request<Poll>('POST', '/polls', data),
@@ -3526,6 +3627,9 @@ export const api = {
   restoreBackupServer: (id: string) => request<{ restored: boolean }>('POST', '/admin/backup/server/restore', { id, confirm: true }),
   deleteBackupServer: (id: string) => request<BackupServerStatus>('POST', '/admin/backup/server/delete', { id }),
   clearErrorLog: () => request<{ errorLog: ErrorLogEntry[] }>('DELETE', '/admin/error-log'),
+  requestLog: () => request<RequestLogSummary>('GET', '/admin/request-log'),
+  setRequestLog: (on: boolean) => request<RequestLogState>('PUT', '/admin/request-log', { on }),
+  clearRequestLog: () => request<RequestLogSummary>('DELETE', '/admin/request-log'),
   setupDone: () => request<{ done: boolean }>('POST', '/admin/setup/done', {}),
 
   // Benachrichtigungen (Web Push): Konten über /me/push, Gäste über /push mit dem auth-Geheimnis des Geräts.
@@ -3551,7 +3655,9 @@ export const api = {
       )
     ).data,
   pushForget: async (device: PushDevice) =>
-    (await requestFull<{ deleted: boolean }>('DELETE', pushPath(''), { endpoint: device.endpoint }, undefined, true, true)).data,
+    // logout: nur für den Grund im Änderungsprotokoll („Vom Konto abgemeldet“)
+    (await requestFull<{ deleted: boolean }>('DELETE', pushPath(''), { endpoint: device.endpoint, logout: true }, undefined, true, true))
+      .data,
   pushTest: (device: PushDevice) =>
     request<{ sent: boolean }>('POST', pushPath('/test'), { endpoint: device.endpoint, auth: guestAuth(device) }),
   pushAdmin: () => request<PushAdmin>('GET', '/admin/push'),
@@ -3563,6 +3669,17 @@ export const api = {
   // Fehlermeldungen an die Betreuer der App (Issue #64), auch ohne Anmeldung
   reportForm: () => request<ReportForm>('GET', '/reports/form'),
   // Zugang beantragen (Issue #314)
+  /** Eigene Zugänge für KI-Assistenten */
+  myAiAccess: () => request<AiAccess>('GET', '/me/ai-access'),
+  revokeMyAiAccess: (id: number) => request<{ deleted: boolean }>('DELETE', `/me/ai-access/${id}`),
+  /** Alle Zugänge und der Schalter (manage_settings) */
+  adminAiAccess: () => request<AiAccess>('GET', '/admin/ai-access'),
+  setAiAccess: (enabled: boolean) => request<{ enabled: boolean }>('PUT', '/admin/ai-access', { enabled }),
+  revokeAiAccess: (id: number) => request<{ deleted: boolean }>('DELETE', `/admin/ai-access/${id}`),
+  /** Anmeldung eines KI-Assistenten: Anfrage zeigen und zustimmen bzw. ablehnen; Antwort ist die Rücksprung-Adresse. */
+  oauthRequest: (key: string) => request<OAuthRequest>('GET', `/oauth/requests/${encodeURIComponent(key)}`),
+  decideOAuthRequest: (key: string, approve: boolean, scope?: 'read' | 'write') =>
+    request<{ redirect: string }>('POST', `/oauth/requests/${encodeURIComponent(key)}`, approve ? { approve, scope } : { approve }),
   registrationForm: () => request<RegistrationForm>('GET', '/registration/form'),
   register: (data: RegistrationInput) => request<{ status: 'confirm_email' | 'pending' }>('POST', '/registration', data),
   confirmRegistration: (token: string) => request<{ status: 'pending' }>('POST', '/registration/confirm', { token }),
@@ -3878,6 +3995,13 @@ export interface BackupEncryptionStatus {
   min_length: number;
 }
 
+export interface MaintenanceContract {
+  /** Letzter Tag mit Wartung (JJJJ-MM-TT) */
+  until: string;
+  /** Nächste Verlängerung; null = verlängert sich nicht */
+  renewal: { date: string; months: number; amountCents: number; currency: string } | null;
+}
+
 export interface UpdateStatus {
   configured: boolean;
   current: string;
@@ -3896,6 +4020,10 @@ export interface UpdateStatus {
   maintenance: string | null;
   /** Das Wartungsabo ist abgelaufen: keine neuen Versionen mehr. */
   maintenanceEnded: boolean;
+  /** Wartungsvertrag laut Cockpit (Antwort auf die Statusmeldung); null = keine Angabe, dann gilt maintenance. */
+  contract?: MaintenanceContract | null;
+  /** Der Vertrag verlängert sich nicht und sein letzter Tag ist vorbei. */
+  contractEnded?: boolean;
   /** Nach dem Zurückrollen: latest wird nicht automatisch eingespielt. */
   skipped: boolean;
   /** Automatische Updates sind hier erlaubt (WordPress kann sie sperren). */
@@ -3951,6 +4079,50 @@ export interface AdminStatus {
   setupDone: boolean;
   /** Fehlerprotokoll dieser Installation, neueste zuerst (bleibt auf dem Server) */
   errorLog: ErrorLogEntry[];
+}
+
+/** Anfragen-Protokoll (nur WordPress zeichnet auf): an für wenige Tage, danach von selbst aus. */
+export interface RequestLogState {
+  on: boolean;
+  /** läuft bis (Unix-Zeit), null wenn aus */
+  until: number | null;
+  on_days: number;
+  keep_days: number;
+}
+
+export type RequestKind = 'app-api' | 'app' | 'cron' | 'admin' | 'login' | 'rest' | 'page' | 'other';
+
+export interface RequestLogRow {
+  /** Adresse (Methode und Pfad ohne Parameterwerte) bzw. Name des Crawlers oder Dienstes */
+  name: string;
+  count: number;
+  /** Dauer gesamt und im Schnitt in Millisekunden */
+  ms: number;
+  avg: number;
+  /** Art und Aufrufe ohne Browser nur bei Adressen; längste Dauer bei Adressen und Aufgaben im Cron-Lauf */
+  kind?: RequestKind;
+  max?: number;
+  bots?: number;
+}
+
+export interface RequestLogSummary extends RequestLogState {
+  total: number;
+  from: number | null;
+  to: number | null;
+  kinds: Record<RequestKind, { count: number; ms: number; avg: number }>;
+  days: ({ date: string } & Record<RequestKind, number>)[];
+  /** Anfragen je Stunde (0–23, Ortszeit der Kompanie) */
+  hours: number[];
+  paths: RequestLogRow[];
+  slowest: RequestLogRow[];
+  agents: RequestLogRow[];
+  /** Herkunft der Aufrufe von wp-cron.php: User-Agent und gekürzte IP */
+  cron: { agent: string; ip: string; count: number }[];
+  /**
+   * Was in den Läufen von wp-cron.php Zeit braucht: Hook (App-Aufgaben als kompanie_app_task:<Aufgabe>), count = Läufe
+   * mit dieser Aufgabe. Name '' ist der Rest (WordPress laden, Plan lesen).
+   */
+  cron_hooks: RequestLogRow[];
 }
 
 export interface ErrorLogEntry {

@@ -96,4 +96,9 @@ final class PreviewEnvironment implements Environment
     {
         return $this->inner->backupUrl();
     }
+
+    public function resetUrl(): string
+    {
+        return $this->inner->resetUrl();
+    }
 }

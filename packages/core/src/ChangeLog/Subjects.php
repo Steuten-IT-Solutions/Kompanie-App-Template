@@ -33,11 +33,18 @@ final class Subjects
     public const NOT_RECORDED = [
         // Anmelden, Abmelden; Anfragen und Meldungen ohne Konto oder an die Admins (die Bearbeitung wird erfasst)
         'POST /auth/login', 'POST /auth/logout', 'POST /registration', 'POST /registration/confirm', 'POST /registration/status', 'POST /reports',
-        // Benachrichtigungen auf einem Gerät (zählen auch nicht als Nutzung)
+        // Benachrichtigungen auf einem Gerät: Einschalten, Ändern und Entfernen hält PushService selbst fest (mit altem und neuem
+        // Wert, ohne Gäste); zählen auch nicht als Nutzung
         'POST /me/push/status', 'POST /push/status', 'POST /me/push', 'POST /push', 'PUT /me/push', 'PUT /push', 'DELETE /me/push', 'DELETE /push',
         'POST /me/push/test', 'POST /push/test',
         // Persönliche Anordnung der Kacheln: eine Vorliebe der Person, keine Daten des Vereins
         'PUT /me/tiles', 'DELETE /me/tiles', 'PUT /me/locale',
+        // Eigenen Zugang für KI-Assistenten widerrufen (wie ein Gerät abmelden); das Widerrufen durch Admins wird erfasst
+        'DELETE /me/ai-access/{id}',
+        // MCP-Endpunkt: erfasst wird die Route, die ein Werkzeug aufruft (mit via = Programm des Zugangs)
+        'POST /mcp',
+        // Anmeldung per OAuth (Programm eintragen, Tokens holen, eigenen Zugang freigeben: wie ein Gerät anmelden)
+        'POST /oauth/token', 'POST /oauth/register', 'POST /oauth/requests/{key}',
         // Abstimmen in Umfragen (absichtlich nicht, auch nicht bei offenen Umfragen)
         'PUT /polls/{id}/vote', 'DELETE /polls/{id}/vote',
         // Eigene Zu- und Absage bei einem Termin (wie Abstimmen; was die Verwaltung für andere einträgt, wird erfasst)
@@ -207,6 +214,7 @@ final class Subjects
             'PUT /me/join-year' => $self,
             'DELETE /me/join-year' => $self,
             'PUT /me/mail' => $self,
+            'PUT /me/mail/notifications' => $self,
             'PUT /me/signature' => $self,
             'DELETE /me/signature' => $self,
             // Rollen
@@ -251,6 +259,8 @@ final class Subjects
             'PUT /admin/backup/encryption' => $this->event('Einstellungen', 'Verschlüsselung der Sicherung', 'update'),
             'DELETE /admin/backup/encryption' => $this->event('Einstellungen', 'Verschlüsselung der Sicherung', 'delete'),
             'PUT /admin/former/retention' => $this->settings('Aufbewahrungsfrist für Ehemalige', '/admin/former/retention'),
+            'PUT /admin/ai-access' => $this->value('Einstellungen', 'Zugang für KI-Assistenten', fn (): bool => $this->app->accessTokens()->enabled()),
+            'DELETE /admin/ai-access/{id}' => $this->event('Einstellungen', static fn (Request $r): string => 'Zugang für KI-Assistenten ' . $r->id() . ' widerrufen', 'delete'),
             'PATCH /passive-members/settings' => $this->settings('Einstellungen der Passiven', '/passive-members/settings'),
             'PUT /admin/activity/settings' => $this->value('Nutzung', 'Erfassung je Person', fn (): bool => $this->app->activity()->personal()),
             'PUT /admin/changes/settings' => $this->values('Änderungsprotokoll', fn (): array => [
@@ -273,6 +283,8 @@ final class Subjects
             'POST /admin/google/connect' => $general,
             'POST /admin/google/disconnect' => $general,
             'DELETE /admin/error-log' => $this->event('Einstellungen', 'Fehlerprotokoll', 'delete'),
+            'PUT /admin/request-log' => $this->value('Anfragen-Protokoll', 'Anfragen aufzeichnen', fn (): bool => $this->app->requestLog()->active()),
+            'DELETE /admin/request-log' => $this->event('Einstellungen', 'Anfragen-Protokoll', 'delete'),
             'DELETE /admin/update/held' => $this->event('Einstellungen', 'Zurückgestelltes Update', 'delete'),
             'POST /admin/backup/server/delete' => $this->event('Sicherung', fn (Request $r): string => 'Sicherung ' . (is_string($r->input('id')) ? $r->input('id') : ''), 'delete'),
             // Updates und Sicherungen (ohne vergleichbaren Stand)
@@ -691,6 +703,8 @@ final class Subjects
         $fields['Titel'] = $this->column('SELECT t.title FROM {member_titles} m JOIN {titles} t ON t.id = m.title_id WHERE m.user_id = ? ORDER BY t.sort, t.id', $id);
         $fields['Kompanien'] = $this->column('SELECT c.name FROM {member_companies} m JOIN {companies} c ON c.id = m.company_id WHERE m.user_id = ? ORDER BY c.sort, c.id', $id);
         $fields['Mails vom Brett'] = $this->app->boardMail()->wants($id);
+        $labels = $this->app->push()->types();
+        $fields['Benachrichtigungen per Mail aus'] = array_map(static fn (string $t): string => $labels[$t]['label'] ?? $t, $this->app->notificationMails()->offFor($id));
         $photo = $this->app->memberPhotos()->repository()->find($id);
         $fields['Foto'] = $photo['version'] ?? null;
         $signature = $this->app->db->scalar('SELECT content FROM {user_signatures} WHERE user_id = ?', [$id]);

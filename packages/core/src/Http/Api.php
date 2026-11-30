@@ -12,6 +12,7 @@ use KompanieApp\Core\Auth\User;
 use KompanieApp\Core\ChangeLog\Item;
 use KompanieApp\Core\ChangeLog\Subject;
 use KompanieApp\Core\ChangeLog\Subjects;
+use KompanieApp\Core\Domain\AccessTokenService;
 use KompanieApp\Core\Domain\TranslationOverview;
 use KompanieApp\Core\Domain\TranslationService;
 use KompanieApp\Core\Domain\AdmissionService;
@@ -25,6 +26,7 @@ use KompanieApp\Core\Domain\SignatureService;
 use KompanieApp\Core\Domain\StatusService;
 use KompanieApp\Core\Domain\Text;
 use KompanieApp\Core\I18n\I18n;
+use KompanieApp\Core\Mcp\Tools as McpTools;
 use KompanieApp\Core\Push\PushService;
 use KompanieApp\Core\Storage\BackupCrypto;
 use KompanieApp\Core\Storage\Sql\DatabaseException;
@@ -47,6 +49,8 @@ final class Api
     /** Der Einrichtungsassistent wurde abgeschlossen oder übersprungen. */
     public const SETUP_SETTING = 'setup_done';
     /** Bleiben im Wartungsmodus für alle erreichbar: Konfiguration (zeigt die Wartung an) und Anmeldung für Admins. */
+    /** MCP-Endpunkt (Mcp\McpServer): die Werkzeuge zählen und protokollieren je aufgerufener Route */
+    public const MCP_PATH = '/mcp';
     private const MAINTENANCE_OPEN = ['/config', '/auth/login', '/auth/logout', '/auth/csrf'];
     /** In der Vorschau (Issue #63) trotz „nur ansehen“ erlaubt: Abmelden (die App beendet dabei auch die Vorschau). */
     public const PREVIEW_OPEN = ['/auth/logout'];
@@ -55,7 +59,7 @@ final class Api
      * Formular zum Fehlermelden) oder ist Technik des Geräts (Push-Abo an- und abmelden, auch beim Abmelden vom Konto). Die
      * Anmeldung erfasst ihre Route selbst (Aktion login), die Abmeldung gar nicht.
      */
-    private const NOT_TRACKED = ['/config', '/auth/csrf', '/auth/login', '/auth/logout', '/push/status', '/me/push/status', '/push', '/me/push', '/reports/form', '/registration/form'];
+    private const NOT_TRACKED = ['/config', '/auth/csrf', '/auth/login', '/auth/logout', '/push/status', '/me/push/status', '/push', '/me/push', '/reports/form', '/registration/form', self::MCP_PATH, '/oauth/protected-resource', '/.well-known/oauth-protected-resource', '/.well-known/oauth-authorization-server', '/.well-known/openid-configuration', '/oauth/authorize', '/oauth/token', '/oauth/register', '/oauth/requests/{key}'];
 
     /** @var Route[]|null */
     private ?array $routes = null;
@@ -97,8 +101,11 @@ final class Api
      */
     public function dispatch(Route $route, Request $request): Response
     {
+        // Zugang für KI-Assistenten: Mit Token stellt die Person des Zugangs die Anfrage; eine Vorschau gilt dann nicht.
+        $tokens = $this->app->tokenContext();
+        $tokenState = $tokens->begin($request->bearer);
         $preview = $this->app->preview();
-        $before = $preview->begin(Preview::valueFrom($request->preview, $request->query[Preview::QUERY] ?? null));
+        $before = $preview->begin($tokens->active() ? null : Preview::valueFrom($request->preview, $request->query[Preview::QUERY] ?? null));
         // Sprache der Antwort (Meldungen): die der App, sonst die am Konto (LanguageService::resolve)
         $locale = I18n::locale();
         I18n::setLocale($this->app->languages()->resolve($request->locale, $this->app->authContext->currentUser()));
@@ -106,6 +113,7 @@ final class Api
             return $this->run($route, $request);
         } finally {
             $preview->begin($before);
+            $tokens->restore($tokenState);
             I18n::setLocale($locale);
         }
     }
@@ -113,6 +121,9 @@ final class Api
     private function run(Route $route, Request $request): Response
     {
         try {
+            if ($this->app->tokenContext()->active()) {
+                $this->authorizeToken($route, $request);
+            }
             // Vorschau: nur ansehen, auf dem Server erzwungen – auch bei ungültiger Vorschau oder ohne Admin.
             if ($this->app->preview()->requested() && !in_array($request->method, ['GET', 'HEAD'], true) && !in_array($route->path, self::PREVIEW_OPEN, true)) {
                 throw Preview::readOnlyError();
@@ -141,7 +152,9 @@ final class Api
             }
             return $response;
         } catch (ApiError $e) {
-            return Response::error($e);
+            $res = Response::error($e);
+            // RFC 6750: ungültiges oder abgelaufenes Zugriffstoken
+            return $e->errorCode === self::INVALID_TOKEN ? new Response($res->data, $res->status, ['WWW-Authenticate' => $this->app->oauth()->challenge(true)]) : $res;
         } catch (\Throwable $e) {
             error_log('Kompanie-App: ' . $e::class . ': ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
             // In der Statusmeldung nur Code und Ursache (Art des Fehlers und Route), der Text nur im Fehlerprotokoll.
@@ -659,6 +672,57 @@ final class Api
         return $this->app->features()->enabled('titles') && $this->can(Cap::ViewTitles);
     }
 
+    /** Fehlercode für ein ungültiges, abgelaufenes oder widerrufenes Zugriffstoken (401 mit WWW-Authenticate) */
+    public const INVALID_TOKEN = 'invalid_token';
+
+    /**
+     * Anfrage mit Zugriffstoken für KI-Assistenten (Domain\AccessTokenService): Das Token muss gelten, die Route muss
+     * Tokens annehmen (Route::$token), und mit dem Umfang read sind nur lesende Anfragen erlaubt (wie bei der Vorschau).
+     */
+    private function authorizeToken(Route $route, Request $request): void
+    {
+        $tokens = $this->app->tokenContext();
+        // Ausgeschaltet: den MCP-Endpunkt gibt es nicht (Plan: 404), andere Routen lehnen das Token ab (401).
+        if ($route->path === self::MCP_PATH && !$this->app->accessTokens()->enabled()) {
+            throw ApiError::notFound(I18n::t('Unbekannte Adresse.'));
+        }
+        if ($tokens->currentUser() === null) {
+            throw new ApiError(401, self::INVALID_TOKEN, I18n::t('Der Zugang ist abgelaufen oder wurde widerrufen. Bitte neu verbinden.'));
+        }
+        if (!$route->token && !McpTools::covers($route->method, $route->path)) {
+            throw new ApiError(403, 'token_not_allowed', I18n::t('Das geht mit einem Zugang für KI-Assistenten nicht.'));
+        }
+        // Der MCP-Endpunkt nimmt jede Anfrage per POST an; ob ein Werkzeug ändern darf, prüft die Route, die es aufruft.
+        if ($route->path !== self::MCP_PATH && $tokens->scope() !== AccessTokenService::WRITE && !in_array($request->method, ['GET', 'HEAD'], true)) {
+            throw new ApiError(403, 'token_readonly', I18n::t('Dieser Zugang darf nur lesen.'));
+        }
+    }
+
+    /** Route mit dieser Methode und diesem Pfad (mit Platzhaltern, z. B. „/events/{id}“); null, wenn es keine gibt. */
+    public function routeFor(string $method, string $path): ?Route
+    {
+        foreach ($this->routes() as $route) {
+            if ($route->method === $method && $route->path === $path) {
+                return $route;
+            }
+        }
+        return null;
+    }
+
+    /** Dürfte die laufende Anfrage die Route aufrufen (Bereich an und Recht vorhanden)? Wie run() und authorize(), ohne Fehler. */
+    public function permits(Route $route): bool
+    {
+        if ($route->feature !== null && !$this->app->features()->enabled($route->feature)) {
+            return false;
+        }
+        try {
+            $this->authorize($route);
+            return true;
+        } catch (ApiError) {
+            return false;
+        }
+    }
+
     private function authorize(Route $route): void
     {
         if ($route->access === Route::PUBLIC) {
@@ -692,7 +756,11 @@ final class Api
         return null;
     }
 
-    /** @return array{board: bool, available: bool, email: bool} Mails vom Brett: gewünscht, möglich, Adresse hinterlegt */
+    /**
+     * Mails vom Brett (gewünscht, möglich, Adresse hinterlegt) und Benachrichtigungen per Mail (Arten, gewählte).
+     *
+     * @return array{board: bool, available: bool, email: bool, notifications: array{available: bool, types: list<array{key: string, label: string}>, selected: list<string>}}
+     */
     private function mailSettings(): array
     {
         $user = $this->user();
@@ -701,6 +769,24 @@ final class Api
             'board' => $recipient && $this->app->boardMail()->wants($user->id),
             'available' => $recipient && $this->app->boardMail()->available(),
             'email' => trim((string) ($this->app->users->profile($user->id)['email'] ?? '')) !== '',
+            'notifications' => $this->app->notificationMails()->settings($user),
+        ];
+    }
+
+    /**
+     * Zugang für KI-Assistenten: Schalter, Adresse des MCP-Endpunkts (zum Eintragen im KI-Assistenten), ob die Anmeldung
+     * per OAuth möglich ist, und die Zugänge (einer Person bzw. aller bei null).
+     *
+     * @return array<string, mixed>
+     */
+    private function aiAccess(?int $userId): array
+    {
+        $a = $this->app;
+        return [
+            'enabled' => $a->accessTokens()->enabled(),
+            'mcp_url' => $a->oauth()->resource(),
+            'oauth' => $a->oauth()->available(),
+            'tokens' => $a->accessTokens()->list($userId),
         ];
     }
 
@@ -737,8 +823,11 @@ final class Api
             'csrf' => [
                 'header' => $a->authenticator->csrfHeader(),
                 'token' => $a->authenticator->csrfToken(),
+                'expiresAt' => $a->authenticator->csrfExpiresAt(),
                 'refreshUrl' => $a->authenticator->csrfRefreshUrl(),
             ],
+            // Daten der App auf dem Gerät zurücksetzen, wenn die Anmeldung dort nicht ankommt (Http\DeviceReset)
+            'resetUrl' => $a->env->resetUrl(),
             'auth' => [
                 'mode' => $a->authenticator->mode(),
                 'loginUrl' => $a->authenticator->loginUrl(),
@@ -909,7 +998,7 @@ final class Api
         return [
             // App und Anmeldung
             new Route('GET', '/config', $P, fn () => $this->config()),
-            new Route('GET', '/auth/csrf', $L, fn () => ['token' => $a->authenticator->csrfToken()]),
+            new Route('GET', '/auth/csrf', $L, fn () => ['token' => $a->authenticator->csrfToken(), 'expiresAt' => $a->authenticator->csrfExpiresAt()]),
             new Route('POST', '/auth/login', $P, function (Request $r) use ($a) {
                 $username = is_string($r->input('username')) ? trim($r->input('username')) : '';
                 $password = is_string($r->input('password')) ? $r->input('password') : '';
@@ -937,7 +1026,7 @@ final class Api
             new Route('GET', '/me/data', $L, fn () => $this->personalData($this->user()->id)),
             new Route('GET', '/me', $L, fn () => $a->members()->me($this->user())
                 + ($a->features()->enabled('ranks') && $this->user()->isMember() && $this->can(Cap::ViewOwnRank) ? ['rank' => $a->ranks()->current($this->user()->id)] : [])
-                + ($a->features()->enabled('titles') && $this->user()->isMember() && $this->can(Cap::ViewOwnRank) ? ['titles' => $a->titles()->of($this->user()->id)] : [])),
+                + ($a->features()->enabled('titles') && $this->user()->isMember() && $this->can(Cap::ViewOwnRank) ? ['titles' => $a->titles()->of($this->user()->id)] : []), token: true),
             // Dienstgrade (Issue #9): eigener Stand und Verlauf, die Liste mit Schwellen (mit Punkten)
             new Route('GET', '/me/rank', Cap::ViewOwnRank, fn () => $a->ranks()->status($this->user()->id)
                 + ['ranks' => $a->ranks()->list(false), 'history' => $a->ranks()->history($this->user()->id)], 'ranks', $denyMember),
@@ -977,8 +1066,40 @@ final class Api
             }),
             new Route('POST', '/me/password', $L, function (Request $r) use ($a) {
                 $a->members()->changeOwnPassword($this->user(), $r->input('current_password'), $r->input('new_password'));
+                // Ein neues Passwort beendet auch die Zugänge für KI-Assistenten (wie die anderen Sitzungen).
+                $a->accessTokens()->revokeAllFor($this->user()->id);
                 return ['changed' => true];
             }),
+            // Zugänge für KI-Assistenten (Plan „MCP-Server“): eigene ansehen und widerrufen
+            new Route('GET', '/me/ai-access', $L, fn () => $this->aiAccess($this->user()->id)),
+            new Route('DELETE', '/me/ai-access/{id}', $L, function (Request $r) use ($a) {
+                $a->accessTokens()->revoke($r->id(), $this->user()->id);
+                return ['deleted' => true];
+            }),
+            // MCP-Endpunkt für KI-Assistenten (Mcp\McpServer): nur mit Zugriffstoken; ohne → 401 mit WWW-Authenticate
+            new Route('POST', self::MCP_PATH, $P, function (Request $r) use ($a) {
+                if (!$a->accessTokens()->enabled()) {
+                    throw ApiError::notFound(I18n::t('Unbekannte Adresse.'));
+                }
+                // Header Origin: keine Ablehnung fremder Seiten. Der Endpunkt gilt nur mit Zugriffstoken (nie mit Cookie), den
+                // ein Browser nicht von selbst mitschickt, und KI-Assistenten können ihre eigene Herkunft mitschicken.
+                if (!$a->tokenContext()->active()) {
+                    $e = new ApiError(401, self::INVALID_TOKEN, I18n::t('Bitte mit einem Zugang für KI-Assistenten verbinden.'));
+                    return new Response(Response::error($e)->data, 401, ['WWW-Authenticate' => $a->oauth()->challenge(false)]);
+                }
+                return $a->mcp()->handle($r);
+            }, null, null, true),
+            // Anmeldung per OAuth für KI-Assistenten (Domain\OAuthService): Metadaten (auch unter .well-known an der Adresse der
+            // API, wo Programme danach suchen), Weiterleitung zur Zustimmung, Tokens, Registrierung; Zustimmen in der App
+            new Route('GET', '/oauth/protected-resource', $P, fn () => $a->oauth()->protectedResource()),
+            new Route('GET', '/.well-known/oauth-protected-resource', $P, fn () => $a->oauth()->protectedResource()),
+            new Route('GET', '/.well-known/oauth-authorization-server', $P, fn () => $a->oauth()->serverMetadata()),
+            new Route('GET', '/.well-known/openid-configuration', $P, fn () => $a->oauth()->serverMetadata()),
+            new Route('GET', '/oauth/authorize', $P, fn (Request $r) => $a->oauth()->authorize($r->query)),
+            new Route('POST', '/oauth/token', $P, fn (Request $r) => $a->oauth()->token($r->body)),
+            new Route('POST', '/oauth/register', $P, fn (Request $r) => $a->oauth()->register($r->body)),
+            new Route('GET', '/oauth/requests/{key}', $L, fn (Request $r) => $a->oauth()->pending((string) $r->params['key'], $this->user())),
+            new Route('POST', '/oauth/requests/{key}', $L, fn (Request $r) => $a->oauth()->decide((string) $r->params['key'], $this->user(), $r->input('approve'), $r->input('scope'))),
             // Web Push (Issue #19): Konten über /me/push, Gäste über /push (Ändern und Löschen nur mit dem auth-Geheimnis).
             // Fehlermeldungen (Issue #64): auch ohne Anmeldung; Zeitfalle, Honeypot und Begrenzung im Dienst
             new Route('GET', '/reports/form', $P, fn () => $a->bugReports()->form($a->authContext->currentUser())),
@@ -1005,7 +1126,7 @@ final class Api
             ))),
             new Route('PUT', '/me/push', $L, fn (Request $r) => PushService::formatSubscription($a->push()->update($this->user(), $r->input('endpoint'), null, $r->input('types'), $r->input('details')))),
             new Route('PUT', '/push', $P, fn (Request $r) => PushService::formatSubscription($a->push()->update(null, $r->input('endpoint'), $r->input('auth'), $r->input('types'), null))),
-            new Route('DELETE', '/me/push', $L, fn (Request $r) => ['deleted' => $a->push()->unsubscribe($this->user(), $r->input('endpoint'), null)]),
+            new Route('DELETE', '/me/push', $L, fn (Request $r) => ['deleted' => $a->push()->unsubscribe($this->user(), $r->input('endpoint'), null, $r->input('logout') === true)]),
             new Route('DELETE', '/push', $P, fn (Request $r) => ['deleted' => $a->push()->unsubscribe(null, $r->input('endpoint'), $r->input('auth'))]),
             new Route('POST', '/me/push/test', $L, function (Request $r) use ($a) {
                 $a->push()->sendTest($a->push()->own($this->user(), $r->input('endpoint'), null));
@@ -1374,6 +1495,11 @@ final class Api
                 $a->boardMail()->setWants($this->user()->id, $r->input('board'));
                 return $this->mailSettings();
             }),
+            // Benachrichtigungen per E-Mail: Arten wie bei Push, je Konto; Standard alle an
+            new Route('PUT', '/me/mail/notifications', $L, function (Request $r) use ($a) {
+                $a->notificationMails()->choose($this->user(), $r->input('types'));
+                return $this->mailSettings();
+            }),
 
             // Umfragen (Issue #4): Mitglieder lesen und antworten (nur solange die Umfrage läuft), manage_polls verwaltet;
             // nur beim Anlegen eine Benachrichtigung. Antworten anonymer Umfragen nie mit Namen oder IDs (PollService).
@@ -1600,7 +1726,12 @@ final class Api
             // Fotos: wer Mitglieder anlegt; bei Ehemaligen auch, wer sie verwaltet (MemberPhotoService::guard)
             new Route('PUT', '/members/{id}/photo', [Cap::CreateUsers, Cap::ManageFormer], fn (Request $r) => $a->memberPhotos()->upload($this->user(), $r->id(), $r->input('file')), null, $denyUsers),
             new Route('DELETE', '/members/{id}/photo', [Cap::CreateUsers, Cap::ManageFormer], fn (Request $r) => $a->memberPhotos()->remove($this->user(), $r->id()), null, $denyUsers),
-            new Route('POST', '/members/{id}/password', Cap::CreateUsers, fn (Request $r) => $a->members()->resetPassword($this->user(), $r->id()), null, $denyUsers),
+            new Route('POST', '/members/{id}/password', Cap::CreateUsers, function (Request $r) use ($a) {
+                $result = $a->members()->resetPassword($this->user(), $r->id());
+                // Startpasswort: Zugänge für KI-Assistenten der Person enden wie ihre Sitzungen.
+                $a->accessTokens()->revokeAllFor($r->id());
+                return $result;
+            }, null, $denyUsers),
             new Route('POST', '/users', Cap::CreateUsers, function (Request $r) use ($a) {
                 // Anfangspunkte und Dienstgrad: alles prüfen, bevor das Konto entsteht.
                 $initial = $a->ranks()->prepareInitial($this->user(), $r->body);
@@ -1747,6 +1878,13 @@ final class Api
                 // Fehlerprotokoll: bleibt auf dem Server, auch ohne Zustimmung zu den Statusmeldungen
                 'errorLog' => $a->telemetry()->log(),
             ], null, $denySettings),
+            // Anfragen-Protokoll: welche PHP-Anfragen beim Webspace ankommen (RequestLogService)
+            new Route('GET', '/admin/request-log', Cap::ManageSettings, fn () => $a->requestLog()->summary(), null, $denySettings),
+            new Route('PUT', '/admin/request-log', Cap::ManageSettings, fn (Request $r) => $a->requestLog()->set(Input::bool($r->input('on'))), null, $denySettings),
+            new Route('DELETE', '/admin/request-log', Cap::ManageSettings, function () use ($a) {
+                $a->requestLog()->clear();
+                return $a->requestLog()->summary();
+            }, null, $denySettings),
             new Route('DELETE', '/admin/error-log', Cap::ManageSettings, function () use ($a) {
                 $a->telemetry()->clearLog();
                 return ['errorLog' => []];
@@ -1870,6 +2008,13 @@ final class Api
             new Route('DELETE', '/admin/backup/encryption', Cap::ManageSettings, fn () => $a->backupEncryption()->remove(), null, $denySettings),
             new Route('POST', '/admin/backup/encryption/verify', Cap::ManageSettings, fn (Request $r) => ['ok' => $a->backupEncryption()->verify($r->input('passphrase'))], null, $denySettings),
             // Aufbewahrungsfrist für Ehemalige (Standard aus): Stand mit Vorschau, einstellen
+            // Zugang für KI-Assistenten (Plan „MCP-Server“): Schalter (Vorgabe aus), alle Zugänge mit Person, widerrufen
+            new Route('GET', '/admin/ai-access', Cap::ManageSettings, fn () => $this->aiAccess(null), null, $denySettings),
+            new Route('PUT', '/admin/ai-access', Cap::ManageSettings, fn (Request $r) => ['enabled' => $a->accessTokens()->setEnabled($r->input('enabled'))], null, $denySettings),
+            new Route('DELETE', '/admin/ai-access/{id}', Cap::ManageSettings, function (Request $r) use ($a) {
+                $a->accessTokens()->revoke($r->id());
+                return ['deleted' => true];
+            }, null, $denySettings),
             new Route('GET', '/admin/former/retention', Cap::ManageSettings, fn () => $a->formerMembers()->retentionStatus(), null, $denySettings),
             new Route('PUT', '/admin/former/retention', Cap::ManageSettings, fn (Request $r) => $a->formerMembers()->setRetention($r->body, Input::bool($r->input('preview'))), null, $denySettings),
             new Route('GET', '/admin/backup/drive', Cap::ManageSettings, fn () => $a->backupUpload()->status(), null, $denySettings),

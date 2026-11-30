@@ -2656,6 +2656,12 @@ code {
   display: grid;
   gap: 10px;
 }
+/* Lange Adressen ohne Leerzeichen (z. B. im Anfragen-Protokoll) umbrechen: Sonst wird die Seite am Handy breiter als
+   der Bildschirm und lässt sich herauszoomen. min-width: 0, weil ein Rasterelement sonst nicht schmaler als sein Inhalt wird. */
+.error-log > li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .server-backups {
   list-style: none;
   margin: 0;
@@ -7519,7 +7525,22 @@ fieldset.block-source legend {
 .block-insert-btn {
   width: 100%;
 }
-/* Fenster „Block einfügen“: jede Blockart als Kachel mit Symbol, Name und Erklärung; ab 560 px zwei Spalten */
+/* Fenster „Block einfügen“: Blockarten in Gruppen mit Überschrift, je Art eine Kachel mit Symbol, Name und Erklärung;
+   ab 560 px zwei Spalten */
+.block-kind-groups {
+  display: grid;
+  gap: var(--space-4);
+}
+.block-kind-group {
+  display: grid;
+  gap: var(--space-2);
+}
+.block-kind-group-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--muted);
+}
 .block-kinds {
   display: grid;
   gap: var(--space-2);
@@ -7767,6 +7788,40 @@ fieldset.block-source legend {
 }
 .block-map-place {
   white-space: pre-line;
+}
+.block-image {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.block-image img,
+.block-image-preview {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+.block-image-small img {
+  max-width: min(100%, 240px);
+}
+.block-image-medium img {
+  max-width: min(100%, 480px);
+}
+.block-image figcaption {
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-align: center;
+}
+.block-image-preview {
+  max-height: 240px;
+  width: auto;
+}
+.block-image-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 .block-rows {
   display: flex;

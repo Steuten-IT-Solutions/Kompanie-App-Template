@@ -54,6 +54,8 @@ final class UserData
         'user_signatures' => 'user_id',
         'user_settings' => 'user_id',
         'board_mails' => 'user_id',
+        // Benachrichtigungen per E-Mail: Warteschlange und Protokoll (mit Adresse)
+        'notification_mails' => 'user_id',
         // E-Mails aus der Verwaltung: Protokoll der Mails an sie (mit Adresse); die Mails selbst bleiben.
         'mailing_recipients' => 'user_id',
         // Nutzungsauswertung (Issue #175): Einträge je Person und „zuletzt aktiv“ (das Pseudonym löscht ActivityService).
@@ -162,6 +164,13 @@ final class UserData
             $db->execute('DELETE FROM {push_subscriptions} WHERE user_id = ?', [$userId]);
         } catch (\RuntimeException) {
             $ok = false; // Tabelle fehlt (ältere Version oder Seite ohne die App)
+        }
+        try {
+            // Zugänge für KI-Assistenten (AccessTokenService): nur Hashes, nicht in der Auskunft, aber mit dem Konto weg
+            $db->execute('DELETE FROM {access_tokens} WHERE user_id = ?', [$userId]);
+            $db->execute('DELETE FROM {oauth_grants} WHERE user_id = ?', [$userId]);
+        } catch (\RuntimeException) {
+            // Tabelle fehlt (ältere Version auf einer anderen Seite des Netzwerks): dort gibt es auch keine Zugänge
         }
         try {
             if (!$keepChronicle) {

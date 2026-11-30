@@ -6,6 +6,8 @@ namespace KompanieApp\WordPress;
 
 use KompanieApp\Core\App;
 use KompanieApp\Core\Auth\Preview;
+use KompanieApp\Core\Domain\LoginProblemLog;
+use KompanieApp\Core\Http\DeviceReset;
 use KompanieApp\Core\Http\FileCache;
 use KompanieApp\Core\Http\ManifestIcons;
 use KompanieApp\Core\I18n\I18n;
@@ -36,6 +38,9 @@ use KompanieApp\Core\I18n\I18n;
 final class AppPage
 {
     public const QUERY_VAR = 'kompanie_app';
+
+    /** Daten der App auf dem Gerät zurücksetzen (Http\DeviceReset) */
+    public const RESET_PATH = 'zuruecksetzen';
 
     public static function init(): void
     {
@@ -146,6 +151,8 @@ final class AppPage
             self::sendServiceWorker($app);
         } elseif ($path === 'csrf') {
             self::sendCsrf($app);
+        } elseif ($path === self::RESET_PATH) {
+            self::sendReset($app);
         } elseif (preg_match('#^foto/(\d+)/(thumb|large|original)$#', $path, $m)) {
             self::sendPhoto($app, (int) $m[1], $m[2]);
         } elseif (preg_match('#^foto/(\d+)/(video|einreichung)/?$#', $path, $m)) {
@@ -229,7 +236,81 @@ final class AppPage
             echo wp_json_encode(['code' => 'not_logged_in', 'message' => I18n::t('Bitte melde dich an.')]);
             return;
         }
-        echo wp_json_encode(['token' => $app->authenticator->csrfToken()]);
+        echo wp_json_encode(['token' => $app->authenticator->csrfToken(), 'expiresAt' => $app->authenticator->csrfExpiresAt()]);
+    }
+
+    /**
+     * Daten der App auf dem Gerät zurücksetzen (Http\DeviceReset): Clear-Site-Data, dazu die Anmelde-Cookies von
+     * WordPress ausdrücklich ablaufen lassen (für Browser, die den Header nicht kennen). Hier sieht WordPress die
+     * Anmeldung am Cookie, anders als in der REST-API ohne Nonce.
+     */
+    private static function sendReset(App $app): void
+    {
+        if (!defined('DONOTCACHEPAGE')) {
+            define('DONOTCACHEPAGE', true);
+        }
+        nocache_headers();
+        header('Content-Type: application/json; charset=utf-8');
+        $method = isset($_SERVER['REQUEST_METHOD']) && is_string($_SERVER['REQUEST_METHOD']) ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_METHOD'])) : 'GET';
+        $site = isset($_SERVER['HTTP_SEC_FETCH_SITE']) && is_string($_SERVER['HTTP_SEC_FETCH_SITE']) ? sanitize_text_field(wp_unslash($_SERVER['HTTP_SEC_FETCH_SITE'])) : null;
+        $in = DeviceReset::parse((string) file_get_contents('php://input'));
+        $loggedIn = is_user_logged_in();
+        // Grund festhalten (Domain\LoginProblemLog), bevor das Zurücksetzen die Cookies löscht.
+        if (DeviceReset::fromOwnPage($method, $site) && !$loggedIn) {
+            [$facts, $userId] = self::loginCookieFacts();
+            $agent = isset($_SERVER['HTTP_USER_AGENT']) && is_string($_SERVER['HTTP_USER_AGENT']) ? sanitize_text_field(wp_unslash($_SERVER['HTTP_USER_AGENT'])) : '';
+            (new LoginProblemLog($app))->note($in['step'], $in['client'], $facts, $userId, $agent);
+        }
+        $reset = DeviceReset::allowed($method, $site, $loggedIn, $in['step']);
+        if ($reset) {
+            header('Clear-Site-Data: ' . DeviceReset::HEADER_VALUE);
+            wp_clear_auth_cookie();
+        }
+        echo wp_json_encode(['reset' => $reset]);
+    }
+
+    /**
+     * Was am Anmelde-Cookie von WordPress ankam: wie oft mit dem erwarteten Namen (mehrere = ein altes überdeckt evtl. das
+     * neue; PHP nimmt nur das erste), wie oft mit ähnlichem Namen (Cookie einer anderen Adresse der Seite), warum WordPress
+     * das erste ablehnt (Aktionen auth_cookie_*) und welches Konto darin steht.
+     *
+     * @return array{0: array{sent: int, other: int, reason: ?string}, 1: ?int}
+     */
+    private static function loginCookieFacts(): array
+    {
+        // Nur die Namen der Cookies, nicht ihre Werte
+        $raw = isset($_SERVER['HTTP_COOKIE']) && is_string($_SERVER['HTTP_COOKIE']) ? wp_unslash($_SERVER['HTTP_COOKIE']) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+        $sent = 0;
+        $other = 0;
+        foreach (explode(';', $raw) as $pair) {
+            $name = trim(explode('=', $pair, 2)[0]);
+            if ($name === LOGGED_IN_COOKIE) {
+                $sent++;
+            } elseif (str_starts_with($name, 'wordpress_logged_in_')) {
+                $other++;
+            }
+        }
+        if ($sent === 0) {
+            return [['sent' => 0, 'other' => $other, 'reason' => null], null];
+        }
+        $reason = 'unknown';
+        $listeners = [];
+        foreach (['malformed', 'expired', 'bad_username', 'bad_hash', 'bad_session_token'] as $why) {
+            $listeners[$why] = static function () use (&$reason, $why): void {
+                $reason = $why;
+            };
+            add_action('auth_cookie_' . $why, $listeners[$why]);
+        }
+        $valid = wp_validate_auth_cookie('', 'logged_in');
+        foreach ($listeners as $why => $listener) {
+            remove_action('auth_cookie_' . $why, $listener);
+        }
+        if ($valid !== false) {
+            $reason = 'valid';
+        }
+        $parsed = wp_parse_auth_cookie('', 'logged_in');
+        $user = is_array($parsed) && $parsed['username'] !== '' ? get_user_by('login', $parsed['username']) : false;
+        return [['sent' => $sent, 'other' => $other, 'reason' => $reason], $user ? (int) $user->ID : null];
     }
 
     private static function sendPhoto(App $app, int $id, string $size): void
