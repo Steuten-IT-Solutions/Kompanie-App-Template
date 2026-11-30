@@ -641,6 +641,35 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
 
+  /me/calendar-feed:
+    get:
+      tags: [Eigene Daten]
+      summary: Eigene Adresse des Kalender-Abos
+      description: |
+        Persönliche Adresse `<App>/kalender/<Token>.ics` (Issue #571), die Google, Apple oder Outlook abonnieren. Der Abruf
+        dort braucht keine Anmeldung; das Token ist der Zugang. Liefert die Termine, die die Person in der App sieht, ohne
+        abgesagte, mit vergangenen. 403, wenn das Abo ausgeschaltet ist oder die Person keine Termine sieht.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CalendarFeed' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Eigene Daten]
+      summary: Neue Adresse für das Kalender-Abo
+      description: Die bisherige Adresse gilt danach nicht mehr (ebenso nach einem neuen Passwort).
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CalendarFeed' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
   /me/ai-access:
     get:
       tags: [Eigene Daten]
@@ -8119,6 +8148,8 @@ paths:
                   { type: string, enum: ['0', '1'], description: An Zu- und Absage erinnern (Push an alle ohne Rückmeldung) }
                 calendar_response_reminder_days:
                   { type: integer, minimum: 1, maximum: 30, description: Erinnerung so viele Tage vor Beginn }
+                calendar_feed:
+                  { type: string, enum: ['0', '1'], description: 'Kalender-Abo mit persönlicher Adresse für alle (Issue #571, Vorgabe an)' }
                 drive_service_account: { type: string, description: JSON-Schlüssel des Dienstkontos }
                 drive_oauth:
                   {
@@ -9703,6 +9734,14 @@ components:
         code_verifier: { type: string }
         resource: { type: string }
         refresh_token: { type: string }
+    CalendarFeed:
+      type: object
+      description: Adressen des eigenen Kalender-Abos (Issue #571)
+      required: [url, webcal, google]
+      properties:
+        url: { type: string, description: 'https-Adresse zum Kopieren' }
+        webcal: { type: string, description: 'Dieselbe Adresse mit webcal:// (Apple Kalender, Outlook)' }
+        google: { type: string, description: 'Google Kalender mit der Adresse vorausgefüllt' }
     AiAccess:
       type: object
       description: Zugang für KI-Assistenten (Plan „MCP-Server“); Zeiten als Unix-Zeit (Sekunden, UTC).
@@ -10864,6 +10903,7 @@ components:
             responses: { type: boolean, description: 'Zu- und Absagen bei Terminen eingeschaltet (calendar_responses, Vorgabe aus)' }
             response_reminder: { type: boolean, description: An Zu- und Absage erinnern (Standard an) }
             response_reminder_days: { type: integer, minimum: 1, maximum: 30, description: Vorlauf in Tagen vor Beginn (Standard 3) }
+            feed: { type: boolean, description: 'Kalender-Abo eingeschaltet (calendar_feed, Vorgabe an)' }
         gallery:
           type: object
           properties:
@@ -11619,6 +11659,9 @@ components:
         calendarInApp:
           type: boolean
           description: 'Der interne Kalender wird in der App gepflegt (Quelle app, Bereich calendar an); wer manage_calendar hat, sieht den Knopf dazu'
+        calendarFeed:
+          type: boolean
+          description: 'Kalender-Abo (Issue #571) für die angemeldete Person möglich: eingeschaltet, Konto mit Zugang, kein(e) Ehemalige(r), Termine sichtbar; in der Vorschau false'
         pages:
           type: array
           description: 'Eigene Seiten (Issue #287), die die Person lesen darf, in ihrer Reihenfolge (Kacheln unter Seiten); leer mit Bereich pages aus'

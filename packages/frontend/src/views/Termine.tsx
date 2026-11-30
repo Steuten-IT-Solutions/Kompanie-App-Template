@@ -14,6 +14,7 @@ import { useFocusEntry } from '../focus';
 import { Empty, ErrorBox, Loading, useAsync } from '../ui';
 import { hasEvents, prefetcher, prefetchOnTap, sources, type EventLike } from '../viewData';
 import { ResponseBar, ResponseDetails } from '../eventResponses';
+import { CalendarFeedButton } from '../calendarFeed';
 import type { CalendarEvent } from '../api';
 
 /** Interne Termine in der App pflegen: Quelle „In der App“ und das Recht dazu. */
@@ -23,13 +24,13 @@ export const canManageCalendar = (): boolean => !!config?.calendarInApp && !!con
 const canSetKind = (): boolean => !!config?.features.calendar && can('manage_calendar') && eventKinds().length > 0;
 
 /** `focus`: Kennung eines Termins aus der Adresse termine/termin/<id> (Ziel einer Benachrichtigung, Issue #190). */
-export default function Termine({ focus }: { focus?: string }) {
+export default function Termine({ focus, onToast }: { focus?: string; onToast: (msg: string) => void }) {
   // Geburtstage (Issue #1): „Anstehende Geburtstage“ oben; ohne Termine die einzige Karte.
   if (!hasEvents()) return <UpcomingBirthdays always />;
-  return <EventList focus={focus} />;
+  return <EventList focus={focus} onToast={onToast} />;
 }
 
-function EventList({ focus }: { focus?: string }) {
+function EventList({ focus, onToast }: { focus?: string; onToast: (msg: string) => void }) {
   const { data, error, loading, reload, setData } = useAsync(sources.termine.load, sources.termine.deps, sources.termine.key);
   // Nach einer Zu- oder Absage: den Termin in der Liste (und im Zwischenspeicher) ersetzen.
   const replace = (ev: CalendarEvent) => setData((data ?? []).map((e) => (e.id === ev.id ? { ...e, responses: ev.responses } : e)));
@@ -77,29 +78,34 @@ function EventList({ focus }: { focus?: string }) {
     if (canManage) void prefetcher.idle([sources.eventsSource]);
     if (canCalendar) void prefetcher.idle([sources.calendarEntries]);
   }, [canManage, canCalendar]);
-  const manage =
-    canManage || canCalendar ? (
-      <>
-        {canCalendar && (
-          <button
-            className="btn btn-secondary btn-block manage-events"
-            onClick={() => navigate('termine/kalender')}
-            {...prefetchOnTap(sources.calendarEntries)}
-          >
-            {t('Internen Kalender verwalten')}
-          </button>
-        )}
-        {canManage && (
-          <button
-            className="btn btn-secondary btn-block manage-events"
-            onClick={() => navigate('termine/verwalten')}
-            {...prefetchOnTap(sources.eventsSource)}
-          >
-            {t('Öffentliche Termine verwalten')}
-          </button>
-        )}
-      </>
-    ) : null;
+  // Kalender-Abo (Issue #571): für alle mit Abo, über den Knöpfen zum Pflegen
+  const manage = (
+    <>
+      <CalendarFeedButton onToast={onToast} />
+      {canManage || canCalendar ? (
+        <>
+          {canCalendar && (
+            <button
+              className="btn btn-secondary btn-block manage-events"
+              onClick={() => navigate('termine/kalender')}
+              {...prefetchOnTap(sources.calendarEntries)}
+            >
+              {t('Internen Kalender verwalten')}
+            </button>
+          )}
+          {canManage && (
+            <button
+              className="btn btn-secondary btn-block manage-events"
+              onClick={() => navigate('termine/verwalten')}
+              {...prefetchOnTap(sources.eventsSource)}
+            >
+              {t('Öffentliche Termine verwalten')}
+            </button>
+          )}
+        </>
+      ) : null}
+    </>
+  );
 
   const notify = <GuestPushButton label={t('Bei neuen Terminen benachrichtigen')} />;
 

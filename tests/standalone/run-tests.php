@@ -546,6 +546,15 @@ try {
     $c->ok($d->send('GET', $imgUrl, $cookie, null)[0] === 200, 'Mit post_board im Verlauf weiter sichtbar');
     $c->ok($d->send('GET', $base . 'index.php?r=/bild/' . str_repeat('0', 32), $cookie, null)[0] === 404, 'Unbekanntes Bild → 404');
 
+    $c->section('Kalender-Abo (Issue #571)');
+    [$s, $feed] = $d->request('GET', '/me/calendar-feed');
+    $feedUrl = (string) ($feed['url'] ?? '');
+    $c->ok($s === 200 && str_starts_with($feedUrl, $base . 'index.php?r=/kalender/kcf_') && str_ends_with($feedUrl, '.ics'), 'Persönliche Adresse im Bereich der App');
+    $res = $d->send('GET', $feedUrl, [], null);
+    $c->ok($res[0] === 200 && str_starts_with((string) ($res[2]['content-type'] ?? ''), 'text/calendar') && str_starts_with((string) ($res[2]['content-disposition'] ?? ''), 'inline'), 'Abruf ohne Anmeldung: iCalendar');
+    $c->ok($d->send('GET', $feedUrl, ['If-None-Match' => (string) ($res[2]['etag'] ?? '-')], null)[0] === 304, 'Kalender-Abo: passender ETag → 304');
+    $c->ok($d->send('GET', str_replace('/kalender/kcf_', '/kalender/kcf_9', $feedUrl), [], null)[0] === 404, 'Falsches Token → 404');
+
     $c->section('Dateianhänge (Schwarzes Brett, E-Mails)');
     [$s, $att] = $d->request('POST', '/attachments', ['file' => ['name' => 'Seite <1>.html', 'data' => base64_encode('<script>alert(1)</script>')]]);
     $attUrl = (string) ($att['url'] ?? '');

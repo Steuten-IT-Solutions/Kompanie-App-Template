@@ -65,6 +65,8 @@ final class SettingsService
                 'responses' => $a->eventResponses()->enabled(),
                 'response_reminder' => $a->eventResponses()->reminderSettings()['enabled'],
                 'response_reminder_days' => $a->eventResponses()->reminderSettings()['days'],
+                // Kalender-Abo mit persönlicher Adresse (Issue #571), Vorgabe an
+                'feed' => $a->calendarFeed()->enabled(),
             ],
             'gallery' => [
                 'configured' => $a->gallery()->isConfigured(),
@@ -176,6 +178,7 @@ final class SettingsService
             $set['calendar_cache_minutes'] = $min;
         }
         $set += EventResponseService::validEnabled($in['calendar_responses'] ?? null);
+        $set += CalendarFeedService::validEnabled($in['calendar_feed'] ?? null);
         $set += LanguageService::validEnabled($in['languages'] ?? null);
         $set += EventResponseService::validReminder($in['calendar_response_reminder'] ?? null, $in['calendar_response_reminder_days'] ?? null);
         $serviceAccount = null;

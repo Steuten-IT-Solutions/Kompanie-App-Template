@@ -92,6 +92,12 @@ final class PreviewEnvironment implements Environment
         return $this->preview->url($this->inner->attachmentUrl($uid));
     }
 
+    /** Ohne Kennung der Vorschau: Das Abo gilt für die Person, ruft aber nie die Vorschau ab. */
+    public function calendarFeedUrl(string $token): string
+    {
+        return $this->inner->calendarFeedUrl($token);
+    }
+
     public function backupUrl(): string
     {
         return $this->inner->backupUrl();

@@ -20,6 +20,7 @@ Tippe unten auf **Verwaltung**, dann auf **Einstellungen** und unter **Termine u
 - **Kalender testen** und **Entfernen**: erscheinen bei Google Kalender und iCal-Adresse, sobald der Kalender eingerichtet ist.
 - **Speichern**: übernimmt die Eingaben.
 - **Zu- und Absagen**: ein eigener Abschnitt darunter mit eigenem **Speichern**. **Zu- und Absagen bei Terminen** (anfangs aus) schaltet die Knöpfe **Zusagen** und **Absagen** bei den Terminen ein. Erst dann erscheinen die Einstellungen der Erinnerung: **An Zu- und Absage erinnern** (anfangs an) schickt allen, die bei einem Termin noch nicht geantwortet haben, eine Benachrichtigung. **Erinnerung … Tage vor dem Termin** legt fest, wie lange vorher (1 bis 30, anfangs 3).
+- **Kalender abonnieren**: ein eigener Abschnitt mit eigenem **Speichern**. **Kalender-Abo für alle** (anfangs an) erlaubt allen, die Termine sehen, sie mit einer persönlichen Adresse in Google, Apple oder Outlook zu abonnieren (siehe [Kalender abonnieren](seite:kalender-abonnieren)). Ausgeschaltet liefern alle Adressen nichts mehr; schaltest du es wieder ein, gelten die bisherigen Adressen wieder. Bei Google Kalender und iCal-Adresse hebt die App eine Kopie vergangener Termine (Titel, Zeit, Ort, Beschreibung) auf, damit sie im Abo bleiben, auch wenn der Kalender sie nicht mehr liefert. Die Kopie ist in der Datensicherung enthalten.
 - **Terminarten**: ein eigener Abschnitt mit eigenem **Speichern**, z. B. **Versammlung** oder **Arbeitsdienst** (anfangs leer). Mit **+ Terminart** kommt eine Zeile dazu, **×** entfernt eine. Unter jeder Art steht der Haken **Als Schild am Termin zeigen** (anfangs an).
 
 ## So gehst du vor
@@ -93,4 +94,5 @@ Hat eure App außer Deutsch auch Englisch eingeschaltet, trägst du die englisch
 - Mit WordPress gibt es die Felder für Google Kalender und die iCal-Adresse auch im WordPress-Backend auf der Seite der App (dort mit **Speichern und testen**), auch **Aktualisieren alle … Minuten**, dazu ein Feld für einen eigenen Google-API-Schlüssel für öffentliche Kalender. Ist er eingetragen, geht er bei Kalender-IDs vor. Die Quelle wählst du nur hier in der App.
 
 ## Siehe auch
+- [Kalender abonnieren](seite:kalender-abonnieren)
 - [Google-Zugang](seite:admin-google)

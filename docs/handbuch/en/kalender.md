@@ -10,6 +10,7 @@ Tap **{bereich.events}** at the bottom. This is usually also the app’s start p
 
 ## What you see here
 - **Upcoming {bereich.birthdays}** (at the top, only for {rolle.member} accounts and only if {kompanie.name} uses {bereich.birthdays}): who has a birthday today or in the next few days (how many days in advance is set by an {rolle.admin}; 7 at first).
+- **Subscribe to calendar**: subscribe to the events in your own calendar (Google, Apple, Outlook), see [Subscribe to the calendar](seite:kalender-abonnieren).
 - **Manage internal calendar**: only if {kompanie.name} maintains its calendar in the app and you are allowed to.
 - **Manage public events**: only if you may maintain public events.
 - **Month heading**: e.g. “October 2026”; below it the events of that month.
@@ -34,6 +35,7 @@ Tap **{bereich.events}** at the bottom. This is usually also the app’s start p
 - The app can notify you about new and changed events and with a reminder the day before, see [Notifications](seite:benachrichtigungen).
 
 ## See also
+- [Subscribe to the calendar](seite:kalender-abonnieren)
 - [Accept or decline events](seite:zu-und-absagen)
 - [Notifications](seite:benachrichtigungen)
 - [The app at a glance](seite:app-ueberblick)

@@ -26,6 +26,13 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Neu
 
+- **Kalender abonnieren**: Jede Person kann die Termine, die sie in der App sieht, mit einer persönlichen Adresse in
+  Google Kalender, Apple Kalender oder Outlook abonnieren. Der Knopf steht bei den [Terminen](app:termine) und unter
+  [Meins → Konto](app:meins/konto). Termine, bei denen man abgesagt hat, fehlen; die eigene Rückmeldung und ein Link zum
+  Termin stehen in der Beschreibung. Vergangene Termine bleiben dauerhaft drin, bei Google Kalender und iCal-Adresse über
+  eine Kopie, die die App aufhebt (in der Datensicherung enthalten). Wer sein Passwort ändert oder eine neue Adresse
+  erzeugt, macht die alte ungültig. Ein Admin kann das Abo unter
+  [Einstellungen → Kalender](app:einstellungen/kalender) für alle ausschalten (anfangs an).
 - Unter [Einstellungen → Zustand und Updates](app:einstellungen/zustand) steht jetzt, wann sich der Wartungsvertrag
   verlängert und für welchen Betrag, oder, wenn er nicht verlängert wird, an welchem Tag er ausläuft. Die Angabe kommt
   mit der Antwort auf die stündliche Statusmeldung und ist deshalb nur bei eingeschalteten Statusmeldungen zu sehen;

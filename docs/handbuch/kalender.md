@@ -13,6 +13,7 @@ Tippe unten auf **{bereich.events}**. Meist ist das auch die Startseite der App.
 
 ## Was du hier siehst
 - **Anstehende {bereich.birthdays}** (oben, nur für {rolle.member} und nur, wenn die {kompanie.name} {bereich.birthdays} nutzt): wer heute oder in den nächsten Tagen Geburtstag hat (wie viele Tage vorher, legt ein {rolle.admin} fest; anfangs 7).
+- **Kalender abonnieren**: die Termine in deinem eigenen Kalender (Google, Apple, Outlook) abonnieren, siehe [Kalender abonnieren](seite:kalender-abonnieren).
 - **Internen Kalender verwalten**: nur, wenn die {kompanie.name} ihren Kalender in der App pflegt und du das darfst.
 - **Öffentliche Termine verwalten**: nur, wenn du öffentliche Termine pflegen darfst.
 - **Monatsüberschrift**: z. B. „Oktober 2026“; darunter die Termine dieses Monats.
@@ -37,6 +38,7 @@ Tippe unten auf **{bereich.events}**. Meist ist das auch die Startseite der App.
 - Über neue und geänderte Termine und mit einer Erinnerung am Vortag kann dich die App benachrichtigen, siehe [Benachrichtigungen](seite:benachrichtigungen).
 
 ## Siehe auch
+- [Kalender abonnieren](seite:kalender-abonnieren)
 - [Bei Terminen zu- und absagen](seite:zu-und-absagen)
 - [Benachrichtigungen](seite:benachrichtigungen)
 - [Die App im Überblick](seite:app-ueberblick)

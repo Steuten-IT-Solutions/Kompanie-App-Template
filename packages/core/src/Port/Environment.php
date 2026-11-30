@@ -88,4 +88,10 @@ interface Environment
      * <App>/zuruecksetzen. Die App ruft sie, wenn die Anmeldung auf dem Gerät nicht ankommt (loginRepair.ts).
      */
     public function resetUrl(): string;
+
+    /**
+     * Adresse des persönlichen Kalender-Abos (Domain\CalendarFeedService), abrufbar ohne Anmeldung, nur mit dem geheimen
+     * Token: <App>/kalender/<Token>.ics. Kalender-Apps (Google, Apple, Outlook) holen sie regelmäßig neu.
+     */
+    public function calendarFeedUrl(string $token): string;
 }
