@@ -24,7 +24,7 @@ import { UPDATE_ACCEPT, uploadUpdatePackage } from '../updateUpload';
 import { IconButton } from '../icons';
 import { serverBackupLabel, serverBackupUrl } from '../serverBackup';
 import { localeTag, t } from '../i18n';
-import { maintenanceText } from '../wartungsabo';
+import { contractText, maintenanceText } from '../wartungsabo';
 import AnfragenProtokoll from './AnfragenProtokoll';
 
 /**
@@ -338,7 +338,9 @@ function Updates({ status, onChanged, onToast }: { status: AdminStatus; onChange
   )
     .split('{version}')
     .concat('');
-  const maintenance = maintenanceText(u.maintenance, u.maintenanceEnded);
+  // Der Vertrag laut Cockpit ist aktueller als die Update-Liste und kennt Verlängerung und Betrag.
+  const maintenance = contractText(u.contract, u.contractEnded) ?? maintenanceText(u.maintenance, u.maintenanceEnded);
+  const maintenanceEnded = u.contract ? !!u.contractEnded : u.maintenanceEnded;
 
   return (
     <section className="card settings-section" aria-labelledby="updates-title">
@@ -359,9 +361,9 @@ function Updates({ status, onChanged, onToast }: { status: AdminStatus; onChange
             <a href="#/einstellungen/neuerungen">{t('Was ist neu')}</a>
           </p>
           {maintenance && (
-            <p className={u.maintenanceEnded ? 'form-error small' : 'small'}>
+            <p className={maintenanceEnded ? 'form-error small' : 'small'}>
               {maintenance}
-              {u.maintenanceEnded && status.support && (
+              {maintenanceEnded && status.support && (
                 <>
                   {' '}
                   {t('Verlängern:')} <a href={supportHref(status.support)}>{status.support}</a>

@@ -165,6 +165,9 @@ final class UpdateService
             'fallback' => null,
             'maintenance' => null,
             'maintenanceEnded' => false,
+            // Wartungsvertrag laut Cockpit (Antwort auf die Statusmeldung): Verlängerung mit Betrag oder Ablauf.
+            'contract' => StatusReporter::contract($this->settings),
+            'contractEnded' => false,
             'skipped' => false,
             'autoAllowed' => $this->target?->autoUpdateAllowed() ?? false,
             'problems' => [],
@@ -185,6 +188,9 @@ final class UpdateService
                 $out['progress']['done'] = is_file($path) ? (int) filesize($path) : null;
             }
         }
+        $contract = $out['contract'];
+        $out['contractEnded'] = $contract !== null && $contract['renewal'] === null
+            && strcmp(gmdate('Y-m-d', $this->time->timestamp()), $contract['until']) > 0;
         if (!is_array($state['list'] ?? null) || !$this->configured()) {
             return $out;
         }

@@ -43,7 +43,15 @@ final class StatusReporter
     /** Ampel beim letzten Lebenszeichen (um den Sprung auf Rot zu erkennen) */
     public const CHECKS_SETTING = 'telemetry_checks';
 
+    /**
+     * Wartungsvertrag laut Cockpit (Antwort auf eine angenommene Meldung): ['until' => JJJJ-MM-TT, 'renewal' => null oder
+     * ['date', 'months', 'amountCents', 'currency'], 'at' => Zeit]. Gehört zur Installation (Backup::LOCAL_SETTINGS).
+     */
+    public const CONTRACT_SETTING = 'maintenance_contract';
+
     public const HEADER = 'X-Kompanie-Signature';
+    /** Signatur der Antwort des Cockpits, mit demselben Geheimnis (Header in Kleinbuchstaben, wie HttpClient sie liefert) */
+    public const ANSWER_HEADER = 'x-cockpit-signature';
     private const TIMEOUT = 5;
     /**
      * Lebenszeichen höchstens so oft: Ein vorgezogener Lauf (wegen eines Ereignisses) kurz nach einem
@@ -195,6 +203,7 @@ final class StatusReporter
             if (isset($data['key'])) {
                 $s->set(self::REGISTERED_SETTING, $id);
             }
+            $this->takeContract($res, (string) $data['nonce']);
             return [true, false, ''];
         }
         // Das Cockpit kennt die Installation nicht (mehr), z. B. nach einem Neuaufbau: beim nächsten
@@ -207,6 +216,66 @@ final class StatusReporter
         // Später erneut: Server- und Netzfehler, zu viele Meldungen, unbekannte Installation, Signatur.
         $retry = $status >= 500 || $status === 429 || $status === 401 || ($status === 409 && $code === 'unknown_installation');
         return [false, $retry, 'Statusmeldung nicht angenommen (HTTP ' . $status . ($code !== '' ? ', ' . $code : '') . ').'];
+    }
+
+    /**
+     * Wartungsvertrag aus der Antwort des Cockpits übernehmen (docs/STATUSMELDUNGEN.md, „Wartungsvertrag in der
+     * Antwort“): nur mit gültiger Signatur über den Text der Antwort und der Nonce dieser Meldung, damit niemand
+     * anderes einen Vertrag unterschieben kann. maintenance null = kein Vertrag (Angabe entfernen), fehlt = unbekannt
+     * (bisherige Angabe behalten). Ungültige Angaben ändern nichts.
+     *
+     * @param array{status: int, headers?: array<string, string>, body: string} $res
+     */
+    private function takeContract(array $res, string $nonce): void
+    {
+        $body = (string) $res['body'];
+        $signature = (string) (($res['headers'] ?? [])[self::ANSWER_HEADER] ?? '');
+        if ($signature === '' || !hash_equals(self::sign($body, $this->secret()), $signature)) {
+            return;
+        }
+        $answer = json_decode($body, true);
+        if (!is_array($answer) || ($answer['nonce'] ?? null) !== $nonce || !array_key_exists('maintenance', $answer)) {
+            return;
+        }
+        $s = $this->app->settings;
+        if ($answer['maintenance'] === null) {
+            if ($s->get(self::CONTRACT_SETTING) !== null) {
+                $s->delete(self::CONTRACT_SETTING);
+            }
+            return;
+        }
+        $contract = self::validContract($answer['maintenance']);
+        if ($contract !== null) {
+            $s->set(self::CONTRACT_SETTING, $contract + ['at' => $this->app->time()->timestamp()]);
+        }
+    }
+
+    /**
+     * Gespeicherter Wartungsvertrag für Einstellungen → Zustand und Updates, null = keine Angabe vom Cockpit.
+     *
+     * @return array{until: string, renewal: ?array{date: string, months: int, amountCents: int, currency: string}}|null
+     */
+    public static function contract(\KompanieApp\Core\Port\Settings $settings): ?array
+    {
+        return self::validContract($settings->get(self::CONTRACT_SETTING));
+    }
+
+    /** @return array{until: string, renewal: ?array{date: string, months: int, amountCents: int, currency: string}}|null */
+    private static function validContract(mixed $c): ?array
+    {
+        $day = static fn (mixed $v): bool => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) === 1;
+        if (!is_array($c) || !$day($c['until'] ?? null)) {
+            return null;
+        }
+        $r = $c['renewal'] ?? null;
+        if ($r === null) {
+            return ['until' => (string) $c['until'], 'renewal' => null];
+        }
+        if (!is_array($r) || !$day($r['date'] ?? null) || !is_int($r['months'] ?? null) || $r['months'] < 1 || $r['months'] > 120
+            || !is_int($r['amountCents'] ?? null) || $r['amountCents'] < 0 || !is_string($r['currency'] ?? null) || preg_match('/^[A-Z]{3}$/', $r['currency']) !== 1) {
+            return null;
+        }
+        return ['until' => (string) $c['until'], 'renewal' => ['date' => $r['date'], 'months' => $r['months'], 'amountCents' => $r['amountCents'], 'currency' => $r['currency']]];
     }
 
     /** @return array<string, string> Bereich => Stufe, nur bekannte Stufen und einfache Schlüssel */

@@ -57,6 +57,8 @@ final class Backup
         'telemetry_errors', 'telemetry_details', 'telemetry_pending', 'telemetry_events', 'error_log',
         // Fehlermeldungen (Issue #64): Bestätigung durch den Empfänger. Die Warteschlange (bug_reports) ist keine Kerntabelle der Sicherung.
         'bug_reports_registered',
+        // Wartungsvertrag laut Cockpit (StatusReporter::CONTRACT_SETTING): gilt für diese Installation.
+        'maintenance_contract',
         // Zustand der Sicherungen in Google Drive (BackupUploadService::STATE_SETTING): letzter Lauf, Fehler.
         'backup_drive_state',
         // Sicherungen auf dem eigenen Server (ServerBackupService): Schalter und Zustand gehören zu diesem Server. Eine

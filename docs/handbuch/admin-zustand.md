@@ -27,6 +27,7 @@ Die Farben: **Grün** heißt alles in Ordnung. **Gelb** heißt, etwas sollte erl
 ### Updates
 - **Installiert: …** mit dem Zeitpunkt der letzten Prüfung und dem Verweis **Was ist neu**.
 - **Ablauf Wartungsvertrag: …** (ein Datum) oder **Ablauf Wartungsvertrag: unbefristet**: wie lange eure App neue Versionen bekommt, wenn die Betreuer der App das angeben. Ist der Wartungsvertrag abgelaufen, steht hinter dem Datum „(abgelaufen)“, und die Zeile ist rot.
+  Sind Statusmeldungen eingeschaltet, steht hier stattdessen, wann sich der Wartungsvertrag für welchen Betrag verlängert (z. B. „Der Wartungsvertrag verlängert sich am 01.01.2027 um 12 Monate für 120,00 €.“) oder, wenn er nicht verlängert wird, an welchem Tag er ausläuft. Diese Angabe kommt höchstens eine Stunde verzögert.
 - **✓ Die App ist auf dem neuesten Stand.** oder **Neue Version: …** mit dem Knopf **Jetzt auf … aktualisieren**.
 - **Das automatische Update auf … wurde zurückgestellt**: nur, wenn vor einem automatischen Update die Sicherung in Google Drive nicht geklappt hat, mit den Knöpfen **Trotzdem aktualisieren** und **Abbrechen**.
 - **Nach Updates suchen** und **Zustand neu laden**.
