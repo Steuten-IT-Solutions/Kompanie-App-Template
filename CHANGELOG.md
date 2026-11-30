@@ -24,8 +24,6 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ## [Unveröffentlicht]
 
-## [0.14.0] – 2026-11-30
-
 ### Neu
 
 - **Kalender abonnieren**: Jede Person kann die Termine, die sie in der App sieht, mit einer persönlichen Adresse in
@@ -35,6 +33,11 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   eine Kopie, die die App aufhebt (in der Datensicherung enthalten). Wer sein Passwort ändert oder eine neue Adresse
   erzeugt, macht die alte ungültig. Ein Admin kann das Abo unter
   [Einstellungen → Kalender](app:einstellungen/kalender) für alle ausschalten (anfangs an).
+
+## [0.14.0] – 2026-11-30
+
+### Neu
+
 - Unter [Einstellungen → Zustand und Updates](app:einstellungen/zustand) steht jetzt, wann sich der Wartungsvertrag
   verlängert und für welchen Betrag, oder, wenn er nicht verlängert wird, an welchem Tag er ausläuft. Die Angabe kommt
   mit der Antwort auf die stündliche Statusmeldung und ist deshalb nur bei eingeschalteten Statusmeldungen zu sehen;
