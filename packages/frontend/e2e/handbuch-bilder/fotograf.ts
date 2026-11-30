@@ -53,7 +53,10 @@ export function fotograf(page: Page): Fotograf {
       // Deshalb nach einer Navigation warten und es noch einmal versuchen.
       for (let versuch = 1; ; versuch++) {
         try {
-          await page.evaluate(() => {
+          await page.evaluate(async () => {
+            // Auch die gespeicherte App-Seite löschen: Der Service Worker zeigt sonst zuerst die Seite der Person davor
+            // (mit ihrer Anmeldung in der Konfiguration), und „#/anmelden“ leitet dann auf die Startseite weiter.
+            for (const key of await caches.keys()) await caches.delete(key);
             localStorage.clear();
             localStorage.setItem('kompanie-install-hint-dismissed', '1');
             localStorage.setItem('kompanie-push-hint-later', String(Date.now()));
@@ -65,12 +68,15 @@ export function fotograf(page: Page): Fotograf {
           await page.waitForLoadState('load');
         }
       }
+      // Neu laden statt nur die Raute zu ändern: Sonst bliebe die eben geöffnete Seite samt alter Anmeldung stehen.
       if (!benutzer) {
         await page.goto('/app/');
+        await page.reload();
         await geladen();
         return;
       }
       await page.goto('/app/#/anmelden');
+      await page.reload();
       await page.getByLabel('Benutzername').fill(benutzer);
       await page.getByLabel('Passwort').fill(PASSWORT[benutzer]);
       await page.locator('form.login button[type=submit]').click();

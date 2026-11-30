@@ -24,6 +24,8 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ## [Unveröffentlicht]
 
+## [0.14.0] – 2026-11-30
+
 ### Neu
 
 - **Kalender abonnieren**: Jede Person kann die Termine, die sie in der App sieht, mit einer persönlichen Adresse in
@@ -36,7 +38,8 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 - Unter [Einstellungen → Zustand und Updates](app:einstellungen/zustand) steht jetzt, wann sich der Wartungsvertrag
   verlängert und für welchen Betrag, oder, wenn er nicht verlängert wird, an welchem Tag er ausläuft. Die Angabe kommt
   mit der Antwort auf die stündliche Statusmeldung und ist deshalb nur bei eingeschalteten Statusmeldungen zu sehen;
-  sonst bleibt es bei „Ablauf Wartungsvertrag“.
+  sonst steht dort „Ablauf Wartungsvertrag: …“ (ein Datum oder „unbefristet“) statt bisher „Wartung bis …“ bzw.
+  „Wartung: unbefristet“.
 - Mit WordPress lässt sich unter [Einstellungen → Zustand und Updates](app:einstellungen/zustand) ein
   Anfragen-Protokoll einschalten (Vorgabe aus). Es zeichnet eine Woche lang auf, welche Anfragen mit PHP beim Webspace
   ankommen, auch von Crawlern, Cronjobs und WordPress selbst, und schaltet sich dann von selbst aus. Die Übersicht zeigt
@@ -74,8 +77,6 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Geändert
 
-- Die Zeile zum Wartungsvertrag unter [Einstellungen → Zustand und Updates](app:einstellungen/zustand) heißt jetzt
-  „Ablauf Wartungsvertrag: …“ (ein Datum oder „unbefristet“) statt „Wartung bis …“ bzw. „Wartung: unbefristet“.
 - Die App schickt beim Start viel weniger Anfragen an den Server (gemessen: 4 statt 18). Bisher lud sie im Hintergrund
   die Daten aller anderen Bereiche neu; jetzt nur noch, was auf dem Gerät noch nicht gespeichert ist. Öffnet man einen
   Bereich, erscheint er wie bisher sofort mit dem gespeicherten Stand und wird dabei aktualisiert. Das entlastet vor
