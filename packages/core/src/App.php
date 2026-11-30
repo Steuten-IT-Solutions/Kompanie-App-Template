@@ -24,6 +24,7 @@ use KompanieApp\Core\Domain\NotificationMailService;
 use KompanieApp\Core\Domain\BoardService;
 use KompanieApp\Core\Domain\BugReportService;
 use KompanieApp\Core\Domain\CalendarFeedService;
+use KompanieApp\Core\Domain\JubileeService;
 use KompanieApp\Core\Domain\CalendarService;
 use KompanieApp\Core\Domain\DocumentService;
 use KompanieApp\Core\Domain\DriveClient;
@@ -141,6 +142,7 @@ final class App
         PollService::TASK => 3600,
         BirthdayService::TASK => 3600,
         PassiveMemberService::TASK => 3600,
+        JubileeService::TASK => 3600,
         BugReportService::TASK => BugReportService::INTERVAL,
         BackupUploadService::TASK => BackupUploadService::INTERVAL,
         ServerBackupService::TASK => ServerBackupService::INTERVAL,
@@ -345,6 +347,8 @@ final class App
             BirthdayService::TASK => $this->features()->enabled('birthdays'),
             // Geburtstage der Passiven: stündlich, erinnert ab derselben Stunde, nur mit eingestellten Altern.
             PassiveMemberService::TASK => $this->features()->enabled(PassiveMemberService::FEATURE) && $this->passives()->birthdayAges() !== [],
+            // Jubiläen: stündlich, schickt die Übersicht in der ersten Januarwoche einmal ab der Stunde der Geburtstage.
+            JubileeService::TASK => $this->jubilees()->levels() !== [],
             // Fehlermeldungen (Issue #64): stündlich als Rückfall, nach dem Weiterleiten vorgezogen; räumt auch ohne
             // Empfänger den Eingang auf (erledigte Meldungen nach 30 Tagen).
             BugReportService::TASK => true,
@@ -464,6 +468,8 @@ final class App
                 $this->birthdays()->notifyToday();
             } elseif ($task === PassiveMemberService::TASK) {
                 $this->passives()->remindBirthdays();
+            } elseif ($task === JubileeService::TASK) {
+                $this->jubilees()->sendOverview();
             } elseif ($task === BugReportService::TASK) {
                 $this->bugReports()->runTask();
             } elseif ($task === BackupUploadService::TASK) {
@@ -792,6 +798,12 @@ final class App
     public function birthdays(): BirthdayService
     {
         return $this->service(BirthdayService::class, fn () => new BirthdayService($this));
+    }
+
+    /** Jubiläen der Mitgliedschaft (Kachel „Jubiläen“, Issue #574). */
+    public function jubilees(): JubileeService
+    {
+        return $this->service(JubileeService::class, fn () => new JubileeService($this));
     }
 
     public function joinYears(): JoinYearService

@@ -378,6 +378,17 @@ export const CAPABILITY_GROUPS: CapabilityGroup[] = [
         short: sec.inventory,
         features: ['inventory'],
       },
+      {
+        key: 'view_jubilees',
+        label: t('Jubiläen der Mitglieder sehen'),
+        short: t('Jubiläen sehen'),
+        area: t('Jubiläen'),
+      },
+      {
+        key: 'manage_jubilees',
+        label: t('Jubiläen: Stufen einstellen und als geehrt abhaken'),
+        short: t('Jubiläen'),
+      },
     ],
   },
   {

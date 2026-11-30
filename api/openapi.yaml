@@ -67,6 +67,7 @@ tags:
   - name: Umfragen
   - name: Geburtstage
   - name: Inventar
+  - name: Jubiläen
   - name: Mitgliederliste
   - name: Ämter
   - name: Listen
@@ -3987,6 +3988,117 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
 
+  /jubilees:
+    get:
+      tags: [Jubiläen]
+      summary: Jubiläen eines Jahres (Issue #574)
+      description: |
+        Aktive Mitglieder (ohne Gäste, Anwärter, Ehemalige) mit Eintritt, deren Mitgliedschaft im Jahr eine der eingestellten
+        Stufen erreicht, nach Datum und Name. Ist nur das Jahr des Eintritts bekannt, zählt der 1. Januar (`exact` false);
+        Eintritt am 29.02. → 28.02. in Jahren ohne Schalttag. Ohne Stufen ist `entries` leer.
+      x-capability: view_jubilees
+      parameters:
+        - { name: year, in: query, required: false, schema: { type: integer }, description: 'Jahr (Standard: laufendes Jahr der Kompanie)' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JubileeList' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /jubilees/settings:
+    get:
+      tags: [Jubiläen]
+      summary: Eingestellte Stufen der Jubiläen
+      x-capability: view_jubilees
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JubileeSettings' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [Jubiläen]
+      summary: Stufen der Jubiläen speichern
+      description: |
+        `levels` als Liste ganzer Zahlen oder als Text mit Kommas/Leerzeichen; je 1 bis 100, höchstens 20, doppelte fallen
+        weg, sortiert. Leer schaltet die Jubiläen ab. Beim ersten Einrichten bekommen bestehende Abos die
+        Benachrichtigungsart `jubilees`. Im Änderungsprotokoll.
+      x-capability: manage_jubilees
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [levels]
+              properties:
+                levels: { oneOf: [{ type: array, items: { type: integer } }, { type: string }] }
+      responses:
+        '200':
+          description: Gespeichert
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JubileeSettings' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /jubilees/honors:
+    put:
+      tags: [Jubiläen]
+      summary: Jubiläum als geehrt abhaken oder das Datum ändern
+      description: |
+        Eine Ehrung je Konto und Zahl der Jahre; gibt es sie schon, ändert sich nur das Datum. `date` fehlt → heute (Zeitzone
+        der Kompanie), nicht in der Zukunft. Nur für aktive Mitglieder, sonst 404. Im Änderungsprotokoll.
+      x-capability: manage_jubilees
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id, years]
+              properties:
+                user_id: { type: integer }
+                years: { type: integer, minimum: 1, maximum: 100 }
+                date: { type: string, format: date }
+      responses:
+        '200':
+          description: Gespeichert
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, user_id, years, honored_on]
+                properties:
+                  id: { type: integer }
+                  user_id: { type: integer }
+                  years: { type: integer }
+                  honored_on: { type: string, format: date }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /jubilees/honors/{id}:
+    delete:
+      tags: [Jubiläen]
+      summary: Haken „geehrt“ entfernen
+      x-capability: manage_jubilees
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Entfernt
+          content:
+            application/json:
+              schema: { type: object, required: [deleted], properties: { deleted: { type: boolean } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
   /inventory:
     get:
       tags: [Inventar]
@@ -7493,7 +7605,7 @@ paths:
       description: |
         Bericht als PDF (Verwaltung → Bericht). Je Bereich nur, wenn er an ist und die Person sein Recht hat: Mitglieder mit
         einem Recht der Mitgliederliste, Punkte mit `view_points`, Strafen mit `view_penalties`, Anwesenheit mit
-        `view_attendance`, Inventar mit `view_inventory`. `dated` false: ohne Zeitbezug (Stand heute). Reihenfolge wie im Bericht.
+        `view_attendance`, Inventar mit `view_inventory`, Jubiläen mit `view_jubilees`. `dated` false: ohne Zeitbezug (Stand heute). Reihenfolge wie im Bericht.
       x-capability: 'eines der Rechte der Bereiche (siehe Beschreibung)'
       responses:
         '200':
@@ -7509,7 +7621,7 @@ paths:
                     key:
                       {
                         type: string,
-                        enum: [members, passive, points, penalties, attendance, events, calendar, ranks, titles, offices, inventory],
+                        enum: [members, passive, points, penalties, attendance, events, calendar, ranks, titles, offices, inventory, jubilees],
                       }
                     title: { type: string, description: Name des Bereichs, wie die Kompanie ihn nennt }
                     dated: { type: boolean }
@@ -10308,6 +10420,31 @@ components:
           type: object
           description: 'Nur mit manage_polls, wenn eine weitere Sprache an ist: Fassungen je weiterer Sprache (leere Möglichkeit = deutsch)'
           additionalProperties: { $ref: '#/components/schemas/PollTranslation' }
+    JubileeSettings:
+      type: object
+      required: [levels]
+      properties:
+        levels: { type: array, items: { type: integer }, description: 'Eingestellte Stufen in Jahren, aufsteigend; leer = keine Jubiläen' }
+    JubileeList:
+      type: object
+      required: [year, levels, entries]
+      properties:
+        year: { type: integer }
+        levels: { type: array, items: { type: integer } }
+        entries:
+          type: array
+          items:
+            type: object
+            required: [user_id, name, joined, years, date, exact, honor_id, honored_on]
+            properties:
+              user_id: { type: integer }
+              name: { type: string }
+              joined: { type: string, description: 'Eintritt: JJJJ-MM-TT oder nur JJJJ' }
+              years: { type: integer }
+              date: { type: string, format: date, description: 'Tag des Jubiläums; nur Jahr bekannt → 1. Januar' }
+              exact: { type: boolean, description: 'false, wenn nur das Jahr des Eintritts bekannt ist' }
+              honor_id: { type: [integer, 'null'] }
+              honored_on: { type: [string, 'null'], format: date, description: 'Geehrt am; null = noch offen' }
     PushType:
       type: string
       enum:
@@ -10330,8 +10467,9 @@ components:
           reminder,
           responses,
           news,
+          jubilees,
         ]
-      description: '`board` (Schwarzes Brett, Issue #5) nur für Mitglieder und Anwärter (view_board); dringend (Urgency high), TTL höchstens bis zum Ablauf der Nachricht. `board_public`: öffentliche Nachrichten am Brett für alle anderen (Gäste ohne Konto, Konten ohne view_board), sonst wie `board`. `polls` (Umfragen, Issue #4) nur für Mitglieder: neue Umfrage und Erinnerung 24 Stunden vor dem Ende an alle ohne Antwort. `birthdays` (Geburtstage, Issue #1) nur für Mitglieder: am Tag selbst ab 7 Uhr (Zeitzone der Kompanie), nicht an das Geburtstagskind, nur für sichtbare Geburtstage; TTL bis Mitternacht. `passive_birthdays` (Geburtstage der Passiven) nur mit manage_passive und view_personal und nur mit eingestellten Altern: einmal je Geburtstag die eingestellten Tage vorher ab derselben Stunde. `responses` (Zu- und Absagen) nur mit respond_calendar: einmal am Tag zur Uhrzeit der Erinnerung an alle ohne Rückmeldung zu Terminen, die in den eingestellten Tagen beginnen bzw. deren Anmeldeschluss morgen ist. `reminder` (Erinnerung am Vortag) nennt keine Termine, bei denen die Person abgesagt hat.'
+      description: '`board` (Schwarzes Brett, Issue #5) nur für Mitglieder und Anwärter (view_board); dringend (Urgency high), TTL höchstens bis zum Ablauf der Nachricht. `board_public`: öffentliche Nachrichten am Brett für alle anderen (Gäste ohne Konto, Konten ohne view_board), sonst wie `board`. `polls` (Umfragen, Issue #4) nur für Mitglieder: neue Umfrage und Erinnerung 24 Stunden vor dem Ende an alle ohne Antwort. `birthdays` (Geburtstage, Issue #1) nur für Mitglieder: am Tag selbst ab 7 Uhr (Zeitzone der Kompanie), nicht an das Geburtstagskind, nur für sichtbare Geburtstage; TTL bis Mitternacht. `passive_birthdays` (Geburtstage der Passiven) nur mit manage_passive und view_personal und nur mit eingestellten Altern: einmal je Geburtstag die eingestellten Tage vorher ab derselben Stunde. `responses` (Zu- und Absagen) nur mit respond_calendar: einmal am Tag zur Uhrzeit der Erinnerung an alle ohne Rückmeldung zu Terminen, die in den eingestellten Tagen beginnen bzw. deren Anmeldeschluss morgen ist. `reminder` (Erinnerung am Vortag) nennt keine Termine, bei denen die Person abgesagt hat. `jubilees` (Issue #574) nur mit view_jubilees und eingestellten Stufen: einmal im Jahr in der ersten Januarwoche die Zahl der Jubiläen.'
     PushSubscribe:
       type: object
       required: [endpoint, keys]
@@ -11059,6 +11197,8 @@ components:
                       manage_polls,
                       view_inventory,
                       manage_inventory,
+                      view_jubilees,
+                      manage_jubilees,
                       manage_offices,
                       view_lists,
                       manage_lists,
@@ -11163,6 +11303,8 @@ components:
                   manage_polls,
                   view_inventory,
                   manage_inventory,
+                  view_jubilees,
+                  manage_jubilees,
                   manage_offices,
                   view_lists,
                   manage_lists,
@@ -11335,6 +11477,8 @@ components:
                 manage_polls,
                 view_inventory,
                 manage_inventory,
+                view_jubilees,
+                manage_jubilees,
                 manage_offices,
                 view_lists,
                 manage_lists,
@@ -11577,6 +11721,9 @@ components:
         registration: { type: boolean, description: 'Zugang beantragen eingeschaltet (Issue #314): Link „Zugang beantragen“ für Gäste' }
         pendingRegistrations:
           { type: [integer, 'null'], description: 'Offene Anfragen auf einen Zugang; nur für Angemeldete mit view_accounts, sonst null' }
+        jubileesDue:
+          type: [integer, 'null']
+          description: 'Jubiläen im laufenden Jahr, noch nicht als geehrt abgehakt (Kachel „Jubiläen“, Issue #574); nur mit view_jubilees, sonst null'
         admissionsDue:
           type: [integer, 'null']
           description: 'Anwärter, die die Voraussetzung für die Aufnahme erfüllen (Kachel „Aufnahmen“); nur für view_accounts mit Bereich Anwesenheit (auch ohne Anwärter-Rolle, dann 0), sonst null'
@@ -12465,6 +12612,8 @@ components:
           manage_polls,
           view_inventory,
           manage_inventory,
+          view_jubilees,
+          manage_jubilees,
           manage_offices,
           view_lists,
           manage_lists,

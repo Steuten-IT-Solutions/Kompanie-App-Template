@@ -149,6 +149,8 @@ final class Roles
         Capability::ManageOffices,
         Capability::ViewInventory,
         Capability::ManageInventory,
+        Capability::ViewJubilees,
+        Capability::ManageJubilees,
         // Mitglieder und Rollen
         Capability::ViewPersonal,
         Capability::ManagePersonal,

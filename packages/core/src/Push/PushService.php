@@ -105,6 +105,8 @@ final class PushService
     public const TYPE_BIRTHDAYS = 'birthdays';
     /** Geburtstage der Passiven (PassiveMemberService::remindBirthdays): an die Verwalter mit view_personal. */
     public const TYPE_PASSIVE_BIRTHDAYS = 'passive_birthdays';
+    /** Jubiläen (Issue #574): Übersicht zum Jahresbeginn an alle mit view_jubilees (JubileeService::sendOverview). */
+    public const TYPE_JUBILEES = 'jubilees';
     /** Galerie (Issue #286): neue Einreichungen an alle mit review_gallery, das Ergebnis an die einreichende Person. */
     public const TYPE_GALLERY_REVIEW = 'gallery_review';
     public const TYPE_GALLERY_SUBMISSIONS = 'gallery_submissions';
@@ -209,6 +211,8 @@ final class PushService
             self::TYPE_BIRTHDAYS => ['label' => I18n::t('{section}: am Tag selbst', ['section' => $c->sectionLabel('birthdays', I18n::t('Geburtstage'))]), 'features' => ['birthdays'], 'audience' => 'view_birthdays'],
             self::TYPE_PASSIVE_BIRTHDAYS => ['label' => I18n::t('Passive: Geburtstage der eingestellten Alter'), 'features' => [], 'audience' => 'manage_passive',
                 'active' => $this->app->features()->enabled('passive') && $this->app->passives()->birthdayAges() !== []],
+            self::TYPE_JUBILEES => ['label' => I18n::t('Jubiläen: Übersicht zum Jahresbeginn'), 'features' => [], 'audience' => 'view_jubilees',
+                'active' => $this->app->jubilees()->levels() !== []],
             self::TYPE_GALLERY_REVIEW => ['label' => I18n::t('{section}: neue Bilder und Videos zum Prüfen', ['section' => $c->sectionLabel('gallery', I18n::t('Galerie'))]), 'features' => ['gallery'], 'audience' => 'review_gallery'],
             self::TYPE_GALLERY_SUBMISSIONS => ['label' => I18n::t('{section}: deine Bilder und Videos freigegeben oder abgelehnt', ['section' => $c->sectionLabel('gallery', I18n::t('Galerie'))]), 'features' => ['gallery'], 'audience' => 'submit_gallery'],
             self::TYPE_REGISTRATIONS => ['label' => I18n::t('Zugang beantragt: neue Anfragen'), 'features' => [], 'audience' => 'create_users', 'active' => $this->app->registrations()->enabled()],

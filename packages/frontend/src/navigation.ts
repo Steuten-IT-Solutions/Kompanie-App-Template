@@ -418,6 +418,7 @@ export const ADMIN_START = [
   'strafe',
   'befoerderungen',
   'aufnahmen',
+  'jubilaeen',
   'anwesenheit',
   'brett',
   'umfragen',

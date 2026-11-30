@@ -124,6 +124,7 @@ import { newlyDue } from '../promotionCheck';
 import { promotionsAllowed, refreshPromotions, setReached, useReached } from '../promotionsDue';
 import { confirmAsk, promptAsk } from '../ask';
 import { AdmissionNotice, Admissions, MemberAdmission } from './Aufnahmen';
+import { Jubilees } from './Jubilaeen';
 import { localeTag, t, tn } from '../i18n';
 
 type Sub =
@@ -140,6 +141,7 @@ type Sub =
   | 'dienstgrade'
   | 'befoerderungen'
   | 'aufnahmen'
+  | 'jubilaeen'
   | 'titel'
   | 'aemter'
   | 'kompanien'
@@ -272,6 +274,8 @@ export default function Verwaltung({ path, onToast }: { path: string[]; onToast:
         <Promotions />
       ) : active === 'aufnahmen' ? (
         <Admissions />
+      ) : active === 'jubilaeen' ? (
+        <Jubilees onToast={onToast} />
       ) : active === 'titel' ? (
         <TitleList onToast={onToast} />
       ) : active === 'aemter' ? (

@@ -277,6 +277,27 @@ final class PushTriggers
         ));
     }
 
+    /**
+     * Jubiläen (JubileeService::sendOverview): zum Jahresbeginn an alle, die Jubiläen sehen, wie viele es dieses Jahr
+     * gibt; zustellbar bis zum Ende der ersten Januarwoche.
+     */
+    public function jubileeOverview(int $year, int $count, int $ttl): int
+    {
+        return $this->perLanguage(fn (?\Closure $only): int => $this->push->notifyAudience(
+            PushService::TYPE_JUBILEES,
+            PushService::message(
+                I18n::t('Jubiläen {year}', ['year' => $year]),
+                I18n::tn('Dieses Jahr gibt es {count} Jubiläum.', 'Dieses Jahr gibt es {count} Jubiläen.', $count),
+                'verwaltung/jubilaeen',
+                'jubilaeen-' . $year,
+            ),
+            $only ?? static fn (int $uid): bool => true,
+            PushService::URGENCY,
+            $ttl,
+            PushService::MAX_TTL,
+        ));
+    }
+
     private function ttlUntil(?string $iso): int
     {
         return $iso === null ? PushService::TTL : (int) strtotime($iso) - $this->app->time()->timestamp();
