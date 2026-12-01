@@ -471,6 +471,9 @@ final class ReportService
             $events = [];
             $people = [];
             foreach ($rows as $r) {
+                if (!in_array($r['status'], EventResponseService::STATUSES, true)) {
+                    continue; // auf der Warteliste (Issue #573): weder Zu- noch Absage
+                }
                 $yes = $r['status'] === EventResponseService::YES;
                 $events[$r['event_key']] ??= ['date' => self::day($r['event_date']), 'title' => $r['event_title'], 'yes' => 0, 'no' => 0];
                 $events[$r['event_key']][$yes ? 'yes' : 'no']++;

@@ -300,6 +300,8 @@ final class CalendarFeedService
         if ($r !== null && ($r['can_respond'] ?? false)) {
             if (($r['mine'] ?? null) === EventResponseService::YES) {
                 $parts[] = I18n::t('Du hast zugesagt.');
+            } elseif (($r['mine'] ?? null) === EventResponseService::WAIT) {
+                $parts[] = I18n::t('Du stehst auf der Warteliste (Platz {position}).', ['position' => (int) ($r['position'] ?? 0)]);
             } elseif (($r['mine'] ?? null) === null && ($r['open'] ?? false)) {
                 $parts[] = I18n::t('Noch keine Rückmeldung. Zu- oder absagen in der App.');
             }

@@ -2515,6 +2515,44 @@ WHERE title IS NULL",
                     'ALTER TABLE {board_messages} ADD COLUMN reminded_at TEXT DEFAULT NULL',
                 ],
             ],
+            // Begleitung und Plätze bei Terminen (Issue #573, EventResponseService): Einstellung je Termin (event_key wie bei
+            // den Zu- und Absagen, Titel und Datum als Momentaufnahme fürs Aufräumen), je Rückmeldung die Zahl der
+            // Begleitpersonen und seit wann jemand auf der Warteliste steht (status 'wait').
+            84 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {event_places} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  event_key varchar(64) NOT NULL,
+  guests tinyint(1) NOT NULL DEFAULT 0,
+  capacity int(10) unsigned DEFAULT NULL,
+  event_title varchar(191) NOT NULL DEFAULT \'\',
+  event_date date NOT NULL,
+  updated_by bigint(20) unsigned NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY event_key (event_key),
+  KEY event_date (event_date)
+) {options}',
+                    'ALTER TABLE {event_responses} ADD COLUMN guests int(10) unsigned NOT NULL DEFAULT 0',
+                    'ALTER TABLE {event_responses} ADD COLUMN waiting_since datetime DEFAULT NULL',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {event_places} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_key TEXT NOT NULL,
+  guests INTEGER NOT NULL DEFAULT 0,
+  capacity INTEGER DEFAULT NULL,
+  event_title TEXT NOT NULL DEFAULT \'\',
+  event_date TEXT NOT NULL,
+  updated_by INTEGER NOT NULL,
+  updated_at TEXT NOT NULL
+)',
+                    'CREATE UNIQUE INDEX IF NOT EXISTS {event_places}_event_key ON {event_places} (event_key)',
+                    'CREATE INDEX IF NOT EXISTS {event_places}_event_date ON {event_places} (event_date)',
+                    'ALTER TABLE {event_responses} ADD COLUMN guests INTEGER NOT NULL DEFAULT 0',
+                    'ALTER TABLE {event_responses} ADD COLUMN waiting_since TEXT DEFAULT NULL',
+                ],
+            ],
         ];
     }
 

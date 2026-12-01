@@ -53,6 +53,14 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   bekommt einmal eine Benachrichtigung der neuen Art „Erinnerung an ungelesene Nachrichten“ (anfangs an, auch per Mail).
   Nachrichten von vor dem Update haben keine Lesedaten. Für die Datenschutzerklärung: Gespeichert wird je Nachricht, wer
   sie wann gelesen hat; das wird mit der Nachricht und beim Löschen eines Kontos gelöscht.
+- **Begleitung und Plätze bei Terminen**: Wer Termine pflegt, kann bei jedem Termin des internen Kalenders unter
+  [Termine](app:termine) (Termin aufklappen, **Begleitung und Plätze**) Begleitpersonen erlauben und die Zahl der Plätze
+  begrenzen, auch bei Terminen aus Google Kalender oder einer iCal-Adresse. Wer zusagt, trägt die Zahl seiner
+  Begleitpersonen ein (ohne Obergrenze je Zusage); jede Zusage und jede Begleitperson belegt einen Platz. Sind alle Plätze
+  belegt, kommt eine Zusage auf die Warteliste. Wird etwas frei, rücken die Wartenden der Reihe nach auf (wer mit
+  Begleitung nicht ganz passt, bleibt vorn stehen) und bekommen eine Benachrichtigung der neuen Art „von der Warteliste
+  nachgerückt“ (anfangs an, auch per Mail). Nachgerückt wird bis zum Ende der Frist für Zu- und Absagen. Weniger Plätze
+  lassen bestehende Zusagen stehen. Wartende zählen nicht als Zusage und sehen ihren Platz auf der Warteliste.
 
 ### Geändert
 

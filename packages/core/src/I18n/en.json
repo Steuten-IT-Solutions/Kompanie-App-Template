@@ -5101,5 +5101,43 @@
   "{board}: noch nicht gelesen": "{board}: not read yet",
   "{section}: Erinnerung an ungelesene Nachrichten": "{section}: reminder about unread messages",
   "{when} (nicht mehr möglich)": "{when} (no longer possible)",
-  "Schon gelesen": "Already read"
+  "Schon gelesen": "Already read",
+  "(+{count} Begleitung)": {
+    "one": "(+{count} guest)",
+    "other": "(+{count} guests)"
+  },
+  "Alle Plätze sind belegt. Du stehst auf Platz {position} der Warteliste und rückst automatisch nach, sobald ein Platz frei wird.": "All places are taken. You are number {position} on the waiting list and move up automatically as soon as a place becomes free.",
+  "Anzahl der Plätze (Zusagen und Begleitung)": "Number of places (acceptances and guests)",
+  "Begleitpersonen (Anzahl)": "Guests (number)",
+  "Begleitpersonen erlauben": "Allow guests",
+  "Begleitung erlaubt": "Guests allowed",
+  "Begleitung speichern": "Save guests",
+  "Begleitung und Plätze": "Guests and places",
+  "Begleitung und Plätze: {summary}": "Guests and places: {summary}",
+  "Bei diesem Termin ist keine Begleitung vorgesehen.": "Guests are not allowed for this event.",
+  "Bitte die Zahl der Plätze angeben.": "Please enter the number of places.",
+  "Bitte eine Zahl an Begleitpersonen von 0 bis {max} angeben.": "Please enter a number of guests from 0 to {max}.",
+  "Dafür sind nicht genug Plätze frei (frei: {free}).": "There are not enough free places for that (free: {free}).",
+  "Die Zahl der Plätze muss zwischen 1 und {max} liegen.": "The number of places must be between 1 and {max}.",
+  "Du stehst auf der Warteliste (Platz {position}).": "You are on the waiting list (number {position}).",
+  "Du stehst auf der Warteliste.": "You are on the waiting list.",
+  "Nachgerückt: {title}": "Moved up: {title}",
+  "Plätze begrenzen": "Limit places",
+  "Ungültiger Wert für die Begleitung (0 oder 1).": "Invalid value for guests (0 or 1).",
+  "Warteliste": "Waiting list",
+  "{count} Plätze": {
+    "one": "{count} place",
+    "other": "{count} places"
+  },
+  "{count} auf der Warteliste": {
+    "one": "{count} on the waiting list",
+    "other": "{count} on the waiting list"
+  },
+  "{section}: von der Warteliste nachgerückt": "{section}: moved up from the waiting list",
+  "{taken} von {capacity} Plätzen belegt": "{taken} of {capacity} places taken",
+  "{when}. Ein Platz ist frei geworden, deine Zusage gilt jetzt.": "{when}. A place has become free, your acceptance now counts.",
+  "{yes} (+{count} Begleitung)": {
+    "one": "{yes} (+{count} guest)",
+    "other": "{yes} (+{count} guests)"
+  }
 }

@@ -116,12 +116,12 @@ final class PushServiceTest extends TestCase
         $p = $app->push();
         $this->assertSame(['board', 'board_reminder', 'polls', 'birthdays', 'reports', 'penalties', 'points', 'ranks', 'titles', 'events', 'reminder', 'news'], $p->availableTypes($member), 'Zu- und Absagen erst nach dem Einschalten');
         $app->settings->set(EventResponseService::ENABLED_SETTING, true);
-        $this->assertSame(['board', 'board_reminder', 'polls', 'birthdays', 'reports', 'penalties', 'points', 'ranks', 'titles', 'events', 'reminder', 'responses', 'news'], $p->availableTypes($member));
+        $this->assertSame(['board', 'board_reminder', 'polls', 'birthdays', 'reports', 'penalties', 'points', 'ranks', 'titles', 'events', 'reminder', 'responses', 'waitlist', 'news'], $p->availableTypes($member));
         $this->assertSame(['board_public', 'events', 'reminder', 'news'], $p->availableTypes(null), 'Gäste ohne Konto: nur Öffentliches');
         $this->assertSame(['board_public', 'reports', 'events', 'reminder', 'news'], $p->availableTypes($guest), 'Konto ohne Mitgliederbereich; Antworten auf Fehlermeldungen für alle Konten');
 
         $app->features()->update(['penalties' => false, 'news' => false, 'events' => false, 'ranks' => false, 'titles' => false, 'board' => false, 'polls' => false, 'birthdays' => false]);
-        $this->assertSame(['reports', 'points', 'events', 'reminder', 'responses'], $p->availableTypes($member), 'Termine aus dem Kalender');
+        $this->assertSame(['reports', 'points', 'events', 'reminder', 'responses', 'waitlist'], $p->availableTypes($member), 'Termine aus dem Kalender');
         $this->assertSame([], $p->availableTypes(null), 'ohne öffentliche Termine und News nichts für Gäste');
         $this->assertSame(0, $p->notifyAll('news', PushService::message('x', 'y', 'news')), 'ausgeschalteter Bereich: kein Versand');
     }

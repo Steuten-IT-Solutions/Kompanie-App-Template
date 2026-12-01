@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { applyPendingResponse, pendingFor, responseKey, validResponse } from '../src/responseOutbox.ts';
 import type { EventResponses } from '../src/api.ts';
 
-const server = (mine: 'yes' | 'no' | null, yes = 3, no = 1, note = ''): EventResponses => ({
+const server = (mine: 'yes' | 'no' | 'wait' | null, yes = 3, no = 1, note = ''): EventResponses => ({
   mine,
   note,
   yes,
@@ -56,4 +56,16 @@ test('stabile Kennung des Termins, bei älteren Servern die id', () => {
   assert.equal(responseKey({ id: 'abc', responses: { ...server(null), key: 'stabil' } }), 'stabil');
   assert.equal(responseKey({ id: 'abc', responses: server(null) }), 'abc');
   assert.equal(responseKey({ id: 'abc' }), 'abc');
+});
+
+test('auf der Warteliste (Issue #573): Zusage ist derselbe Stand, Absage verlässt die Warteliste', () => {
+  assert.equal(pendingFor(server('wait'), 'yes', '', 'Ball', 1), null);
+  const kept = applyPendingResponse(server('wait'), { status: 'yes', note: 'mit Partner', label: 'Ball', at: 1 });
+  assert.equal(kept.mine, 'wait');
+  assert.equal(kept.note, 'mit Partner');
+  assert.equal(kept.yes, 3, 'zählt weiter nicht als Zusage');
+  const left = applyPendingResponse(server('wait'), { status: 'no', note: '', label: 'Ball', at: 1 });
+  assert.equal(left.mine, 'no');
+  assert.equal(left.yes, 3);
+  assert.equal(left.no, 2);
 });

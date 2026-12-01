@@ -11,6 +11,8 @@ Tap **{bereich.events}** at the bottom. Below every upcoming event are the **Acc
 - **Counter**: e.g. “5 accepted · 2 declined”. It shows how many have already answered.
 - **Reply by …**: shown if the event has a deadline.
 - **Note on your acceptance** or **decline**: appears in the opened event as soon as you have answered.
+- **Places and waiting list**: if the event has limited places, below it you see e.g. “46 of 80 places taken · 3 on the waiting list”. If all are taken and you accept, your button says **Waiting list**, and below it your position on the waiting list.
+- **Guests (number)**: in the opened event after you have accepted, if guests are allowed for the event.
 - **View replies**: only with the permission **See RSVPs** (those who may maintain calendar events always have it). It shows who accepted or declined and who hasn’t replied yet, with the notes.
 
 ## Step by step
@@ -22,6 +24,11 @@ Tap **{bereich.events}** at the bottom. Below every upcoming event are the **Acc
 1. Tap the event to open it.
 2. Under **Note on your acceptance** or **decline**, write e.g. “coming later”.
 3. Tap **Save note**.
+
+### Accept with guests
+1. Accept the event and then tap it to open it.
+2. Under **Guests (number)**, enter how many people you bring. You can write names in the note.
+3. Tap **Save guests**.
 
 ### Change your mind or take it back
 - Tap the other button to switch from accepting to declining or vice versa.
@@ -38,6 +45,8 @@ Tap **{bereich.events}** at the bottom. Below every upcoming event are the **Acc
 - Declining doesn’t mark you as excused by itself. In the attendance list it is only preselected; it is entered by those who record attendance.
 - Those who record attendance can also accept or decline for you, e.g. if you call.
 - If an event is moved, your answer is kept. If it is deleted and created again, you have to answer again.
+- On the waiting list you move up by yourself as soon as enough places are free, also for your guests, and then get a notification. Anyone who needs more places with guests than are free stays at the front, and someone after you who fits moves up. With **Decline** or a tap on **Waiting list** you leave the waiting list. If you accept again afterwards, you join at the back.
+- If you have already accepted and enter more guests than there are free places, your acceptance stays with the previous number; the app tells you how many places are free. Fewer guests always work.
 - About three months after the event the app deletes the replies. Whether you were there is recorded in attendance, if {kompanie.name} keeps it.
 
 ## See also

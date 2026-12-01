@@ -6100,6 +6100,43 @@ test('Admin stellt den internen Kalender auf „In der App pflegen“ um, legt e
   await expect(page.locator('.events, .empty').first()).toBeVisible();
   await expect(page.locator('.event-title', { hasText: 'E2E Vorstandssitzung' })).toHaveCount(0);
 
+  // Begleitung und Plätze (Issue #573): 2 Plätze, der Admin kommt mit einer Begleitperson, das Mitglied kommt auf die
+  // Warteliste und rückt nach, sobald der Admin allein kommt.
+  await login(page, 'admin', ADMIN_PASSWORD);
+  await page.goto('/app/#/termine');
+  const adminCard = page.locator('.card.event', { hasText: 'E2E Vorstandssitzung' });
+  await adminCard.locator('.event-head').click();
+  await adminCard.getByRole('button', { name: 'Begleitung und Plätze' }).click();
+  await adminCard.getByRole('checkbox', { name: 'Begleitpersonen erlauben' }).check();
+  await adminCard.getByRole('checkbox', { name: 'Plätze begrenzen' }).check();
+  await adminCard.getByLabel('Anzahl der Plätze (Zusagen und Begleitung)').fill('2');
+  await adminCard.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(adminCard.getByRole('button', { name: 'Begleitung und Plätze: Begleitung erlaubt · 2 Plätze' })).toBeVisible();
+  await adminCard.getByRole('button', { name: 'Zusagen' }).click();
+  await adminCard.getByLabel('Begleitpersonen (Anzahl)').fill('1');
+  await adminCard.getByRole('button', { name: 'Begleitung speichern' }).click();
+  await expect(adminCard.locator('.event-response-counts')).toHaveText('1 Zusage (+1 Begleitung) · 2 von 2 Plätzen belegt');
+  await shot(page, 'termin-plaetze');
+  await login(page, 'mitglied1');
+  await page.goto('/app/#/termine');
+  await card.getByRole('button', { name: 'Zusagen' }).click();
+  await expect(card.getByRole('button', { name: 'Warteliste' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(card.locator('.event-response-waiting')).toContainText('Du stehst auf Platz 1 der Warteliste');
+  await expect(card.locator('.event-response-counts')).toHaveText(
+    '1 Zusage (+1 Begleitung) · 2 von 2 Plätzen belegt · 1 auf der Warteliste',
+  );
+  await login(page, 'admin', ADMIN_PASSWORD);
+  await page.goto('/app/#/termine');
+  await adminCard.locator('.event-head').click();
+  await adminCard.getByLabel('Begleitpersonen (Anzahl)').fill('0');
+  await adminCard.getByRole('button', { name: 'Begleitung speichern' }).click();
+  await expect(adminCard.locator('.event-response-counts')).toHaveText('2 Zusagen · 2 von 2 Plätzen belegt');
+  await adminCard.getByRole('button', { name: 'Rückmeldungen ansehen' }).click();
+  await expect(adminCard.locator('.event-response-group', { hasText: 'Zugesagt' }).locator('li')).toHaveCount(2);
+  await login(page, 'mitglied1');
+  await page.goto('/app/#/termine');
+  await expect(card.getByRole('button', { name: 'Zugesagt' })).toHaveAttribute('aria-pressed', 'true');
+
   // Zurück zur bisherigen Quelle (die anderen Tests erwarten den Kalender aus der iCal-Adresse bzw. ohne Kalender).
   await login(page, 'admin', ADMIN_PASSWORD);
   await source('iCal-Adresse');

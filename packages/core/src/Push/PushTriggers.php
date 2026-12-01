@@ -627,6 +627,26 @@ final class PushTriggers
     }
 
     /**
+     * Von der Warteliste nachgerückt (Issue #573): an jede nachgerückte Person in ihrer Sprache, zum Termin.
+     *
+     * @param array<string, mixed> $event
+     * @param list<int> $userIds
+     */
+    public function waitlistPromoted(array $event, array $userIds): int
+    {
+        $messages = [];
+        foreach ($userIds as $uid) {
+            $messages[] = [$uid, $this->forUser($uid, fn (): array => PushService::message(
+                I18n::t('Nachgerückt: {title}', ['title' => (string) $event['title']]),
+                I18n::t('{when}. Ein Platz ist frei geworden, deine Zusage gilt jetzt.', ['when' => $this->when($event)]),
+                self::eventRoute((string) $event['id']),
+                'warteliste-' . substr(md5((string) $event['id']), 0, 12),
+            ))];
+        }
+        return $this->push->notifyUsers(PushService::TYPE_WAITLIST, $messages);
+    }
+
+    /**
      * „Zu- oder absagen: Probe“ mit Datum und Frist; bei mehreren Terminen die Liste.
      *
      * @param list<array<string, mixed>> $events
