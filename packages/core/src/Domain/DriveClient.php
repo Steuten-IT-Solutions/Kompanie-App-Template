@@ -567,16 +567,61 @@ final class DriveClient implements GallerySource
         return (string) $body['access_token'];
     }
 
+    /** Höchstens so viele Ordner je Sammelabfrage (listChildrenOfMany): hält die Adresse der Anfrage kurz. */
+    private const PARENTS_PER_QUERY = 40;
+    private const LIST_FIELDS = 'id,name,mimeType,createdTime,modifiedTime,md5Checksum,size,imageMediaMetadata(width,height,time),videoMediaMetadata(width,height,durationMillis)';
+
     /** @return array<int, array<string, mixed>> alle Einträge eines Ordners (mit Paging) */
     public function listChildren(string $folderId): array
+    {
+        return $this->listFiles(sprintf("%s in parents and trashed = false", self::quote($folderId)), self::LIST_FIELDS);
+    }
+
+    /**
+     * Einträge mehrerer Ordner mit wenigen Anfragen: Google Drive versteht „'A' in parents or 'B' in parents“. Der
+     * Abgleich der Galerie fragte sonst jeden Ordner einzeln ab (über 100 Anfragen nacheinander bei 100 Alben, gut eine
+     * Minute je Abgleich). Zuordnung über das Feld parents; liegt eine Datei in mehreren der Ordner, steht sie bei jedem.
+     *
+     * @param list<string> $folderIds
+     * @return array<string, array<int, array<string, mixed>>>
+     */
+    public function listChildrenOfMany(array $folderIds): array
+    {
+        $out = [];
+        foreach ($folderIds as $id) {
+            $out[$id] = [];
+        }
+        foreach (array_chunk(array_keys($out), self::PARENTS_PER_QUERY) as $chunk) {
+            $chunk = array_map('strval', $chunk);
+            $q = '(' . implode(' or ', array_map(static fn (string $id): string => self::quote($id) . ' in parents', $chunk)) . ') and trashed = false';
+            foreach ($this->listFiles($q, self::LIST_FIELDS . ',parents') as $f) {
+                // Bei nur einem Ordner gehört alles zu ihm, auch wenn parents fehlt.
+                $parents = count($chunk) === 1 ? $chunk : array_intersect($chunk, is_array($f['parents'] ?? null) ? array_map('strval', $f['parents']) : []);
+                unset($f['parents']);
+                foreach ($parents as $parent) {
+                    $out[$parent][] = $f;
+                }
+            }
+        }
+        return $out;
+    }
+
+    /** Kennung als Wert in einer Suchanfrage von Drive ('…', Apostroph maskiert). */
+    private static function quote(string $id): string
+    {
+        return "'" . str_replace("'", "\\'", $id) . "'";
+    }
+
+    /** @return array<int, array<string, mixed>> alle Dateien zu einer Suchanfrage (mit Paging, nach Namen sortiert) */
+    private function listFiles(string $q, string $fields): array
     {
         $token = $this->accessToken();
         $files = [];
         $pageToken = null;
         do {
             $params = [
-                'q' => sprintf("'%s' in parents and trashed = false", str_replace("'", "\\'", $folderId)),
-                'fields' => 'nextPageToken,files(id,name,mimeType,createdTime,modifiedTime,md5Checksum,size,imageMediaMetadata(width,height,time),videoMediaMetadata(width,height,durationMillis))',
+                'q' => $q,
+                'fields' => 'nextPageToken,files(' . $fields . ')',
                 'pageSize' => 1000,
                 'orderBy' => 'name',
                 'supportsAllDrives' => 'true',

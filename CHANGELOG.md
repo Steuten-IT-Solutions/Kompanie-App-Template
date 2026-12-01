@@ -24,6 +24,12 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ## [Unveröffentlicht]
 
+### Geändert
+
+- Der Abgleich der Galerie mit Google Drive ist deutlich schneller: Die App fragt die Ordner einer Ebene (Jahre, Alben,
+  „intern“) gesammelt bei Google ab, statt jeden Ordner einzeln. Bei rund 100 Alben sind das etwa 5 statt über 110
+  Anfragen je Abgleich; das entlastet auch den Server.
+
 ## [0.14.0] – 2026-11-30
 
 ### Neu

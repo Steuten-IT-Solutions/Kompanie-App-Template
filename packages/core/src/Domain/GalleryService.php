@@ -318,60 +318,78 @@ final class GalleryService
             // Alle Alben mit einer Abfrage statt einer je Album.
             $albumRows = $this->repo->albumsByDriveId();
 
-            foreach (array_filter($this->source->listChildren($root), [$this->source, 'isFolder']) as $year) {
-                foreach (array_filter($this->source->listChildren($year['id']), [$this->source, 'isFolder']) as $album) {
-                    $images = [];
-                    foreach ($this->source->listChildren($album['id']) as $f) {
-                        if ($this->isMedia($f)) {
-                            $images[] = [$f, 0];
-                        } elseif ($this->source::isFolder($f) && mb_strtolower(trim((string) $f['name'])) === self::INTERN_FOLDER) {
-                            foreach (array_filter($this->source->listChildren($f['id']), [$this, 'isMedia']) as $img) {
-                                $images[] = [$img, 1];
-                            }
-                        }
-                    }
-                    // Dieselbe Datei kann zweimal kommen (mehrere Ordner in Drive): nur einmal anlegen.
-                    $unique = [];
-                    foreach ($images as $image) {
-                        $unique[(string) $image[0]['id']] ??= $image;
-                    }
-                    $images = array_values($unique);
-                    // Leere Ordner nur mit Drive als Ablage (dort legt die App neue Alben an, die erst danach Bilder bekommen);
-                    // die Galerie zeigt leere Alben ohnehin nicht.
-                    if ($images === [] && $this->store() !== 'drive') {
-                        continue;
-                    }
-                    $albumRow = $albumRows[(string) $album['id']] ?? null;
-                    $albumData = $this->albumData($album, (string) $year['name'], $images);
-                    // Eine Abfrage für die vorhandenen Bilder des Albums (auch aus anderen Alben verschobene).
-                    $existing = $this->repo->photosByDriveIds(array_keys($unique));
-                    $plans = $albumRow !== null ? $this->planPhotos((int) $albumRow['id'], $images, $existing) : null;
-                    if ($albumRow !== null && $plans !== null && !GalleryRepository::changed($albumRow, $albumData) && !self::hasWrites($plans)) {
-                        // Nichts geändert: keine Transaktion (in SQLite holt sie die Schreibsperre).
-                        $seenAlbums[] = (int) $albumRow['id'];
-                        $stats['albums']++;
-                        foreach ($plans as $plan) {
-                            $seenPhotos[] = (int) $plan['row']['id'];
-                            $stats['photos']++;
-                        }
-                        continue;
-                    }
-                    // Je Album eine Transaktion (ein Commit statt einem je Bild); geschrieben wird nur, was sich
-                    // geändert hat. Die Anfragen an Drive liegen außerhalb, damit die Datenbank nicht lange gesperrt ist.
-                    // In der Transaktion neu gelesen: Ein gleichzeitiger zweiter Abgleich soll nichts doppelt anlegen.
-                    $this->repo->transaction(function () use ($album, $albumData, $images, $unique, &$seenAlbums, &$seenPhotos, &$stats): void {
-                        $albumRow = $this->repo->albumByDriveId((string) $album['id']);
-                        $albumId = $this->repo->saveAlbum((string) $album['id'], $albumRow, $albumData, ['synced_at' => $this->time->nowUtc()]);
-                        $seenAlbums[] = $albumId;
-                        $stats['albums']++;
-                        foreach ($this->planPhotos($albumId, $images, $this->repo->photosByDriveIds(array_keys($unique))) as $plan) {
-                            [$photoId, $isNew] = $this->applyPlan($plan);
-                            $seenPhotos[] = $photoId;
-                            $stats['photos']++;
-                            $stats['new'] += $isNew ? 1 : 0;
-                        }
-                    });
+            // Ebene für Ebene mit Sammelabfragen (Jahre, Alben, deren Inhalt, Ordner „intern“): wenige Anfragen an die
+            // Quelle statt einer je Ordner. Bei 100 Alben dauerte der Abgleich sonst gut eine Minute.
+            $years = array_values(array_filter($this->source->listChildren($root), [$this->source, 'isFolder']));
+            $albumsByYear = $this->source->listChildrenOfMany(self::ids($years));
+            $albums = [];
+            foreach ($years as $year) {
+                foreach (array_filter($albumsByYear[(string) $year['id']] ?? [], [$this->source, 'isFolder']) as $album) {
+                    $albums[] = [$year, $album];
                 }
+            }
+            $contents = $this->source->listChildrenOfMany(self::ids(array_column($albums, 1)));
+            $internFolders = [];
+            foreach ($contents as $children) {
+                foreach ($children as $f) {
+                    if ($this->source::isFolder($f) && mb_strtolower(trim((string) $f['name'])) === self::INTERN_FOLDER) {
+                        $internFolders[] = $f;
+                    }
+                }
+            }
+            $internContents = $this->source->listChildrenOfMany(self::ids($internFolders));
+            foreach ($albums as [$year, $album]) {
+                $images = [];
+                foreach ($contents[(string) $album['id']] ?? [] as $f) {
+                    if ($this->isMedia($f)) {
+                        $images[] = [$f, 0];
+                    } elseif ($this->source::isFolder($f) && mb_strtolower(trim((string) $f['name'])) === self::INTERN_FOLDER) {
+                        foreach (array_filter($internContents[(string) $f['id']] ?? [], [$this, 'isMedia']) as $img) {
+                            $images[] = [$img, 1];
+                        }
+                    }
+                }
+                // Dieselbe Datei kann zweimal kommen (mehrere Ordner in Drive): nur einmal anlegen.
+                $unique = [];
+                foreach ($images as $image) {
+                    $unique[(string) $image[0]['id']] ??= $image;
+                }
+                $images = array_values($unique);
+                // Leere Ordner nur mit Drive als Ablage (dort legt die App neue Alben an, die erst danach Bilder bekommen);
+                // die Galerie zeigt leere Alben ohnehin nicht.
+                if ($images === [] && $this->store() !== 'drive') {
+                    continue;
+                }
+                $albumRow = $albumRows[(string) $album['id']] ?? null;
+                $albumData = $this->albumData($album, (string) $year['name'], $images);
+                // Eine Abfrage für die vorhandenen Bilder des Albums (auch aus anderen Alben verschobene).
+                $existing = $this->repo->photosByDriveIds(array_keys($unique));
+                $plans = $albumRow !== null ? $this->planPhotos((int) $albumRow['id'], $images, $existing) : null;
+                if ($albumRow !== null && $plans !== null && !GalleryRepository::changed($albumRow, $albumData) && !self::hasWrites($plans)) {
+                    // Nichts geändert: keine Transaktion (in SQLite holt sie die Schreibsperre).
+                    $seenAlbums[] = (int) $albumRow['id'];
+                    $stats['albums']++;
+                    foreach ($plans as $plan) {
+                        $seenPhotos[] = (int) $plan['row']['id'];
+                        $stats['photos']++;
+                    }
+                    continue;
+                }
+                // Je Album eine Transaktion (ein Commit statt einem je Bild); geschrieben wird nur, was sich
+                // geändert hat. Die Anfragen an Drive liegen außerhalb, damit die Datenbank nicht lange gesperrt ist.
+                // In der Transaktion neu gelesen: Ein gleichzeitiger zweiter Abgleich soll nichts doppelt anlegen.
+                $this->repo->transaction(function () use ($album, $albumData, $images, $unique, &$seenAlbums, &$seenPhotos, &$stats): void {
+                    $albumRow = $this->repo->albumByDriveId((string) $album['id']);
+                    $albumId = $this->repo->saveAlbum((string) $album['id'], $albumRow, $albumData, ['synced_at' => $this->time->nowUtc()]);
+                    $seenAlbums[] = $albumId;
+                    $stats['albums']++;
+                    foreach ($this->planPhotos($albumId, $images, $this->repo->photosByDriveIds(array_keys($unique))) as $plan) {
+                        [$photoId, $isNew] = $this->applyPlan($plan);
+                        $seenPhotos[] = $photoId;
+                        $stats['photos']++;
+                        $stats['new'] += $isNew ? 1 : 0;
+                    }
+                });
             }
         } catch (\RuntimeException $e) {
             throw $this->fail($e->getMessage());
@@ -400,6 +418,17 @@ final class GalleryService
         $stats['pending'] = $this->repo->countPending();
         $this->settings->set(self::STATUS_SETTING, $stats + ['last_sync' => $this->time->timestamp(), 'error' => '']);
         return $stats;
+    }
+
+    /**
+     * Kennungen der Einträge, ohne doppelte.
+     *
+     * @param array<int, array<string, mixed>> $entries
+     * @return list<string>
+     */
+    private static function ids(array $entries): array
+    {
+        return array_values(array_unique(array_map(static fn (array $e): string => (string) $e['id'], $entries)));
     }
 
     /** Bild oder Video (auch nicht abspielbare: die kommen in die Liste für Admins). */
