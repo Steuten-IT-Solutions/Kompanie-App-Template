@@ -3636,6 +3636,7 @@ test.describe('Android', () => {
         'titles',
         'events',
         'reminder',
+        'lists',
         'news',
       ],
       details: true,
