@@ -67,7 +67,7 @@ final class Subjects
     private const ATTENDANCE = ['present' => 'anwesend', 'excused' => 'entschuldigt', 'absent' => 'fehlt'];
 
     /** Zu- oder Absage bei einem Termin (EventResponseService) */
-    private const RESPONSE = ['yes' => 'zugesagt', 'no' => 'abgesagt'];
+    private const RESPONSE = ['yes' => 'zugesagt', 'no' => 'abgesagt', 'wait' => 'Warteliste'];
 
     /** Persönliche Angaben eines Mitglieds (nur mit view_personal sichtbar) */
     private const PERSONAL = ['E-Mail', 'Handynummer', 'Adresse', 'Geburtsdatum'];
@@ -488,12 +488,18 @@ final class Subjects
         $map['DELETE /attendance/{id}'] = $this->table($attendance);
         // Zu- oder Absage für eine andere Person (wer die Anwesenheit erfasst); die eigene steht in NOT_RECORDED
         $responses = $this->spec('Rückmeldung zu einem Termin', 'event_responses', fn (array $r): string => $r['event_title'] . ': ' . $this->name((int) $r['user_id']), [
-            'user_id' => ['Person', 'user'], 'event_date' => 'Datum', 'note' => 'Hinweis',
+            'user_id' => ['Person', 'user'], 'event_date' => 'Datum', 'note' => 'Hinweis', 'guests' => 'Begleitung',
         ], subject: 'user_id', extra: static fn (array $r): array => ['Rückmeldung' => self::RESPONSE[$r['status']] ?? $r['status']]);
         $map['PUT /calendar/{key}/responses/{id}'] = $this->table($responses, function (Request $r): array {
             $key = $this->app->eventResponses()->keyOf((string) ($r->params['key'] ?? ''));
             $id = $key === null ? null : $this->app->db->scalar('SELECT id FROM {event_responses} WHERE event_key = ? AND user_id = ?', [$key, $r->id()]);
             return is_scalar($id) ? [(string) $id] : [];
+        }, true);
+        // Begleitung und Plätze eines Termins (Issue #573, EventResponseService::setPlaces)
+        $places = $this->spec('Plätze eines Termins', 'event_places', 'event_title', ['event_title' => 'Termin', 'event_date' => 'Datum', 'guests' => ['Begleitung erlaubt', 'bool'], 'capacity' => 'Plätze']);
+        $map['PUT /calendar/{key}/places'] = $this->table($places, function (Request $r): array {
+            $id = $this->app->eventResponses()->placesRowIdOf((string) ($r->params['key'] ?? ''));
+            return $id === null ? [] : [(string) $id];
         }, true);
         // Terminart eines Termins im Kalender (EventKindService)
         $kinds = $this->spec('Terminart eines Termins', 'event_kinds', 'event_title', ['event_title' => 'Termin', 'event_date' => 'Datum', 'kinds' => ['Terminarten', 'kinds']]);

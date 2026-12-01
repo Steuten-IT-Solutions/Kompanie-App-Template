@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { api, can, config, eventKindTag, eventKinds } from '../api';
+import { api, can, config, eventKindTag, eventKinds, eventResponsesOn } from '../api';
 import { CollapsibleKindChecks, kindsOf } from '../eventKindChecks';
 import { kindName } from '../names';
 import GuestPushButton from '../GuestPushButton';
@@ -7,7 +7,7 @@ import { birthdaysVisible, UpcomingBirthdays, UpcomingBirthdaysCard, useUpcoming
 import { navigate } from '../router';
 import { eventEnd, eventStart, formatEventWhen, formatMonth, shortMonth } from '../format';
 import { downloadIcs } from '../ics';
-import { t } from '../i18n';
+import { t, tn } from '../i18n';
 import { UntranslatedNote } from '../language';
 import { mapLinkTarget, mapPlatform, mapSearchUrl } from '../address';
 import { useFocusEntry } from '../focus';
@@ -22,6 +22,10 @@ export const canManageCalendar = (): boolean => !!config?.calendarInApp && !!con
 
 /** Terminart am Termin wählen: wer Termine pflegt (manage_calendar), bei jeder Quelle des Kalenders. */
 const canSetKind = (): boolean => !!config?.features.calendar && can('manage_calendar') && eventKinds().length > 0;
+
+/** Begleitung und Plätze am Termin einstellen (Issue #573): wer Termine pflegt, bei jeder Quelle, mit Zu- und Absagen. */
+const canSetPlaces = (ev: CalendarEvent): boolean =>
+  !!config?.features.calendar && can('manage_calendar') && eventResponsesOn() && !!ev.responses && 'guests_allowed' in ev.responses;
 
 /** `focus`: Kennung eines Termins aus der Adresse termine/termin/<id> (Ziel einer Benachrichtigung, Issue #190). */
 export default function Termine({ focus, onToast }: { focus?: string; onToast: (msg: string) => void }) {
@@ -168,6 +172,7 @@ function EventList({ focus, onToast }: { focus?: string; onToast: (msg: string) 
                       <UntranslatedNote untranslated={ev.untranslated} />
                       {ev.description && <p className="event-desc">{ev.description}</p>}
                       {canSetKind() && <KindPicker ev={ev} onChange={replaceKinds} />}
+                      {canSetPlaces(ev) && <PlacesPicker ev={ev} onChange={replace} />}
                       <ResponseDetails ev={ev} onChange={replace} />
                       <div className="event-actions">
                         <button className="btn btn-secondary" onClick={() => downloadIcs(ev)}>
@@ -241,6 +246,74 @@ function KindPicker({ ev, onChange }: { ev: CalendarEvent; onChange: (id: string
         <p className="form-error" role="alert">
           {error}
         </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Begleitung und Plätze eines Termins (Issue #573): eingeklappt, bis man auf „Begleitung und Plätze“ tippt. Plätze
+ * begrenzen zählt jede Zusage und jede Begleitperson; wer nicht mehr passt, kommt auf die Warteliste.
+ */
+function PlacesPicker({ ev, onChange }: { ev: CalendarEvent; onChange: (ev: CalendarEvent) => void }) {
+  const r = ev.responses!;
+  const [open, setOpen] = useState(false);
+  const [guests, setGuests] = useState(!!r.guests_allowed);
+  const [limit, setLimit] = useState(r.capacity != null);
+  const [capacity, setCapacity] = useState(r.capacity != null ? String(r.capacity) : '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const summary = [r.guests_allowed ? t('Begleitung erlaubt') : '', r.capacity ? tn('{count} Platz', '{count} Plätze', r.capacity) : '']
+    .filter(Boolean)
+    .join(' · ');
+
+  async function save() {
+    const n = limit ? Number(capacity) : null;
+    if (limit && (!Number.isInteger(n) || (n ?? 0) < 1)) {
+      setError(t('Bitte die Zahl der Plätze angeben.'));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      onChange(await api.setEventPlaces(ev.id, guests, n));
+      setOpen(false);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setBusy(false);
+  }
+
+  return (
+    <div className="event-places stack">
+      <button type="button" className="btn btn-secondary btn-block" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {summary ? t('Begleitung und Plätze: {summary}', { summary }) : t('Begleitung und Plätze')}
+      </button>
+      {open && (
+        <div className="event-places-form stack">
+          <label className="toggle">
+            <input type="checkbox" checked={guests} onChange={(e) => setGuests(e.target.checked)} />
+            <span>{t('Begleitpersonen erlauben')}</span>
+          </label>
+          <label className="toggle">
+            <input type="checkbox" checked={limit} onChange={(e) => setLimit(e.target.checked)} />
+            <span>{t('Plätze begrenzen')}</span>
+          </label>
+          {limit && (
+            <label className="field">
+              <span>{t('Anzahl der Plätze (Zusagen und Begleitung)')}</span>
+              <input type="number" inputMode="numeric" min={1} step={1} value={capacity} onChange={(e) => setCapacity(e.target.value)} />
+            </label>
+          )}
+          <button type="button" className="btn btn-primary btn-block" disabled={busy} onClick={() => void save()}>
+            {busy ? t('Speichert …') : t('Speichern')}
+          </button>
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
+        </div>
       )}
     </div>
   );

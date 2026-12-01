@@ -97,6 +97,8 @@ final class PushService
     public const TYPE_REMINDER = 'reminder';
     /** Erinnerung an die eigene Zu- oder Absage (EventResponseService), nur an alle ohne Rückmeldung */
     public const TYPE_RESPONSES = 'responses';
+    /** Von der Warteliste eines Termins nachgerückt (Issue #573, EventResponseService), an die Person selbst */
+    public const TYPE_WAITLIST = 'waitlist';
     public const TYPE_NEWS = 'news';
     public const TYPE_BOARD = 'board';
     /** Öffentliche Nachrichten am Brett für alle, die das Brett sonst nicht lesen (Gäste, Konten ohne view_board). */
@@ -228,6 +230,8 @@ final class PushService
             self::TYPE_EVENTS => ['label' => I18n::t('{section}: neue und geänderte', ['section' => $c->sectionLabel('events', I18n::t('Termine'))]), 'features' => ['events', 'calendar'], 'audience' => 'all'],
             self::TYPE_REMINDER => ['label' => I18n::t('Erinnerung am Vortag'), 'features' => ['events', 'calendar'], 'audience' => 'all'],
             self::TYPE_RESPONSES => ['label' => I18n::t('{section}: Erinnerung an deine Zu- oder Absage', ['section' => $c->sectionLabel('events', I18n::t('Termine'))]), 'features' => [], 'audience' => 'respond_calendar',
+                'active' => $this->app->features()->enabled('calendar') && $this->app->eventResponses()->enabled()],
+            self::TYPE_WAITLIST => ['label' => I18n::t('{section}: von der Warteliste nachgerückt', ['section' => $c->sectionLabel('events', I18n::t('Termine'))]), 'features' => [], 'audience' => 'respond_calendar',
                 'active' => $this->app->features()->enabled('calendar') && $this->app->eventResponses()->enabled()],
             self::TYPE_NEWS => ['label' => I18n::t('{section}: neue Beiträge', ['section' => $c->sectionLabel('news', I18n::t('News'))]), 'features' => ['news'], 'audience' => 'all'],
         ];

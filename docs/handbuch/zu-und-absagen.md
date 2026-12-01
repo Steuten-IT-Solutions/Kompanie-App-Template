@@ -14,6 +14,8 @@ Tippe unten auf **{bereich.events}**. Unter jedem kommenden Termin stehen die Kn
 - **Zähler**: z. B. „5 Zusagen · 2 Absagen“. Er zeigt, wie viele schon geantwortet haben.
 - **Zu- und absagen bis …**: steht da, wenn es für den Termin einen Anmeldeschluss gibt.
 - **Hinweis zu deiner Zusage** bzw. **Absage**: erscheint im aufgeklappten Termin, sobald du geantwortet hast.
+- **Plätze und Warteliste**: Hat der Termin begrenzte Plätze, steht unter ihm z. B. „46 von 80 Plätzen belegt · 3 auf der Warteliste“. Sind alle belegt und du sagst zu, heißt dein Knopf **Warteliste**, darunter steht dein Platz auf der Warteliste.
+- **Begleitpersonen (Anzahl)**: im aufgeklappten Termin nach deiner Zusage, wenn bei dem Termin Begleitung erlaubt ist.
 - **Rückmeldungen ansehen**: nur mit dem Recht **Zu- und Absagen sehen** (wer Termine des Kalenders pflegen darf, hat es immer). Es zeigt, wer zugesagt oder abgesagt hat und wer sich noch nicht gemeldet hat, mit den Hinweisen.
 
 ## So gehst du vor
@@ -25,6 +27,11 @@ Tippe unten auf **{bereich.events}**. Unter jedem kommenden Termin stehen die Kn
 1. Tippe auf den Termin, damit er aufklappt.
 2. Schreibe unter **Hinweis zu deiner Zusage** bzw. **Absage** z. B. „komme später“.
 3. Tippe auf **Hinweis speichern**.
+
+### Mit Begleitung zusagen
+1. Sage beim Termin zu und tippe dann auf den Termin, damit er aufklappt.
+2. Trage unter **Begleitpersonen (Anzahl)** ein, wie viele Personen du mitbringst. Namen kannst du in den Hinweis schreiben.
+3. Tippe auf **Begleitung speichern**.
 
 ### Umentscheiden oder zurücknehmen
 - Tippe auf den anderen Knopf, um von einer Zusage zu einer Absage zu wechseln oder umgekehrt.
@@ -41,6 +48,8 @@ Tippe unten auf **{bereich.events}**. Unter jedem kommenden Termin stehen die Kn
 - Eine Absage trägt dich nicht selbst als entschuldigt ein. In der Anwesenheitsliste ist sie nur vorausgewählt; eingetragen wird sie von denen, die die Anwesenheit erfassen.
 - Wer die Anwesenheit erfasst, kann auch für dich zu- oder absagen, z. B. wenn du anrufst.
 - Wird ein Termin verschoben, bleibt deine Antwort erhalten. Wird er gelöscht und neu angelegt, musst du noch einmal antworten.
+- Auf der Warteliste rückst du von selbst nach, sobald genug Plätze frei sind, auch für deine Begleitung, und bekommst dann eine Benachrichtigung. Wer mit Begleitung mehr Plätze braucht, als frei sind, bleibt vorn stehen, und jemand nach dir, der passt, rückt vor. Mit **Absagen** oder einem Tipp auf **Warteliste** verlässt du die Warteliste. Sagst du danach wieder zu, stellst du dich hinten an.
+- Hast du schon zugesagt und gibst mehr Begleitpersonen an, als frei sind, bleibt deine Zusage mit der bisherigen Zahl; die App sagt dir, wie viele Plätze frei sind. Weniger Begleitpersonen gehen immer.
 - Etwa drei Monate nach dem Termin löscht die App die Rückmeldungen. Ob du da warst, steht in der Anwesenheit, wenn die {kompanie.name} sie führt.
 
 ## Siehe auch

@@ -148,8 +148,8 @@ final class EventResponsesTest extends TestCase
         $this->assertSame(403, $this->call('GET', "/calendar/$id/responses", [], $this->anna)->status);
 
         $list = $this->ok('GET', "/calendar/$id/responses");
-        $this->assertSame([['id' => $this->anna, 'name' => 'Anna', 'note' => 'mit Fahrrad', 'late' => false]], $list['yes']);
-        $this->assertSame([['id' => $this->ben, 'name' => 'Ben', 'note' => 'Urlaub', 'late' => false]], $list['no']);
+        $this->assertSame([['id' => $this->anna, 'name' => 'Anna', 'note' => 'mit Fahrrad', 'late' => false, 'guests' => 0]], $list['yes']);
+        $this->assertSame([['id' => $this->ben, 'name' => 'Ben', 'note' => 'Urlaub', 'late' => false, 'guests' => 0]], $list['no']);
         $this->assertSame(['Admin'], array_column($list['none'], 'name'), 'noch nicht gemeldet');
         $this->assertTrue($list['event']['responses']['can_list']);
 

@@ -1586,6 +1586,10 @@ paths:
         Frist (offline vorgemerkt; ohne zeitliche Grenze, höchstens 5 Minuten in der Zukunft): Dann gilt die Rückmeldung
         und ist in `GET /calendar/{key}/responses` und der Anwesenheitsliste als `late` gekennzeichnet. Bei iCal gilt die Rückmeldung auch, wenn
         der Termin verschoben wird (stabile Kennung aus UID und ursprünglichem Beginn). Kommt nicht ins Änderungsprotokoll.
+        Plätze begrenzt (`PUT /calendar/{key}/places`): Eine neue Zusage, die nicht mehr ganz passt oder hinter Wartenden
+        steht, kommt auf die Warteliste (`responses.mine` = `wait`). Wer schon zugesagt hat und mehr Begleitpersonen angibt,
+        als frei sind, bekommt 409 `no_places` und behält die Zusage. Eine Absage oder das Zurücknehmen verlässt die
+        Warteliste; frei gewordene Plätze rücken Wartende der Reihe nach auf (Push-Art `waitlist`).
         Sind Zu- und Absagen ausgeschaltet (Einstellungen → Kalender, `calendar_responses`), 403 – wie bei allen
         Rückmeldungen (`/calendar/{key}/response`, `/calendar/{key}/responses`, `/calendar/{key}/responses/{id}`).
       x-capability: respond_calendar
@@ -1599,6 +1603,13 @@ paths:
               properties:
                 status: { type: string, enum: ['yes', 'no'] }
                 note: { type: string, maxLength: 191 }
+                guests:
+                  {
+                    type: integer,
+                    minimum: 0,
+                    maximum: 999,
+                    description: 'Begleitpersonen (Issue #573), nur wenn erlaubt; ohne bleibt die bisherige Zahl, bei einer Absage 0',
+                  }
                 decided_at:
                   {
                     type: string,
@@ -1651,7 +1662,7 @@ paths:
       x-token: true
       tags: [Termine]
       summary: Wer zu- oder abgesagt hat und wer sich noch nicht gemeldet hat
-      description: Namen und Hinweise; gezählt werden alle, die zusagen dürfen (`respond_calendar`).
+      description: Namen und Hinweise; gezählt werden alle, die zusagen dürfen (`respond_calendar`). Bei begrenzten Plätzen steht die Warteliste in ihrer Reihenfolge in `waiting` (nicht in `yes` oder `none`).
       x-capability: view_responses
       responses:
         '200':
@@ -1665,6 +1676,7 @@ paths:
                   event: { $ref: '#/components/schemas/CalendarEvent' }
                   'yes': { type: array, items: { $ref: '#/components/schemas/EventResponsePerson' } }
                   'no': { type: array, items: { $ref: '#/components/schemas/EventResponsePerson' } }
+                  waiting: { type: array, items: { $ref: '#/components/schemas/EventResponsePerson' } }
                   none:
                     type: array
                     items:
@@ -4515,6 +4527,45 @@ paths:
                       - $ref: '#/components/schemas/InventoryItem'
                       - type: 'null'
                   target: { $ref: '#/components/schemas/InventoryItem' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /calendar/{key}/places:
+    parameters:
+      - {
+          name: key,
+          in: path,
+          required: true,
+          schema: { type: string },
+          description: 'Kennung des Termins wie in `GET /calendar` (`id`) oder seine stabile Kennung (`responses.key`)',
+        }
+    put:
+      tags: [Termine]
+      summary: Begleitung und Plätze eines Termins einstellen
+      description: |
+        Issue #573: bei jeder Quelle des internen Kalenders, gespeichert unter der stabilen Kennung des Termins. Begleitung
+        erlauben (`guests`) und Plätze begrenzen (`capacity`, Zusagen plus Begleitung; null oder leer = unbegrenzt). Beides
+        aus entfernt die Einstellung. Weniger Plätze lassen bestehende Zusagen stehen; mehr oder unbegrenzte Plätze lassen
+        Wartende gleich nachrücken (solange man zu- und absagen kann). Sind Zu- und Absagen ausgeschaltet, 403.
+        Kommt ins Änderungsprotokoll.
+      x-capability: manage_calendar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [guests]
+              properties:
+                guests: { type: string, enum: ['0', '1'] }
+                capacity: { type: [integer, 'null'], minimum: 1, maximum: 100000 }
+      responses:
+        '200':
+          description: Der Termin mit den neuen Angaben in `responses`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CalendarEvent' }
         '400': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
@@ -10737,10 +10788,11 @@ components:
           events,
           reminder,
           responses,
+          waitlist,
           news,
           jubilees,
         ]
-      description: '`board` (Schwarzes Brett, Issue #5) nur für Mitglieder und Anwärter (view_board); dringend (Urgency high), TTL höchstens bis zum Ablauf der Nachricht. `board_public`: öffentliche Nachrichten am Brett für alle anderen (Gäste ohne Konto, Konten ohne view_board), sonst wie `board`. `polls` (Umfragen, Issue #4) nur für Mitglieder: neue Umfrage und Erinnerung 24 Stunden vor dem Ende an alle ohne Antwort. `birthdays` (Geburtstage, Issue #1) nur für Mitglieder: am Tag selbst ab 7 Uhr (Zeitzone der Kompanie), nicht an das Geburtstagskind, nur für sichtbare Geburtstage; TTL bis Mitternacht. `passive_birthdays` (Geburtstage der Passiven) nur mit manage_passive und view_personal und nur mit eingestellten Altern: einmal je Geburtstag die eingestellten Tage vorher ab derselben Stunde. `responses` (Zu- und Absagen) nur mit respond_calendar: einmal am Tag zur Uhrzeit der Erinnerung an alle ohne Rückmeldung zu Terminen, die in den eingestellten Tagen beginnen bzw. deren Anmeldeschluss morgen ist. `reminder` (Erinnerung am Vortag) nennt keine Termine, bei denen die Person abgesagt hat. `jubilees` (Issue #574) nur mit view_jubilees und eingestellten Stufen: einmal im Jahr in der ersten Januarwoche die Zahl der Jubiläen. `board_reminder` (Issue #576) nur mit view_board: einmal zur eingestellten Erinnerung an alle, die die Nachricht noch nicht gelesen haben; bei der ersten Nachricht mit Erinnerung bestehenden Abos angeboten.'
+      description: '`board` (Schwarzes Brett, Issue #5) nur für Mitglieder und Anwärter (view_board); dringend (Urgency high), TTL höchstens bis zum Ablauf der Nachricht. `board_public`: öffentliche Nachrichten am Brett für alle anderen (Gäste ohne Konto, Konten ohne view_board), sonst wie `board`. `polls` (Umfragen, Issue #4) nur für Mitglieder: neue Umfrage und Erinnerung 24 Stunden vor dem Ende an alle ohne Antwort. `birthdays` (Geburtstage, Issue #1) nur für Mitglieder: am Tag selbst ab 7 Uhr (Zeitzone der Kompanie), nicht an das Geburtstagskind, nur für sichtbare Geburtstage; TTL bis Mitternacht. `passive_birthdays` (Geburtstage der Passiven) nur mit manage_passive und view_personal und nur mit eingestellten Altern: einmal je Geburtstag die eingestellten Tage vorher ab derselben Stunde. `responses` (Zu- und Absagen) nur mit respond_calendar: einmal am Tag zur Uhrzeit der Erinnerung an alle ohne Rückmeldung zu Terminen, die in den eingestellten Tagen beginnen bzw. deren Anmeldeschluss morgen ist. `reminder` (Erinnerung am Vortag) nennt keine Termine, bei denen die Person abgesagt hat. `jubilees` (Issue #574) nur mit view_jubilees und eingestellten Stufen: einmal im Jahr in der ersten Januarwoche die Zahl der Jubiläen. `board_reminder` (Issue #576) nur mit view_board: einmal zur eingestellten Erinnerung an alle, die die Nachricht noch nicht gelesen haben; bei der ersten Nachricht mit Erinnerung bestehenden Abos angeboten. `waitlist` (Issue #573) nur mit respond_calendar: an die Person, die bei einem Termin mit begrenzten Plätzen von der Warteliste nachgerückt ist; beim ersten Begrenzen der Plätze bestehenden Abos angeboten.'
     PushSubscribe:
       type: object
       required: [endpoint, keys]
@@ -12271,7 +12323,12 @@ components:
                 type: string,
                 description: 'Stabile Kennung für Zu- und Absagen: bleibt bei iCal gleich, wenn der Termin verschoben wird (die `id` ändert sich dann); gilt überall, wo `{key}` steht',
               }
-            mine: { type: [string, 'null'], enum: ['yes', 'no', null], description: Eigene Rückmeldung }
+            mine:
+              {
+                type: [string, 'null'],
+                enum: ['yes', 'no', 'wait', null],
+                description: 'Eigene Rückmeldung; wait = zugesagt, aber auf der Warteliste (Plätze begrenzt, zählt nicht als Zusage)',
+              }
             note: { type: string, description: Eigener Hinweis }
             'yes': { type: integer, description: 'Zusagen (von allen, die zusagen dürfen)' }
             'no': { type: integer, description: Absagen }
@@ -12279,6 +12336,13 @@ components:
             open: { type: boolean, description: Noch änderbar }
             can_respond: { type: boolean, description: 'Hat respond_calendar' }
             can_list: { type: boolean, description: 'Hat view_responses: sieht die Namen (`GET /calendar/{key}/responses`)' }
+            guests: { type: integer, description: 'Eigene Begleitpersonen (bei Zusage oder auf der Warteliste, Issue #573)' }
+            yes_guests: { type: integer, description: Begleitpersonen aller Zusagen }
+            guests_allowed: { type: boolean, description: 'Begleitung erlaubt (`PUT /calendar/{key}/places`)' }
+            capacity: { type: [integer, 'null'], description: 'Höchstzahl der Plätze (Zusagen plus Begleitung); null = unbegrenzt' }
+            taken: { type: integer, description: 'Belegte Plätze: Zusagen plus ihre Begleitung' }
+            waiting: { type: integer, description: Personen auf der Warteliste }
+            position: { type: [integer, 'null'], description: 'Eigener Platz auf der Warteliste (ab 1), sonst null' }
         kind: { type: [string, 'null'], description: 'Erste Terminart (nur in `GET /calendar`), z. B. Versammlung' }
         kinds:
           type: array
@@ -12299,6 +12363,7 @@ components:
         name: { type: string }
         note: { type: string }
         late: { type: boolean, description: 'Vor dem Ende der Frist getippt, erst danach angekommen (nachträglich übertragen)' }
+        guests: { type: integer, description: 'Begleitpersonen (Issue #573); 0 bei einer Absage' }
 
     PublicEvent:
       type: object

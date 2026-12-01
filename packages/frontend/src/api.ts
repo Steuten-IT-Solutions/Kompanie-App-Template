@@ -1219,12 +1219,14 @@ export interface CalendarEvent {
 }
 
 export type ResponseStatus = 'yes' | 'no';
+/** Eigener Stand: wait = zugesagt, aber auf der Warteliste (Plätze begrenzt, Issue #573) */
+export type ResponseState = ResponseStatus | 'wait';
 
 /** Zu- und Absagen bei einem Termin des internen Kalenders */
 export interface EventResponses {
   /** Stabile Kennung des Termins für Zu- und Absagen (bleibt bei iCal beim Verschieben); fehlt bei älteren Servern */
   key?: string;
-  mine: ResponseStatus | null;
+  mine: ResponseState | null;
   note: string;
   yes: number;
   no: number;
@@ -1234,6 +1236,21 @@ export interface EventResponses {
   can_respond: boolean;
   /** Sieht die Namen (view_responses) */
   can_list: boolean;
+  // Begleitung und Plätze (Issue #573); fehlen bei älteren Servern
+  /** Eigene Begleitpersonen (bei Zusage oder auf der Warteliste) */
+  guests?: number;
+  /** Begleitpersonen aller Zusagen */
+  yes_guests?: number;
+  /** Begleitung bei diesem Termin erlaubt */
+  guests_allowed?: boolean;
+  /** Höchstzahl der Plätze; null = unbegrenzt */
+  capacity?: number | null;
+  /** Belegte Plätze: Zusagen plus Begleitung */
+  taken?: number;
+  /** Personen auf der Warteliste */
+  waiting?: number;
+  /** Eigener Platz auf der Warteliste (mine = wait) */
+  position?: number | null;
 }
 
 export interface EventResponsePerson {
@@ -1242,12 +1259,16 @@ export interface EventResponsePerson {
   note: string;
   /** Vor der Frist getippt, erst danach angekommen (offline vorgemerkt); fehlt bei älteren Servern */
   late?: boolean;
+  /** Begleitpersonen (Issue #573); fehlt bei älteren Servern */
+  guests?: number;
 }
 
 export interface EventResponseOverview {
   event: CalendarEvent;
   yes: EventResponsePerson[];
   no: EventResponsePerson[];
+  /** Warteliste in ihrer Reihenfolge (Issue #573); fehlt bei älteren Servern */
+  waiting?: EventResponsePerson[];
   none: { id: number; name: string }[];
 }
 
@@ -3139,12 +3160,17 @@ export const api = {
   myPenalties: () => request<Penalty[]>('GET', '/me/penalties'),
   calendar: () => request<CalendarEvent[]>('GET', '/calendar'),
   /** decidedAt: wann offline getippt (ISO 8601); dann gilt die Antwort auch nach dem Ende der Frist */
-  respondEvent: (id: string, status: ResponseStatus, note: string, decidedAt?: string) =>
+  /** guests: Zahl der Begleitpersonen; ohne bleibt die bisherige */
+  respondEvent: (id: string, status: ResponseStatus, note: string, decidedAt?: string, guests?: number) =>
     requestRepeatable<CalendarEvent>('PUT', `/calendar/${encodeURIComponent(id)}/response`, {
       status,
       note,
       ...(decidedAt ? { decided_at: decidedAt } : {}),
+      ...(guests !== undefined ? { guests } : {}),
     }),
+  /** Begleitung erlauben und Plätze begrenzen (null: unbegrenzt), Issue #573 */
+  setEventPlaces: (id: string, guests: boolean, capacity: number | null) =>
+    request<CalendarEvent>('PUT', `/calendar/${encodeURIComponent(id)}/places`, { guests: guests ? '1' : '0', capacity }),
   withdrawResponse: (id: string, decidedAt?: string) =>
     requestRepeatable<CalendarEvent>(
       'DELETE',
@@ -4008,6 +4034,7 @@ export type PushType =
   | 'events'
   | 'reminder'
   | 'responses'
+  | 'waitlist'
   | 'news';
 
 /** Angaben des Browsers zu seinem Push-Abo (PushSubscription.toJSON()). */

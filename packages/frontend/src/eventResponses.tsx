@@ -18,13 +18,24 @@ import { formatDate } from './format';
 import { ErrorBox, Loading } from './ui';
 import { t, tn } from './i18n';
 
-/** „3 Zusagen · 1 Absage“; leer, wenn noch niemand geantwortet hat. */
+/**
+ * „3 Zusagen (+2 Begleitung) · 1 Absage · 5 von 80 Plätzen belegt · 2 auf der Warteliste“; leer, wenn noch niemand
+ * geantwortet hat und die Plätze nicht begrenzt sind.
+ */
 export function responseCounts(r: EventResponses): string {
   const parts = [];
-  if (r.yes > 0) parts.push(tn('{count} Zusage', '{count} Zusagen', r.yes));
+  if (r.yes > 0) {
+    const yes = tn('{count} Zusage', '{count} Zusagen', r.yes);
+    parts.push(r.yes_guests ? tn('{yes} (+{count} Begleitung)', '{yes} (+{count} Begleitung)', r.yes_guests, { yes }) : yes);
+  }
   if (r.no > 0) parts.push(tn('{count} Absage', '{count} Absagen', r.no));
+  if (r.capacity) parts.push(t('{taken} von {capacity} Plätzen belegt', { taken: r.taken ?? 0, capacity: r.capacity }));
+  if (r.waiting) parts.push(tn('{count} auf der Warteliste', '{count} auf der Warteliste', r.waiting));
   return parts.join(' · ');
 }
+
+/** Für den Server: Auf der Warteliste ist man zugesagt. */
+const asStatus = (mine: EventResponses['mine']): ResponseStatus | null => (mine === 'wait' ? 'yes' : mine);
 
 /**
  * Zusagen und Absagen direkt unter dem Termin. Ein Tipp auf die gewählte Antwort nimmt sie zurück. Nach Ablauf der Frist
@@ -78,23 +89,25 @@ export function ResponseBar({ ev, onChange }: { ev: CalendarEvent; onChange: (ev
   if (!r) return null;
   const counts = responseCounts(r);
 
+  const current = asStatus(r.mine);
+
   async function choose(status: ResponseStatus) {
     if (!r) return;
     setBusy(true);
     setError(null);
-    await send(ev, r.mine === status ? null : status, r.note, onChange, setError);
+    await send(ev, current === status ? null : status, r.note, onChange, setError);
     setBusy(false);
   }
 
   const choice = (status: ResponseStatus, label: string, chosen: string) => (
     <button
       type="button"
-      className={`btn event-response event-response-${status}${r.mine === status ? ' chosen' : ''}`}
-      aria-pressed={r.mine === status}
+      className={`btn event-response event-response-${status}${current === status ? ' chosen' : ''}`}
+      aria-pressed={current === status}
       disabled={busy}
       onClick={() => void choose(status)}
     >
-      {r.mine === status ? chosen : label}
+      {current === status ? chosen : label}
     </button>
   );
 
@@ -103,7 +116,7 @@ export function ResponseBar({ ev, onChange }: { ev: CalendarEvent; onChange: (ev
     <div className="event-responses">
       {r.can_respond && r.open && (
         <div className="event-response-row" role="group" aria-label={t('Rückmeldung zu {title}', { title: ev.title })}>
-          {choice('yes', t('Zusagen'), t('Zugesagt'))}
+          {choice('yes', t('Zusagen'), r.mine === 'wait' ? t('Warteliste') : t('Zugesagt'))}
           {choice('no', t('Absagen'), t('Abgesagt'))}
         </div>
       )}
@@ -111,9 +124,21 @@ export function ResponseBar({ ev, onChange }: { ev: CalendarEvent; onChange: (ev
         <p className="event-response-closed small">
           {r.mine === 'yes'
             ? t('Du hast zugesagt.')
-            : r.mine === 'no'
-              ? t('Du hast abgesagt.')
-              : t('Zu- und absagen ist nicht mehr möglich.')}
+            : r.mine === 'wait'
+              ? t('Du stehst auf der Warteliste.')
+              : r.mine === 'no'
+                ? t('Du hast abgesagt.')
+                : t('Zu- und absagen ist nicht mehr möglich.')}
+        </p>
+      )}
+      {r.mine === 'wait' && r.open && r.position && (
+        <p className="event-response-waiting small">
+          {t(
+            'Alle Plätze sind belegt. Du stehst auf Platz {position} der Warteliste und rückst automatisch nach, sobald ein Platz frei wird.',
+            {
+              position: r.position,
+            },
+          )}
         </p>
       )}
       {(counts || (until && r.open)) && (
@@ -135,6 +160,7 @@ export function ResponseDetails({ ev, onChange }: { ev: CalendarEvent; onChange:
   // Ausgeschaltet (Einstellungen → Kalender) keine Knöpfe, auch nicht aus offline gespeicherten Terminen
   const r = ev.responses && eventResponsesOn() ? applyPendingResponse(ev.responses, pending) : undefined;
   const [note, setNote] = useState(r?.note ?? '');
+  const [guests, setGuests] = useState(String(r?.guests ?? 0));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [list, setList] = useState<EventResponseOverview | null>(null);
@@ -142,12 +168,29 @@ export function ResponseDetails({ ev, onChange }: { ev: CalendarEvent; onChange:
   const [listOpen, setListOpen] = useState(false);
   if (!r) return null;
   const canNote = r.can_respond && r.open && r.mine !== null;
+  // Begleitung (Issue #573): nach der Zusage im aufgeklappten Termin, nur als Zahl
+  const canGuests = canNote && r.mine !== 'no' && (!!r.guests_allowed || (r.guests ?? 0) > 0);
+  const guestCount = /^\d+$/.test(guests.trim()) ? Number(guests.trim()) : null;
 
   async function saveNote() {
-    if (!r?.mine) return;
+    const status = asStatus(r?.mine ?? null);
+    if (!status) return;
     setBusy(true);
     setError(null);
-    await send(ev, r.mine, note, onChange, setError);
+    await send(ev, status, note, onChange, setError);
+    setBusy(false);
+  }
+
+  // Nicht offline vorgemerkt: Ob die Plätze reichen, kann nur der Server sagen.
+  async function saveGuests() {
+    if (guestCount === null) return;
+    setBusy(true);
+    setError(null);
+    try {
+      onChange(await api.respondEvent(responseKey(ev), 'yes', r?.note ?? '', undefined, guestCount));
+    } catch (e) {
+      setError((e as Error).message);
+    }
     setBusy(false);
   }
 
@@ -181,6 +224,17 @@ export function ResponseDetails({ ev, onChange }: { ev: CalendarEvent; onChange:
               {busy ? t('Speichert …') : t('Hinweis speichern')}
             </button>
           )}
+          {canGuests && (
+            <label className="field event-response-guests">
+              <span>{t('Begleitpersonen (Anzahl)')}</span>
+              <input type="number" inputMode="numeric" min={0} step={1} value={guests} onChange={(e) => setGuests(e.target.value)} />
+            </label>
+          )}
+          {canGuests && guestCount !== null && guestCount !== (r.guests ?? 0) && (
+            <button type="button" className="btn btn-secondary btn-block" disabled={busy} onClick={() => void saveGuests()}>
+              {busy ? t('Speichert …') : t('Begleitung speichern')}
+            </button>
+          )}
           {error && (
             <p className="form-error small" role="alert">
               {error}
@@ -201,7 +255,7 @@ export function ResponseDetails({ ev, onChange }: { ev: CalendarEvent; onChange:
 }
 
 function ResponseNames({ list }: { list: EventResponseOverview }) {
-  const group = (title: string, people: { id: number; name: string; note?: string; late?: boolean }[]) => (
+  const group = (title: string, people: { id: number; name: string; note?: string; late?: boolean; guests?: number }[]) => (
     <section className="event-response-group">
       <h4>
         {title} ({people.length})
@@ -213,6 +267,7 @@ function ResponseNames({ list }: { list: EventResponseOverview }) {
           {people.map((p) => (
             <li key={p.id}>
               {p.name}
+              {!!p.guests && <span> {tn('(+{count} Begleitung)', '(+{count} Begleitung)', p.guests)}</span>}
               {p.note && <span className="muted"> – {p.note}</span>}
               {p.late && <span className="muted"> ({t('nachträglich übertragen')})</span>}
             </li>
@@ -224,6 +279,7 @@ function ResponseNames({ list }: { list: EventResponseOverview }) {
   return (
     <div className="event-response-groups">
       {group(t('Zugesagt'), list.yes)}
+      {list.waiting && list.waiting.length > 0 && group(t('Warteliste'), list.waiting)}
       {group(t('Abgesagt'), list.no)}
       {group(t('Noch keine Rückmeldung'), list.none)}
     </div>
