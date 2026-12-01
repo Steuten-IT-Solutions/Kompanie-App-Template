@@ -106,6 +106,10 @@ enum Capability: string
     case ViewInventory = 'view_inventory';
     /** Inventar pflegen: Einträge anlegen, ändern, umlagern, löschen, Verlauf sehen (Bereich Inventar, Issue #6; setzt view_inventory voraus). */
     case ManageInventory = 'manage_inventory';
+    /** Jubiläen der aktiven Mitglieder sehen (Kachel Jubiläen, Issue #574), mit „geehrt am“, ohne zu ändern. */
+    case ViewJubilees = 'view_jubilees';
+    /** Jubiläumsstufen einstellen und Jubiläen als geehrt abhaken (Kachel Jubiläen; setzt view_jubilees voraus). */
+    case ManageJubilees = 'manage_jubilees';
     /** Ämter, ihre Gruppen und Amtszeiten pflegen, auch frühere (Bereich Ämter, Issue #112). */
     case ManageOffices = 'manage_offices';
     /** Listen ansehen, drucken und als CSV laden (ohne sie zu ändern). */
@@ -244,6 +248,7 @@ enum Capability: string
         'manage_polls' => 'view_poll_results',
         'post_board' => 'view_board_history',
         'manage_companies' => 'view_company_members',
+        'manage_jubilees' => 'view_jubilees',
     ];
 
     /**

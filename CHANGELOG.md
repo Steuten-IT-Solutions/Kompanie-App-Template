@@ -33,6 +33,13 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   eine Kopie, die die App aufhebt (in der Datensicherung enthalten). Wer sein Passwort ändert oder eine neue Adresse
   erzeugt, macht die alte ungültig. Ein Admin kann das Abo unter
   [Einstellungen → Kalender](app:einstellungen/kalender) für alle ausschalten (anfangs an).
+- **Jubiläen**: Unter [Verwaltung → Jubiläen](app:verwaltung/jubilaeen) steht, wer im laufenden oder nächsten Jahr
+  wie lange Mitglied ist. Welche Jubiläen ihr ehrt (z. B. 25, 40, 50), tragt ihr dort selbst ein; vorher bleibt die Liste
+  leer. Gezählt wird ab dem Eintritt der aktiven Mitglieder, bei nur bekanntem Jahr ab dem 1. Januar. Ein Jubiläum lässt
+  sich mit Datum als geehrt abhaken; die Zahl an der Kachel zeigt die noch offenen des laufenden Jahres. In der ersten
+  Januarwoche kommt eine Übersicht als Benachrichtigung, und der Bericht hat einen Abschnitt Jubiläen. Dafür gibt es zwei
+  neue Rechte, **Jubiläen der Mitglieder sehen** und **Jubiläen: Stufen einstellen und als geehrt abhaken**; anfangs
+  haben sie nur Admins, vergeben lassen sie sich unter [Einstellungen → Rollen](app:einstellungen/rollen).
 
 ### Geändert
 

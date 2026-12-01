@@ -99,6 +99,7 @@ final class Subjects
         '/admin/backup/drive' => ['enabled' => 'Automatisch sichern'],
         '/admin/backup/server' => ['enabled' => 'Automatisch sichern'],
         '/admin/former/retention' => ['years' => 'Frist (Jahre)'],
+        '/jubilees/settings' => ['levels' => 'Jubiläen (Jahre)'],
         '/passive-members/settings' => ['fee_cents' => 'Jahresbeitrag (Vorschlag, Cent)', 'methods' => 'Zahlungsarten', 'birthday_ages' => 'Geburtstage: Alter', 'birthday_days' => 'Geburtstage: Tage vorher'],
         '/admin/website' => ['home_page_title' => 'Startseite der Webseite', 'entry.state' => 'Einstiegsdatei'],
     ];
@@ -264,6 +265,7 @@ final class Subjects
             'PUT /admin/ai-access' => $this->value('Einstellungen', 'Zugang für KI-Assistenten', fn (): bool => $this->app->accessTokens()->enabled()),
             'DELETE /admin/ai-access/{id}' => $this->event('Einstellungen', static fn (Request $r): string => 'Zugang für KI-Assistenten ' . $r->id() . ' widerrufen', 'delete'),
             'PATCH /passive-members/settings' => $this->settings('Einstellungen der Passiven', '/passive-members/settings'),
+            'PATCH /jubilees/settings' => $this->settings('Jubiläen', '/jubilees/settings'),
             'PUT /admin/activity/settings' => $this->value('Nutzung', 'Erfassung je Person', fn (): bool => $this->app->activity()->personal()),
             'PUT /admin/changes/settings' => $this->values('Änderungsprotokoll', fn (): array => [
                 'Änderungen protokollieren' => $this->app->changeLog()->enabled(),
@@ -444,6 +446,15 @@ final class Subjects
         ] as $key => $spec) {
             $map[$key] = $this->table($spec);
         }
+        // Jubiläen (Issue #574): als geehrt abhaken (die Zeile ergibt sich aus Person und Jahren) und Haken entfernen
+        $jubilees = $this->spec('Jubiläum', 'jubilee_honors', fn (array $r): string => $this->name((int) $r['user_id']) . ': ' . (int) $r['years'] . ' Jahre', [
+            'user_id' => ['Mitglied', 'user'], 'years' => 'Jahre', 'honored_on' => 'Geehrt am',
+        ], subject: 'user_id');
+        $map['PUT /jubilees/honors'] = $this->table($jubilees, function (Request $r): array {
+            $id = $this->app->db->scalar('SELECT id FROM {jubilee_honors} WHERE user_id = ? AND years = ?', [(int) ($r->body['user_id'] ?? 0), (int) ($r->body['years'] ?? 0)]);
+            return is_scalar($id) ? [(string) $id] : [];
+        }, true);
+        $map['DELETE /jubilees/honors/{id}'] = $this->table($jubilees);
         // Mehrere Bilder auf einmal; Kopie einer Liste (die Adresse trägt die ID der Vorlage)
         $map['POST /gallery/photos/move'] = $this->table($photos, Subject::fromBody('ids'));
         $map['POST /gallery/photos/delete'] = $this->table($photos, Subject::fromBody('ids'));

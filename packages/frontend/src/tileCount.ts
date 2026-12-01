@@ -18,6 +18,8 @@ export type TileCounts = {
   admissions?: number | null;
   /** Anwärter kurz vor der Aufnahme (noch nicht erfüllt) */
   admissionsSoon?: number | null;
+  /** Jubiläen im laufenden Jahr, noch nicht als geehrt abgehakt */
+  jubilees?: number | null;
 };
 
 export type TileCount = { count: number; text: string; title: string };
@@ -67,6 +69,10 @@ export function tileCount(id: string, counts: TileCounts): TileCount | null {
     case 'anfragen':
       return make(counts.registrations, (n) =>
         tn('{count} offene Anfrage auf einen Zugang', '{count} offene Anfragen auf einen Zugang', n),
+      );
+    case 'jubilaeen':
+      return make(counts.jubilees, (n) =>
+        tn('{count} Jubiläum in diesem Jahr noch nicht geehrt', '{count} Jubiläen in diesem Jahr noch nicht geehrt', n),
       );
     case 'meldungen':
       return make(counts.reports, (n) => tn('{count} offene Fehlermeldung', '{count} offene Fehlermeldungen', n));

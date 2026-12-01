@@ -856,6 +856,9 @@ final class Api
             'admissionsDue' => $admissionCounts['due'] ?? null,
             // admissionsSoon: Anwärter kurz vor der Aufnahme (noch nicht erfüllt; zweiter Kreis an der Kachel), sonst wie oben null
             'admissionsSoon' => $admissionCounts['soon'] ?? null,
+            // jubileesDue: Jubiläen im laufenden Jahr, die noch nicht als geehrt abgehakt sind (Kachel „Jubiläen“), mit
+            // view_jubilees; sonst null (keine Kachel)
+            'jubileesDue' => $this->can(Cap::ViewJubilees) ? $a->jubilees()->due() : null,
             // Impressum und Datenschutzerklärung der Kompanie (Einstellungen → Impressum und Datenschutz): für alle, auch Gäste
             'legal' => self::legalLinks($a->settingsService()->legal()),
             // Handbuch auf GitHub Pages der Kompanie: neben updates.json (Issue #12)
@@ -1715,6 +1718,15 @@ final class Api
             new Route('POST', '/members/{id}/promote', Cap::CreateUsers, fn (Request $r) => $a->members()->promote($this->user(), $r->id()), null, $denyUsers),
             // Aufnahmen: Anwärter mit Stand der Voraussetzung; aufnehmen (Grundrolle → Mitglied bzw. Anwärter-Zusatzrolle
             // entfernen, Eintritt setzen, wenn leer) und „Anwärter seit“ ändern
+            // Jubiläen (Kachel „Jubiläen“, Issue #574): Liste je Jahr, Stufen, als geehrt abhaken
+            new Route('GET', '/jubilees', Cap::ViewJubilees, fn (Request $r) => $a->jubilees()->list($r->query['year'] ?? null)),
+            new Route('GET', '/jubilees/settings', Cap::ViewJubilees, fn () => $a->jubilees()->settings()),
+            new Route('PATCH', '/jubilees/settings', Cap::ManageJubilees, fn (Request $r) => $a->jubilees()->saveSettings($r->body)),
+            new Route('PUT', '/jubilees/honors', Cap::ManageJubilees, fn (Request $r) => $a->jubilees()->honor($this->user(), $r->body)),
+            new Route('DELETE', '/jubilees/honors/{id}', Cap::ManageJubilees, function (Request $r) use ($a) {
+                $a->jubilees()->unhonor($r->id());
+                return ['deleted' => true];
+            }),
             new Route('GET', '/admissions', Cap::ViewAccounts, fn () => $a->admissions()->list(), 'attendance', $denyUsers),
             new Route('POST', '/members/{id}/admit', Cap::CreateUsers, fn (Request $r) => $a->admissions()->admit($this->user(), $r->id()), null, $denyUsers),
             new Route('PUT', '/members/{id}/candidate-since', Cap::CreateUsers, fn (Request $r) => $a->admissions()->setSince($this->user(), $r->id(), $r->input('since')), null, $denyUsers),

@@ -39,7 +39,7 @@ const canPassive = (): boolean => !!config?.features.passive && can('view_passiv
  * genau, sagt der Server.
  */
 export function reportAllowed(): boolean {
-  return memberListAllowed() || canPassive() || canOffices() || seeInventory();
+  return memberListAllowed() || canPassive() || canOffices() || seeInventory() || can('view_jubilees');
 }
 
 /** Mitgliederliste: für alle, die Punkte, Strafen, Dienstgrade, Titel oder Anwesenheit der Mitglieder sehen, Mitglieder
@@ -87,6 +87,8 @@ export function adminTabs(): AdminTab[] {
       { id: 'befoerderungen', label: t('Beförderungen'), on: seeRanks() && !!config?.features.points },
       // Aufnahmen: Anwärter, die die Voraussetzung erfüllen (Zahl im Kreis); der Server schickt die Zahl nur, wenn es passt
       { id: 'aufnahmen', label: t('Aufnahmen'), on: can('view_accounts') && config?.admissionsDue != null },
+      // Jubiläen (Issue #574): offene Jubiläen im laufenden Jahr im Kreis
+      { id: 'jubilaeen', label: t('Jubiläen'), on: can('view_jubilees') },
       { id: 'titel', label: sec.titles, on: seeTitles(), group: SETUP },
       { id: 'aemter', label: sec.offices, on: canOffices(), group: SETUP },
       { id: 'kompanien', label: sec.companies, on: canCompanies(), group: SETUP },
@@ -125,6 +127,7 @@ export function adminTileCatalog(): Record<string, { label: string; on: boolean 
     strafe: { label: `${sec.penalties} +`, on: on('penalties') },
     befoerderungen: { label: t('Beförderungen'), on: on('ranks', 'points') },
     aufnahmen: { label: t('Aufnahmen'), on: on('attendance') },
+    jubilaeen: { label: t('Jubiläen'), on: true },
     anwesenheit: { label: sec.attendance, on: on('attendance') },
     brett: { label: sec.board, on: on('board') },
     umfragen: { label: sec.polls, on: on('polls') },
@@ -356,6 +359,13 @@ const ADMIN_ICONS: Record<string, ReactNode> = {
       <path d="M3 20c0-3.9 3.1-7 7-7 1.4 0 2.7.4 3.8 1.1M15 18l2 2 4-4.5" />
     </>
   ),
+  // Jubiläen: Medaille am Band
+  jubilaeen: (
+    <>
+      <circle cx="12" cy="9" r="6" />
+      <path d="M8.5 13.5 7 21l5-2.5 5 2.5-1.5-7.5" />
+    </>
+  ),
   titel: (
     <>
       <circle cx="12" cy="15" r="5" />
@@ -440,6 +450,7 @@ export function AdminMenu({ group }: { group?: string }) {
     reports: config?.openReports,
     admissions: config?.admissionsDue,
     admissionsSoon: config?.admissionsSoon,
+    jubilees: config?.jubileesDue,
   };
   // Daten der Bereiche hinter den Knöpfen im Leerlauf vorab laden (auch die unter „Einrichtungen“), beim Antippen sofort.
   usePrefetchMenu(

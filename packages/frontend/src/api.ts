@@ -64,6 +64,8 @@ export type Capability =
   | 'manage_polls'
   | 'view_inventory'
   | 'manage_inventory'
+  | 'view_jubilees'
+  | 'manage_jubilees'
   | 'manage_offices'
   | 'view_lists'
   | 'manage_lists'
@@ -173,6 +175,11 @@ export interface AppConfig {
   admissionsDue?: number | null;
   /** Anwärter kurz vor der Aufnahme (noch nicht erfüllt): zweiter Kreis an der Kachel „Aufnahmen“; null ohne Recht */
   admissionsSoon?: number | null;
+  /**
+   * Jubiläen im laufenden Jahr, die noch nicht als geehrt abgehakt sind (Kachel „Jubiläen“, Issue #574); nur mit
+   * view_jubilees, sonst null (keine Kachel). Fehlt bei älteren Servern.
+   */
+  jubileesDue?: number | null;
   /** Einreichen von Bildern und Videos erlaubt (Einstellungen → Galerie); fehlt bei älteren Servern (dann erlaubt) */
   gallerySubmissions?: boolean;
   /** Zu- und Absagen bei Terminen eingeschaltet (Einstellungen → Kalender); fehlt bei älteren Servern (dann an) */
@@ -677,6 +684,13 @@ export function applyAdmissionsDue(count: number, soon?: number): void {
   if (config.admissionsDue === count && config.admissionsSoon === nextSoon) return;
   config.admissionsDue = count;
   if (nextSoon != null) config.admissionsSoon = nextSoon;
+  window.dispatchEvent(new Event(CONFIG_CHANGED));
+}
+
+/** Zahl der offenen Jubiläen im laufenden Jahr (Kachel „Jubiläen“) nach dem Abhaken oder Ändern der Stufen. */
+export function applyJubileesDue(count: number): void {
+  if (!config || config.jubileesDue == null || config.jubileesDue === count) return;
+  config.jubileesDue = count;
   window.dispatchEvent(new Event(CONFIG_CHANGED));
 }
 
@@ -3007,6 +3021,28 @@ export interface AiToken {
   user_name?: string;
 }
 
+/** Jubiläum eines aktiven Mitglieds (Kachel „Jubiläen“, Issue #574) */
+export interface Jubilee {
+  user_id: number;
+  name: string;
+  /** Eintritt: JJJJ-MM-TT oder nur JJJJ */
+  joined: string;
+  years: number;
+  /** Tag des Jubiläums (nur Jahr bekannt: 1. Januar) */
+  date: string;
+  /** Eintritt als ganzes Datum bekannt */
+  exact: boolean;
+  honor_id: number | null;
+  honored_on: string | null;
+}
+
+export interface JubileeList {
+  year: number;
+  /** Eingerichtete Stufen in Jahren; leer: noch nicht eingerichtet */
+  levels: number[];
+  entries: Jubilee[];
+}
+
 /** Persönliche Adresse des Kalender-Abos (Issue #571) */
 export interface CalendarFeed {
   /** https-Adresse zum Kopieren (Outlook im Web, Google „Per URL“) */
@@ -3682,6 +3718,16 @@ export const api = {
   reportForm: () => request<ReportForm>('GET', '/reports/form'),
   // Zugang beantragen (Issue #314)
   /** Eigene Zugänge für KI-Assistenten */
+  jubilees: (year?: number) => request<JubileeList>('GET', '/jubilees', undefined, year === undefined ? undefined : { year: String(year) }),
+  jubileeSettings: () => request<{ levels: number[] }>('GET', '/jubilees/settings'),
+  saveJubileeSettings: (levels: number[]) => request<{ levels: number[] }>('PATCH', '/jubilees/settings', { levels }),
+  honorJubilee: (userId: number, years: number, date: string) =>
+    request<{ id: number; user_id: number; years: number; honored_on: string }>('PUT', '/jubilees/honors', {
+      user_id: userId,
+      years,
+      date,
+    }),
+  unhonorJubilee: (id: number) => request<{ deleted: boolean }>('DELETE', `/jubilees/honors/${id}`),
   myCalendarFeed: () => request<CalendarFeed>('GET', '/me/calendar-feed'),
   renewCalendarFeed: () => request<CalendarFeed>('POST', '/me/calendar-feed'),
   myAiAccess: () => request<AiAccess>('GET', '/me/ai-access'),
@@ -3870,6 +3916,7 @@ export type PushType =
   | 'polls'
   | 'birthdays'
   | 'passive_birthdays'
+  | 'jubilees'
   | 'gallery_review'
   | 'gallery_submissions'
   | 'registrations'

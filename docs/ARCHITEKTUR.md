@@ -419,6 +419,15 @@ Unabhängig vom Adapter kann der Admin als Quelle „In der App schreiben“ wä
 - App: kein eigener Tab; Einstieg über _Meins → Konto_ → _Inventar öffnen_ (`#/inventar`, wie Schwarzes Brett und Umfragen). Die Liste ist **nach Material gruppiert** (Entscheidung im Issue): Schlüssel ist die Bezeichnung ohne Unterschied in Groß- und Kleinschreibung, je Gruppe die Summe über alle Orte, je Einheit getrennt („12 Stück · 3 kg“). Aufgeklappt die Einträge je Ort mit −/+, _Umlagern_, _Bearbeiten_, _Verlauf_ und _Löschen_ (fragt nach einem Grund); Suche über Bezeichnung, Ort, Kategorie und Notiz. Verlauf je Eintrag (`#/inventar/verlauf/<id>`) und gesamt (`#/inventar/verlauf`); je 100 Einträge, „Ältere Einträge laden“ holt die nächste Seite über `before`.
 - Die Lanker Inventardaten (Lank #44) sind wie die übrigen Daten übernommen (Stand 04.11.2026, Abschnitt 15).
 
+### Jubiläen (Issue #574)
+
+- Rechte `view_jubilees` (Liste, Zahl an der Kachel, Bericht, Übersicht) und `manage_jubilees` (Stufen, Abhaken; setzt `view_jubilees` voraus, `READ_OF`). Kein eigener Bereich: Die Kachel _Verwaltung → Jubiläen_ hängt nur am Recht. Ohne Stufen leer (keine Vorgabe); die Stufen stehen als Komma-Liste in der Einstellung `jubilee_levels` (höchstens 20, je 1–100 Jahre, sortiert, doppelte entfernt).
+- `JubileeService::list($year)`: aktive Mitglieder (`isMember()`, ohne Gäste, Anwärter, Ehemalige) mit Eintritt aus `join_years`. Nur Jahr bekannt → 1. Januar (`exact: false`); Eintritt am 29.02. → 28.02. in Jahren ohne Schalttag. Sortiert nach Datum, dann Name.
+- Tabelle `jubilee_honors` (Migration 81, eine Zeile je Konto und Zahl der Jahre, `UNIQUE (user_id, years)`, `honored_on` JJJJ-MM-TT): `PUT /jubilees/honors` hakt ab oder ändert das Datum (Vorgabe heute, nicht in der Zukunft, nur Mitglieder → sonst 404), `DELETE /jubilees/honors/{id}`. In der Sicherung und in der Auskunft über eigene Daten (`UserData`), im Änderungsprotokoll mit Person und Jahren.
+- `config.jubileesDue`: offene Jubiläen des laufenden Jahres (`null` ohne Recht), Zahl an der Kachel.
+- Übersicht: Aufgabe `jubilee_overview` stündlich (nur mit Stufen) schickt in der ersten Januarwoche ab der Stunde der Geburtstage einmal je Jahr (Einstellung `jubilee_overview_year`, vor dem Senden gesetzt) die Benachrichtigung `jubilees` an alle mit `view_jubilees`. Beim ersten Einrichten der Stufen wird die Art bestehenden Abos angeboten.
+- Bericht: Abschnitt `jubilees` (Recht `view_jubilees`) mit allen Jubiläen im Zeitraum.
+
 ### Mitgliederliste für alle
 
 - Bereich `directory` (Bezeichnung „Mitglieder“, `labels.sections.directory`; aus, nie automatisch eingeschaltet), **kein eigenes Recht und keine Standardrolle** (`role: null`).

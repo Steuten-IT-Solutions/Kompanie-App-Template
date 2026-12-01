@@ -2412,6 +2412,32 @@ WHERE title IS NULL",
                     'CREATE INDEX IF NOT EXISTS {calendar_archive}_start ON {calendar_archive} (start_at)',
                 ],
             ],
+            // Jubiläen (Domain\JubileeService, Issue #574): „geehrt am“ je Mitglied und Jubiläum (Jahre der Mitgliedschaft)
+            81 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {jubilee_honors} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  user_id bigint(20) unsigned NOT NULL,
+  years int(11) NOT NULL,
+  honored_on varchar(10) NOT NULL,
+  created_by bigint(20) unsigned NOT NULL DEFAULT 0,
+  created_at datetime NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY user_years (user_id, years)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {jubilee_honors} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  years INTEGER NOT NULL,
+  honored_on TEXT NOT NULL,
+  created_by INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+)',
+                    'CREATE UNIQUE INDEX IF NOT EXISTS {jubilee_honors}_user_years ON {jubilee_honors} (user_id, years)',
+                ],
+            ],
         ];
     }
 

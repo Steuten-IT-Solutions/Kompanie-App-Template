@@ -172,7 +172,7 @@ final class ReportTest extends TestCase
         $this->call('POST', '/passive-members', ['first_name' => 'Paul', 'last_name' => 'Passiv', 'caretaker_id' => $this->anna, 'email' => 'paul@example.org']);
 
         $keys = 'passive,events,calendar,ranks,titles,offices,inventory';
-        $this->assertSame(['members', 'passive', 'points', 'penalties', 'attendance', 'events', 'calendar', 'ranks', 'titles', 'offices', 'inventory'], array_column($this->get('/admin/report/sections')->data, 'key'));
+        $this->assertSame(['members', 'passive', 'points', 'penalties', 'attendance', 'events', 'calendar', 'ranks', 'titles', 'offices', 'inventory', 'jubilees'], array_column($this->get('/admin/report/sections')->data, 'key'));
         $res = $this->get('/admin/report', ['from' => '2026-01-01', 'to' => '2026-12-31', 'sections' => $keys]);
         $this->assertSame(200, $res->status, (string) json_encode($res->data));
         $data = $res->data;

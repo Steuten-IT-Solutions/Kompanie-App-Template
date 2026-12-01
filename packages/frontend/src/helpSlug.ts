@@ -138,6 +138,7 @@ function adminSlug([sub, arg, page]: string[], ctx: HelpContext): string | null 
     dienstgrade: 'dienstgrade-verwalten',
     befoerderungen: 'befoerderungen',
     aufnahmen: 'aufnahmen',
+    jubilaeen: 'jubilaeen',
     titel: 'titel-verwalten',
     aemter: 'aemter-verwalten',
     sponsoren: 'sponsoren-verwalten',
