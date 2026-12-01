@@ -3566,7 +3566,20 @@ test.describe('Android', () => {
         return (await res.json()).subscription;
       }, device);
     await expect.poll(status).toEqual({
-      types: ['board', 'polls', 'birthdays', 'reports', 'penalties', 'points', 'ranks', 'titles', 'events', 'reminder', 'news'],
+      types: [
+        'board',
+        'board_reminder',
+        'polls',
+        'birthdays',
+        'reports',
+        'penalties',
+        'points',
+        'ranks',
+        'titles',
+        'events',
+        'reminder',
+        'news',
+      ],
       details: true,
     });
 
@@ -7714,12 +7727,55 @@ test('Schwarzes Brett: Nachricht nur für ausgewählte Personen (Einzeln)', asyn
   const name = (await first.innerText()).trim();
   await first.getByRole('checkbox').check();
   await expect(picker.locator('legend')).toContainText('1 ausgewählt');
-  const posted = page.waitForResponse((r) => r.url().includes('/board') && r.request().method() === 'POST');
+  const posted = page.waitForResponse((r) => r.request().method() === 'POST' && /\/board(\b(?!\/)|$)/.test(decodeURIComponent(r.url())));
   await form.getByRole('button', { name: 'Veröffentlichen' }).click();
   expect((await posted).status()).toBe(201);
   expect(dialogs.at(-1)).toContain(`Sichtbar für: nur ${name}`);
   const card = page.locator('.board-card', { hasText: title });
   await expect(card.locator('.board-audience-person')).toHaveText(`nur für ${name}`);
+
+  // Aufräumen
+  await card.getByRole('button', { name: 'Löschen' }).click();
+  await expect(page.locator('.board-card', { hasText: title })).toHaveCount(0);
+});
+
+test('Schwarzes Brett: Lesebestätigung (gelesen beim Ansehen, Namen für den Verfasser) und Erinnerung nach Stunden', async ({
+  page,
+  browser,
+}) => {
+  const title = `Bitte lesen ${Date.now().toString(36)}`;
+  const dialogs: string[] = [];
+  autoAsk(page, dialogs);
+  await login(page, 'admin', ADMIN_PASSWORD);
+  await page.goto('/app/#/brett');
+  const form = page.locator('.board-form');
+  await form.getByLabel('Titel').fill(title);
+  await form.getByLabel('Text der Nachricht').fill('Heute Abend Treffen.');
+  // Standard: 24 Stunden sichtbar, also nur Stunden zur Auswahl
+  await expect(form.locator('.board-reminder option', { hasText: 'nach 1 Tag' })).toHaveCount(0);
+  await form.locator('.board-reminder').selectOption({ label: 'nach 2 Stunden' });
+  await form.getByRole('button', { name: 'Veröffentlichen' }).click();
+  const card = page.locator('.board-card', { hasText: title });
+  await expect(card).toBeVisible();
+  expect(dialogs.at(-1)).toContain('Erinnerung: nach 2 Stunden');
+  await expect(card.locator('.board-reminder-status')).toContainText('an alle, die noch nicht gelesen haben');
+  const toggle = card.locator('.board-reads-toggle');
+  await expect(toggle).toHaveText(/^Gelesen von 0 von \d+$/);
+
+  // Ein Mitglied sieht die Nachricht ganz: gelesen
+  const member = await quietPage(browser);
+  await login(member, 'mitglied1');
+  const read = member.waitForResponse((r) => decodeURIComponent(r.url()).includes('/board/read') && r.request().method() === 'POST');
+  await member.goto('/app/#/brett');
+  await expect(member.locator('.board-card', { hasText: title })).toBeVisible();
+  expect((await read).status()).toBe(200);
+  await expect(member.locator('.board-card', { hasText: title }).locator('.board-reads-toggle')).toHaveCount(0);
+  await member.close();
+
+  await page.reload();
+  await expect(toggle).toHaveText(/^Gelesen von 1 von \d+$/);
+  await toggle.click();
+  await expect(card.locator('.board-readers-read li')).toHaveCount(1);
 
   // Aufräumen
   await card.getByRole('button', { name: 'Löschen' }).click();
@@ -8067,7 +8123,7 @@ test('Schwarzes Brett: Enddatum in der Ortszeit eines Geräts in New York, gespe
   await form.getByLabel('Text der Nachricht').fill('Gilt bis Mitte Januar.');
   // 15. Januar 2031, 10:00 Uhr in New York (EST, UTC−5) = 15:00 UTC = 16:00 Uhr in Berlin (MEZ)
   await form.getByLabel('Sichtbar bis').fill('2031-01-15T10:00');
-  const posted = ny.waitForResponse((r) => r.request().method() === 'POST' && decodeURIComponent(r.url()).includes('/board'));
+  const posted = ny.waitForResponse((r) => r.request().method() === 'POST' && /\/board(\b(?!\/)|$)/.test(decodeURIComponent(r.url())));
   await form.getByRole('button', { name: 'Veröffentlichen' }).click();
   const body = (await (await posted).json()) as { expires_at: string; id: number };
   expect(body.expires_at).toBe('2031-01-15T15:00:00+00:00');

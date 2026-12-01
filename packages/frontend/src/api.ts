@@ -1870,6 +1870,26 @@ export interface BoardMessage {
   source?: { title: string; blocks: Block[] };
   /** nur mit post_board, wenn weitere Sprachen an sind: Fassungen je Sprache (Texte der Blöcke nach Kennung) */
   translations?: Record<string, { title: string; blocks: BlockTranslation }>;
+  /** Lesebestätigung (Issue #576): nur wer mitzählt (angemeldet, liest das Brett, nicht der Verfasser): schon gelesen? */
+  read?: boolean;
+  /** nur Verfasser und post_board: gelesen von read der total Personen, die sie lesen dürfen (fehlt bei älteren Nachrichten) */
+  reads?: { read: number; total: number };
+  /** nur Verfasser und post_board: Erinnerung an alle, die noch nicht gelesen haben (null: keine) */
+  reminder?: BoardReminder | null;
+}
+
+/** Erinnerung an eine Nachricht: hours nach dem Schreiben; at bis zum Versand, danach sent_at. */
+export interface BoardReminder {
+  hours: number;
+  at: string | null;
+  sent_at: string | null;
+}
+
+/** Wer eine Nachricht gelesen hat (GET /board/{id}/reads): gelesene nach Zeitpunkt, die übrigen nach Namen. */
+export interface BoardReaders {
+  read: { name: string | null; at: string }[];
+  unread: { name: string | null }[];
+  reminder: BoardReminder | null;
 }
 
 /** Abgelaufene oder gelöschte Nachricht im Verlauf (nur post_board). */
@@ -1913,7 +1933,9 @@ export type BoardRevisionAction =
   | 'attachments'
   | 'deleted'
   | 'mailed'
-  | 'translation';
+  | 'translation'
+  | 'reminder'
+  | 'reminded';
 
 /** Eintrag im Verlauf einer Nachricht. before/after: Titel, Inhalt (HTML), Enddatum oder eine Momentaufnahme. */
 export interface BoardRevision {
@@ -1959,6 +1981,8 @@ export interface BoardInput {
   attachments?: string[];
   /** Fassungen in weiteren Sprachen (leerer Titel: der deutsche) */
   translations?: Record<string, { title?: string; blocks?: BlockTranslation }>;
+  /** Erinnerung nach so vielen Stunden (1–23 oder ganze Tage bis 30 × 24), vor dem Enddatum; null: keine */
+  reminder_hours?: number | null;
 }
 
 /** Dateianhang (Schwarzes Brett, E-Mails): Download über url nach Anmeldung */
@@ -2983,7 +3007,8 @@ async function requestFull<T>(
   // Eigene Änderung (auch eine abgelehnte könnte etwas geändert haben): zwischengespeicherte Daten verwerfen.
   // Ausnahmen ohne Änderung an den angezeigten Daten: die Abfrage des Push-Status beim Start und Vorschauen ({preview: true},
   // z. B. die Frist für Ehemalige vor dem Speichern).
-  const readOnly = path.endsWith('/push/status') || (body as { preview?: unknown } | undefined)?.preview === true;
+  // Ebenso „gelesen“ am Brett (Issue #576): läuft beim Lesen im Hintergrund.
+  const readOnly = path.endsWith('/push/status') || path === '/board/read' || (body as { preview?: unknown } | undefined)?.preview === true;
   if (method !== 'GET' && !readOnly) dataCache.clear();
 
   const data = await res.json().catch(() => null);
@@ -3320,7 +3345,10 @@ export const api = {
   updateBoard: (
     id: number,
     changes: Partial<
-      Pick<BoardInput, 'title' | 'blocks' | 'text' | 'expires_at' | 'audience' | 'audience_ids' | 'attachments' | 'translations'>
+      Pick<
+        BoardInput,
+        'title' | 'blocks' | 'text' | 'expires_at' | 'audience' | 'audience_ids' | 'attachments' | 'translations' | 'reminder_hours'
+      >
     >,
   ) => request<BoardMessage>('PATCH', `/board/${id}`, changes),
   /** mit Kompanien oder Personen: Zahl der Empfänger einer Nachricht nur für diese */
@@ -3333,6 +3361,10 @@ export const api = {
     ),
   boardAudiences: () => request<BoardAudiences>('GET', '/board/audiences'),
   boardHistory: (id: number) => request<BoardHistory>('GET', `/board/${id}/history`),
+  /** Lesebestätigung (Issue #576): ganz gesehene Nachrichten melden; wer gelesen hat (Verfasser und post_board) */
+  markBoardRead: async (ids: number[]) =>
+    (await requestFull<{ marked: number }>('POST', '/board/read', { ids }, undefined, true, true, true, WRITE_TIMEOUT_MS)).data,
+  boardReaders: (id: number) => request<BoardReaders>('GET', `/board/${id}/reads`),
   boardEnded: () => request<{ items: BoardEnded[]; keep_days: number }>('GET', '/board/history'),
   // E-Mails aus der Verwaltung (send_mail)
   mailOptions: () => request<MailOptions>('GET', '/mails/options'),
@@ -3959,6 +3991,7 @@ export interface ReportInput {
 export type PushType =
   | 'board'
   | 'board_public'
+  | 'board_reminder'
   | 'polls'
   | 'birthdays'
   | 'passive_birthdays'

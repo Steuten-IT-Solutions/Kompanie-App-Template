@@ -55,6 +55,8 @@ final class UserData
         'user_signatures' => 'user_id',
         'user_settings' => 'user_id',
         'board_mails' => 'user_id',
+        // Wer eine Nachricht am Brett wann gelesen hat (Issue #576)
+        'board_reads' => 'user_id',
         // Benachrichtigungen per E-Mail: Warteschlange und Protokoll (mit Adresse)
         'notification_mails' => 'user_id',
         // E-Mails aus der Verwaltung: Protokoll der Mails an sie (mit Adresse); die Mails selbst bleiben.

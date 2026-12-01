@@ -51,6 +51,8 @@ final class Subjects
         'PUT /polls/{id}/vote', 'DELETE /polls/{id}/vote',
         // Eigene Zu- und Absage bei einem Termin (wie Abstimmen; was die Verwaltung für andere einträgt, wird erfasst)
         'PUT /calendar/{key}/response', 'DELETE /calendar/{key}/response',
+        // Nachricht am Brett gelesen (Issue #576): hält BoardService in board_reads fest, wie Abstimmen keine Änderung
+        'POST /board/read',
         // Teile eines Uploads; erfasst wird der Eintrag, der daraus entsteht (Video, Update, Bild in einem Text)
         'POST /gallery/video-uploads', 'POST /gallery/video-uploads/chunk', 'POST /gallery/video-uploads/cancel', 'POST /attachments', 'POST /rich-images',
         'POST /admin/update/upload', 'POST /admin/update/upload/chunk', 'POST /admin/update/upload/check', 'POST /admin/update/upload/cancel',
@@ -360,7 +362,7 @@ final class Subjects
             extra: fn (array $r): array => $this->app->contentTranslations()->fieldsLog(DocumentService::KIND, (int) $r['id'], ['title' => 'Titel']));
         $docCategories = $this->spec('Kategorie der Dokumente', 'doc_categories', 'title', ['title' => 'Bezeichnung'],
             extra: fn (array $r): array => $this->app->contentTranslations()->fieldsLog(DocumentService::KIND_CATEGORY, (int) $r['id'], ['title' => 'Bezeichnung']));
-        $board = $this->spec('Nachricht am Brett', 'board_messages', 'title', ['title' => 'Titel', 'blocks' => ['Inhalt', 'blocks'], 'expires_at' => 'Sichtbar bis', 'audience' => 'Für', 'audience_ids' => ['Für (Auswahl)', 'json']],
+        $board = $this->spec('Nachricht am Brett', 'board_messages', 'title', ['title' => 'Titel', 'blocks' => ['Inhalt', 'blocks'], 'expires_at' => 'Sichtbar bis', 'audience' => 'Für', 'audience_ids' => ['Für (Auswahl)', 'json'], 'remind_at' => 'Erinnerung'],
             extra: fn (array $r): array => $this->app->contentTranslations()->blocksLog('board', (int) $r['id'], Blocks::decode($r['blocks'] ?? null, (string) ($r['body'] ?? ''))));
         $polls = $this->spec('Umfrage', 'polls', 'title', [
             'title' => 'Titel', 'description' => 'Beschreibung', 'type' => 'Art', 'anonymous' => ['Anonym', 'bool'], 'results' => 'Ergebnisse sichtbar', 'ends_at' => 'Ende', 'closed_at' => 'Beendet',

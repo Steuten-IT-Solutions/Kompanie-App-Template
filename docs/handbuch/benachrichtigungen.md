@@ -71,6 +71,7 @@ Für alle, die das {bereich.board} sonst nicht sehen (z. B. ohne Konto):
 
 Für {rolle.member} und Personen mit dem internen Kalender (z. B. Anwärter):
 - **{bereich.board}: dringende Nachrichten**: sobald jemand eine Nachricht ans {bereich.board} schreibt, interne wie öffentliche (außer er schaltet die Benachrichtigung dabei ab). Nachrichten nur für bestimmte {bereich.companies} oder Personen bekommst du nur, wenn sie für dich bestimmt sind.
+- **{bereich.board}: Erinnerung an ungelesene Nachrichten**: wenn die Person, die eine Nachricht geschrieben hat, eine Erinnerung eingestellt hat und du die Nachricht bis dahin noch nicht gelesen hast (einmal je Nachricht).
 
 Nur für {rolle.member}:
 - **{bereich.events}: Erinnerung an deine Zu- oder Absage**: wenn du bei einem Termin des internen Kalenders noch nicht zu- oder abgesagt hast, zur Uhrzeit der Erinnerung einige Tage vorher (üblich 3), bei einem Anmeldeschluss am Tag davor. Nur, wenn du zu- und absagen darfst und ein {rolle.admin} Zu- und Absagen samt Erinnerung eingeschaltet hat.

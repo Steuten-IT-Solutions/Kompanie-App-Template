@@ -13,8 +13,8 @@ Tippe unten auf **Verwaltung** und dann auf **{bereich.board}**. Ist das deine e
 
 ## Was du hier siehst
 - **‹ Verwaltung**: zurück zur Startseite der Verwaltung (nur, wenn du dort mehrere Aufgaben hast).
-- **Neue Nachricht**: das Feld **Titel** und darunter der **Inhalt** aus Blöcken: zuerst ein Textblock mit der Werkzeugleiste zum Gestalten, mit **+ Block einfügen** weitere Blöcke. Dann **Anhänge** mit **Datei anhängen**, die Auswahl **Sichtbar für**, das Feld **Sichtbar bis**, die Haken **Benachrichtigung senden** und **E-Mail senden** und der Knopf **Veröffentlichen**.
-- **Aktuelle Nachrichten**: alle Nachrichten, die gerade stehen, öffentliche mit dem Hinweis **öffentlich**, die für {bereich.companies} oder Personen mit **nur …** und den Namen, mit **Sichtbar bis** und den runden Symbolen **Bearbeiten** (Stift), **Löschen** (Mülleimer) und **Verlauf** (Uhr). Darunter steht, wer die Nachricht zuletzt wann geändert hat und wie weit der Mailversand ist.
+- **Neue Nachricht**: das Feld **Titel** und darunter der **Inhalt** aus Blöcken: zuerst ein Textblock mit der Werkzeugleiste zum Gestalten, mit **+ Block einfügen** weitere Blöcke. Dann **Anhänge** mit **Datei anhängen**, die Auswahl **Sichtbar für**, das Feld **Sichtbar bis**, die Auswahl **Erinnerung an alle, die noch nicht gelesen haben**, die Haken **Benachrichtigung senden** und **E-Mail senden** und der Knopf **Veröffentlichen**.
+- **Aktuelle Nachrichten**: alle Nachrichten, die gerade stehen, öffentliche mit dem Hinweis **öffentlich**, die für {bereich.companies} oder Personen mit **nur …** und den Namen, mit **Sichtbar bis** und den runden Symbolen **Bearbeiten** (Stift), **Löschen** (Mülleimer) und **Verlauf** (Uhr). Darunter stehen eine eingestellte Erinnerung, **Gelesen von 3 von 40** (ein Tipp zeigt die Namen), wer die Nachricht zuletzt wann geändert hat und wie weit der Mailversand ist.
 - **Verlauf: abgelaufene und gelöschte Nachrichten**: Nachrichten der letzten 30 Tage, die abgelaufen sind oder jemand gelöscht hat, mit ihrem Verlauf.
 - **Laufende {bereich.polls}**: wie bei allen {rolle.member}n, wenn die {kompanie.name} {bereich.polls} nutzt; darunter **Beendete {bereich.polls}** und, wenn du {bereich.polls} verwalten darfst, **{bereich.polls} verwalten**.
 
@@ -48,10 +48,11 @@ Mit der Leiste über dem Text gestaltest du die Nachricht wie in einem Mailprogr
    - **Kompanie**: nur, wer das Brett liest und einer der ausgewählten {bereich.companies} zugeordnet ist. Setze darunter bei einer oder mehreren {bereich.companies} den Haken. Diese Auswahl gibt es nur, wenn die {kompanie.name} den Bereich {bereich.companies} nutzt und dort {bereich.companies} angelegt sind; wer zu welcher gehört, legt fest, wer {bereich.companies} verwaltet.
    - **Einzeln**: nur die ausgewählten Personen. Setze darunter bei einer oder mehreren Personen den Haken; bei vielen Namen hilft das Feld **Suchen …**. Zur Auswahl stehen alle, die das Brett lesen.
 5. Wähle bei **Sichtbar bis**, bis wann die Nachricht stehen soll. Vorgegeben sind 24 Stunden ab jetzt.
-6. Lass den Haken bei **Benachrichtigung senden**, wenn alle sofort Bescheid bekommen sollen. Wer das ist, hängt von **Sichtbar für** ab; der Text unter den Haken sagt es dir.
-7. Lass den Haken bei **E-Mail senden**, wenn alle die Nachricht auch per Mail bekommen sollen. Dahinter steht, an wie viele.
-8. Tippe auf **Veröffentlichen**.
-9. Prüfe in der Nachfrage Titel, Sichtbarkeit, Ende, Versandwege und Anhänge und bestätige. Die Nachricht steht sofort am Brett.
+6. Willst du alle erinnern, die die Nachricht nach einer Weile noch nicht gelesen haben, wähle bei **Erinnerung an alle, die noch nicht gelesen haben** einen Zeitpunkt: **nach 1 Stunde** bis **nach 23 Stunden** oder **nach 1 Tag** bis **nach 30 Tagen**. Zur Auswahl stehen nur Zeitpunkte vor **Sichtbar bis**; läuft die Nachricht heute Abend aus, also z. B. nur ein paar Stunden. Vorgegeben ist **Keine Erinnerung**.
+7. Lass den Haken bei **Benachrichtigung senden**, wenn alle sofort Bescheid bekommen sollen. Wer das ist, hängt von **Sichtbar für** ab; der Text unter den Haken sagt es dir.
+8. Lass den Haken bei **E-Mail senden**, wenn alle die Nachricht auch per Mail bekommen sollen. Dahinter steht, an wie viele.
+9. Tippe auf **Veröffentlichen**.
+10. Prüfe in der Nachfrage Titel, Sichtbarkeit, Ende, Versandwege, Erinnerung und Anhänge und bestätige. Die Nachricht steht sofort am Brett.
 
 ![Eine neue Nachricht im Formular, bereit zum Veröffentlichen](bild:schwarzes-brett-schreiben-neu)
 
@@ -92,7 +93,7 @@ Schrift, Farben, Aufzählungen und Tabellen kommen mit. Bilder übernimmt die Ap
 
 ### Eine Nachricht ändern
 1. Tippe bei der Nachricht auf **Bearbeiten**.
-2. Ändere **Titel**, **Inhalt** (Texte und Blöcke), **Anhänge**, **Sichtbar für** (auch die Auswahl der {bereich.companies} oder Personen) oder **Sichtbar bis**. Das Ende kannst du verlängern oder verkürzen; Anhänge kannst du dazunehmen oder mit **×** entfernen.
+2. Ändere **Titel**, **Inhalt** (Texte und Blöcke), **Anhänge**, **Sichtbar für** (auch die Auswahl der {bereich.companies} oder Personen), **Sichtbar bis** oder die **Erinnerung**. Das Ende kannst du verlängern oder verkürzen; Anhänge kannst du dazunehmen oder mit **×** entfernen. Die Erinnerung zählt ab dem Veröffentlichen und lässt sich ändern, bis sie verschickt ist.
 3. Tippe auf **Speichern**. Mit **Abbrechen** bleibt alles, wie es war.
 
 ![Eine Nachricht wird bearbeitet](bild:schwarzes-brett-schreiben-bearbeiten)
@@ -107,9 +108,15 @@ Hat der Admin unter **Einstellungen → Sprachen** Englisch eingeschaltet, steht
 
 Wer die App auf Englisch nutzt, sieht die englische Fassung und bekommt Benachrichtigung und Mail auf Englisch. Was du leer lässt, erscheint auf Deutsch, mit dem Hinweis *Teilweise nur auf Deutsch verfügbar*. Ändern kannst du die englische Fassung später beim Bearbeiten im selben Abschnitt. Benachrichtigung und Mail gehen aber nur beim Veröffentlichen raus, also schreibe die englische Fassung am besten gleich mit. Laufende Nachrichten kann ein Admin auch unter **Einstellungen → Sprachen** im Abschnitt **Übersetzungen** in der Gruppe **{bereich.board}** übersetzen.
 
+### Nachsehen, wer die Nachricht gelesen hat
+1. Tippe bei der Nachricht auf **Gelesen von … von …**.
+2. Unter **Schon gelesen** stehen alle, die die Nachricht gelesen haben, mit dem Zeitpunkt; unter **Noch nicht gelesen** alle übrigen.
+
+Gezählt werden alle mit Konto, die die Nachricht lesen dürfen (bei **Kompanie** und **Einzeln** nur die Auswahl), ohne dich selbst. Gelesen ist eine Nachricht, sobald sie auf der Seite des Bretts ganz zu sehen war; ein Tipp auf den Titel im Banner führt dorthin. Die Namen sehen nur du und alle, die ans Brett schreiben dürfen.
+
 ### Nachsehen, wer was geändert hat
 1. Tippe bei der Nachricht auf **Verlauf**.
-2. Du siehst jede Änderung mit Zeit und Namen. Bei Titel, Inhalt, Anhängen, Sichtbarkeit und Ende stehen der alte und der neue Stand nebeneinander (**vorher**, **nachher**). Blöcke wie ein Countdown stehen dort als Satz, Blöcke nur für Mitglieder mit **Nur für Mitglieder:** davor.
+2. Du siehst jede Änderung mit Zeit und Namen, auch **Erinnerung geändert** und **Erinnerung verschickt** (mit der Zahl der Empfänger). Bei Titel, Inhalt, Anhängen, Sichtbarkeit, Ende und Erinnerung stehen der alte und der neue Stand nebeneinander (**vorher**, **nachher**). Blöcke wie ein Countdown stehen dort als Satz, Blöcke nur für Mitglieder mit **Nur für Mitglieder:** davor.
 3. Unter **Mailversand je Empfänger** siehst du, an wen die Mail ging und ob es geklappt hat.
 
 ![Der Verlauf einer Nachricht mit vorher und nachher](bild:schwarzes-brett-verlauf)
@@ -134,6 +141,8 @@ Unter **Verlauf: abgelaufene und gelöschte Nachrichten** steht sie noch 30 Tage
 - Ändern und löschen darf jede und jeder mit diesem Recht, nicht nur, wer die Nachricht geschrieben hat. Den Verlauf sehen nur Personen mit diesem Recht oder dem Recht **{bereich.board}-Verlauf sehen**.
 - Eine Längengrenze für den Titel gibt es nicht, die Texte aller Blöcke zusammen dürfen bis etwa 1 MB lang sein (weit mehr als jede Nachricht). Sehr lange Titel kürzt das Banner, gespeichert wird alles. Grenzen setzt nur der Server, z. B. bei sehr großen Bildern; die App sagt dir dann, welche.
 - Nimm das {bereich.board} für Dringendes.
+- Die **Erinnerung** geht einmal an alle, die die Nachricht dann noch nicht gelesen haben, als Benachrichtigung der Art **{bereich.board}: Erinnerung an ungelesene Nachrichten** und, wer Benachrichtigungen per Mail bekommt, per Mail. Bei der ersten Nachricht mit Erinnerung schaltet die App diese Art auf allen Geräten einmal dazu; danach entscheidet jedes Gerät selbst. Verkürzt du das Ende so, dass die Erinnerung danach läge, fällt sie weg. Die App prüft alle 15 Minuten, ob eine Erinnerung fällig ist.
+- Für die Datenschutzerklärung: Die App speichert je Nachricht, wer sie wann gelesen hat. Das wird mit der Nachricht gelöscht (spätestens 30 Tage nach ihrem Ende) und beim Löschen eines Kontos; es steht in der Auskunft über die eigenen Daten.
 
 - Aufbau, Bilder, Anhänge, **Sichtbar für** und **Sichtbar bis** gelten für alle Sprachen. Nur die Texte gibt es je Sprache. Benutzt du die App selbst auf Englisch, bearbeitest du trotzdem die deutsche Fassung, die englische steht im Abschnitt darunter.
 - Im **Verlauf** steht jede Änderung der englischen Fassung als **Übersetzung geändert**.

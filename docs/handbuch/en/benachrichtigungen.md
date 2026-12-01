@@ -69,6 +69,7 @@ For everyone who doesn’t otherwise see the {bereich.board} (e.g. without an ac
 
 For {rolle.member} accounts and people with the internal calendar (e.g. candidates):
 - **{bereich.board}: urgent messages**: as soon as someone writes a message on the {bereich.board}, internal or public (unless they switch off the notification when doing so). You only get messages meant for particular {bereich.companies} or people if they are meant for you.
+- **{bereich.board}: reminder about unread messages**: if the person who wrote a message set a reminder and you haven’t read the message by then (once per message).
 
 Only for {rolle.member} accounts:
 - **{bereich.events}: reminder to accept or decline**: if you haven’t yet accepted or declined an event in the internal calendar, at the reminder time a few days before (usually 3), or the day before a registration deadline. Only if you are allowed to accept and decline and an {rolle.admin} has switched on accepting and declining including the reminder.

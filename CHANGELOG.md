@@ -45,6 +45,14 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   wie viel ausgegeben ist und wer was hat; auf der Seite eines Mitglieds in der Verwaltung steht seine Ausrüstung, und
   jede Person sieht ihre eigene unter Meins → Meine Ausrüstung. Wird jemand als ehemalig eingetragen, der noch etwas hat,
   weist die App darauf hin. Ausgeben und zurücknehmen darf, wer das Inventar pflegt; ein neues Recht gibt es nicht.
+- **Lesebestätigung am Brett**: Bei jeder neuen Nachricht am [Schwarzen Brett](app:brett) steht für die Person, die sie
+  geschrieben hat, und für alle, die ans Brett schreiben dürfen, „Gelesen von 23 von 40“; ein Tipp zeigt, wer gelesen
+  hat (mit Zeitpunkt) und wer noch nicht. Gelesen ist eine Nachricht, sobald sie auf der Seite des Bretts ganz zu sehen
+  war; ein Tipp auf das Banner führt dorthin. Alle anderen sehen davon nichts. Beim Schreiben lässt sich eine Erinnerung
+  nach 1 bis 23 Stunden oder 1 bis 30 Tagen einstellen (nur vor dem Ende der Nachricht): Wer dann noch nicht gelesen hat,
+  bekommt einmal eine Benachrichtigung der neuen Art „Erinnerung an ungelesene Nachrichten“ (anfangs an, auch per Mail).
+  Nachrichten von vor dem Update haben keine Lesedaten. Für die Datenschutzerklärung: Gespeichert wird je Nachricht, wer
+  sie wann gelesen hat; das wird mit der Nachricht und beim Löschen eines Kontos gelöscht.
 
 ### Geändert
 

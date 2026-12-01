@@ -11,6 +11,7 @@ use KompanieApp\Core\Domain\Blocks\Blocks;
 use KompanieApp\Core\Domain\Blocks\TextBlock;
 use KompanieApp\Core\Http\ApiError;
 use KompanieApp\Core\I18n\I18n;
+use KompanieApp\Core\Push\PushService;
 use KompanieApp\Core\Storage\BoardRepository;
 
 /**
@@ -46,6 +47,12 @@ use KompanieApp\Core\Storage\BoardRepository;
  *   die Fassung ihrer Sprache (fehlt etwas: Deutsch und untranslated), Benachrichtigung und Mail gehen in der Sprache
  *   der Empfänger. Wer ans Brett schreibt, bekommt dazu source (deutsch, wenn die App in einer anderen Sprache läuft)
  *   und translations zum Bearbeiten. Änderungen der Fassungen stehen im Verlauf (REV_TRANSLATION).
+ * - Lesebestätigung (Issue #576): Bei jeder neuen Nachricht hält die App fest, wer sie wann gelesen hat (markRead, die App
+ *   meldet es, sobald die ganze Nachricht auf der Seite des Bretts zu sehen war). Gezählt werden alle mit Konto, die sie
+ *   lesen dürfen (recipientIds), ohne den Verfasser. Zahl und Namen sehen nur der Verfasser und alle mit post_board
+ *   (canSeeReads). Optional einmal eine Erinnerung nach 1–23 Stunden oder 1–30 Tagen (reminder_hours, vor dem Enddatum)
+ *   an alle, die noch nicht gelesen haben (Aufgabe board_reminders, Art board_reminder). Ältere Nachrichten haben keine
+ *   Lesedaten (reads_tracked).
  * - Die Liste besteht aus Einträgen mit kind: „message“ und für Mitglieder „poll“ (laufende Umfragen, Issue #4,
  *   PollService::boardItems); Clients überspringen unbekannte Arten.
  *
@@ -60,6 +67,11 @@ final class BoardService
     /** Höchstlänge des Texts aller Textblöcke zusammen (Bytes; mit Blöcken, Domain\Blocks\Blocks). */
     public const BODY_MAX = 1000000;
     public const TASK = 'board_cleanup';
+    /** Erinnerungen an ungelesene Nachrichten (Issue #576): alle 15 Minuten prüfen */
+    public const REMIND_TASK = 'board_reminders';
+    public const REMIND_INTERVAL = 900;
+    /** Erinnerung höchstens nach so vielen Tagen; darunter 1–23 Stunden */
+    public const REMIND_MAX_DAYS = 30;
     public const KIND_MESSAGE = 'message';
     public const AUDIENCE_PUBLIC = 'public';
     public const AUDIENCE_MEMBERS = 'members';
@@ -78,6 +90,10 @@ final class BoardService
     public const REV_ATTACHMENTS = 'attachments';
     public const REV_AUDIENCE = 'audience';
     public const REV_TRANSLATION = 'translation';
+    /** Erinnerung eingestellt, geändert oder entfernt (vorher/nachher: Zeitpunkt UTC oder null) */
+    public const REV_REMINDER = 'reminder';
+    /** Erinnerung verschickt (nachher: {recipients: Zahl}) */
+    public const REV_REMINDED = 'reminded';
     /** Art in translations */
     public const KIND = 'board';
     /** Titel einer Fassung (der deutsche hat keine Grenze; die Tabelle translations schon) */
@@ -86,6 +102,8 @@ final class BoardService
     private ?BoardRepository $repo = null;
     /** @var array<int, list<int>> Konto => Kompanien (für canRead, je Anfrage einmal gelesen) */
     private array $companiesOf = [];
+    /** @var list<int>|null alle Konten, die das Brett lesen (isRecipient), je Anfrage einmal gelesen */
+    private ?array $recipients = null;
 
     public function __construct(private readonly App $app)
     {
@@ -204,7 +222,8 @@ final class BoardService
         $targets = $this->targetNames($active, $names);
         $content = $this->app->contentTranslations();
         $tr = $content->locales() === [] ? [] : $content->ofMany(self::KIND, $ids);
-        $messages = array_map(fn (array $m): array => $this->format($m, $names, $all, $edits[$m['id']] ?? null, $mails[$m['id']] ?? null, $files[$m['id']] ?? [], $targets, $viewer, $tr[$m['id']] ?? []), $active);
+        $reads = $this->readInfo($active, $viewer);
+        $messages = array_map(fn (array $m): array => $this->format($m, $names, $all, $edits[$m['id']] ?? null, $mails[$m['id']] ?? null, $files[$m['id']] ?? [], $targets, $viewer, $tr[$m['id']] ?? []) + ($reads[$m['id']] ?? []), $active);
         return ['items' => [...$messages, ...$this->app->polls()->boardItems($viewer)]];
     }
 
@@ -229,9 +248,10 @@ final class BoardService
         $expires = array_key_exists('expires_at', $in) && $in['expires_at'] !== null && $in['expires_at'] !== ''
             ? $this->validExpires($in['expires_at'])
             : gmdate('Y-m-d H:i:s', $nowTs + self::LIFETIME);
+        $remindAt = $this->validReminder($in['reminder_hours'] ?? null, $nowTs, $expires);
         $files = $this->app->attachments()->resolve($author, $in['attachments'] ?? null, AttachmentService::OWNER_BOARD);
-        $id = $this->app->db->transaction(function () use ($author, $title, $blocks, $now, $expires, $files, $audience, $audienceIds, $given): int {
-            $id = $this->repository()->insert($title, Blocks::publicBody($blocks), $author->id, $now, $expires, $audience, $audienceIds);
+        $id = $this->app->db->transaction(function () use ($author, $title, $blocks, $now, $expires, $files, $audience, $audienceIds, $given, $remindAt): int {
+            $id = $this->repository()->insert($title, Blocks::publicBody($blocks), $author->id, $now, $expires, $audience, $audienceIds, null, $remindAt);
             $columns = $this->app->blocks()->columns($blocks, $author, RichImageService::OWNER_BOARD, $id, false);
             $this->repository()->update($id, $columns);
             $this->app->attachments()->assign($files, AttachmentService::OWNER_BOARD, $id);
@@ -242,10 +262,16 @@ final class BoardService
             if ($files !== []) {
                 $snapshot['attachments'] = array_map(static fn (array $f): string => (string) $f['name'], $files);
             }
+            if ($remindAt !== null) {
+                $snapshot['remind_at'] = $remindAt;
+            }
             $this->repository()->addRevision($id, $author->id, $now, self::REV_CREATED, null, self::json($snapshot));
             $this->saveTranslations($id, $given, $blocks, $author, $now);
             return $id;
         });
+        if ($remindAt !== null) {
+            $this->offerReminders();
+        }
         return $this->one($id, $author);
     }
 
@@ -292,6 +318,25 @@ final class BoardService
                 $values['expires_at'] = $expires;
             }
         }
+        // Erinnerung (Issue #576): neu gerechnet ab dem Schreiben; nach dem Versand nicht mehr änderbar. Liegt sie nach einem
+        // früheren Enddatum, fällt sie weg.
+        $expiresAfter = $values['expires_at'] ?? $message['expires_at'];
+        $remindAt = $message['remind_at'];
+        if (array_key_exists('reminder_hours', $in)) {
+            if ($message['reminded_at'] !== null) {
+                throw ApiError::invalid(I18n::t('Die Erinnerung ist schon verschickt.'));
+            }
+            $remindAt = $this->validReminder($in['reminder_hours'], (int) strtotime($message['created_at'] . ' UTC'), $expiresAfter, true);
+            if ($remindAt !== null && !$message['reads_tracked']) {
+                // Ohne Lesedaten (ältere Nachricht) bekämen sonst alle die Erinnerung.
+                throw ApiError::invalid(I18n::t('Für diese Nachricht gibt es keine Lesebestätigung (älter als die Funktion).'));
+            }
+        } elseif ($remindAt !== null && $message['reminded_at'] === null && $remindAt >= $expiresAfter) {
+            $remindAt = null;
+        }
+        if ($remindAt !== $message['remind_at']) {
+            $values['remind_at'] = $remindAt;
+        }
         if (array_key_exists('audience', $in) || array_key_exists('audience_ids', $in)) {
             $audience = array_key_exists('audience', $in) ? self::validAudience($in['audience']) : $message['audience'];
             // Gleiche Sichtbarkeit ohne neue Auswahl: die bisherigen Kompanien bzw. Personen bleiben.
@@ -302,8 +347,8 @@ final class BoardService
                 $audienceIds = $ids;
             }
         }
-        if (!array_key_exists('title', $in) && !$content && !array_key_exists('expires_at', $in) && !array_key_exists('attachments', $in) && !array_key_exists('audience', $in) && !array_key_exists('audience_ids', $in) && $given === []) {
-            throw ApiError::invalid(I18n::t('Bitte Titel, Inhalt, Anhänge, Enddatum oder Sichtbarkeit angeben.'));
+        if (!array_key_exists('title', $in) && !$content && !array_key_exists('expires_at', $in) && !array_key_exists('attachments', $in) && !array_key_exists('audience', $in) && !array_key_exists('audience_ids', $in) && !array_key_exists('reminder_hours', $in) && $given === []) {
+            throw ApiError::invalid(I18n::t('Bitte Titel, Inhalt, Anhänge, Enddatum, Sichtbarkeit oder Erinnerung angeben.'));
         }
         // Anhänge: die genannten Kennungen sind danach genau die Anhänge (neue Entwürfe kommen dazu, fehlende gehen).
         $files = null;
@@ -350,8 +395,14 @@ final class BoardService
                 $after = ['audience' => (string) $values['audience'], 'audience_ids' => $audienceIds];
                 $this->repository()->addRevision($id, $actor->id, $now, self::REV_AUDIENCE, self::audienceValue($message), self::audienceValue($after));
             }
+            if (array_key_exists('remind_at', $values)) {
+                $this->repository()->addRevision($id, $actor->id, $now, self::REV_REMINDER, $message['remind_at'], $values['remind_at']);
+            }
             $this->saveTranslations($id, $given, $german, $actor, $now);
         });
+        if (($values['remind_at'] ?? null) !== null) {
+            $this->offerReminders();
+        }
         return $this->one($id, $actor);
     }
 
@@ -511,6 +562,213 @@ final class BoardService
         return $deleted;
     }
 
+    /* ---------------------------------------------------------------- */
+    /* Lesebestätigung (Issue #576)                                      */
+    /* ---------------------------------------------------------------- */
+
+    /**
+     * Zahl und Namen der Lesenden sehen: wer die Nachricht geschrieben hat und alle, die ans Brett schreiben.
+     *
+     * @param array{author_id: int} $message
+     */
+    public static function canSeeReads(?User $viewer, array $message): bool
+    {
+        return $viewer !== null && $viewer->id > 0 && ($viewer->id === $message['author_id'] || $viewer->can(Capability::PostBoard));
+    }
+
+    /**
+     * Wer bei einer Nachricht zählt: alle mit Konto, die sie lesen dürfen (isRecipient, bei Kompanien und Personen nur
+     * diese, readerIds), ohne den Verfasser.
+     *
+     * @param array{author_id: int, audience: string, audience_ids: list<int>} $message
+     * @return list<int>
+     */
+    public function recipientIds(array $message): array
+    {
+        if ($this->recipients === null) {
+            $this->recipients = [];
+            foreach ($this->app->users->list(false) as $u) {
+                if (self::isRecipient($u)) {
+                    $this->recipients[] = $u->id;
+                }
+            }
+        }
+        $only = $this->readerIds($message);
+        $ids = $only === null ? $this->recipients : array_values(array_intersect($this->recipients, $only));
+        return array_values(array_filter($ids, static fn (int $id): bool => $id !== $message['author_id']));
+    }
+
+    /**
+     * Angaben zum Lesen je Nachricht für $viewer: read (hat $viewer sie gelesen; nur, wer zählt), reads (gelesen/alle,
+     * canSeeReads) und reminder (Erinnerung: Stunden nach dem Schreiben, Zeitpunkt, verschickt; canSeeReads).
+     *
+     * @param list<BoardMessage> $messages
+     * @return array<int, array<string, mixed>>
+     */
+    private function readInfo(array $messages, ?User $viewer): array
+    {
+        if ($viewer === null || $viewer->id <= 0) {
+            return [];
+        }
+        $tracked = array_values(array_filter($messages, static fn (array $m): bool => $m['reads_tracked']));
+        $own = self::isRecipient($viewer) ? $this->repository()->readBy(array_column($tracked, 'id'), $viewer->id) : [];
+        $managed = array_values(array_filter($tracked, static fn (array $m): bool => self::canSeeReads($viewer, $m)));
+        $reads = $this->repository()->reads(array_column($managed, 'id'));
+        $out = [];
+        foreach ($messages as $m) {
+            $info = [];
+            if ($m['reads_tracked'] && self::isRecipient($viewer) && $viewer->id !== $m['author_id']) {
+                $info['read'] = isset($own[$m['id']]);
+            }
+            if (self::canSeeReads($viewer, $m)) {
+                if ($m['reads_tracked']) {
+                    $ids = $this->recipientIds($m);
+                    $info['reads'] = ['read' => count(array_intersect_key($reads[$m['id']] ?? [], array_flip($ids))), 'total' => count($ids)];
+                }
+                $info['reminder'] = $this->reminderInfo($m);
+            }
+            if ($info !== []) {
+                $out[$m['id']] = $info;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * @param BoardMessage $m
+     * @return array{hours: int, at: string|null, sent_at: string|null}|null
+     */
+    private function reminderInfo(array $m): ?array
+    {
+        $at = $m['reminded_at'] !== null ? null : $m['remind_at'];
+        if ($at === null && $m['reminded_at'] === null) {
+            return null;
+        }
+        $hours = $m['remind_at'] !== null ? (int) round(((int) strtotime($m['remind_at'] . ' UTC') - (int) strtotime($m['created_at'] . ' UTC')) / 3600) : 0;
+        return ['hours' => $hours, 'at' => Time::utcToIso($at), 'sent_at' => Time::utcToIso($m['reminded_at'])];
+    }
+
+    /**
+     * Gelesen (POST /board/read): die App meldet die Nachrichten, die $viewer ganz gesehen hat, auch gesammelt nach einer
+     * Zeit ohne Netz. Unbekannte, abgelaufene, ältere (ohne Lesedaten), eigene und nicht lesbare werden übergangen.
+     *
+     * @return array{marked: int}
+     */
+    public function markRead(User $viewer, mixed $ids): array
+    {
+        if (!is_array($ids) || $ids === [] || count($ids) > 200) {
+            throw ApiError::invalid(I18n::t('ids muss eine Liste von 1 bis 200 IDs sein.'));
+        }
+        if (!self::isRecipient($viewer)) {
+            return ['marked' => 0];
+        }
+        $wanted = [];
+        foreach ($ids as $id) {
+            if (!is_int($id) || $id <= 0) {
+                throw ApiError::invalid(I18n::t('ids muss eine Liste von 1 bis 200 IDs sein.'));
+            }
+            $wanted[$id] = true;
+        }
+        $valid = [];
+        foreach ($this->repository()->active($this->app->time()->nowUtc()) as $m) {
+            if (isset($wanted[$m['id']]) && $m['reads_tracked'] && $m['author_id'] !== $viewer->id && $this->canRead($viewer, $m)) {
+                $valid[] = $m['id'];
+            }
+        }
+        return ['marked' => $this->repository()->markRead($valid, $viewer->id, $this->app->time()->nowUtc())];
+    }
+
+    /**
+     * Wer eine Nachricht gelesen hat und wer noch nicht (GET /board/{id}/reads): nur für den Verfasser und alle mit
+     * post_board; auch im Verlauf (abgelaufen oder gelöscht), solange sie aufbewahrt wird.
+     *
+     * @return array{read: list<array{name: string|null, at: string|null}>, unread: list<array{name: string|null}>, reminder: array<string, mixed>|null}
+     */
+    public function readers(?User $viewer, int $id): array
+    {
+        $m = $this->repository()->find($id);
+        if ($m === null || !self::canSeeReads($viewer, $m)) {
+            throw ApiError::notFound(I18n::t('Diese Nachricht gibt es nicht mehr.'));
+        }
+        if (!$m['reads_tracked']) {
+            throw ApiError::notFound(I18n::t('Für diese Nachricht gibt es keine Lesebestätigung (älter als die Funktion).'));
+        }
+        $ids = $this->recipientIds($m);
+        $reads = $this->repository()->reads([$id])[$id] ?? [];
+        $names = (new UserNames($this->app->users))->prime($ids);
+        $read = [];
+        $unread = [];
+        foreach ($ids as $uid) {
+            if (isset($reads[$uid])) {
+                $read[] = ['name' => $names->name($uid), 'at' => Time::utcToIso($reads[$uid]), 'sort' => $reads[$uid]];
+            } else {
+                $unread[] = ['name' => $names->name($uid)];
+            }
+        }
+        usort($read, static fn (array $a, array $b): int => strcmp($a['sort'], $b['sort']));
+        usort($unread, static fn (array $a, array $b): int => strcasecmp((string) $a['name'], (string) $b['name']));
+        return [
+            'read' => array_map(static fn (array $r): array => ['name' => $r['name'], 'at' => $r['at']], $read),
+            'unread' => $unread,
+            'reminder' => $this->reminderInfo($m),
+        ];
+    }
+
+    /**
+     * Aufgabe board_reminders: fällige Erinnerungen einmal an alle, die die Nachricht noch nicht gelesen haben (Art
+     * board_reminder, Push und Mail), mit Vermerk im Verlauf. Gibt die Zahl der Nachrichten zurück.
+     */
+    public function sendReminders(): int
+    {
+        $now = $this->app->time()->nowUtc();
+        $count = 0;
+        foreach ($this->repository()->dueReminders($now) as $m) {
+            if (!$this->repository()->claimReminder($m['id'], $now)) {
+                continue;
+            }
+            $reads = $this->repository()->reads([$m['id']])[$m['id']] ?? [];
+            $unread = array_values(array_filter($this->recipientIds($m), static fn (int $uid): bool => !isset($reads[$uid])));
+            $this->repository()->addRevision($m['id'], $m['author_id'], $now, self::REV_REMINDED, null, self::json(['recipients' => count($unread)]));
+            if ($unread !== []) {
+                $this->app->pushTriggers()->boardReminder($m, $unread);
+            }
+            $count++;
+        }
+        return $count;
+    }
+
+    /** Die Art „Erinnerung an ungelesene Nachrichten“ beim ersten Mal allen bestehenden Abos anbieten (anfangs an). */
+    private function offerReminders(): void
+    {
+        try {
+            $this->app->push()->offerTypeToExisting(PushService::TYPE_BOARD_REMINDER);
+        } catch (\Throwable $e) {
+            error_log('Kompanie-App: Benachrichtigungen „board_reminder“ nicht eingeschaltet: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Erinnerung: 1–23 Stunden oder 1–REMIND_MAX_DAYS ganze Tage (in Stunden) nach $fromTs, vor dem Enddatum; beim
+     * Ändern ($future) auch nach jetzt. null/'' = keine.
+     */
+    private function validReminder(mixed $hours, int $fromTs, string $expires, bool $future = false): ?string
+    {
+        if ($hours === null || $hours === '' || $hours === 0) {
+            return null;
+        }
+        if (!is_int($hours) || $hours < 1 || ($hours > 23 && ($hours % 24 !== 0 || $hours > self::REMIND_MAX_DAYS * 24))) {
+            throw ApiError::invalid(I18n::t('Erinnerung: 1 bis 23 Stunden oder 1 bis {days} Tage.', ['days' => self::REMIND_MAX_DAYS]));
+        }
+        $at = gmdate('Y-m-d H:i:s', $fromTs + $hours * 3600);
+        if ($at >= $expires) {
+            throw ApiError::invalid(I18n::t('Die Erinnerung muss vor dem Ende der Nachricht liegen.'));
+        }
+        if ($future && $at <= $this->app->time()->nowUtc()) {
+            throw ApiError::invalid(I18n::t('Dieser Zeitpunkt für die Erinnerung ist schon vorbei.'));
+        }
+        return $at;
+    }
+
     /** @return BoardMessage */
     public function active(int $id): array
     {
@@ -527,7 +785,8 @@ final class BoardService
         $message = $this->active($id);
         $names = new UserNames($this->app->users);
         $tr = $this->app->contentTranslations()->locales() === [] ? [] : $this->app->contentTranslations()->of(self::KIND, $id);
-        return $this->format($message, $names, $all, $edit, $mail, $this->app->attachments()->of(AttachmentService::OWNER_BOARD, $id), $this->targetNames([$message], $names), $viewer, $tr);
+        return $this->format($message, $names, $all, $edit, $mail, $this->app->attachments()->of(AttachmentService::OWNER_BOARD, $id), $this->targetNames([$message], $names), $viewer, $tr)
+            + ($this->readInfo([$message], $viewer)[$id] ?? []);
     }
 
     /**
@@ -790,7 +1049,7 @@ final class BoardService
             }
             return match ($r['action']) {
                 self::REV_CONTENT => $this->contentHtml($v, $viewer),
-                self::REV_EXPIRES => Time::utcToIso($v),
+                self::REV_EXPIRES, self::REV_REMINDER => Time::utcToIso($v),
                 self::REV_TITLE => $v,
                 self::REV_AUDIENCE => $this->audienceText(self::parseAudience($v), $names, $targets),
                 default => $this->decode($v, $names, $targets, $viewer),
@@ -835,8 +1094,10 @@ final class BoardService
             $data['text'] = $this->contentHtml($data['body'], $viewer);
             unset($data['body']);
         }
-        if (isset($data['expires_at']) && is_string($data['expires_at'])) {
-            $data['expires_at'] = Time::utcToIso($data['expires_at']);
+        foreach (['expires_at', 'remind_at'] as $key) {
+            if (isset($data[$key]) && is_string($data[$key])) {
+                $data[$key] = Time::utcToIso($data[$key]);
+            }
         }
         return $data;
     }

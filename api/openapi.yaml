@@ -3365,6 +3365,69 @@ paths:
                   keep_days: { type: integer, description: 'Aufbewahrung des Verlaufs in Tagen (30)' }
         '403': { $ref: '#/components/responses/Error' }
 
+  /board/read:
+    post:
+      tags: [Schwarzes Brett]
+      summary: Nachrichten als gelesen melden (Lesebestätigung, Issue #576)
+      description: |
+        Die App meldet Nachrichten, die auf der Seite des Bretts ganz zu sehen waren, auch gesammelt nach einer Zeit ohne
+        Netz. Zählt nur für Angemeldete, die das Brett lesen und die Nachricht lesen dürfen, nicht für den Verfasser und
+        nur bei Nachrichten mit Lesedaten; nur das erste Mal zählt. Unbekannte, abgelaufene und nicht lesbare IDs werden
+        übergangen. Steht nicht im Änderungsprotokoll.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids]
+              properties:
+                ids: { type: array, minItems: 1, maxItems: 200, items: { type: integer } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [marked]
+                properties:
+                  marked: { type: integer, description: 'Zahl der neu als gelesen vermerkten Nachrichten' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /board/{id}/reads:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Schwarzes Brett]
+      summary: Wer eine Nachricht gelesen hat und wer noch nicht (Issue #576)
+      description: |
+        Nur für den Verfasser und alle mit post_board, sonst → 404; auch im Verlauf, solange aufbewahrt. Gezählt werden
+        alle mit Konto, die die Nachricht lesen dürfen, ohne den Verfasser. Nachrichten ohne Lesedaten (älter) → 404.
+      responses:
+        '200':
+          description: OK, gelesen nach Zeitpunkt, die übrigen nach Namen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [read, unread, reminder]
+                properties:
+                  read:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name: { type: [string, 'null'] }
+                        at: { type: string, format: date-time }
+                  unread:
+                    type: array
+                    items: { type: object, properties: { name: { type: [string, 'null'] } } }
+                  reminder: { oneOf: [{ $ref: '#/components/schemas/BoardReminder' }, { type: 'null' }] }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
   /board/{id}/history:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -10183,6 +10246,13 @@ components:
             löscht es. Wer die App in dieser Sprache nutzt, bekommt Nachricht, Benachrichtigung und Mail in dieser Fassung;
             was fehlt, steht auf Deutsch. Jede Änderung steht im Verlauf (`translation`).
           additionalProperties: { $ref: '#/components/schemas/ContentTranslation' }
+        reminder_hours:
+          type: [integer, 'null']
+          description: |
+            Erinnerung (Issue #576) an alle, die die Nachricht dann noch nicht gelesen haben: nach 1–23 Stunden oder nach
+            ganzen Tagen bis 30 (24, 48, … 720), gerechnet ab dem Schreiben; muss vor dem Enddatum liegen, sonst → 400.
+            Beim Ändern (PATCH) auch nach jetzt, nach dem Versand → 400, null entfernt sie; ein kürzeres Enddatum vor der
+            Erinnerung entfernt sie von selbst. Einmal verschickt als Art board_reminder (Push und Mail).
     BoardAudience:
       type: string
       enum: [members, public, company, person]
@@ -10255,6 +10325,26 @@ components:
           type: object
           description: 'Nur mit view_board_history, wenn weitere Sprachen an sind: Fassungen je Sprache'
           additionalProperties: { $ref: '#/components/schemas/ContentTranslation' }
+        read:
+          type: boolean
+          description: 'Lesebestätigung (Issue #576): nur für Angemeldete, die das Brett lesen und mitzählen (nicht der Verfasser), bei Nachrichten mit Lesedaten: schon gelesen?'
+        reads:
+          type: object
+          description: 'Nur für den Verfasser und post_board, bei Nachrichten mit Lesedaten (ab Version mit Issue #576): gelesen von read der total Personen, die sie lesen dürfen (ohne Verfasser)'
+          required: [read, total]
+          properties:
+            read: { type: integer }
+            total: { type: integer }
+        reminder:
+          oneOf: [{ $ref: '#/components/schemas/BoardReminder' }, { type: 'null' }]
+          description: 'Nur für den Verfasser und post_board: Erinnerung an alle, die noch nicht gelesen haben; null = keine'
+    BoardReminder:
+      type: object
+      required: [hours, at, sent_at]
+      properties:
+        hours: { type: integer, description: 'Stunden nach dem Schreiben (1–23 oder ganze Tage × 24)' }
+        at: { type: [string, 'null'], format: date-time, description: 'Zeitpunkt, solange nicht verschickt' }
+        sent_at: { type: [string, 'null'], format: date-time, description: 'Verschickt am' }
     BoardMailSummary:
       type: object
       properties:
@@ -10381,7 +10471,11 @@ components:
       type: object
       properties:
         id: { type: integer }
-        action: { type: string, enum: [created, title, content, expires, audience, attachments, deleted, mailed, translation] }
+        action:
+          {
+            type: string,
+            enum: [created, title, content, expires, audience, attachments, deleted, mailed, translation, reminder, reminded],
+          }
         user_name: { type: [string, 'null'], description: '„gelöschtes Konto“, wenn es das Konto nicht mehr gibt' }
         at: { type: string, format: date-time }
         before:
@@ -10390,7 +10484,7 @@ components:
           }
         after:
           {
-            description: 'Neuer Stand; bei created {title, text, expires_at, audience, audience_ids?, audience_names?, attachments?}, bei attachments die Dateinamen, bei mailed {recipients}, bei deleted null',
+            description: 'Neuer Stand; bei created {title, text, expires_at, audience, audience_ids?, audience_names?, attachments?, remind_at?}, bei attachments die Dateinamen, bei mailed und reminded {recipients}, bei reminder der Zeitpunkt der Erinnerung (null = keine), bei deleted null',
           }
     SignatureResponse:
       type: object
@@ -10627,6 +10721,7 @@ components:
         [
           board,
           board_public,
+          board_reminder,
           polls,
           birthdays,
           passive_birthdays,
@@ -10645,7 +10740,7 @@ components:
           news,
           jubilees,
         ]
-      description: '`board` (Schwarzes Brett, Issue #5) nur für Mitglieder und Anwärter (view_board); dringend (Urgency high), TTL höchstens bis zum Ablauf der Nachricht. `board_public`: öffentliche Nachrichten am Brett für alle anderen (Gäste ohne Konto, Konten ohne view_board), sonst wie `board`. `polls` (Umfragen, Issue #4) nur für Mitglieder: neue Umfrage und Erinnerung 24 Stunden vor dem Ende an alle ohne Antwort. `birthdays` (Geburtstage, Issue #1) nur für Mitglieder: am Tag selbst ab 7 Uhr (Zeitzone der Kompanie), nicht an das Geburtstagskind, nur für sichtbare Geburtstage; TTL bis Mitternacht. `passive_birthdays` (Geburtstage der Passiven) nur mit manage_passive und view_personal und nur mit eingestellten Altern: einmal je Geburtstag die eingestellten Tage vorher ab derselben Stunde. `responses` (Zu- und Absagen) nur mit respond_calendar: einmal am Tag zur Uhrzeit der Erinnerung an alle ohne Rückmeldung zu Terminen, die in den eingestellten Tagen beginnen bzw. deren Anmeldeschluss morgen ist. `reminder` (Erinnerung am Vortag) nennt keine Termine, bei denen die Person abgesagt hat. `jubilees` (Issue #574) nur mit view_jubilees und eingestellten Stufen: einmal im Jahr in der ersten Januarwoche die Zahl der Jubiläen.'
+      description: '`board` (Schwarzes Brett, Issue #5) nur für Mitglieder und Anwärter (view_board); dringend (Urgency high), TTL höchstens bis zum Ablauf der Nachricht. `board_public`: öffentliche Nachrichten am Brett für alle anderen (Gäste ohne Konto, Konten ohne view_board), sonst wie `board`. `polls` (Umfragen, Issue #4) nur für Mitglieder: neue Umfrage und Erinnerung 24 Stunden vor dem Ende an alle ohne Antwort. `birthdays` (Geburtstage, Issue #1) nur für Mitglieder: am Tag selbst ab 7 Uhr (Zeitzone der Kompanie), nicht an das Geburtstagskind, nur für sichtbare Geburtstage; TTL bis Mitternacht. `passive_birthdays` (Geburtstage der Passiven) nur mit manage_passive und view_personal und nur mit eingestellten Altern: einmal je Geburtstag die eingestellten Tage vorher ab derselben Stunde. `responses` (Zu- und Absagen) nur mit respond_calendar: einmal am Tag zur Uhrzeit der Erinnerung an alle ohne Rückmeldung zu Terminen, die in den eingestellten Tagen beginnen bzw. deren Anmeldeschluss morgen ist. `reminder` (Erinnerung am Vortag) nennt keine Termine, bei denen die Person abgesagt hat. `jubilees` (Issue #574) nur mit view_jubilees und eingestellten Stufen: einmal im Jahr in der ersten Januarwoche die Zahl der Jubiläen. `board_reminder` (Issue #576) nur mit view_board: einmal zur eingestellten Erinnerung an alle, die die Nachricht noch nicht gelesen haben; bei der ersten Nachricht mit Erinnerung bestehenden Abos angeboten.'
     PushSubscribe:
       type: object
       required: [endpoint, keys]

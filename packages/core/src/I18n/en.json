@@ -804,7 +804,6 @@
   "Bitte Tag und Monat des Geburtstags angeben.": "Please enter the day and month of the birthday.",
   "Bitte Tag und Monat des Geburtstags wählen.": "Please choose the day and month of the birthday.",
   "Bitte Titel und ganze Punktzahl angeben.": "Please enter a title and a whole number of points.",
-  "Bitte Titel, Inhalt, Anhänge, Enddatum oder Sichtbarkeit angeben.": "Please provide a title, content, attachments, end date or visibility.",
   "Bitte trag es erneut ein oder sprich mit der Verwaltung.": "Please enter it again or talk to the organisers.",
   "Bitte Uhrzeiten im Format HH:MM angeben.": "Please enter times in the format HH:MM.",
   "Bitte unter Einstellungen → Datensicherung eine Sicherung herunterladen und aufbewahren oder Sicherungen in Google Drive einschalten.": "Please download a backup under Settings → Backup and keep it safe, or switch on backups to Google Drive.",
@@ -5070,5 +5069,37 @@
   "{name} (Konto gelöscht)": "{name} (account deleted)",
   "{quantity} ausgegeben an {name}": "{quantity} issued to {name}",
   "{quantity} zurückgenommen von {name}": "{quantity} taken back from {name}",
-  "{stock} im Lager · {issued} ausgegeben": "{stock} in stock · {issued} issued"
+  "{stock} im Lager · {issued} ausgegeben": "{stock} in stock · {issued} issued",
+  "Alle haben die Nachricht gelesen.": "Everyone has read the message.",
+  "Bitte Titel, Inhalt, Anhänge, Enddatum, Sichtbarkeit oder Erinnerung angeben.": "Please give a title, content, attachments, end date, visibility or reminder.",
+  "Die Erinnerung ist schon verschickt.": "The reminder has already been sent.",
+  "Die Erinnerung muss vor dem Ende der Nachricht liegen.": "The reminder must be before the message ends.",
+  "Dieser Zeitpunkt für die Erinnerung ist schon vorbei.": "This time for the reminder has already passed.",
+  "Erinnerung am {time} an alle, die noch nicht gelesen haben": "Reminder on {time} to everyone who has not read it yet",
+  "Erinnerung an alle, die noch nicht gelesen haben": "Reminder to everyone who has not read it yet",
+  "Erinnerung geändert": "Reminder changed",
+  "Erinnerung verschickt": "Reminder sent",
+  "Erinnerung verschickt am {time}": "Reminder sent on {time}",
+  "Erinnerung: 1 bis 23 Stunden oder 1 bis {days} Tage.": "Reminder: 1 to 23 hours or 1 to {days} days.",
+  "Erinnerung: keine": "Reminder: none",
+  "Erinnerung: {when}": "Reminder: {when}",
+  "Für diese Nachricht gibt es keine Lesebestätigung (älter als die Funktion).": "This message has no read receipts (it is older than the feature).",
+  "Gelesen von {read} von {total}": "Read by {read} of {total}",
+  "Keine Erinnerung": "No reminder",
+  "Noch nicht gelesen": "Not read yet",
+  "Noch niemand.": "Nobody yet.",
+  "Wer die Nachricht gelesen hat, siehst du danach an der Nachricht.": "Afterwards you can see at the message who has read it.",
+  "ids muss eine Liste von 1 bis 200 IDs sein.": "ids must be a list of 1 to 200 IDs.",
+  "nach {count} Stunden": {
+    "one": "after {count} hour",
+    "other": "after {count} hours"
+  },
+  "nach {count} Tagen": {
+    "one": "after {count} day",
+    "other": "after {count} days"
+  },
+  "{board}: noch nicht gelesen": "{board}: not read yet",
+  "{section}: Erinnerung an ungelesene Nachrichten": "{section}: reminder about unread messages",
+  "{when} (nicht mehr möglich)": "{when} (no longer possible)",
+  "Schon gelesen": "Already read"
 }
