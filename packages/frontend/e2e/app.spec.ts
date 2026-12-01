@@ -3165,6 +3165,64 @@ test('Listen: anlegen, Mitglieder aktualisieren, Spalten und Zeilen, Vorschau, C
   await expect(page.locator('.row', { hasText: title })).toHaveCount(0);
 });
 
+test('Listen zum Ausfüllen: freigeben, Mitglied trägt sich ein, Einträge in Ausgabe und CSV (Issue #572)', async ({ page }) => {
+  const title = `Grillfest ${Date.now() % 1000000}`;
+  await login(page, 'admin', ADMIN_PASSWORD);
+  await adminMenu(page, 'Listen');
+  const create = page.locator('form', { hasText: 'Neue Liste' });
+  await create.getByLabel('Titel').fill(title);
+  await create.getByRole('button', { name: 'Anlegen' }).click();
+  await expect(page).toHaveURL(/#\/verwaltung\/listen\/\d+$/);
+  await page.getByRole('button', { name: 'Mitglieder aktualisieren' }).click();
+  await page.getByRole('dialog', { name: 'Mitglieder aktualisieren' }).getByRole('button', { name: 'Übernehmen' }).click();
+  await expect(page.locator('.list-row', { hasText: 'Mitglied1' })).toHaveCount(1);
+
+  // Ohne Spalte zum Eintragen lässt sich die Liste nicht freigeben
+  const share = page.getByLabel('Zum Ausfüllen freigeben');
+  await expect(share).toBeDisabled();
+  // Auswahl und Haken zum Eintragen in der App
+  await page.getByRole('button', { name: '+ Leere Spalte' }).click();
+  const food = page.locator('.list-column').last();
+  await food.getByLabel('Überschrift').fill('Essen');
+  await food.getByLabel('Ausfüllen').selectOption('choice');
+  await food.getByLabel(/^Möglichkeiten/).fill('Wurst\nVegetarisch');
+  await page.getByRole('button', { name: '+ Leere Spalte' }).click();
+  const salad = page.locator('.list-column').last();
+  await salad.getByLabel('Überschrift').fill('Salat');
+  await salad.getByLabel('Ausfüllen').selectOption('check');
+  await expect(salad.getByLabel('Kästchen zum Abhaken')).toHaveCount(0);
+  await share.check();
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.locator('.toast')).toHaveText('Gespeichert');
+  const listUrl = page.url();
+
+  // Mitglied: Kachel unter Intern, Liste offen, eigene Zeile ausfüllen
+  await login(page, 'mitglied1');
+  await internMenu(page, 'Listen');
+  const entry = page.locator('.card-list li', { hasText: title });
+  await expect(entry.locator('.badge')).toHaveText('offen');
+  await entry.click();
+  await expect(page.getByRole('heading', { name: title })).toBeVisible();
+  const own = page.locator('.fill-row-own');
+  await expect(own).toHaveCount(1);
+  await own.getByLabel('Essen').selectOption('Vegetarisch');
+  await expect(page.locator('.toast')).toHaveText('Gespeichert');
+  await own.getByLabel('Salat').check();
+  await expect(own.getByLabel('Salat')).toBeChecked();
+  // Zeilen anderer sind nur zu lesen
+  await expect(page.locator('.fill-row:not(.fill-row-own) select')).toHaveCount(0);
+  await page.getByRole('button', { name: /Alle Listen/ }).click();
+  await expect(page.locator('.card-list li', { hasText: title }).locator('.badge')).toHaveText('eingetragen');
+
+  // Verwaltung: Einträge in der Vorschau und in der CSV
+  await login(page, 'admin', ADMIN_PASSWORD);
+  await page.goto(listUrl);
+  await expect(page.locator('.list-preview tbody tr', { hasText: 'Mitglied1' })).toContainText('Vegetarisch');
+  await expect(page.locator('.list-preview tbody tr', { hasText: 'Mitglied1' })).toContainText('☒');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'CSV herunterladen' }).click()]);
+  expect(readFileSync((await download.path())!, 'utf8')).toContain(';Mitglied1;;Vegetarisch;x\r\n');
+});
+
 test('Verwalter ohne Admin-Rechte kann weder anlegen noch zurücksetzen', async ({ page }) => {
   await login(page, 'verwalter');
   await adminMenu(page, 'Mitglieder');
@@ -3578,6 +3636,7 @@ test.describe('Android', () => {
         'titles',
         'events',
         'reminder',
+        'lists',
         'news',
       ],
       details: true,

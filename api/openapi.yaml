@@ -3022,6 +3022,74 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
 
+  /lists/{id}/cells:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    put:
+      tags: [Listen]
+      summary: Einen Eintrag in einer Liste zum Ausfüllen speichern (Issue #572)
+      description: |
+        Für die Personen der Liste in ihrer eigenen Zeile, vor dem Ausfüllschluss (danach nur mit `manage_lists`); mit
+        `edit_list_rows` in allen Zeilen. Wer keine eigene Zeile hat, übernimmt mit dem ersten Eintrag eine leere freie
+        Zeile (mit `edit_list_rows` nur bei `claim`); wird sie ganz leer, ist sie wieder frei. Leerer Wert löscht den Eintrag.
+        Haken: "1" oder leer; Zahl: auch mit Komma; Auswahl: eine der Möglichkeiten; Text: eine Zeile, höchstens 200 Zeichen.
+        Im Änderungsprotokoll mit altem und neuem Wert. Unbekannte Zeile oder Spalte → 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [row, column, value]
+              properties:
+                row: { type: string, description: Schlüssel der Zeile }
+                column: { type: string, description: Schlüssel der Eingabespalte }
+                value: { type: string }
+                claim: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Gespeichert; die Liste wie GET /fill-lists/{id}
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FillList' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /fill-lists:
+    get:
+      tags: [Listen]
+      summary: Listen zum Ausfüllen, die die angemeldete Person sieht (Issue #572), neueste zuerst
+      description: Freigegebene Listen, zu deren Personen sie gehört; mit `view_lists` alle freigegebenen. Bereich aus → 403 `feature_disabled`.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/FillListSummary' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /fill-lists/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Listen]
+      summary: Eine Liste zum Ausfüllen
+      description: |
+        Freigegeben: für die Personen der Liste und alle mit `view_lists`. Nicht freigegeben: nur mit `edit_list_rows`. Sonst
+        404. Datenspalten wie bei GET /lists/{id} nur, soweit die Person sie sehen darf.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FillList' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
   /documents:
     get:
       tags: [Verwaltung]
@@ -10791,8 +10859,9 @@ components:
           waitlist,
           news,
           jubilees,
+          lists,
         ]
-      description: '`board` (Schwarzes Brett, Issue #5) nur für Mitglieder und Anwärter (view_board); dringend (Urgency high), TTL höchstens bis zum Ablauf der Nachricht. `board_public`: öffentliche Nachrichten am Brett für alle anderen (Gäste ohne Konto, Konten ohne view_board), sonst wie `board`. `polls` (Umfragen, Issue #4) nur für Mitglieder: neue Umfrage und Erinnerung 24 Stunden vor dem Ende an alle ohne Antwort. `birthdays` (Geburtstage, Issue #1) nur für Mitglieder: am Tag selbst ab 7 Uhr (Zeitzone der Kompanie), nicht an das Geburtstagskind, nur für sichtbare Geburtstage; TTL bis Mitternacht. `passive_birthdays` (Geburtstage der Passiven) nur mit manage_passive und view_personal und nur mit eingestellten Altern: einmal je Geburtstag die eingestellten Tage vorher ab derselben Stunde. `responses` (Zu- und Absagen) nur mit respond_calendar: einmal am Tag zur Uhrzeit der Erinnerung an alle ohne Rückmeldung zu Terminen, die in den eingestellten Tagen beginnen bzw. deren Anmeldeschluss morgen ist. `reminder` (Erinnerung am Vortag) nennt keine Termine, bei denen die Person abgesagt hat. `jubilees` (Issue #574) nur mit view_jubilees und eingestellten Stufen: einmal im Jahr in der ersten Januarwoche die Zahl der Jubiläen. `board_reminder` (Issue #576) nur mit view_board: einmal zur eingestellten Erinnerung an alle, die die Nachricht noch nicht gelesen haben; bei der ersten Nachricht mit Erinnerung bestehenden Abos angeboten. `waitlist` (Issue #573) nur mit respond_calendar: an die Person, die bei einem Termin mit begrenzten Plätzen von der Warteliste nachgerückt ist; beim ersten Begrenzen der Plätze bestehenden Abos angeboten.'
+      description: '`board` (Schwarzes Brett, Issue #5) nur für Mitglieder und Anwärter (view_board); dringend (Urgency high), TTL höchstens bis zum Ablauf der Nachricht. `board_public`: öffentliche Nachrichten am Brett für alle anderen (Gäste ohne Konto, Konten ohne view_board), sonst wie `board`. `polls` (Umfragen, Issue #4) nur für Mitglieder: neue Umfrage und Erinnerung 24 Stunden vor dem Ende an alle ohne Antwort. `birthdays` (Geburtstage, Issue #1) nur für Mitglieder: am Tag selbst ab 7 Uhr (Zeitzone der Kompanie), nicht an das Geburtstagskind, nur für sichtbare Geburtstage; TTL bis Mitternacht. `passive_birthdays` (Geburtstage der Passiven) nur mit manage_passive und view_personal und nur mit eingestellten Altern: einmal je Geburtstag die eingestellten Tage vorher ab derselben Stunde. `responses` (Zu- und Absagen) nur mit respond_calendar: einmal am Tag zur Uhrzeit der Erinnerung an alle ohne Rückmeldung zu Terminen, die in den eingestellten Tagen beginnen bzw. deren Anmeldeschluss morgen ist. `reminder` (Erinnerung am Vortag) nennt keine Termine, bei denen die Person abgesagt hat. `jubilees` (Issue #574) nur mit view_jubilees und eingestellten Stufen: einmal im Jahr in der ersten Januarwoche die Zahl der Jubiläen. `board_reminder` (Issue #576) nur mit view_board: einmal zur eingestellten Erinnerung an alle, die die Nachricht noch nicht gelesen haben; bei der ersten Nachricht mit Erinnerung bestehenden Abos angeboten. `waitlist` (Issue #573) nur mit respond_calendar: an die Person, die bei einem Termin mit begrenzten Plätzen von der Warteliste nachgerückt ist; beim ersten Begrenzen der Plätze bestehenden Abos angeboten. `lists` (Issue #572) für alle außer Gäste: beim ersten Freigeben einer Liste zum Ausfüllen und 24 Stunden vor ihrem Ausfüllschluss an die Personen der Liste, deren Eintrag fehlt; beim ersten Freigeben bestehenden Abos angeboten.'
     PushSubscribe:
       type: object
       required: [endpoint, keys]
@@ -11525,6 +11594,7 @@ components:
                       manage_offices,
                       view_lists,
                       manage_lists,
+                      edit_list_rows,
                       view_mail,
                       send_mail,
                       manage_sponsors,
@@ -11631,6 +11701,7 @@ components:
                   manage_offices,
                   view_lists,
                   manage_lists,
+                  edit_list_rows,
                   view_mail,
                   send_mail,
                   manage_sponsors,
@@ -11805,6 +11876,7 @@ components:
                 manage_offices,
                 view_lists,
                 manage_lists,
+                edit_list_rows,
                 view_mail,
                 send_mail,
                 manage_sponsors,
@@ -12044,6 +12116,12 @@ components:
         registration: { type: boolean, description: 'Zugang beantragen eingeschaltet (Issue #314): Link „Zugang beantragen“ für Gäste' }
         pendingRegistrations:
           { type: [integer, 'null'], description: 'Offene Anfragen auf einen Zugang; nur für Angemeldete mit view_accounts, sonst null' }
+        listsToFill:
+          type: [object, 'null']
+          description: 'Listen zum Ausfüllen (Issue #572) für die Kachel Listen unter Intern: lists = freigegebene Listen, die die Person sieht (Kachel nur bei > 0), open = davon noch offen (Zahl im Kreis); null ohne Anmeldung oder ohne Bereich Listen'
+          properties:
+            lists: { type: integer }
+            open: { type: integer }
         myEquipment:
           type: [number, 'null']
           description: 'Ausrüstung der angemeldeten Person (Summe der Mengen, Issue #575; „Meine Ausrüstung“ nur bei > 0); null ohne Anmeldung, in der Vorschau oder ohne Bereich Inventar'
@@ -12956,6 +13034,7 @@ components:
           manage_offices,
           view_lists,
           manage_lists,
+          edit_list_rows,
           view_mail,
           send_mail,
           manage_sponsors,
@@ -13311,6 +13390,7 @@ components:
         subtitle: { type: [string, 'null'], maxLength: 200 }
         date: { type: [string, 'null'], format: date }
         rows: { type: integer, description: Zahl der Zeilen }
+        shared: { type: boolean, description: 'Zum Ausfüllen freigegeben (Issue #572)' }
         updated_by_name: { type: [string, 'null'] }
         updated_at: { type: string, format: date-time }
 
@@ -13351,7 +13431,19 @@ components:
             default: normal,
             description: 'auto: so breit wie der längste Inhalt (misst die App)',
           }
-        checkbox: { type: boolean, description: Kästchen zum Abhaken (nur bei blank) }
+        checkbox: { type: boolean, description: Kästchen zum Abhaken auf Papier (nur bei blank ohne input) }
+        key:
+          type: string
+          description: 'Fester Schlüssel der Spalte (Issue #572), an dem die Einträge hängen. In Antworten immer; beim Speichern mitschicken, damit Einträge beim Umsortieren bei ihrer Spalte bleiben (ohne: neue Spalte)'
+        input:
+          type: string
+          enum: ['', text, check, number, choice]
+          description: 'Nur bei blank: in der App ausfüllen als Text (eine Zeile, höchstens 200 Zeichen), Haken, Zahl oder Auswahl; leer = auf Papier. Fehlt es beim Speichern einer vorhandenen Spalte, bleibt die bisherige Art'
+        choices:
+          type: array
+          maxItems: 20
+          items: { type: string, maxLength: 60 }
+          description: Möglichkeiten bei input choice
         available: { type: boolean, description: 'Nur in Antworten: ob die anfragende Person die Werte sieht (blank immer)' }
 
     PrintListRow:
@@ -13366,6 +13458,8 @@ components:
             first_name: { type: string }
             last_name: { type: string }
             deleted: { type: boolean }
+            key: { type: string, description: 'Fester Schlüssel der Zeile (Issue #572)' }
+            cells: { $ref: '#/components/schemas/ListCells' }
             values:
               type: object
               description: 'Werte der sichtbaren Datenspalten der Liste: name, first_name, last_name, role (Bezeichnung), rank (oder null), titles (Liste), birthday (Objekt mit day, month und year – year nur mit view_personal, sonst null – oder null), mit view_personal address (ganze Adresse in einer Zeile, das Land nur außerhalb Deutschlands), street (Straße und Nr.), postal_code, city, country (Name des Landes), phone, email (je null ohne Eintrag), points (Zahl), penalties (offene Cent)'
@@ -13376,6 +13470,15 @@ components:
           properties:
             kind: { type: string, enum: [free] }
             name: { type: string, maxLength: 100, description: Freier Name oder leer }
+            key: { type: string, description: 'Fester Schlüssel der Zeile (Issue #572)' }
+            cells: { $ref: '#/components/schemas/ListCells' }
+            owner_id: { type: [integer, 'null'], description: 'Wer die freie Zeile beim Ausfüllen übernommen hat' }
+            owner_name: { type: [string, 'null'] }
+
+    ListCells:
+      type: object
+      description: 'Einträge der Zeile je Schlüssel der Eingabespalte (Issue #572): Haken "1", Zahl mit Komma, sonst der Text bzw. die gewählte Möglichkeit; fehlt = leer'
+      additionalProperties: { type: string }
 
     PrintList:
       type: object
@@ -13414,6 +13517,10 @@ components:
             properties:
               key: { type: string }
               label: { type: string }
+        shared: { type: boolean, description: 'Zum Ausfüllen freigegeben (Issue #572)' }
+        visibility: { $ref: '#/components/schemas/ListVisibility' }
+        fill_until: { type: [string, 'null'], format: date-time, description: Ausfüllschluss }
+        closed: { type: boolean, description: Ausfüllschluss vorbei }
         created_by_name: { type: [string, 'null'] }
         created_at: { type: string, format: date-time }
         updated_by_name: { type: [string, 'null'] }
@@ -13462,7 +13569,58 @@ components:
               kind: { type: string, enum: [member, free] }
               user_id: { type: [integer, 'null'], description: Nur bei member }
               name: { type: string, maxLength: 100, description: Nur bei free }
+              key: { type: string, description: 'Schlüssel der Zeile aus der Antwort; hält Einträge und Übernahme bei der Zeile' }
+        shared: { type: boolean, description: 'Zum Ausfüllen freigeben; nur mit mindestens einer Eingabespalte. Fehlt: bleibt wie bisher' }
+        visibility: { $ref: '#/components/schemas/ListVisibility' }
+        fill_until: { type: [string, 'null'], description: 'Ausfüllschluss in Ortszeit der Kompanie (JJJJ-MM-TTThh:mm) oder null. Fehlt: bleibt wie bisher' }
         updated_at: { type: string, format: date-time, description: 'Nur beim Ersetzen (PUT): der geladene Stand' }
+
+    ListVisibility:
+      type: string
+      enum: [all, own]
+      description: 'Beim Ausfüllen: all = alle sehen die ganze Liste, own = nur die eigene Zeile (wer Listen sieht, immer alle)'
+
+    FillListSummary:
+      type: object
+      required: [id, title, subtitle, date, fill_until, closed, open, filled]
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        subtitle: { type: [string, 'null'] }
+        date: { type: [string, 'null'], format: date }
+        fill_until: { type: [string, 'null'], format: date-time }
+        closed: { type: boolean, description: Ausfüllschluss vorbei }
+        open: { type: boolean, description: 'Eigene Zeile noch leer oder keine eigene Zeile und eine freie zum Übernehmen, vor dem Ausfüllschluss' }
+        filled: { type: boolean, description: In der eigenen Zeile steht etwas }
+
+    FillList:
+      type: object
+      required: [id, title, subtitle, date, shared, visibility, fill_until, closed, can_claim, edit_all, columns, rows]
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        subtitle: { type: [string, 'null'] }
+        date: { type: [string, 'null'], format: date }
+        shared: { type: boolean }
+        visibility: { $ref: '#/components/schemas/ListVisibility' }
+        fill_until: { type: [string, 'null'], format: date-time }
+        closed: { type: boolean }
+        can_claim: { type: boolean, description: 'Keine eigene Zeile, darf aber eine freie Zeile übernehmen' }
+        edit_all: { type: boolean, description: 'Recht edit_list_rows' }
+        columns:
+          type: array
+          items: { $ref: '#/components/schemas/PrintListColumn' }
+        rows:
+          type: array
+          description: 'Bei visibility own nur die eigenen Zeilen und freie zum Übernehmen (wer Listen sieht: alle)'
+          items:
+            allOf:
+              - $ref: '#/components/schemas/PrintListRow'
+              - type: object
+                required: [own, editable]
+                properties:
+                  own: { type: boolean, description: 'Eigene Zeile (Mitgliedszeile der Person oder von ihr übernommene freie Zeile)' }
+                  editable: { type: boolean, description: Ob die anfragende Person die Zeile ändern darf }
 
     OfficeGroup:
       type: object

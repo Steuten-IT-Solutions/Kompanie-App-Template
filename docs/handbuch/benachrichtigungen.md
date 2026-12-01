@@ -69,6 +69,9 @@ Diese Nachrichten bekommst du zu den Terminen, die du unter **{bereich.events}**
 Für alle, die das {bereich.board} sonst nicht sehen (z. B. ohne Konto):
 - **{bereich.board}: öffentliche Nachrichten**: sobald jemand eine öffentliche Nachricht ans {bereich.board} schreibt (außer er schaltet die Benachrichtigung dabei ab).
 
+Für alle mit Konto außer {rolle.guest}, wenn die {kompanie.name} {bereich.lists} nutzt:
+- **{bereich.lists}: zum Ausfüllen freigegeben und Erinnerung**: wenn eine Liste zum Ausfüllen für dich freigegeben wird und 24 Stunden vor ihrem Ausfüllschluss, solange dein Eintrag fehlt.
+
 Für {rolle.member} und Personen mit dem internen Kalender (z. B. Anwärter):
 - **{bereich.board}: dringende Nachrichten**: sobald jemand eine Nachricht ans {bereich.board} schreibt, interne wie öffentliche (außer er schaltet die Benachrichtigung dabei ab). Nachrichten nur für bestimmte {bereich.companies} oder Personen bekommst du nur, wenn sie für dich bestimmt sind.
 - **{bereich.board}: Erinnerung an ungelesene Nachrichten**: wenn die Person, die eine Nachricht geschrieben hat, eine Erinnerung eingestellt hat und du die Nachricht bis dahin noch nicht gelesen hast (einmal je Nachricht).

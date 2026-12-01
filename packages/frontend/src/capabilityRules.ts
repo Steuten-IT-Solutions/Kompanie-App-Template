@@ -67,6 +67,7 @@ export const READ_OF: Partial<Record<Capability, Capability>> = {
 export function requires(c: Capability): Capability | null {
   if (OWN_DATA.includes(c)) return 'member';
   if (c === 'respond_calendar') return 'calendar';
+  if (c === 'edit_list_rows') return 'manage_lists';
   const read = READ_OF[c];
   if (read) return read;
   return isView(c) || c === 'member' ? null : 'member';
@@ -167,6 +168,7 @@ const ORDER: Capability[] = [
   'manage_polls',
   'view_lists',
   'manage_lists',
+  'edit_list_rows',
   'view_mail',
   'send_mail',
   'manage_sponsors',

@@ -61,6 +61,15 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Begleitung nicht ganz passt, bleibt vorn stehen) und bekommen eine Benachrichtigung der neuen Art „von der Warteliste
   nachgerückt“ (anfangs an, auch per Mail). Nachgerückt wird bis zum Ende der Frist für Zu- und Absagen. Weniger Plätze
   lassen bestehende Zusagen stehen. Wartende zählen nicht als Zusage und sehen ihren Platz auf der Warteliste.
+- **Listen zum Ausfüllen**: Eine Liste unter [Verwaltung → Listen](app:verwaltung/listen) lässt sich zum Ausfüllen in
+  der App freigeben, z. B. „Wer bringt was mit?“ oder eine Fahrgemeinschaft. Leere Spalten bekommen dafür eine Art: Text,
+  Haken, Zahl oder Auswahl (bis zu 20 Möglichkeiten); „auf Papier“ bleibt wie bisher. Freigegeben ist die Liste für die
+  Personen, die in die Liste kommen. Jede trägt sich unter [Intern → Listen](app:listen) in ihre eigene Zeile ein, wer
+  keine hat, in eine freie Zeile. Einstellbar sind, ob alle die ganze Liste oder nur die eigene Zeile sehen, und ein
+  Ausfüllschluss. Beim ersten Freigeben und 24 Stunden vor dem Ausfüllschluss kommt eine Benachrichtigung der neuen Art
+  „Listen: zum Ausfüllen freigegeben und Erinnerung“ (anfangs an, auch per Mail) an alle, deren Eintrag fehlt; die Zahl
+  an der Kachel zeigt die offenen Listen. Die Zeilen anderer ändert nur, wer das neue Recht „Listen: Zeilen anderer
+  ändern“ hat (anfangs nur Admins). Die Einträge stehen im Ausdruck, im PDF, in der CSV und im Änderungsprotokoll.
 
 ### Geändert
 

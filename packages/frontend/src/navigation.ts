@@ -20,6 +20,7 @@ export const NAV_TARGETS = [
   'brett',
   'dienstgrade',
   'punktekatalog',
+  'listen',
 ] as const;
 /** Feste Bereiche der Navigation. */
 export type FixedTarget = (typeof NAV_TARGETS)[number];
@@ -80,9 +81,14 @@ export type NavigationSetting = { items: (string | NavMenuSetting)[]; hidden: st
 const OPTIONAL_MAIN: NavTarget[] = ['kompanien', 'sponsoren'];
 
 /** Bereiche unter „Intern“ in der Standardnavigation, in dieser Reihenfolge. */
-export const INTERN_TARGETS: NavTarget[] = ['mitglieder', 'dokumente', 'brett', 'dienstgrade', 'punktekatalog'];
+export const INTERN_TARGETS: NavTarget[] = ['mitglieder', 'dokumente', 'brett', 'dienstgrade', 'punktekatalog', 'listen'];
 /** Ohne das Recht „Intern“ stehen diese in der Standardnavigation unten als eigene Tabs. */
 const OWN_TABS: NavTarget[] = ['mitglieder', 'dokumente'];
+/**
+ * Listen zum Ausfüllen (Issue #572) ohne das Recht „Intern“ ebenfalls als eigener Tab, z. B. für Anwärter, die zu den
+ * Personen einer Liste gehören (nicht in der Leiste der Gäste: Gäste füllen keine Listen aus).
+ */
+const OWN_TABS_MEMBERS: NavTarget[] = [...OWN_TABS, 'listen'];
 
 /**
  * Ein Punkt der Tab-Leiste: ein Bereich (children null) oder ein Untermenü mit den sichtbaren Bereichen darin.
@@ -163,6 +169,11 @@ export function targetAllowed(t: FixedTarget, has: (cap: Capability) => boolean,
       return on('ranks') && has('view_ranks');
     case 'punktekatalog':
       return on('points') && has('view_catalog');
+    // Listen zum Ausfüllen (Issue #572): mit dem Bereich Listen, nie für Gäste (sie gehören nie zu den Personen einer
+    // Liste; die Rolle Gast kann „Gehört zur Kompanie“ nicht haben). Für Angemeldete entscheidet App.tsx, ob es für die
+    // Person freigegebene Listen gibt (auch Rollen ohne Mitgliederbereich können dazugehören).
+    case 'listen':
+      return on('lists') && has('member');
   }
 }
 
@@ -205,7 +216,7 @@ export function buildNav(setting: NavigationSetting | null | undefined, ctx: Nav
         icon: ctx.icons?.intern ?? 'intern',
         children: orderBy([...overflow, ...intern], ctx.internOrder),
       });
-    } else main.push(...OWN_TABS.filter(ctx.visible).map(view));
+    } else main.push(...OWN_TABS_MEMBERS.filter(ctx.visible).map(view));
     return main;
   }
   const listed = new Set<string>(setting.hidden);

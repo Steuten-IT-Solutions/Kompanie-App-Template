@@ -8379,3 +8379,21 @@ fieldset.block-source legend {
   font-weight: 600;
   margin-bottom: 0.5rem;
 }
+
+/* Listen zum Ausfüllen (Issue #572, views/Listen.tsx): je Zeile eine Karte mit den Feldern zum Eintragen */
+.fill-row-own {
+  border-left: 4px solid var(--accent);
+}
+.fill-cells {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 8px;
+}
+.fill-cells .fill-cell {
+  flex: 1 1 180px;
+  margin: 0;
+}
+.fill-cells .toggle.fill-cell {
+  align-self: flex-end;
+}

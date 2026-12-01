@@ -647,6 +647,49 @@ final class PushTriggers
     }
 
     /**
+     * Liste zum Ausfüllen freigegeben (Issue #572): an jede Person, bei der sie offen ist, in ihrer Sprache.
+     *
+     * @param array{id: int, title: string, fill_until: string|null} $list
+     * @param list<int> $userIds
+     */
+    public function listShared(array $list, array $userIds): int
+    {
+        return $this->listMessage($list, $userIds, false);
+    }
+
+    /**
+     * Erinnerung 24 Stunden vor dem Ausfüllschluss einer Liste (ListService::sendReminders).
+     *
+     * @param array{id: int, title: string, fill_until: string|null} $list
+     * @param list<int> $userIds
+     */
+    public function listReminder(array $list, array $userIds): int
+    {
+        return $this->listMessage($list, $userIds, true);
+    }
+
+    /**
+     * @param array{id: int, title: string, fill_until: string|null} $list
+     * @param list<int> $userIds
+     */
+    private function listMessage(array $list, array $userIds, bool $reminder): int
+    {
+        $until = $list['fill_until'] !== null ? $list['fill_until'] . ' UTC' : null;
+        $messages = [];
+        foreach ($userIds as $uid) {
+            $messages[] = [$uid, $this->forUser($uid, fn (): array => PushService::message(
+                $reminder ? I18n::t('Bitte noch ausfüllen: {title}', ['title' => $list['title']]) : I18n::t('Zum Ausfüllen: {title}', ['title' => $list['title']]),
+                $until !== null
+                    ? I18n::t('Bitte trag dich bis {end} ein.', ['end' => $this->pollEnd($until)])
+                    : I18n::t('Bitte trag dich in die Liste ein.'),
+                'listen/' . $list['id'],
+                'liste-' . $list['id'],
+            ))];
+        }
+        return $this->push->notifyUsers(PushService::TYPE_LISTS, $messages);
+    }
+
+    /**
      * „Zu- oder absagen: Probe“ mit Datum und Frist; bei mehreren Terminen die Liste.
      *
      * @param list<array<string, mixed>> $events

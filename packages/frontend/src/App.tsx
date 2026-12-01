@@ -86,6 +86,7 @@ const Inventar = lazyView(() => import('./views/Inventar'));
 const Mitglieder = lazyView(() => import('./views/Mitglieder'));
 const Dienstgrade = lazyView(() => import('./views/Dienstgrade'));
 const Punktekatalog = lazyView(() => import('./views/Punktekatalog'));
+const Listen = lazyView(() => import('./views/Listen'));
 
 // Programmteile der Tabs, die erst bei Bedarf geladen werden: vorab anstoßen (Issue #104).
 // Untermenüs (Intern oder eingerichtet) laden die Teile ihrer Bereiche (preloadEntry).
@@ -99,6 +100,7 @@ const tabViews: Partial<Record<string, { preload: () => void }>> = {
   brett: Brett,
   dienstgrade: Dienstgrade,
   punktekatalog: Punktekatalog,
+  listen: Listen,
   meins: Meins,
   verwaltung: Verwaltung,
 };
@@ -107,7 +109,7 @@ const tabViews: Partial<Record<string, { preload: () => void }>> = {
  * (navigation.ts, Issue #277). In der Standardnavigation stehen ohne das Recht view_intern Mitglieder und Dokumente unten
  * als eigene Tabs (z. B. Mitglieder für Gäste); Schwarzes Brett, Dienstgrade und Punktekatalog gibt es dort nur unter
  * „Intern“ (Mitglieder haben das Recht immer; das Brett erreicht man sonst über das Banner). */
-type InternView = 'mitglieder' | 'dokumente' | 'brett' | 'dienstgrade' | 'punktekatalog';
+type InternView = 'mitglieder' | 'dokumente' | 'brett' | 'dienstgrade' | 'punktekatalog' | 'listen';
 type Tab = 'termine' | 'news' | 'galerie' | 'kompanien' | 'sponsoren' | 'seiten' | 'intern' | InternView | 'meins' | 'verwaltung';
 type View =
   | Tab
@@ -137,6 +139,7 @@ const VIEWS: View[] = [
   'mitglieder',
   'dienstgrade',
   'punktekatalog',
+  'listen',
   'meins',
   'verwaltung',
   'brett',
@@ -187,6 +190,7 @@ function internLabels(): Record<InternView, string> {
     brett: sec.board,
     dienstgrade: sec.ranks,
     punktekatalog: sec.catalog,
+    listen: sec.lists,
   };
 }
 
@@ -268,6 +272,8 @@ function Icon({ name }: { name: string }) {
     brett: 'M5 4h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm2 4v2h10V8H7zm0 4v2h6v-2H7z',
     dienstgrade: 'M12 3 4 8.5v3.5L12 6.5l8 5.5V8.5L12 3zm0 7-8 5.5V19l8-5.5 8 5.5v-3.5L12 10z',
     punktekatalog: 'M4 5h2v2H4V5zm4 0h12v2H8V5zm-4 6h2v2H4v-2zm4 0h12v2H8v-2zm-4 6h2v2H4v-2zm4 0h12v2H8v-2z',
+    // Blatt mit Zeilen zum Eintragen: Listen zum Ausfüllen (Issue #572)
+    listen: 'M7 3h10a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm1 5v1.5h8V8H8zm0 4v1.5h8V12H8zm0 4v1.5h5V16H8z',
     intern: 'M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6zm2 4v8h14v-8H5z',
     meins: 'M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7L12 2z',
     verwaltung:
@@ -440,6 +446,9 @@ export default function App({ notice = null }: { notice?: string | null }) {
     // Dienstgrade und Punktekatalog zum Nachschlagen
     dienstgrade: shown('dienstgrade'),
     punktekatalog: shown('punktekatalog'),
+    // Listen zum Ausfüllen (Issue #572): wer freigegebene Listen sieht; aus der Verwaltung auch, wer Listen sieht oder alle
+    // Zeilen ändert (Knopf „Zum Ausfüllen öffnen“). In der Navigation nur mit freigegebenen Listen (unten).
+    listen: !!features?.lists && !!user && ((config?.listsToFill?.lists ?? 0) > 0 || can('view_lists') || can('edit_list_rows')),
     // Intern bzw. ein Untermenü: unten aus der Navigation bestimmt
     intern: false,
     menue: false,
@@ -472,7 +481,13 @@ export default function App({ notice = null }: { notice?: string | null }) {
   const navEntries = buildNav(navigationFor(config, guestView), {
     // Eigene Seiten (Issue #287): jede, die die Person lesen darf (/config), als eigener Punkt
     visible: (t: NavTarget) =>
-      t === 'brett' ? shown('brett') : isPageTarget(t) ? allowed.seiten && pageIds.has(Number(t.slice(7))) : allowed[t],
+      t === 'brett'
+        ? shown('brett')
+        : t === 'listen'
+          ? allowed.listen && (config?.listsToFill?.lists ?? 0) > 0
+          : isPageTarget(t)
+            ? allowed.seiten && pageIds.has(Number(t.slice(7)))
+            : allowed[t],
     intern: can('view_intern'),
     label: (t: NavTarget) => targetLabels()[t] ?? t,
     pages: (config?.pages ?? []).map((p) => pageTarget(p.id)),
@@ -518,6 +533,7 @@ export default function App({ notice = null }: { notice?: string | null }) {
     tab === 'brett' ||
     tab === 'dienstgrade' ||
     tab === 'punktekatalog' ||
+    (tab === 'listen' && !path[1]) ||
     tab === 'seiten' ||
     (['termine', 'news', 'galerie', 'kompanien', 'sponsoren', 'dokumente'].includes(tab) && !path[1]) ||
     (tab === 'mitglieder' && !/^\d+$/.test(path[1] ?? '') && !path[2]);
@@ -809,6 +825,7 @@ export default function App({ notice = null }: { notice?: string | null }) {
             {tab === 'mitglieder' && <Mitglieder path={path.slice(1)} />}
             {tab === 'dienstgrade' && <Dienstgrade />}
             {tab === 'punktekatalog' && <Punktekatalog />}
+            {tab === 'listen' && <Listen path={path.slice(1)} onToast={showToast} />}
             {tab === 'meins' && <Meins sub={path[1]} focus={focusId(path[2])} onToast={showToast} onLogout={() => logout(showToast)} />}
             {tab === 'verwaltung' && <Verwaltung path={path.slice(1)} onToast={showToast} />}
             {adminStart && <AdminBack />}

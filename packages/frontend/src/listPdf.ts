@@ -27,6 +27,8 @@ export interface ListPdfCell {
   text: string;
   /** Zahl: rechtsbündig */
   num: boolean;
+  /** Kästchen mit Haken (Spalte zum Eintragen in der App, Issue #572): ein Kreuz darin */
+  checked?: boolean;
 }
 
 export interface ListPdfInput {
@@ -343,7 +345,13 @@ export function buildListPdf(input: ListPdfInput, logo: string | null): jsPDF {
         if (c.checkbox) {
           const s = 3.4;
           doc.setDrawColor(0, 0, 0);
-          doc.rect((x[i] + x[i + 1] - s) / 2, y + (h - s) / 2, s, s, 'S');
+          const bx = (x[i] + x[i + 1] - s) / 2;
+          const by = y + (h - s) / 2;
+          doc.rect(bx, by, s, s, 'S');
+          if (r[i]?.checked) {
+            doc.line(bx + 0.6, by + 0.6, bx + s - 0.6, by + s - 0.6);
+            doc.line(bx + 0.6, by + s - 0.6, bx + s - 0.6, by + 0.6);
+          }
           doc.setDrawColor(BORDER_COLOR);
         }
         return;

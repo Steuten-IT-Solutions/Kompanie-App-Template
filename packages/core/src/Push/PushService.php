@@ -6,6 +6,7 @@ namespace KompanieApp\Core\Push;
 
 use KompanieApp\Core\App;
 use KompanieApp\Core\Auth\Capability;
+use KompanieApp\Core\Auth\Roles;
 use KompanieApp\Core\Auth\User;
 use KompanieApp\Core\ChangeLog\Item;
 use KompanieApp\Core\Domain\BoardService;
@@ -99,6 +100,8 @@ final class PushService
     public const TYPE_RESPONSES = 'responses';
     /** Von der Warteliste eines Termins nachgerückt (Issue #573, EventResponseService), an die Person selbst */
     public const TYPE_WAITLIST = 'waitlist';
+    /** Listen zum Ausfüllen (Issue #572, ListService): beim ersten Freigeben und 24 Stunden vor dem Ausfüllschluss */
+    public const TYPE_LISTS = 'lists';
     public const TYPE_NEWS = 'news';
     public const TYPE_BOARD = 'board';
     /** Öffentliche Nachrichten am Brett für alle, die das Brett sonst nicht lesen (Gäste, Konten ohne view_board). */
@@ -200,7 +203,7 @@ final class PushService
     /**
      * Typen mit Bezeichnung, Bereichen (einer davon muss eingeschaltet sein) und wer sie bekommt: Konten mit diesem
      * Recht (Wert einer Capability, z. B. view_board wie BoardService::isRecipient), all = alle einschließlich Gästen,
-     * account = alle Angemeldeten.
+     * account = alle Angemeldeten, not_guest = alle Angemeldeten außer der Grundrolle Gast.
      * Ohne Bereiche (features leer) gilt stattdessen active, z. B. „Zugang beantragen“ eingeschaltet.
      *
      * @return array<string, array{label: string, features: list<string>, audience: string, active?: bool}>
@@ -233,6 +236,7 @@ final class PushService
                 'active' => $this->app->features()->enabled('calendar') && $this->app->eventResponses()->enabled()],
             self::TYPE_WAITLIST => ['label' => I18n::t('{section}: von der Warteliste nachgerückt', ['section' => $c->sectionLabel('events', I18n::t('Termine'))]), 'features' => [], 'audience' => 'respond_calendar',
                 'active' => $this->app->features()->enabled('calendar') && $this->app->eventResponses()->enabled()],
+            self::TYPE_LISTS => ['label' => I18n::t('{section}: zum Ausfüllen freigegeben und Erinnerung', ['section' => $c->sectionLabel('lists', I18n::t('Listen'))]), 'features' => ['lists'], 'audience' => 'not_guest'],
             self::TYPE_NEWS => ['label' => I18n::t('{section}: neue Beiträge', ['section' => $c->sectionLabel('news', I18n::t('News'))]), 'features' => ['news'], 'audience' => 'all'],
         ];
     }
@@ -733,6 +737,10 @@ final class PushService
     {
         if ($audience === 'all') {
             return true;
+        }
+        if ($audience === 'not_guest') {
+            // Alle Angemeldeten außer der Grundrolle Gast (Listen zum Ausfüllen: Gäste gehören nie zu den Personen einer Liste)
+            return $user !== null && $user->id > 0 && $user->role !== Roles::GUEST;
         }
         return $user !== null && $user->id > 0 && ($audience === 'account' || $user->can(Capability::from($audience)));
     }

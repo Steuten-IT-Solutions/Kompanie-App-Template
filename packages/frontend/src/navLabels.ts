@@ -37,6 +37,7 @@ export function targetLabels(
     brett: sec.board,
     dienstgrade: sec.ranks,
     punktekatalog: sec.catalog,
+    listen: sec.lists,
   };
 }
 

@@ -67,6 +67,9 @@ You get these messages for the events you see under **{bereich.events}**: withou
 For everyone who doesn’t otherwise see the {bereich.board} (e.g. without an account):
 - **{bereich.board}: public messages**: as soon as someone writes a public message on the {bereich.board} (unless they switch off the notification when doing so).
 
+For everyone with an account except {rolle.guest}, if {kompanie.name} uses {bereich.lists}:
+- **{bereich.lists}: shared for filling in and reminder**: when a list to fill in is shared with you and 24 hours before its deadline, as long as your entry is missing.
+
 For {rolle.member} accounts and people with the internal calendar (e.g. candidates):
 - **{bereich.board}: urgent messages**: as soon as someone writes a message on the {bereich.board}, internal or public (unless they switch off the notification when doing so). You only get messages meant for particular {bereich.companies} or people if they are meant for you.
 - **{bereich.board}: reminder about unread messages**: if the person who wrote a message set a reminder and you haven’t read the message by then (once per message).

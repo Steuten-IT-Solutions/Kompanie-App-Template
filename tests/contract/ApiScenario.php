@@ -1368,7 +1368,7 @@ final class ApiScenario
         $c->ok($s === 200 && ($d['applied'] ?? null) === false && in_array($m, $added, true) && in_array($gone, $added, true) && !in_array($guest, $added, true), 'Mitglieder aktualisieren: Übersicht ohne Gäste');
         [$s, $d] = $this->req('POST', "/lists/$id/sync-members", ['apply' => true]);
         $rows = $d['list']['rows'] ?? [];
-        $c->ok($s === 200 && ($d['applied'] ?? null) === true && in_array($m, array_column($rows, 'user_id'), true) && end($rows) === ['kind' => 'free', 'name' => 'Kptest Gast'], 'Mitglieder aktualisieren: Zeilen angelegt, freie Zeile bleibt');
+        $c->ok($s === 200 && ($d['applied'] ?? null) === true && in_array($m, array_column($rows, 'user_id'), true) && array_intersect_key((array) end($rows), ['kind' => 1, 'name' => 1]) === ['kind' => 'free', 'name' => 'Kptest Gast'], 'Mitglieder aktualisieren: Zeilen angelegt, freie Zeile bleibt');
 
         [$s] = $this->req('DELETE', "/members/$gone");
         [, $d] = $this->req('GET', "/lists/$id");
