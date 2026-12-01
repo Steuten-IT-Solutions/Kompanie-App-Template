@@ -10,8 +10,8 @@ Tap **Admin** at the bottom and then **{bereich.board}**. If this is your only t
 
 ## What you see here
 - **‹ Admin**: back to the admin start page (only if you have several tasks there).
-- **New message**: the **Title** field and below it the **Content** made of blocks: first a text block with the toolbar for formatting, more blocks with **+ Insert block**. Then **Attachments** with **Attach file**, the **Visible to** choice, the **Visible until** field, the **Send notification** and **Send email** ticks and the **Publish** button.
-- **Current messages**: all messages currently on the board, public ones with the note **public**, those for {bereich.companies} or people with **only for …** and the names, with **Visible until** and the round **Edit** (pencil), **Delete** (bin) and **History** (clock) icons. Below it is who last changed the message and when, and how far sending the emails has got.
+- **New message**: the **Title** field and below it the **Content** made of blocks: first a text block with the toolbar for formatting, more blocks with **+ Insert block**. Then **Attachments** with **Attach file**, the **Visible to** choice, the **Visible until** field, the **Reminder to everyone who has not read it yet** choice, the **Send notification** and **Send email** ticks and the **Publish** button.
+- **Current messages**: all messages currently on the board, public ones with the note **public**, those for {bereich.companies} or people with **only for …** and the names, with **Visible until** and the round **Edit** (pencil), **Delete** (bin) and **History** (clock) icons. Below it are a reminder if one is set, **Read by 3 of 40** (a tap shows the names), who last changed the message and when, and how far sending the emails has got.
 - **History: expired and deleted messages**: messages of the last 30 days that have expired or that someone deleted, with their history.
 - **Running {bereich.polls}**: as for all {rolle.member} accounts, if {kompanie.name} uses {bereich.polls}; below it **Closed {bereich.polls}** and, if you may manage {bereich.polls}, **Manage {bereich.polls}**.
 
@@ -45,10 +45,11 @@ With the bar above the text you format the message as in an email program. First
    - **Company**: only those who read the board and are assigned to one of the selected {bereich.companies}. Tick one or more {bereich.companies} below. This choice only exists if {kompanie.name} uses the {bereich.companies} section and {bereich.companies} have been created there; whoever manages {bereich.companies} decides who belongs to which.
    - **Individual**: only the selected people. Tick one or more people below; with many names the **Search …** field helps. Everyone who reads the board can be chosen.
 5. Under **Visible until**, choose until when the message should stay. The default is 24 hours from now.
-6. Leave **Send notification** ticked if everyone should be told straight away. Who that is depends on **Visible to**; the text below the ticks tells you.
-7. Leave **Send email** ticked if everyone should also get the message by email. Next to it is how many people.
-8. Tap **Publish**.
-9. In the confirmation, check the title, visibility, end, delivery and attachments and confirm. The message is on the board straight away.
+6. To remind everyone who still hasn’t read the message after a while, choose a time under **Reminder to everyone who has not read it yet**: **after 1 hour** to **after 23 hours** or **after 1 day** to **after 30 days**. Only times before **Visible until** are offered; if the message ends this evening, that is just a few hours. The default is **No reminder**.
+7. Leave **Send notification** ticked if everyone should be told straight away. Who that is depends on **Visible to**; the text below the ticks tells you.
+8. Leave **Send email** ticked if everyone should also get the message by email. Next to it is how many people.
+9. Tap **Publish**.
+10. In the confirmation, check the title, visibility, end, delivery, reminder and attachments and confirm. The message is on the board straight away.
 
 ![A new message in the form, ready to publish](bild:schwarzes-brett-schreiben-neu)
 
@@ -89,7 +90,7 @@ Font, colours, bullet points and tables come along. The app takes over pictures 
 
 ### Change a message
 1. Tap **Edit** on the message.
-2. Change the **Title**, **Content** (texts and blocks), **Attachments**, **Visible to** (including the choice of {bereich.companies} or people) or **Visible until**. You can extend or shorten the end; you can add attachments or remove them with **×**.
+2. Change the **Title**, **Content** (texts and blocks), **Attachments**, **Visible to** (including the choice of {bereich.companies} or people), **Visible until** or the **reminder**. You can extend or shorten the end; you can add attachments or remove them with **×**. The reminder counts from publishing and can be changed until it has been sent.
 3. Tap **Save**. With **Cancel** everything stays as it was.
 
 ![A message being edited](bild:schwarzes-brett-schreiben-bearbeiten)
@@ -104,9 +105,15 @@ If the admin has switched on English under **Settings → Languages**, the expan
 
 Those using the app in English see the English version and get the notification and email in English. Anything you leave empty appears in German with the note *Partly only available in German*. You can change the English version later when editing, in the same section. The notification and email are only sent when publishing, though, so it’s best to write the English version straight away. An admin can also translate running messages under **Settings → Languages** in the **Translations** section, in the **{bereich.board}** group.
 
+### See who has read the message
+1. Tap **Read by … of …** on the message.
+2. **Already read** lists everyone who has read the message, with the time; **Not read yet** lists everyone else.
+
+Everyone with an account who may read the message counts (with **Company** and **Individual** only the selection), except you. A message counts as read as soon as it was fully visible on the board page; tapping the title in the banner leads there. Only you and everyone allowed to write on the board see the names.
+
 ### See who changed what
 1. Tap **History** on the message.
-2. You see every change with time and name. For title, content, attachments, visibility and end, the old and new versions are shown side by side (**before**, **after**). Blocks such as a countdown appear there as a sentence, members-only blocks with **Members only:** in front.
+2. You see every change with time and name, including **Reminder changed** and **Reminder sent** (with the number of recipients). For title, content, attachments, visibility, end and reminder, the old and new versions are shown side by side (**before**, **after**). Blocks such as a countdown appear there as a sentence, members-only blocks with **Members only:** in front.
 3. Under **Email delivery per recipient** you see who the email went to and whether it worked.
 
 ![The history of a message with before and after](bild:schwarzes-brett-verlauf)
@@ -131,6 +138,8 @@ It stays under **History: expired and deleted messages** for another 30 days, wi
 - Everyone with this permission may change and delete messages, not just whoever wrote them. Only people with this permission or the permission **See {bereich.board} history** see the history.
 - There is no length limit for the title; the texts of all blocks together may be up to about 1 MB long (far more than any message). The banner shortens very long titles; everything is stored. Only the server sets limits, e.g. for very large pictures; the app then tells you which.
 - Use the {bereich.board} for urgent matters.
+- The **reminder** goes once to everyone who still hasn’t read the message, as a notification of the type **{bereich.board}: reminder about unread messages** and by email for those who get notifications by email. With the first message with a reminder, the app adds this type once on all devices; after that each device decides for itself. If you shorten the end so that the reminder would come after it, the reminder is dropped. The app checks every 15 minutes whether a reminder is due.
+- For the privacy policy: the app stores for each message who read it and when. This is deleted with the message (at the latest 30 days after it ends) and when an account is deleted; it is included in the copy of a person’s own data.
 
 - Layout, pictures, attachments, **Visible to** and **Visible until** apply to all languages. Only the texts exist per language. Even if you use the app in English yourself, you edit the German version; the English one is in the section below.
 - In the **History**, every change to the English version appears as **Translation changed**.

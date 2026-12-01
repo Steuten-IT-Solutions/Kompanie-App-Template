@@ -2486,6 +2486,35 @@ WHERE title IS NULL",
                     'CREATE INDEX IF NOT EXISTS {inventory_issues}_item_id ON {inventory_issues} (item_id)',
                 ],
             ],
+            // Lesebestätigung am Brett (Domain\BoardService, Issue #576): wer eine Nachricht wann gelesen hat, dazu je Nachricht
+            // ob gezählt wird (reads_tracked, nur Nachrichten ab dieser Version) und die Erinnerung an alle, die sie noch nicht
+            // gelesen haben (remind_at, einmal; reminded_at, sobald verschickt).
+            83 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {board_reads} (
+  message_id bigint(20) unsigned NOT NULL,
+  user_id bigint(20) unsigned NOT NULL,
+  read_at datetime NOT NULL,
+  PRIMARY KEY (message_id, user_id),
+  KEY user_id (user_id)
+) {options}',
+                    'ALTER TABLE {board_messages} ADD COLUMN reads_tracked tinyint(1) NOT NULL DEFAULT 0',
+                    'ALTER TABLE {board_messages} ADD COLUMN remind_at datetime DEFAULT NULL',
+                    'ALTER TABLE {board_messages} ADD COLUMN reminded_at datetime DEFAULT NULL',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {board_reads} (
+  message_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  read_at TEXT NOT NULL,
+  PRIMARY KEY (message_id, user_id)
+)',
+                    'CREATE INDEX IF NOT EXISTS {board_reads}_user_id ON {board_reads} (user_id)',
+                    'ALTER TABLE {board_messages} ADD COLUMN reads_tracked INTEGER NOT NULL DEFAULT 0',
+                    'ALTER TABLE {board_messages} ADD COLUMN remind_at TEXT DEFAULT NULL',
+                    'ALTER TABLE {board_messages} ADD COLUMN reminded_at TEXT DEFAULT NULL',
+                ],
+            ],
         ];
     }
 

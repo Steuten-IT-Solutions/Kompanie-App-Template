@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react';
 import { api, can, config, type BoardItem } from './api';
 import { DATA_UPDATED } from './dataCache';
+import { flushBoardReads } from './boardReads';
 
 export const BOARD_CHANGED = 'kompanie-board-changed';
 /** Nach dem Einrichten der Signatur (Konto) zurück zum Brett bzw. zur E-Mail, wo der Entwurf wartet (Issue #172). */
@@ -64,6 +65,8 @@ export async function refreshBoard(): Promise<string | null> {
   } catch (err) {
     return (err as Error).message;
   }
+  // Ohne Netz gelesene Nachrichten nachmelden (Issue #576), sobald das Brett wieder lädt
+  void flushBoardReads();
   if (request !== latestRequest) return null;
   items = loaded;
   window.dispatchEvent(new Event(BOARD_CHANGED));

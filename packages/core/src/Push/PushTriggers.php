@@ -25,6 +25,8 @@ use KompanieApp\Core\I18n\I18n;
  * - neue Nachricht am Schwarzen Brett (Issue #5): an alle Mitglieder und Anwärter samt Verfasser, bei öffentlichen
  *   Nachrichten auch an Gäste und Konten ohne Brett (Art board_public), dringend und höchstens bis zum Ablauf der
  *   Nachricht zustellbar; Ändern löst nichts aus (auch nicht, wenn eine Nachricht öffentlich wird);
+ * - Erinnerung an eine Nachricht am Brett (Issue #576): einmal zum eingestellten Zeitpunkt an alle, die sie noch nicht
+ *   gelesen haben (Aufgabe board_reminders);
  * - neue Umfrage (Issue #4): an alle Mitglieder außer dem, der sie angelegt hat; Erinnerung 24 Stunden vor dem Ende an
  *   alle Mitglieder ohne Antwort (einmal je Umfrage, Aufgabe poll_reminders);
  * - Geburtstag (Issue #1): am Tag selbst ab der eingestellten Stunde (Standard 7 Uhr) an alle Mitglieder außer dem Geburtstagskind, nur für Geburtstage,
@@ -181,6 +183,33 @@ final class PushTriggers
             $public,
             $only,
             $lang,
+        ));
+    }
+
+    /**
+     * Erinnerung an eine Nachricht am Brett (Issue #576, BoardService::sendReminders): an alle, die sie noch nicht gelesen
+     * haben; zustellbar höchstens bis zum Ende der Nachricht.
+     *
+     * @param array{id: int, title: string, expires_at: string} $message gespeicherte Nachricht (UTC)
+     * @param list<int> $userIds
+     */
+    public function boardReminder(array $message, array $userIds): int
+    {
+        $ttl = min((int) strtotime($message['expires_at'] . ' UTC') - $this->app->time()->timestamp(), PushService::MAX_TTL);
+        $unread = array_flip($userIds);
+        $board = $this->app->board();
+        return $this->perLanguage(fn (?\Closure $only): int => $this->push->notifyAudience(
+            PushService::TYPE_BOARD_REMINDER,
+            PushService::message(
+                I18n::t('{board}: noch nicht gelesen', ['board' => $this->app->config->sectionLabel('board', I18n::t('Schwarzes Brett'))]),
+                $board->titleIn($message['id'], $message['title'], I18n::locale()),
+                'brett/' . $message['id'],
+                'brett-' . $message['id'],
+            ),
+            self::both(static fn (int $uid): bool => isset($unread[$uid]), $only) ?? static fn (int $uid): bool => true,
+            'high',
+            $ttl,
+            PushService::MAX_TTL,
         ));
     }
 

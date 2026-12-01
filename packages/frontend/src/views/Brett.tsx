@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState, type FormEvent } from 'react';
+import { Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   api,
   config,
@@ -10,6 +10,8 @@ import {
   type BoardMailSummary,
   type BoardMessage,
   type BoardPoll,
+  type BoardReaders,
+  type BoardReminder,
   type BoardRevision,
   type Attachment,
   type BlockTranslation,
@@ -20,6 +22,7 @@ import BlocksEditor from '../blocks/BlocksEditor';
 import BlocksView from '../blocks/BlocksView';
 import { missingCount, translationInput } from '../blocks/blockTranslation';
 import { boardLoaded, boardSeesAll, boardVisible, canManagePolls, canPostBoard, pollsVisible, refreshBoard, useBoard } from '../board';
+import { useReadWhenSeen } from '../boardReads';
 import { ComposeEditor } from '../composeEditor';
 import { BoardMeta, pollEndText } from '../BoardBanner';
 import brand from '../generated/brand';
@@ -30,7 +33,7 @@ import RichTextView from '../richtext/RichTextView';
 import { Caps, Empty, ErrorBox, lazyView, Loading } from '../ui';
 import { confirmAsk } from '../ask';
 import { IconButton } from '../icons';
-import { t, type Locale } from '../i18n';
+import { t, tn, type Locale } from '../i18n';
 import { baseLanguageLabel, enabledLocales, LANGUAGE_NAMES, UntranslatedNote } from '../language';
 
 const BlocksTranslator = lazyView(() => import('../blocks/BlocksTranslator'));
@@ -58,6 +61,8 @@ interface Draft {
   attachments: Attachment[];
   /** Fassungen in weiteren Sprachen (freiwillig) */
   translations?: Translations;
+  /** Erinnerung an alle, die noch nicht gelesen haben: nach so vielen Stunden (Issue #576); null: keine */
+  reminder?: number | null;
 }
 
 /** Fassungen je Sprache: Titel (leer: der deutsche) und Texte der Blöcke nach Kennung. */
@@ -151,6 +156,7 @@ function readDraft(): Draft | null {
           audience: AUDIENCES.includes(raw.audience) ? raw.audience : 'members',
           audience_ids: Array.isArray(raw.audience_ids) ? raw.audience_ids.filter((id: unknown) => typeof id === 'number') : [],
           attachments: Array.isArray(raw.attachments) ? raw.attachments : [],
+          reminder: typeof raw.reminder === 'number' ? raw.reminder : null,
         } as Draft)
       : null;
   } catch {
@@ -203,6 +209,7 @@ const emptyDraft = (): Draft => ({
   push: true,
   mail: true,
   attachments: [],
+  reminder: null,
 });
 
 /** Inhalt einer Nachricht: Blöcke (ältere Server: text als ein Textblock). */
@@ -228,6 +235,112 @@ function ExpiresField({ value, onChange }: { value: string; onChange: (v: string
         required
       />
     </label>
+  );
+}
+
+/** Mögliche Erinnerungen (Issue #576): 1–23 Stunden oder 1–30 Tage nach $from, vor dem Ende und nach jetzt. */
+function reminderOptions(from: number, expires: string): number[] {
+  const end = Date.parse(fromLocalInput(expires) ?? '') || 0;
+  const now = Date.now();
+  const hours = [...Array.from({ length: 23 }, (_, i) => i + 1), ...Array.from({ length: 30 }, (_, i) => (i + 1) * 24)];
+  return hours.filter((h) => from + h * 3600 * 1000 < end && from + h * 3600 * 1000 > now);
+}
+
+const reminderLabel = (hours: number): string =>
+  hours < 24 ? tn('nach {count} Stunde', 'nach {count} Stunden', hours) : tn('nach {count} Tag', 'nach {count} Tagen', hours / 24);
+
+/** „Erinnerung“: einmal an alle, die die Nachricht dann noch nicht gelesen haben; nur Zeitpunkte vor dem Ende. */
+function ReminderField(props: { value: number | null; onChange: (hours: number | null) => void; from: number; expires: string }) {
+  const options = reminderOptions(props.from, props.expires);
+  const { value } = props;
+  return (
+    <label className="field">
+      <span>{t('Erinnerung an alle, die noch nicht gelesen haben')}</span>
+      <select
+        className="board-reminder"
+        value={value ?? ''}
+        onChange={(e) => props.onChange(e.target.value === '' ? null : Number(e.target.value))}
+      >
+        <option value="">{t('Keine Erinnerung')}</option>
+        {value !== null && !options.includes(value) && (
+          <option value={value}>{t('{when} (nicht mehr möglich)', { when: reminderLabel(value) })}</option>
+        )}
+        {options.map((h) => (
+          <option key={h} value={h}>
+            {reminderLabel(h)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** Erinnerung einer Nachricht in einem Satz (Verfasser und post_board). */
+function reminderText(reminder: BoardReminder): string {
+  return reminder.sent_at
+    ? t('Erinnerung verschickt am {time}', { time: formatShortTime(reminder.sent_at) })
+    : t('Erinnerung am {time} an alle, die noch nicht gelesen haben', { time: formatShortTime(reminder.at ?? '') });
+}
+
+/** „Gelesen von 3 von 10“ mit Namen zum Aufklappen (Verfasser und post_board). */
+function Reads({ item }: { item: BoardMessage }) {
+  const [open, setOpen] = useState(false);
+  const [data, setData] = useState<BoardReaders | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    let current = true;
+    setError(null);
+    api.boardReaders(item.id).then(
+      (d) => current && setData(d),
+      (err: Error) => current && setError(err.message),
+    );
+    return () => {
+      current = false;
+    };
+  }, [open, item.id, item.reads?.read]);
+  if (!item.reads) return null;
+  return (
+    <div className="board-reads">
+      <button className="btn btn-link board-reads-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {t('Gelesen von {read} von {total}', item.reads)}
+      </button>
+      {open &&
+        (error ? (
+          <p className="form-error small">{error}</p>
+        ) : !data ? (
+          <Loading shape="text" />
+        ) : (
+          <div className="board-readers stack">
+            <div>
+              <h4>{t('Schon gelesen')}</h4>
+              {data.read.length === 0 ? (
+                <p className="muted small">{t('Noch niemand.')}</p>
+              ) : (
+                <ul className="board-readers-read">
+                  {data.read.map((r, i) => (
+                    <li key={i}>
+                      {r.name ?? t('Unbekannt')} <span className="muted small">· {formatShortTime(r.at)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div>
+              <h4>{t('Noch nicht gelesen')}</h4>
+              {data.unread.length === 0 ? (
+                <p className="muted small">{t('Alle haben die Nachricht gelesen.')}</p>
+              ) : (
+                <ul className="board-readers-unread">
+                  {data.unread.map((r, i) => (
+                    <li key={i}>{r.name ?? t('Unbekannt')}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        ))}
+    </div>
   );
 }
 
@@ -439,6 +552,10 @@ function NewMessage({ onToast }: { onToast: (msg: string) => void }) {
     if (!expires || Date.parse(expires) <= Date.now()) return setError(t('„Sichtbar bis“ muss in der Zukunft liegen.'));
     if (draft.audience === 'company' && draft.audience_ids.length === 0) return setError(t('Bitte mindestens eine Kompanie auswählen.'));
     if (draft.audience === 'person' && draft.audience_ids.length === 0) return setError(t('Bitte mindestens eine Person auswählen.'));
+    const reminder = draft.reminder ?? null;
+    if (reminder !== null && !reminderOptions(Date.now(), draft.expires).includes(reminder)) {
+      return setError(t('Die Erinnerung muss vor dem Ende der Nachricht liegen.'));
+    }
     const lines = [
       t('Nachricht „{title}“ jetzt veröffentlichen?', { title: draft.title.trim() }),
       '',
@@ -446,6 +563,7 @@ function NewMessage({ onToast }: { onToast: (msg: string) => void }) {
       t('Sichtbar bis: {time}', { time: formatUntil(expires) }),
       draft.push ? t('Benachrichtigung: an {audience}', { audience: pushAudienceText(draft.audience) }) : t('Benachrichtigung: keine'),
       mailOn ? t('E-Mail: an {count} Empfänger', { count: mailInfo?.recipients ?? 0 }) : t('E-Mail: keine'),
+      reminder !== null ? t('Erinnerung: {when}', { when: reminderLabel(reminder) }) : t('Erinnerung: keine'),
     ];
     if (draft.attachments.length > 0) lines.push(t('Anhänge: {names}', { names: draft.attachments.map((a) => a.name).join(', ') }));
     if (!(await confirmAsk(lines.join('\n')))) return;
@@ -461,6 +579,7 @@ function NewMessage({ onToast }: { onToast: (msg: string) => void }) {
         mail: mailOn,
         attachments: draft.attachments.map((a) => a.uid),
         translations: translationsInput(draft.blocks, draft.translations ?? {}),
+        reminder_hours: reminder,
       });
       saveDraft(null);
       setDraft(emptyDraft());
@@ -508,6 +627,12 @@ function NewMessage({ onToast }: { onToast: (msg: string) => void }) {
           onChange={(audience, audience_ids) => update({ audience, audience_ids })}
         />
         <ExpiresField value={draft.expires} onChange={(expires) => update({ expires })} />
+        <ReminderField
+          value={draft.reminder ?? null}
+          onChange={(reminder) => update({ reminder })}
+          from={Date.now()}
+          expires={draft.expires}
+        />
         <label className="toggle">
           <input type="checkbox" className="board-push" checked={draft.push} onChange={(e) => update({ push: e.target.checked })} />
           <span>{t('Benachrichtigung senden')}</span>
@@ -535,7 +660,8 @@ function NewMessage({ onToast }: { onToast: (msg: string) => void }) {
             : t('Ohne Benachrichtigung: Die Nachricht erscheint nur in der App.')}{' '}
           {t(
             'Der Titel steht oben auf jeder Seite der App, bis zum gewählten Ende (standardmäßig 24 Stunden); danach verschwindet die Nachricht von selbst.',
-          )}
+          )}{' '}
+          {t('Wer die Nachricht gelesen hat, siehst du danach an der Nachricht.')}
         </p>
       </section>
       {error && <p className="form-error small">{error}</p>}
@@ -556,6 +682,8 @@ const ACTIONS: Record<BoardRevision['action'], string> = {
   deleted: t('gelöscht'),
   mailed: t('per E-Mail versendet'),
   translation: t('Übersetzung geändert'),
+  reminder: t('Erinnerung geändert'),
+  reminded: t('Erinnerung verschickt'),
 };
 
 /** Verlauf einer Nachricht (nur view_board_history): wer wann was geändert hat, bei Inhalten vorher/nachher. */
@@ -568,8 +696,9 @@ function History({ id }: { id: number }) {
   if (error) return <p className="form-error small">{error}</p>;
   if (!data) return <Loading shape="detail" />;
   const value = (r: BoardRevision, v: unknown) => {
+    if ((v === null || v === undefined) && r.action === 'reminder') return <span>{t('keine')}</span>;
     if (v === null || v === undefined) return null;
-    if (r.action === 'expires') return <span>{formatUntil(String(v))}</span>;
+    if (r.action === 'expires' || r.action === 'reminder') return <span>{formatUntil(String(v))}</span>;
     if (r.action === 'title') return <span>{String(v)}</span>;
     if (r.action === 'audience') return <span>{audienceRevisionText(String(v))}</span>;
     if (r.action === 'content') return <RichTextView html={String(v)} className="board-rev-content" />;
@@ -595,7 +724,7 @@ function History({ id }: { id: number }) {
           <li key={r.id} className="board-revision">
             <span className="board-meta">
               {formatShortTime(r.at)} · {r.user_name ?? t('Unbekannt')}: {ACTIONS[r.action]}
-              {r.action === 'mailed' &&
+              {(r.action === 'mailed' || r.action === 'reminded') &&
                 typeof r.after === 'object' &&
                 r.after !== null &&
                 ` ${t('(an {count} Empfänger)', { count: (r.after as { recipients?: number }).recipients ?? 0 })}`}
@@ -604,6 +733,7 @@ function History({ id }: { id: number }) {
               r.action === 'content' ||
               r.action === 'expires' ||
               r.action === 'audience' ||
+              r.action === 'reminder' ||
               r.action === 'attachments' ||
               r.action === 'translation') && (
               <div className="board-diff">
@@ -651,6 +781,7 @@ function Entry({ item, focused, onToast }: { item: BoardMessage; focused: boolea
     audience_ids: number[];
     attachments: Attachment[];
     translations: Translations;
+    reminder: number | null;
   } | null>(null);
   const [history, setHistory] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -660,6 +791,11 @@ function Entry({ item, focused, onToast }: { item: BoardMessage; focused: boolea
   // Bearbeitet wird die deutsche Fassung, auch wenn die App in einer anderen Sprache läuft (source).
   const germanTitle = item.source?.title ?? item.title;
   const germanDrafts = () => (item.source ? draftsFrom(item.source.blocks, '') : draftsFrom(item.blocks, item.text));
+  // Lesebestätigung (Issue #576): gelesen, sobald die Nachricht ganz zu sehen war
+  const ref = useRef<HTMLElement>(null);
+  useReadWhenSeen(ref, item.id, item.read === false);
+  // Erinnerung ändern: bei Nachrichten mit Lesedaten, solange sie nicht verschickt ist
+  const reminderEditable = !!item.reads && !item.reminder?.sent_at;
 
   async function run(action: () => Promise<unknown>, message: string) {
     setBusy(true);
@@ -687,6 +823,7 @@ function Entry({ item, focused, onToast }: { item: BoardMessage; focused: boolea
       audience_ids?: number[];
       attachments?: string[];
       translations?: ReturnType<typeof translationsInput>;
+      reminder_hours?: number | null;
     } = {};
     if (edit.title !== germanTitle) changes.title = edit.title;
     if (targeted(edit.audience) && edit.audience_ids.length === 0) {
@@ -709,12 +846,18 @@ function Entry({ item, focused, onToast }: { item: BoardMessage; focused: boolea
     if (uids.join() !== (item.attachments ?? []).map((a) => a.uid).join()) changes.attachments = uids;
     const expires = fromLocalInput(edit.expires);
     if (expires && toLocalInput(expires) !== toLocalInput(item.expires_at)) changes.expires_at = expires;
+    if (reminderEditable && edit.reminder !== (item.reminder?.hours ?? null)) {
+      if (edit.reminder !== null && !reminderOptions(Date.parse(item.created_at), edit.expires).includes(edit.reminder)) {
+        return setError(t('Die Erinnerung muss vor dem Ende der Nachricht liegen.'));
+      }
+      changes.reminder_hours = edit.reminder;
+    }
     if (Object.keys(changes).length === 0) return setEdit(null);
     void run(() => api.updateBoard(item.id, changes), t('Nachricht geändert'));
   }
 
   return (
-    <article className={`card board-card ${focused ? 'focused' : ''}`} data-focus-id={item.id}>
+    <article ref={ref} className={`card board-card ${focused ? 'focused' : ''}`} data-focus-id={item.id}>
       <BoardMeta item={item} /> {(seeAll || boardVisible()) && <AudienceBadge item={item} />}
       {edit === null ? (
         <>
@@ -762,9 +905,19 @@ function Entry({ item, focused, onToast }: { item: BoardMessage; focused: boolea
             onChange={(audience, audience_ids) => setEdit({ ...edit, audience, audience_ids })}
           />
           <ExpiresField value={edit.expires} onChange={(expires) => setEdit({ ...edit, expires })} />
+          {reminderEditable && (
+            <ReminderField
+              value={edit.reminder}
+              onChange={(reminder) => setEdit({ ...edit, reminder })}
+              from={Date.parse(item.created_at)}
+              expires={edit.expires}
+            />
+          )}
         </div>
       )}
       <p className="muted small board-until">{t('Sichtbar bis {time}', { time: formatUntil(item.expires_at) })}</p>
+      {item.reminder && <p className="muted small board-reminder-status">{reminderText(item.reminder)}</p>}
+      <Reads item={item} />
       {seeAll && item.last_edit && (
         <p className="muted small board-last-edit">
           {t('Zuletzt geändert von {name}', { name: item.last_edit.name ?? t('Unbekannt') })} · {formatShortTime(item.last_edit.at)}
@@ -790,6 +943,7 @@ function Entry({ item, focused, onToast }: { item: BoardMessage; focused: boolea
                       audience: item.audience ?? 'members',
                       audience_ids: item.audience_ids ?? [],
                       attachments: item.attachments ?? [],
+                      reminder: item.reminder?.hours ?? null,
                     })
                   }
                 />

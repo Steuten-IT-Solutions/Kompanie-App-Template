@@ -165,6 +165,7 @@ final class PersonalDataExportTest extends TestCase
             'member_photos' => 'view_personal', 'former_members' => 'manage_former', 'member_contacts' => 'view_personal',
             'bug_reports' => 'view_personal', 'report_inbox' => 'view_personal', 'user_signatures' => 'view_personal', 'user_settings' => 'view_personal',
             'board_mails' => 'view_mail', 'notification_mails' => 'view_mail', 'mailing_recipients' => 'view_mail', 'activity' => 'view_activity', 'activity_last' => 'view_activity', 'jubilee_honors' => 'view_personal',
+            'board_reads' => 'view_board_history',
         ];
         $required = [...array_map(static fn ($c) => $c->value, \KompanieApp\Core\Domain\PersonalDataExport::OTHERS_REQUIRE), 'view_activity'];
         foreach (array_keys(UserData::tables()) as $table) {

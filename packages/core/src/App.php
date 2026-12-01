@@ -137,6 +137,7 @@ final class App
         PushService::TASK_SEND => 3600,
         PushService::TASK_WATCH => PushService::WATCH_INTERVAL,
         BoardService::TASK => 3600,
+        BoardService::REMIND_TASK => BoardService::REMIND_INTERVAL,
         BoardMailService::TASK => BoardMailService::INTERVAL,
         MailingService::CLEANUP_TASK => 86400,
         PollService::TASK => 3600,
@@ -336,6 +337,8 @@ final class App
                 && ($this->features()->enabled('calendar') || $this->features()->enabled('news') || $this->features()->enabled('events')),
             // Schwarzes Brett: abgelaufene Nachrichten stündlich löschen (die API liefert sie ohnehin nicht mehr).
             BoardService::TASK => $this->features()->enabled('board'),
+            // Erinnerungen an ungelesene Nachrichten (Issue #576): alle 15 Minuten prüfen.
+            BoardService::REMIND_TASK => $this->features()->enabled('board'),
             // Mails vom Brett (Issue #172): alle 15 Minuten als Rückfall, nach dem Einreihen vorgezogen; nur eingerichtet.
             // Dieselbe Aufgabe versendet die E-Mails aus der Verwaltung und die Benachrichtigungen per Mail (MailService::runQueue).
             BoardMailService::TASK => $this->mail()->configured(),
@@ -457,6 +460,10 @@ final class App
                 }
             } elseif ($task === BoardService::TASK) {
                 $this->board()->cleanup();
+            } elseif ($task === BoardService::REMIND_TASK && $this->features()->enabled('board')) {
+                if ($this->board()->sendReminders() > 0) {
+                    $this->push()->processQueue();
+                }
             } elseif ($task === BoardMailService::TASK) {
                 $this->mail()->runQueue();
             } elseif ($task === MailingService::CLEANUP_TASK) {

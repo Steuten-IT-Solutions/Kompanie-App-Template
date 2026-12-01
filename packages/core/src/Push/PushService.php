@@ -101,6 +101,8 @@ final class PushService
     public const TYPE_BOARD = 'board';
     /** Öffentliche Nachrichten am Brett für alle, die das Brett sonst nicht lesen (Gäste, Konten ohne view_board). */
     public const TYPE_BOARD_PUBLIC = 'board_public';
+    /** Erinnerung an eine noch nicht gelesene Nachricht am Brett (Issue #576, BoardService::sendReminders). */
+    public const TYPE_BOARD_REMINDER = 'board_reminder';
     public const TYPE_POLLS = 'polls';
     public const TYPE_BIRTHDAYS = 'birthdays';
     /** Geburtstage der Passiven (PassiveMemberService::remindBirthdays): an die Verwalter mit view_personal. */
@@ -207,6 +209,7 @@ final class PushService
         return [
             self::TYPE_BOARD => ['label' => I18n::t('{section}: dringende Nachrichten', ['section' => $c->sectionLabel('board', I18n::t('Schwarzes Brett'))]), 'features' => ['board'], 'audience' => 'view_board'],
             self::TYPE_BOARD_PUBLIC => ['label' => I18n::t('{section}: öffentliche Nachrichten', ['section' => $c->sectionLabel('board', I18n::t('Schwarzes Brett'))]), 'features' => ['board'], 'audience' => 'all'],
+            self::TYPE_BOARD_REMINDER => ['label' => I18n::t('{section}: Erinnerung an ungelesene Nachrichten', ['section' => $c->sectionLabel('board', I18n::t('Schwarzes Brett'))]), 'features' => ['board'], 'audience' => 'view_board'],
             self::TYPE_POLLS => ['label' => I18n::t('{section}: neue Umfrage und Erinnerung', ['section' => $c->sectionLabel('polls', I18n::t('Umfragen'))]), 'features' => ['polls'], 'audience' => 'vote_polls'],
             self::TYPE_BIRTHDAYS => ['label' => I18n::t('{section}: am Tag selbst', ['section' => $c->sectionLabel('birthdays', I18n::t('Geburtstage'))]), 'features' => ['birthdays'], 'audience' => 'view_birthdays'],
             self::TYPE_PASSIVE_BIRTHDAYS => ['label' => I18n::t('Passive: Geburtstage der eingestellten Alter'), 'features' => [], 'audience' => 'manage_passive',

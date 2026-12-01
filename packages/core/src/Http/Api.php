@@ -1453,6 +1453,10 @@ final class Api
                 return $a->boardMail()->info($a->board()->readerIds(['audience' => $audience, 'audience_ids' => $ids]), $this->user()->id);
             }, 'board', $denyRights),
             // Verlauf (Issue #172): abgelaufene und gelöschte Nachrichten der letzten 30 Tage, Verlauf einer Nachricht
+            // Lesebestätigung (Issue #576): gelesen melden alle, die mitzählen; wer gelesen hat, sehen Verfasser und post_board
+            // (BoardService::canSeeReads, sonst 404).
+            new Route('POST', '/board/read', $L, fn (Request $r) => $a->board()->markRead($this->user(), $r->input('ids')), 'board'),
+            new Route('GET', '/board/{id}/reads', $L, fn (Request $r) => $a->board()->readers($this->user(), $r->id()), 'board'),
             new Route('GET', '/board/history', Cap::ViewBoardHistory, fn () => $a->board()->ended($this->user()), 'board', $denyRights),
             new Route('GET', '/board/{id}/history', Cap::ViewBoardHistory, fn (Request $r) => $a->board()->history($r->id(), $this->user()), 'board', $denyRights),
             new Route('PATCH', '/board/{id}', Cap::PostBoard, fn (Request $r) => $a->board()->update($this->user(), $r->id(), $r->body), 'board', $denyRights),
