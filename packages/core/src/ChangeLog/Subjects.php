@@ -354,8 +354,11 @@ final class Subjects
             'name' => 'Name', 'short_name' => 'Kurzname', 'founded_year' => 'Gegründet', 'description' => 'Beschreibung', 'website_url' => 'Webseite',
             'app_url' => 'App', 'office_group_id' => ['Ämtergruppe', 'lookup:office_groups.title'], 'active' => ['Aktiv', 'bool'], 'logo_version' => ['Logo', 'secret'],
         ], extra: fn (array $r): array => ['Mitglieder' => $this->names('SELECT user_id FROM {member_companies} WHERE company_id = ?', $r['id'])]);
-        $lists = $this->spec('Liste', 'lists', 'title', ['title' => 'Titel', 'subtitle' => 'Untertitel', 'list_date' => 'Datum', 'orientation' => 'Format'], extra: fn (array $r): array => [
-            'Spalten' => array_map(static fn (array $c): string => (string) ($c['label'] !== null && $c['label'] !== '' ? $c['label'] : $c['field']), $this->app->db->select('SELECT label, field FROM {list_columns} WHERE list_id = ? ORDER BY sort, id', [$r['id']])),
+        $lists = $this->spec('Liste', 'lists', 'title', [
+            'title' => 'Titel', 'subtitle' => 'Untertitel', 'list_date' => 'Datum', 'orientation' => 'Format',
+            'shared' => ['Zum Ausfüllen freigegeben', 'bool'], 'visibility' => 'Sichtbar beim Ausfüllen', 'fill_until' => 'Ausfüllschluss',
+        ], extra: fn (array $r): array => [
+            'Spalten' => array_map(static fn (array $c): string => (string) ($c['label'] !== null && $c['label'] !== '' ? $c['label'] : $c['field']) . ($c['input'] !== '' ? ' (' . $c['input'] . ($c['choices'] !== '' ? ': ' . str_replace("\n", ', ', (string) $c['choices']) : '') . ')' : ''), $this->app->db->select('SELECT label, field, input, choices FROM {list_columns} WHERE list_id = ? ORDER BY sort, id', [$r['id']])),
             'Zeilen' => $this->people($this->app->db->select('SELECT user_id, name FROM {list_rows} WHERE list_id = ? ORDER BY sort, id', [$r['id']])),
         ]);
         $documents = $this->spec('Dokument', 'documents', 'title', ['title' => 'Titel', 'category_id' => ['Kategorie', 'lookup:doc_categories.title'], 'doc_date' => 'Datum', 'visibility' => 'Sichtbarkeit', 'ext' => 'Dateityp', 'version' => ['Datei', 'secret']],
@@ -494,6 +497,20 @@ final class Subjects
             $key = $this->app->eventResponses()->keyOf((string) ($r->params['key'] ?? ''));
             $id = $key === null ? null : $this->app->db->scalar('SELECT id FROM {event_responses} WHERE event_key = ? AND user_id = ?', [$key, $r->id()]);
             return is_scalar($id) ? [(string) $id] : [];
+        }, true);
+        // Eintrag in einer Liste zum Ausfüllen (Issue #572, ListService::setCell): Liste, Zeile (Person bzw. Name der freien
+        // Zeile) und Spalte, mit altem und neuem Wert
+        $cells = $this->spec('Eintrag in einer Liste', 'list_values', function (array $r): string {
+            $row = $this->app->db->selectOne('SELECT kind, user_id, name, owner_id FROM {list_rows} WHERE list_id = ? AND uid = ?', [$r['list_id'], $r['row_uid']]);
+            $who = $row === null ? '' : ($row['user_id'] !== null ? $this->name((int) $row['user_id']) : ((string) $row['name'] !== '' ? (string) $row['name'] : ($row['owner_id'] !== null ? $this->name((int) $row['owner_id']) : 'freie Zeile')));
+            $col = $this->app->db->scalar('SELECT label FROM {list_columns} WHERE list_id = ? AND uid = ?', [$r['list_id'], $r['col_uid']]);
+            return $this->lookup('lists', 'title', $r['list_id']) . ': ' . $who . ' – ' . (is_scalar($col) ? (string) $col : '');
+        }, ['value' => 'Wert']);
+        $map['PUT /lists/{id}/cells'] = $this->table($cells, function (Request $r): array {
+            $row = $r->body['row'] ?? null;
+            $col = $r->body['column'] ?? null;
+            $id = is_string($row) && is_string($col) ? $this->app->lists()->repository()->valueId($r->id(), $row, $col) : null;
+            return $id === null ? [] : [(string) $id];
         }, true);
         // Begleitung und Plätze eines Termins (Issue #573, EventResponseService::setPlaces)
         $places = $this->spec('Plätze eines Termins', 'event_places', 'event_title', ['event_title' => 'Termin', 'event_date' => 'Datum', 'guests' => ['Begleitung erlaubt', 'bool'], 'capacity' => 'Plätze']);

@@ -862,6 +862,10 @@ final class Api
             // myEquipment: wie viel Ausrüstung die angemeldete Person hat (Summe der Mengen, Issue #575; Karte „Meine
             // Ausrüstung“ unter Meins nur, wenn größer 0); null ohne Anmeldung oder ohne Bereich Inventar
             'myEquipment' => $user !== null && !$user->preview && ($features['inventory'] ?? false) ? $a->inventory()->issuedTo($user->id) : null,
+            // listsToFill: Listen zum Ausfüllen (Issue #572) für die Kachel Listen unter Intern: wie viele freigegebene Listen die
+            // Person sieht (Kachel nur, wenn größer 0) und bei wie vielen noch etwas offen ist (Zahl im Kreis); null ohne Anmeldung
+            // oder ohne Bereich Listen
+            'listsToFill' => $user !== null && ($features['lists'] ?? false) ? $a->lists()->counts($user) : null,
             // Impressum und Datenschutzerklärung der Kompanie (Einstellungen → Impressum und Datenschutz): für alle, auch Gäste
             'legal' => self::legalLinks($a->settingsService()->legal()),
             // Handbuch auf GitHub Pages der Kompanie: neben updates.json (Issue #12)
@@ -1388,6 +1392,10 @@ final class Api
             }, 'lists', $denyRights),
             new Route('POST', '/lists/{id}/copy', Cap::ManageLists, fn (Request $r) => Response::created($a->lists()->copy($this->user(), $r->id())), 'lists', $denyRights),
             // „Mitglieder aktualisieren“: ohne apply nur die Übersicht, was sich ändert
+            // Listen zum Ausfüllen (Issue #572): angemeldet; wer welche Liste sieht und welche Zeile ändern darf, prüft ListService
+            new Route('GET', '/fill-lists', $L, fn () => $a->lists()->fillOverview($this->user()), 'lists'),
+            new Route('GET', '/fill-lists/{id}', $L, fn (Request $r) => $a->lists()->fillDetail($this->user(), $r->id()), 'lists'),
+            new Route('PUT', '/lists/{id}/cells', $L, fn (Request $r) => $a->lists()->setCell($this->user(), $r->id(), $r->input('row'), $r->input('column'), $r->input('value'), Input::bool($r->input('claim'))), 'lists'),
             new Route('POST', '/lists/{id}/sync-members', Cap::ManageLists, fn (Request $r) => $a->lists()->syncMembers($this->user(), $r->id(), Input::bool($r->input('apply'))), 'lists', $denyRights),
 
             // Dokumente (Issue #2): sichtbare für Mitglieder, Pflege mit manage_documents; Dateien Base64 im JSON

@@ -2553,6 +2553,61 @@ WHERE title IS NULL",
                     'ALTER TABLE {event_responses} ADD COLUMN waiting_since TEXT DEFAULT NULL',
                 ],
             ],
+            // Listen zum Ausfüllen (Issue #572, ListService): feste Kennungen für Spalten und Zeilen (uid; bleiben beim Speichern
+            // der ganzen Liste), Art der Eingabespalte (input: leer = auf Papier, text, check, number, choice) mit ihren
+            // Möglichkeiten (choices, je Zeile eine), wem eine übernommene freie Zeile gehört (owner_id), Freigabe zum
+            // Ausfüllen mit Sichtbarkeit und Ausfüllschluss, die eingetragenen Werte je Zelle (list_values).
+            85 => [
+                'mysql' => [
+                    'ALTER TABLE {list_columns} ADD COLUMN uid varchar(16) NOT NULL DEFAULT \'\'',
+                    'ALTER TABLE {list_columns} ADD COLUMN input varchar(10) NOT NULL DEFAULT \'\'',
+                    'ALTER TABLE {list_columns} ADD COLUMN choices varchar(1300) NOT NULL DEFAULT \'\'',
+                    'UPDATE {list_columns} SET uid = CONCAT(\'c\', id) WHERE uid = \'\'',
+                    'ALTER TABLE {list_rows} ADD COLUMN uid varchar(16) NOT NULL DEFAULT \'\'',
+                    'ALTER TABLE {list_rows} ADD COLUMN owner_id bigint(20) unsigned DEFAULT NULL',
+                    'UPDATE {list_rows} SET uid = CONCAT(\'r\', id) WHERE uid = \'\'',
+                    'ALTER TABLE {lists} ADD COLUMN shared tinyint(1) NOT NULL DEFAULT 0',
+                    'ALTER TABLE {lists} ADD COLUMN visibility varchar(10) NOT NULL DEFAULT \'all\'',
+                    'ALTER TABLE {lists} ADD COLUMN fill_until datetime DEFAULT NULL',
+                    'ALTER TABLE {lists} ADD COLUMN shared_at datetime DEFAULT NULL',
+                    'ALTER TABLE {lists} ADD COLUMN reminded_at datetime DEFAULT NULL',
+                    'CREATE TABLE IF NOT EXISTS {list_values} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  list_id bigint(20) unsigned NOT NULL,
+  row_uid varchar(16) NOT NULL,
+  col_uid varchar(16) NOT NULL,
+  value varchar(500) NOT NULL DEFAULT \'\',
+  updated_by bigint(20) unsigned NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY cell (list_id, row_uid, col_uid)
+) {options}',
+                ],
+                'sqlite' => [
+                    'ALTER TABLE {list_columns} ADD COLUMN uid TEXT NOT NULL DEFAULT \'\'',
+                    'ALTER TABLE {list_columns} ADD COLUMN input TEXT NOT NULL DEFAULT \'\'',
+                    'ALTER TABLE {list_columns} ADD COLUMN choices TEXT NOT NULL DEFAULT \'\'',
+                    'UPDATE {list_columns} SET uid = \'c\' || id WHERE uid = \'\'',
+                    'ALTER TABLE {list_rows} ADD COLUMN uid TEXT NOT NULL DEFAULT \'\'',
+                    'ALTER TABLE {list_rows} ADD COLUMN owner_id INTEGER DEFAULT NULL',
+                    'UPDATE {list_rows} SET uid = \'r\' || id WHERE uid = \'\'',
+                    'ALTER TABLE {lists} ADD COLUMN shared INTEGER NOT NULL DEFAULT 0',
+                    'ALTER TABLE {lists} ADD COLUMN visibility TEXT NOT NULL DEFAULT \'all\'',
+                    'ALTER TABLE {lists} ADD COLUMN fill_until TEXT DEFAULT NULL',
+                    'ALTER TABLE {lists} ADD COLUMN shared_at TEXT DEFAULT NULL',
+                    'ALTER TABLE {lists} ADD COLUMN reminded_at TEXT DEFAULT NULL',
+                    'CREATE TABLE IF NOT EXISTS {list_values} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  list_id INTEGER NOT NULL,
+  row_uid TEXT NOT NULL,
+  col_uid TEXT NOT NULL,
+  value TEXT NOT NULL DEFAULT \'\',
+  updated_by INTEGER NOT NULL,
+  updated_at TEXT NOT NULL
+)',
+                    'CREATE UNIQUE INDEX IF NOT EXISTS {list_values}_cell ON {list_values} (list_id, row_uid, col_uid)',
+                ],
+            ],
         ];
     }
 

@@ -138,6 +138,7 @@ final class App
         PushService::TASK_WATCH => PushService::WATCH_INTERVAL,
         BoardService::TASK => 3600,
         BoardService::REMIND_TASK => BoardService::REMIND_INTERVAL,
+        ListService::REMIND_TASK => ListService::REMIND_INTERVAL,
         BoardMailService::TASK => BoardMailService::INTERVAL,
         MailingService::CLEANUP_TASK => 86400,
         PollService::TASK => 3600,
@@ -339,6 +340,8 @@ final class App
             BoardService::TASK => $this->features()->enabled('board'),
             // Erinnerungen an ungelesene Nachrichten (Issue #576): alle 15 Minuten prüfen.
             BoardService::REMIND_TASK => $this->features()->enabled('board'),
+            // Listen zum Ausfüllen (Issue #572): alle 15 Minuten prüfen, ob eine Erinnerung vor dem Ausfüllschluss fällig ist.
+            ListService::REMIND_TASK => $this->features()->enabled('lists'),
             // Mails vom Brett (Issue #172): alle 15 Minuten als Rückfall, nach dem Einreihen vorgezogen; nur eingerichtet.
             // Dieselbe Aufgabe versendet die E-Mails aus der Verwaltung und die Benachrichtigungen per Mail (MailService::runQueue).
             BoardMailService::TASK => $this->mail()->configured(),
@@ -462,6 +465,10 @@ final class App
                 $this->board()->cleanup();
             } elseif ($task === BoardService::REMIND_TASK && $this->features()->enabled('board')) {
                 if ($this->board()->sendReminders() > 0) {
+                    $this->push()->processQueue();
+                }
+            } elseif ($task === ListService::REMIND_TASK && $this->features()->enabled('lists')) {
+                if ($this->lists()->sendReminders() > 0) {
                     $this->push()->processQueue();
                 }
             } elseif ($task === BoardMailService::TASK) {

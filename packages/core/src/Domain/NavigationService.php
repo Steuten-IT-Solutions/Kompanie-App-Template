@@ -68,7 +68,7 @@ final class NavigationService
     public const MINE = 'meins';
 
     /** Bereiche, die in der Navigation stehen können, in der Reihenfolge der Standardnavigation (Ansichten der App). */
-    public const TARGETS = ['termine', 'news', 'galerie', 'kompanien', 'sponsoren', 'mitglieder', 'dokumente', 'brett', 'dienstgrade', 'punktekatalog'];
+    public const TARGETS = ['termine', 'news', 'galerie', 'kompanien', 'sponsoren', 'mitglieder', 'dokumente', 'brett', 'dienstgrade', 'punktekatalog', 'listen'];
 
     /** Eigene Seiten (Issue #287) stehen je Seite als „seiten/<id>“ in der Navigation (Adresse #/seiten/<id>). */
     public const PAGE_PREFIX = 'seiten/';

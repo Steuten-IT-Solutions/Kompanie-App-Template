@@ -116,6 +116,11 @@ enum Capability: string
     case ViewLists = 'view_lists';
     /** Listen zum Drucken und als CSV anlegen, bearbeiten und löschen (Bereich Listen, Issue #121; setzt view_lists voraus). */
     case ManageLists = 'manage_lists';
+    /**
+     * In Listen zum Ausfüllen (Issue #572) auch die Zeilen anderer ändern, nicht nur die eigene (setzt manage_lists
+     * voraus).
+     */
+    case EditListRows = 'edit_list_rows';
     /** Verlauf der E-Mails aus der Verwaltung mit Versandprotokoll sehen (ohne zu schreiben). */
     case ViewMail = 'view_mail';
     /** E-Mails aus der Verwaltung schreiben und versenden, Verlauf mit Versandprotokoll sehen (Bereich E-Mails; setzt view_mail voraus). */
@@ -215,6 +220,9 @@ enum Capability: string
         }
         if ($this === self::RespondCalendar) {
             return self::Calendar;
+        }
+        if ($this === self::EditListRows) {
+            return self::ManageLists;
         }
         $read = self::READ_OF[$this->value] ?? null;
         if ($read !== null) {

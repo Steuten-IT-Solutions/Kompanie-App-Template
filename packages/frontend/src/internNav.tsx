@@ -1,6 +1,8 @@
 import { AdminIcon } from './adminNav';
 import { targetIcon } from './navigation';
+import { config } from './api';
 import { navigate } from './router';
+import { tileCount } from './tileCount';
 import { TileArrange, TileGrid } from './tiles';
 import { Caps } from './ui';
 
@@ -17,18 +19,27 @@ export function InternMenu({ tabs, label = 'Intern', page = 'intern' }: { tabs: 
         <TileGrid
           page={page}
           className="admin-tiles"
-          tiles={tabs.map((t) => ({
-            id: t.id,
-            label: t.label,
-            node: (
-              <button type="button" className="card admin-tile" onClick={() => navigate(t.id)}>
-                <AdminIcon id={targetIcon(t.id)} />
-                <span>
-                  <Caps text={t.label} />
-                </span>
-              </button>
-            ),
-          }))}
+          tiles={tabs.map((t) => {
+            // Zahl im Kreis wie in der Verwaltung: Listen zum Ausfüllen, in denen für die Person noch etwas offen ist
+            const badge = tileCount(t.id, { listsOpen: config?.listsToFill?.open });
+            return {
+              id: t.id,
+              label: t.label,
+              node: (
+                <button type="button" className="card admin-tile" title={badge?.title} onClick={() => navigate(t.id)}>
+                  <AdminIcon id={targetIcon(t.id)} />
+                  <span>
+                    <Caps text={t.label} />
+                  </span>
+                  {badge && (
+                    <span className="count-badges" aria-hidden="true">
+                      <span className="count-badge">{badge.text}</span>
+                    </span>
+                  )}
+                </button>
+              ),
+            };
+          })}
         />
       </TileArrange>
     </nav>

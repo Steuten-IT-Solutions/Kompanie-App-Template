@@ -124,6 +124,7 @@ final class Roles
         Capability::ManagePolls,
         Capability::ViewLists,
         Capability::ManageLists,
+        Capability::EditListRows,
         Capability::ViewMail,
         Capability::SendMail,
         Capability::ManageSponsors,

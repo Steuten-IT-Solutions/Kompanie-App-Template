@@ -69,6 +69,7 @@ export type Capability =
   | 'manage_offices'
   | 'view_lists'
   | 'manage_lists'
+  | 'edit_list_rows'
   | 'view_mail'
   | 'send_mail'
   | 'manage_sponsors'
@@ -182,6 +183,11 @@ export interface AppConfig {
   jubileesDue?: number | null;
   /** Ausrüstung der angemeldeten Person (Summe der Mengen, Issue #575); null ohne Anmeldung oder ohne Bereich Inventar */
   myEquipment?: number | null;
+  /**
+   * Listen zum Ausfüllen (Issue #572): wie viele freigegebene Listen die Person sieht (Kachel „Listen“ unter Intern nur,
+   * wenn größer 0) und bei wie vielen noch etwas offen ist (Zahl im Kreis); null ohne Anmeldung oder ohne Bereich Listen
+   */
+  listsToFill?: { lists: number; open: number } | null;
   /** Einreichen von Bildern und Videos erlaubt (Einstellungen → Galerie); fehlt bei älteren Servern (dann erlaubt) */
   gallerySubmissions?: boolean;
   /** Zu- und Absagen bei Terminen eingeschaltet (Einstellungen → Kalender); fehlt bei älteren Servern (dann an) */
@@ -686,6 +692,14 @@ export function applyAdmissionsDue(count: number, soon?: number): void {
   if (config.admissionsDue === count && config.admissionsSoon === nextSoon) return;
   config.admissionsDue = count;
   if (nextSoon != null) config.admissionsSoon = nextSoon;
+  window.dispatchEvent(new Event(CONFIG_CHANGED));
+}
+
+/** Listen zum Ausfüllen nach einem Eintrag neu zählen (Kachel „Listen“): offen ist, was die Übersicht so meldet. */
+export function applyListsToFill(lists: number, open: number): void {
+  const now = config?.listsToFill;
+  if (!config || now == null || (now.lists === lists && now.open === open)) return;
+  config.listsToFill = { lists, open };
   window.dispatchEvent(new Event(CONFIG_CHANGED));
 }
 
@@ -2638,15 +2652,24 @@ export type ListField =
 /** auto: so breit wie der längste Inhalt */
 export type ListColumnWidth = 'narrow' | 'normal' | 'wide' | 'auto';
 
+/** Art einer Spalte zum Eintragen in der App (Issue #572); leer: auf Papier ausfüllen */
+export type ListInput = '' | 'text' | 'check' | 'number' | 'choice';
+
 export interface ListColumn {
-  /** field: Wert aus der App, blank: leer zum Ausfüllen auf Papier */
+  /** Feste Kennung der Spalte (Issue #572); neue Spalten haben noch keine. Die eingetragenen Werte gehören zu ihr. */
+  key?: string;
+  /** field: Wert aus der App, blank: leer zum Ausfüllen auf Papier oder (mit input) in der App */
   kind: 'field' | 'blank';
   field: ListField | null;
   /** Überschrift; leer: Standardbezeichnung der Datenspalte */
   label: string;
   width: ListColumnWidth;
-  /** Kästchen zum Abhaken (nur leere Spalten) */
+  /** Kästchen zum Abhaken auf Papier (nur leere Spalten ohne input) */
   checkbox: boolean;
+  /** Eintragen in der App (nur leere Spalten): Text, Haken, Zahl oder Auswahl; '' = auf Papier */
+  input?: ListInput;
+  /** Möglichkeiten einer Auswahl (input choice) */
+  choices?: string[];
   /** Nur in Antworten: Die Person sieht die Werte (leere Spalten immer). */
   available?: boolean;
 }
@@ -2676,9 +2699,32 @@ export interface ListValues {
   penalties?: number;
 }
 
+/** Eingetragene Werte einer Zeile (Issue #572): Kennung der Spalte => Wert (Haken: '1', Zahl mit Komma) */
+export type ListCells = Record<string, string>;
+
+/** Gemeinsam für alle Zeilen: feste Kennung und eingetragene Werte (neue Zeilen im Editor haben noch keine Kennung). */
+interface ListRowBase {
+  key?: string;
+  cells?: ListCells;
+}
+
 export type ListRow =
-  | { kind: 'member'; user_id: number | null; name: string; first_name?: string; last_name?: string; deleted: boolean; values: ListValues }
-  | { kind: 'free'; name: string };
+  | (ListRowBase & {
+      kind: 'member';
+      user_id: number | null;
+      name: string;
+      first_name?: string;
+      last_name?: string;
+      deleted: boolean;
+      values: ListValues;
+    })
+  | (ListRowBase & {
+      kind: 'free';
+      name: string;
+      /** Übernommen von (Issue #572), null = frei */
+      owner_id?: number | null;
+      owner_name?: string | null;
+    });
 
 export interface PrintListSummary {
   id: number;
@@ -2686,9 +2732,14 @@ export interface PrintListSummary {
   subtitle: string | null;
   date: string | null;
   rows: number;
+  /** Zum Ausfüllen freigegeben (Issue #572) */
+  shared?: boolean;
   updated_by_name: string | null;
   updated_at: string;
 }
+
+/** Wer beim Ausfüllen was sieht: all = die ganze Liste, own = nur die eigene Zeile (und freie zum Übernehmen) */
+export type ListVisibility = 'all' | 'own';
 
 export interface PrintList {
   id: number;
@@ -2700,6 +2751,13 @@ export interface PrintList {
   groups: string[];
   /** Zur Auswahl: members, dann die Rollen ohne Mitgliederbereich (ohne Gast) */
   group_options: { key: string; label: string }[];
+  /** Zum Ausfüllen freigegeben für die Personen der Liste (Issue #572) */
+  shared: boolean;
+  visibility: ListVisibility;
+  /** Ausfüllschluss (ISO 8601) oder null */
+  fill_until: string | null;
+  /** Ausfüllschluss vorbei */
+  closed: boolean;
   created_by_name: string | null;
   created_at: string;
   updated_by_name: string | null;
@@ -2716,9 +2774,45 @@ export interface PrintListInput {
   orientation?: 'portrait' | 'landscape';
   groups?: string[];
   columns?: Omit<ListColumn, 'available'>[];
-  rows?: ({ kind: 'member'; user_id: number | null } | { kind: 'free'; name: string })[];
+  rows?: ({ kind: 'member'; user_id: number | null; key?: string } | { kind: 'free'; name: string; key?: string })[];
+  shared?: boolean;
+  visibility?: ListVisibility;
+  /** Ausfüllschluss „JJJJ-MM-TTTHH:MM“ (Ortszeit der Kompanie) oder null */
+  fill_until?: string | null;
   /** Beim Speichern: geladener Stand; hat jemand die Liste inzwischen geändert, antwortet der Server mit 409 conflict. */
   updated_at?: string;
+}
+
+/** Eine freigegebene Liste in der Übersicht „Listen“ unter Intern (Issue #572) */
+export interface FillListSummary {
+  id: number;
+  title: string;
+  subtitle: string | null;
+  date: string | null;
+  fill_until: string | null;
+  closed: boolean;
+  /** Für die Person noch etwas einzutragen */
+  open: boolean;
+  /** Die eigene Zeile ist ausgefüllt */
+  filled: boolean;
+}
+
+/** Eine Liste zum Ausfüllen: Zeilen nach Sichtbarkeit, je Zeile, ob sie die eigene ist und ob die Person sie ändern darf */
+export interface FillList {
+  id: number;
+  title: string;
+  subtitle: string | null;
+  date: string | null;
+  shared: boolean;
+  visibility: ListVisibility;
+  fill_until: string | null;
+  closed: boolean;
+  /** Keine eigene Zeile: Eintragen in eine leere freie Zeile übernimmt sie */
+  can_claim: boolean;
+  /** Recht edit_list_rows: alle Zeilen ändern */
+  edit_all: boolean;
+  columns: ListColumn[];
+  rows: (ListRow & { own: boolean; editable: boolean })[];
 }
 
 export interface ListSyncResult {
@@ -3592,6 +3686,11 @@ export const api = {
   copyList: (id: number) => request<PrintList>('POST', `/lists/${id}/copy`),
   deleteList: (id: number) => request<{ deleted: boolean }>('DELETE', `/lists/${id}`),
   syncListMembers: (id: number, apply: boolean) => request<ListSyncResult>('POST', `/lists/${id}/sync-members`, { apply }),
+  // Listen zum Ausfüllen (Issue #572): angemeldet; was die Person sieht und ändern darf, prüft der Server
+  fillLists: () => request<FillListSummary[]>('GET', '/fill-lists'),
+  fillList: (id: number) => request<FillList>('GET', `/fill-lists/${id}`),
+  setListCell: (id: number, row: string, column: string, value: string, claim = true) =>
+    request<FillList>('PUT', `/lists/${id}/cells`, { row, column, value, claim }),
 
   roles: () => request<RoleAdmin[]>('GET', '/admin/roles'),
   createRole: (data: RoleInput) => request<RoleAdmin[]>('POST', '/admin/roles', data),
@@ -4035,6 +4134,7 @@ export type PushType =
   | 'reminder'
   | 'responses'
   | 'waitlist'
+  | 'lists'
   | 'news';
 
 /** Angaben des Browsers zu seinem Push-Abo (PushSubscription.toJSON()). */

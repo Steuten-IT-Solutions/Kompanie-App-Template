@@ -1,8 +1,19 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { api, can, type ListColumn, type ListField, type ListRow, type ListSyncResult, type PrintList, type PrintListInput } from '../api';
+import {
+  api,
+  can,
+  type ListColumn,
+  type ListField,
+  type ListInput,
+  type ListRow,
+  type ListSyncResult,
+  type ListVisibility,
+  type PrintList,
+  type PrintListInput,
+} from '../api';
 import { useDragSort } from '../dragSort';
-import { formatDate, formatEuro, todayYmd } from '../format';
+import { formatDate, formatEuro, fromLocalInput, toLocalInput, todayYmd } from '../format';
 import brand from '../generated/brand';
 import logoUrl from '../generated/logo-small.webp';
 import type { ListPdfInput } from '../listPdf';
@@ -20,6 +31,7 @@ const sec = brand.labels.sections;
 type Toast = (msg: string) => void;
 
 const COLUMNS_MAX = 20;
+const CHOICES_MAX = 20;
 const ROWS_MAX = 500;
 
 /** Standardbezeichnungen der Datenspalten (Überschrift, wenn die Spalte keine eigene hat). */
@@ -63,17 +75,40 @@ const WIDTH_WEIGHT: Record<ListColumn['width'], number> = { narrow: 1, normal: 2
 export const columnLabel = (c: Pick<ListColumn, 'kind' | 'field' | 'label'>): string =>
   c.label.trim() !== '' ? c.label : c.kind === 'field' && c.field ? FIELD_LABELS[c.field] : '';
 
-/** Zeile im Entwurf: dazu ein Schlüssel für React, da Zeilen keine eigene ID haben. */
-type DraftRow = ListRow & { key: number };
+/** Arten der Spalten zum Eintragen in der App (Issue #572); '' = auf Papier */
+export const INPUT_LABELS: Record<ListInput, string> = {
+  '': t('auf Papier'),
+  text: t('Text'),
+  check: t('Haken'),
+  number: t('Zahl'),
+  choice: t('Auswahl'),
+};
+
+/**
+ * Zeile im Entwurf: dazu ein Schlüssel für React (rk). Die feste Kennung vom Server (key) haben neue Zeilen noch nicht.
+ */
+type DraftRow = ListRow & { rk: number };
 let nextKey = 1;
-const withKey = (r: ListRow): DraftRow => ({ ...r, key: nextKey++ });
+const withKey = (r: ListRow): DraftRow => ({ ...r, rk: nextKey++ });
+
+/** Leere Spalte ohne Eintrag in der App oder mit Haken: Im Ausdruck steht dort nichts bzw. ein Kästchen. */
+const paperOnly = (c: ListColumn): boolean => c.kind === 'blank' && (!c.input || c.input === 'check');
+/** Kästchen im Ausdruck: zum Abhaken auf Papier oder Haken aus der App */
+const boxed = (c: ListColumn): boolean => c.kind === 'blank' && (c.input === 'check' || (!c.input && c.checkbox));
+/** Haken aus der App gesetzt */
+const checked = (c: ListColumn, r: ListRow): boolean => c.input === 'check' && !!c.key && r.cells?.[c.key] === '1';
 
 /**
  * Wert einer Zelle: Zahl (für CSV, in der Tabelle formatiert) oder Text; leer bei leeren Spalten, freien Zeilen ohne
- * passenden Wert, gelöschten Konten und Spalten, deren Werte die Person nicht sieht.
+ * passenden Wert, gelöschten Konten und Spalten, deren Werte die Person nicht sieht. In Spalten zum Eintragen (Issue
+ * #572) der eingetragene Wert, ein Haken als „x“.
  */
 function cell(c: ListColumn, r: ListRow, index: number): string | number {
-  if (c.kind === 'blank' || c.field === null) return '';
+  if (c.kind === 'blank' || c.field === null) {
+    if (!c.input || !c.key) return '';
+    const v = r.cells?.[c.key] ?? '';
+    return c.input === 'check' ? (v === '1' ? 'x' : '') : v;
+  }
   if (c.field === 'nr') return index + 1;
   if (c.available === false) return '';
   if (r.kind === 'free') {
@@ -248,6 +283,10 @@ interface Draft {
   groups: string[];
   columns: ListColumn[];
   rows: DraftRow[];
+  /** Zum Ausfüllen (Issue #572): freigegeben, Sichtbarkeit, Ausfüllschluss als Wert für datetime-local */
+  shared: boolean;
+  visibility: ListVisibility;
+  fillUntil: string;
 }
 
 const toDraft = (l: PrintList): Draft => ({
@@ -258,6 +297,9 @@ const toDraft = (l: PrintList): Draft => ({
   groups: l.groups,
   columns: l.columns,
   rows: l.rows.map(withKey),
+  shared: l.shared ?? false,
+  visibility: l.visibility ?? 'all',
+  fillUntil: toLocalInput(l.fill_until ?? null),
 });
 
 const toInput = (d: Draft): PrintListInput => ({
@@ -266,8 +308,25 @@ const toInput = (d: Draft): PrintListInput => ({
   date: d.date || null,
   orientation: d.orientation,
   groups: d.groups,
-  columns: d.columns.map(({ kind, field, label, width, checkbox }) => ({ kind, field, label, width, checkbox })),
-  rows: d.rows.map((r) => (r.kind === 'free' ? { kind: 'free', name: r.name } : { kind: 'member', user_id: r.user_id })),
+  // Mit Kennung (key), damit eingetragene Werte bei ihrer Spalte und Zeile bleiben (Issue #572)
+  columns: d.columns.map(({ key, kind, field, label, width, checkbox, input, choices }) => ({
+    ...(key ? { key } : {}),
+    kind,
+    field,
+    label,
+    width,
+    checkbox,
+    input: kind === 'blank' ? (input ?? '') : '',
+    ...(kind === 'blank' && input === 'choice' ? { choices: choices ?? [] } : {}),
+  })),
+  rows: d.rows.map((r) =>
+    r.kind === 'free'
+      ? { kind: 'free', name: r.name, ...(r.key ? { key: r.key } : {}) }
+      : { kind: 'member', user_id: r.user_id, ...(r.key ? { key: r.key } : {}) },
+  ),
+  shared: d.shared,
+  visibility: d.visibility,
+  fill_until: fromLocalInput(d.fillUntil),
 });
 
 function ListEditor({ list, onSaved, onToast }: { list: PrintList; onSaved: (l: PrintList) => void; onToast: Toast }) {
@@ -408,6 +467,15 @@ function ListEditor({ list, onSaved, onToast }: { list: PrintList; onSaved: (l: 
         />
       )}
 
+      {editable && <FillSettings draft={draft} listId={list.id} saved={list} onChange={update} />}
+      {!editable && (list.shared || can('edit_list_rows')) && (
+        <div className="button-row no-print">
+          <button type="button" className="btn btn-secondary" onClick={() => navigate(`listen/${list.id}`)}>
+            {t('Zum Ausfüllen öffnen')}
+          </button>
+        </div>
+      )}
+
       {error && (
         <p className="form-error" role="alert">
           {error}
@@ -478,13 +546,14 @@ function pdfInput(d: Draft): ListPdfInput {
       auto: c.width === 'auto',
       name: c.kind === 'field' && c.field !== null && NAME_FIELDS.has(c.field),
       rotated: rotated(c),
-      blank: c.kind === 'blank',
-      checkbox: c.kind === 'blank' && c.checkbox,
+      blank: paperOnly(c),
+      checkbox: boxed(c),
     })),
     rows: d.rows.map((r, i) =>
       d.columns.map((c) => ({
-        text: c.kind === 'blank' ? '' : cellText(c, r, i),
-        num: c.field === 'nr' || typeof cell(c, r, i) === 'number',
+        text: paperOnly(c) ? '' : cellText(c, r, i),
+        num: c.field === 'nr' || typeof cell(c, r, i) === 'number' || c.input === 'number',
+        checked: checked(c, r),
       })),
     ),
   };
@@ -512,6 +581,81 @@ function downloadCsv(d: Draft) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+/**
+ * Zum Ausfüllen (Issue #572): für die Personen der Liste freigeben, was sie dabei sehen, Ausfüllschluss; dazu, wie viele
+ * Zeilen schon ausgefüllt sind (gespeicherter Stand), und der Weg zur Ansicht zum Ausfüllen.
+ */
+function FillSettings({
+  draft,
+  listId,
+  saved,
+  onChange,
+}: {
+  draft: Draft;
+  listId: number;
+  saved: PrintList;
+  onChange: (patch: Partial<Draft>) => void;
+}) {
+  const inputs = draft.columns.filter((c) => c.kind === 'blank' && c.input).length;
+  const savedInputs = saved.columns.filter((c) => c.kind === 'blank' && c.input && c.key).map((c) => c.key as string);
+  const filled = saved.rows.filter((r) => savedInputs.some((k) => (r.cells?.[k] ?? '') !== '')).length;
+  return (
+    <section className="card form">
+      <h3>{t('Zum Ausfüllen')}</h3>
+      <p className="muted small">
+        {t(
+          'Freigegeben tragen sich die Personen der Liste unter {lists} selbst ein: in ihre eigene Zeile oder, wenn sie keine haben, in eine leere freie Zeile, die sie damit übernehmen.',
+          { lists: sec.lists },
+        )}
+      </p>
+      {inputs === 0 && (
+        <p className="muted small">
+          {t('Dafür braucht die Liste mindestens eine leere Spalte zum Eintragen in der App (bei den Spalten unter „Ausfüllen“).')}
+        </p>
+      )}
+      <label className="toggle">
+        <input
+          type="checkbox"
+          checked={draft.shared}
+          disabled={inputs === 0 && !draft.shared}
+          onChange={(e) => onChange({ shared: e.target.checked })}
+        />
+        <span>{t('Zum Ausfüllen freigeben')}</span>
+      </label>
+      <div className="field-row">
+        <label className="field">
+          <span>{t('Beim Ausfüllen sichtbar')}</span>
+          <select value={draft.visibility} onChange={(e) => onChange({ visibility: e.target.value as ListVisibility })}>
+            <option value="all">{t('die ganze Liste')}</option>
+            <option value="own">{t('nur die eigene Zeile')}</option>
+          </select>
+        </label>
+        <label className="field">
+          <span>{t('Ausfüllschluss (optional)')}</span>
+          <input type="datetime-local" value={draft.fillUntil} onChange={(e) => onChange({ fillUntil: e.target.value })} />
+        </label>
+      </div>
+      <p className="muted small">
+        {t(
+          'Nach dem Ausfüllschluss tragen nur noch die ein, die Listen verwalten. 24 Stunden vorher erinnert die App alle, die sich noch nicht eingetragen haben.',
+        )}
+      </p>
+      {savedInputs.length > 0 && saved.rows.length > 0 && (
+        <p className="small">
+          {tn('{filled} von {count} Zeile ausgefüllt', '{filled} von {count} Zeilen ausgefüllt', saved.rows.length, { filled })}
+        </p>
+      )}
+      {(saved.shared || can('edit_list_rows')) && (
+        <div className="button-row no-print">
+          <button type="button" className="btn btn-secondary" onClick={() => navigate(`listen/${listId}`)}>
+            {t('Zum Ausfüllen öffnen')}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 
 function ColumnEditor({
@@ -537,7 +681,11 @@ function ColumnEditor({
             {columns.length > 1 && sort.handle(i, columnLabel(c) || t('Spalte'))}
             <div className="row-main">
               <div className="row-sub">
-                {c.kind === 'field' ? t('Datenspalte: {field}', { field: c.field ? FIELD_LABELS[c.field] : '' }) : t('Leere Spalte')}
+                {c.kind === 'field'
+                  ? t('Datenspalte: {field}', { field: c.field ? FIELD_LABELS[c.field] : '' })
+                  : c.input
+                    ? t('Zum Eintragen in der App: {kind}', { kind: INPUT_LABELS[c.input] })
+                    : t('Leere Spalte')}
                 {c.available === false && ` ${t('(für dich nicht sichtbar)')}`}
               </div>
               <div className="field-row">
@@ -562,8 +710,37 @@ function ColumnEditor({
                   </select>
                 </label>
               </div>
+              {c.kind === 'blank' && (
+                // Issue #572: leere Spalten auf Papier oder zum Eintragen in der App (Listen zum Ausfüllen)
+                <label className="field">
+                  <span>{t('Ausfüllen')}</span>
+                  <select
+                    value={c.input ?? ''}
+                    onChange={(e) => {
+                      const input = e.target.value as ListInput;
+                      set(i, { input, checkbox: input === '' ? c.checkbox : false, choices: input === 'choice' ? (c.choices ?? []) : [] });
+                    }}
+                  >
+                    {(Object.keys(INPUT_LABELS) as ListInput[]).map((k) => (
+                      <option key={k} value={k}>
+                        {k === '' ? INPUT_LABELS[k] : t('in der App: {kind}', { kind: INPUT_LABELS[k] })}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {c.kind === 'blank' && c.input === 'choice' && (
+                <label className="field">
+                  <span>{t('Möglichkeiten (je Zeile eine, höchstens {max})', { max: CHOICES_MAX })}</span>
+                  <textarea
+                    rows={Math.min(8, Math.max(3, (c.choices?.length ?? 0) + 1))}
+                    value={(c.choices ?? []).join('\n')}
+                    onChange={(e) => set(i, { choices: e.target.value.split('\n').slice(0, CHOICES_MAX) })}
+                  />
+                </label>
+              )}
               <div className="row-actions">
-                {c.kind === 'blank' && (
+                {c.kind === 'blank' && !c.input && (
                   <label className="toggle">
                     <input type="checkbox" checked={c.checkbox} onChange={(e) => set(i, { checkbox: e.target.checked })} />
                     <span>{t('Kästchen zum Abhaken')}</span>
@@ -612,7 +789,7 @@ function ColumnEditor({
           className="btn btn-secondary"
           disabled={full}
           onClick={() =>
-            onChange([...columns, { kind: 'blank', field: null, label: '', width: 'normal', checkbox: false, available: true }])
+            onChange([...columns, { kind: 'blank', field: null, label: '', width: 'normal', checkbox: false, input: '', available: true }])
           }
         >
           + {t('Leere Spalte')}
@@ -782,7 +959,7 @@ function RowEditor({
       ) : (
         <ol className="card-list list-rows">
           {rows.map((r, i) => (
-            <li key={r.key} {...sort.itemProps(i, 'card row list-row')}>
+            <li key={r.rk} {...sort.itemProps(i, 'card row list-row')}>
               {rows.length > 1 && sort.handle(i, r.name || t('Zeile {nr}', { nr: i + 1 }))}
               <span className="list-row-nr">{i + 1}</span>
               <div className="row-main">
@@ -1018,11 +1195,11 @@ function PrintSheet({ draft }: { draft: Draft }) {
       ? Math.ceil(
           Math.max(
             textWidth(
-              draft.rows.map((r, i) => (c.kind === 'blank' ? '' : cellText(c, r, i))),
+              draft.rows.map((r, i) => (paperOnly(c) ? '' : cellText(c, r, i))),
               fonts.cell,
             ),
             textWidth([columnLabel(c)], fonts.head),
-            c.kind === 'blank' && c.checkbox ? 18 : 0,
+            boxed(c) ? 18 : 0,
           ),
         ) + CELL_EXTRA_PX
       : null,
@@ -1084,15 +1261,19 @@ function PrintSheet({ draft }: { draft: Draft }) {
         </thead>
         <tbody>
           {draft.rows.map((r, i) => (
-            <tr key={r.key}>
+            <tr key={r.rk}>
               {cols.map((c, j) => (
                 <td
                   key={j}
                   className={
-                    c.kind === 'blank' ? 'list-blank' : c.field === 'nr' || typeof cell(c, r, i) === 'number' ? 'list-num' : undefined
+                    paperOnly(c)
+                      ? 'list-blank'
+                      : c.field === 'nr' || typeof cell(c, r, i) === 'number' || c.input === 'number'
+                        ? 'list-num'
+                        : undefined
                   }
                 >
-                  {c.kind === 'blank' && c.checkbox ? '☐' : cellText(c, r, i)}
+                  {boxed(c) ? (checked(c, r) ? '☒' : '☐') : cellText(c, r, i)}
                 </td>
               ))}
               {sparePx > 0 && <td className="list-spare" aria-hidden="true" />}

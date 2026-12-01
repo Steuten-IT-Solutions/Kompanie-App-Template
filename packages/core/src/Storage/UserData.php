@@ -202,6 +202,9 @@ final class UserData
         }
         try {
             if (!$keepChronicle) {
+                // Listen zum Ausfüllen (Issue #572): ihre Einträge in der eigenen und in übernommenen Zeilen gehören zur Person
+                $db->execute('DELETE FROM {list_values} WHERE EXISTS (SELECT 1 FROM {list_rows} r WHERE r.list_id = {list_values}.list_id AND r.uid = {list_values}.row_uid AND (r.user_id = ? OR r.owner_id = ?))', [$userId, $userId]);
+                $db->execute('UPDATE {list_rows} SET owner_id = NULL WHERE owner_id = ?', [$userId]);
                 $db->execute('UPDATE {list_rows} SET user_id = NULL WHERE user_id = ?', [$userId]);
             }
         } catch (\RuntimeException) {

@@ -30,7 +30,7 @@ Tap **Admin** at the bottom and then the **{bereich.lists}** button.
 ## Good to know
 - **View only:** with the permission **See and print {bereich.lists} and download them as CSV** but without the permission to create and edit, you open the lists, print them and download them as PDF or CSV. **Copy**, **Delete** and **New list** are then missing.
 - A new list has the columns “Name” (surname), “First name” and a wide empty column “Signature”. It has no rows yet. The column headings and “(copy)” appear in the language of the person who creates the list.
-- Everyone allowed to maintain {bereich.lists} sees and edits the same lists. Other {rolle.member} accounts don’t see the {bereich.lists}.
+- Everyone allowed to maintain {bereich.lists} sees and edits the same lists. Other {rolle.member} accounts don’t see the {bereich.lists}, unless a list is shared with them for filling in (see [Fill in lists](seite:listen-ausfuellen)).
 - The lists contain personal data. Destroy printouts after use and delete downloaded files.
 
 ## See also

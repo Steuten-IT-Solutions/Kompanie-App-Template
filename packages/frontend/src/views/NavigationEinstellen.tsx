@@ -83,6 +83,7 @@ function defaultLabel(t: string, pages: PageSummary[]): string {
     brett: sec.board,
     dienstgrade: sec.ranks,
     punktekatalog: sec.catalog,
+    listen: sec.lists,
     intern: sec.intern,
   };
   return fixed[t] ?? pages.find((p) => pageTarget(p.id) === t)?.title ?? t;

@@ -218,6 +218,12 @@ export const CAPABILITY_GROUPS: CapabilityGroup[] = [
         features: ['lists'],
       },
       {
+        key: 'edit_list_rows',
+        label: t('{lists} zum Ausfüllen: auch die Zeilen anderer ändern', { lists: sec.lists }),
+        short: t('{lists}: Zeilen anderer ändern', { lists: sec.lists }),
+        features: ['lists'],
+      },
+      {
         key: 'view_mail',
         label: t('{mail}: Verlauf der versendeten E-Mails mit Versandprotokoll sehen', { mail: sec.mail }),
         short: t('{mail} sehen', { mail: sec.mail }),

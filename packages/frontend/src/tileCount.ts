@@ -20,6 +20,8 @@ export type TileCounts = {
   admissionsSoon?: number | null;
   /** Jubiläen im laufenden Jahr, noch nicht als geehrt abgehakt */
   jubilees?: number | null;
+  /** Listen zum Ausfüllen (Issue #572), in denen für die Person noch etwas offen ist (Kachel „Listen“ unter Intern) */
+  listsOpen?: number | null;
 };
 
 export type TileCount = { count: number; text: string; title: string };
@@ -76,6 +78,9 @@ export function tileCount(id: string, counts: TileCounts): TileCount | null {
       );
     case 'meldungen':
       return make(counts.reports, (n) => tn('{count} offene Fehlermeldung', '{count} offene Fehlermeldungen', n));
+    // Unter Intern (Kennung wie der Bereich der Navigation)
+    case 'listen':
+      return make(counts.listsOpen, (n) => tn('{count} Liste wartet auf deinen Eintrag', '{count} Listen warten auf deinen Eintrag', n));
     default:
       return null;
   }

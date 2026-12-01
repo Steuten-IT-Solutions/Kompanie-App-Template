@@ -83,6 +83,9 @@ export const sources = {
   inventoryIssues: source('inventory-issues', api.inventoryIssues),
   lists: source('lists', api.lists),
   list: (id: number) => source('list', () => api.list(id), [id]),
+  // Listen zum Ausfüllen (Issue #572)
+  fillLists: source('fill-lists', api.fillLists),
+  fillList: (id: number) => source('fill-list', () => api.fillList(id), [id]),
   events: source('events', api.events),
   eventsSource: source('events-source', api.eventsSource),
   calendarEntries: source('calendar-entries', api.calendarEntries),
@@ -211,6 +214,7 @@ export type TabId =
   | 'brett'
   | 'dienstgrade'
   | 'punktekatalog'
+  | 'listen'
   | 'meins'
   | 'verwaltung';
 
@@ -256,6 +260,8 @@ export function tabSources(tab: TabId | `seiten/${number}`): Source[] {
       return [sources.ranks, ...(config?.user ? [sources.me] : [])];
     case 'punktekatalog':
       return [sources.catalog];
+    case 'listen':
+      return [sources.fillLists];
     case 'meins': {
       // wie Meins.tsx: Mitglieder sehen zuerst die Übersicht, alle anderen Angemeldeten ihr Konto (lädt nichts vorab)
       if (!isMember()) return [];
