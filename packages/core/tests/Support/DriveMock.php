@@ -44,6 +44,8 @@ final class DriveMock
     /** @var string[] beim Widerruf übergebene Tokens */
     public array $revoked = [];
     public bool $paged = false;
+    /** @var list<list<string>> Ordner-IDs je Listen-Abfrage (Sammelabfrage = mehrere) */
+    public array $listQueries = [];
     public int $downloads = 0;
     /** Downloads scheitern (HTTP 500), z. B. bei einer Störung. */
     public bool $downloadFails = false;
@@ -324,9 +326,16 @@ final class DriveMock
                     : [])];
             }
             parse_str((string) parse_url($url, PHP_URL_QUERY), $q);
-            preg_match("/'([^']+)' in parents/", (string) $q['q'], $m);
-            $files = $this->tree[$m[1]] ?? [];
-            if ($m[1] === 'A1') {
+            // Ein Ordner oder mehrere („'A' in parents or 'B' in parents“, Sammelabfrage): mit parents wie bei Google
+            preg_match_all("/'([^']+)' in parents/", (string) $q['q'], $all);
+            $this->listQueries[] = $all[1];
+            $files = [];
+            foreach ($all[1] as $parent) {
+                foreach ($this->tree[$parent] ?? [] as $f) {
+                    $files[] = $f + ['parents' => [$parent]];
+                }
+            }
+            if (in_array('A1', $all[1], true)) {
                 if (empty($q['pageToken'])) {
                     return ['status' => 200, 'body' => (string) json_encode(['files' => array_slice($files, 0, 1), 'nextPageToken' => 'P2'])];
                 }

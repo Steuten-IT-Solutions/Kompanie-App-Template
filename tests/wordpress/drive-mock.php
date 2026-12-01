@@ -102,8 +102,15 @@ add_filter(
 			'I2'       => array( array( 'id' => 'IMG4', 'name' => '4.jpg', 'mimeType' => 'image/jpeg', 'md5Checksum' => '4' ) ),
 		);
 		parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $q );
-		preg_match( "/'([^']+)' in parents/", isset( $q['q'] ) ? $q['q'] : '', $m );
-		return $ok( array( 'files' => isset( $m[1], $tree[ $m[1] ] ) ? $tree[ $m[1] ] : array() ) );
+		// Ein Ordner oder mehrere (Sammelabfrage): Einträge mit parents wie bei Google.
+		preg_match_all( "/'([^']+)' in parents/", isset( $q['q'] ) ? $q['q'] : '', $m );
+		$files = array();
+		foreach ( $m[1] as $parent ) {
+			foreach ( isset( $tree[ $parent ] ) ? $tree[ $parent ] : array() as $f ) {
+				$files[] = $f + array( 'parents' => array( $parent ) );
+			}
+		}
+		return $ok( array( 'files' => $files ) );
 	},
 	10,
 	3

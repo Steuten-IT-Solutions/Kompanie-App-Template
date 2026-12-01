@@ -111,8 +111,15 @@ final class MockHttp implements ExtendedHttpClient
             'I2' => [['id' => 'IMG4', 'name' => '4.jpg', 'mimeType' => 'image/jpeg', 'md5Checksum' => '4']],
         ];
         parse_str((string) parse_url($url, PHP_URL_QUERY), $q);
-        preg_match("/'([^']+)' in parents/", (string) ($q['q'] ?? ''), $m);
-        return $ok(['files' => isset($m[1], $tree[$m[1]]) ? $tree[$m[1]] : []]);
+        // Ein Ordner oder mehrere (Sammelabfrage): Einträge mit parents wie bei Google.
+        preg_match_all("/'([^']+)' in parents/", (string) ($q['q'] ?? ''), $m);
+        $files = [];
+        foreach ($m[1] as $parent) {
+            foreach ($tree[$parent] ?? [] as $f) {
+                $files[] = $f + ['parents' => [$parent]];
+            }
+        }
+        return $ok(['files' => $files]);
     }
 
     private static function ics(): string
