@@ -23,6 +23,7 @@ use KompanieApp\Core\Domain\BoardMailService;
 use KompanieApp\Core\Domain\NotificationMailService;
 use KompanieApp\Core\Domain\BoardService;
 use KompanieApp\Core\Domain\BugReportService;
+use KompanieApp\Core\Domain\CalendarFeedService;
 use KompanieApp\Core\Domain\CalendarService;
 use KompanieApp\Core\Domain\DocumentService;
 use KompanieApp\Core\Domain\DriveClient;
@@ -431,6 +432,7 @@ final class App
                     $this->telemetry()->record(Code::CalendarFetch, Detail::of($this->calendar()->source(), Detail::fromMessage($error)), $error);
                 }
                 $this->eventResponses()->cleanup();
+                $this->calendarFeed()->archive();
             } elseif ($task === UpdateService::TASK) {
                 $this->updateUploads()->prune();
                 $last = $this->updates()->status()['last'] ?? null;
@@ -693,6 +695,12 @@ final class App
     public function eventResponses(): EventResponseService
     {
         return $this->service(EventResponseService::class, fn () => new EventResponseService($this));
+    }
+
+    /** Kalender-Abo: persönliche Adresse für Google/Apple/Outlook (Issue #571). */
+    public function calendarFeed(): CalendarFeedService
+    {
+        return $this->service(CalendarFeedService::class, fn () => new CalendarFeedService($this));
     }
 
     public function eventKinds(): EventKindService

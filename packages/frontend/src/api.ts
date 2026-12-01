@@ -230,6 +230,8 @@ export interface AppConfig {
   newsEditorUrl?: string | null;
   /** Interner Kalender wird in der App gepflegt (Quelle „In der App“); fehlt bei älteren Servern */
   calendarInApp?: boolean;
+  /** Kalender-Abo (Issue #571) für diese Person möglich: Knopf „Kalender abonnieren“ und Karte unter Meins → Konto */
+  calendarFeed?: boolean;
   /**
    * Vorschau „App als Rolle ansehen“ (Issue #63): vom Server bestätigt; role ist der Schlüssel, @public oder
    * @person:<ID>. Als Person: label ist ihr Name, person ihre ID, roles ihre Rollen (Grundrolle, Zusatzrollen).
@@ -3005,6 +3007,16 @@ export interface AiToken {
   user_name?: string;
 }
 
+/** Persönliche Adresse des Kalender-Abos (Issue #571) */
+export interface CalendarFeed {
+  /** https-Adresse zum Kopieren (Outlook im Web, Google „Per URL“) */
+  url: string;
+  /** Dieselbe Adresse mit webcal:// (öffnet Apple Kalender bzw. Outlook mit der Frage nach dem Abo) */
+  webcal: string;
+  /** Google Kalender mit der Adresse vorausgefüllt */
+  google: string;
+}
+
 export interface AiAccess {
   enabled: boolean;
   /** Adresse des MCP-Endpunkts zum Eintragen im KI-Assistenten (ältere Server: fehlt) */
@@ -3670,6 +3682,8 @@ export const api = {
   reportForm: () => request<ReportForm>('GET', '/reports/form'),
   // Zugang beantragen (Issue #314)
   /** Eigene Zugänge für KI-Assistenten */
+  myCalendarFeed: () => request<CalendarFeed>('GET', '/me/calendar-feed'),
+  renewCalendarFeed: () => request<CalendarFeed>('POST', '/me/calendar-feed'),
   myAiAccess: () => request<AiAccess>('GET', '/me/ai-access'),
   revokeMyAiAccess: (id: number) => request<{ deleted: boolean }>('DELETE', `/me/ai-access/${id}`),
   /** Alle Zugänge und der Schalter (manage_settings) */
@@ -4179,6 +4193,8 @@ export interface AdminSettings {
     response_reminder?: boolean;
     /** Vorlauf der Erinnerung in Tagen vor Beginn (1 bis 30) */
     response_reminder_days?: number;
+    /** Kalender-Abo mit persönlicher Adresse (Issue #571, Vorgabe an); fehlt bei älteren Servern */
+    feed?: boolean;
   };
   gallery: {
     configured: boolean;
@@ -4300,6 +4316,7 @@ export interface AdminSettingsInput {
   calendar_responses?: '0' | '1';
   calendar_response_reminder?: '0' | '1';
   calendar_response_reminder_days?: number;
+  calendar_feed?: '0' | '1';
   drive_service_account?: string;
   drive_oauth?: '';
   gallery_root?: string;

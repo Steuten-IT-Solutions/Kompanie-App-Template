@@ -768,7 +768,7 @@ export default function App({ notice = null }: { notice?: string | null }) {
               ) : path[1] === 'kalender' && canManageCalendar() ? (
                 <TermineVerwalten internal onToast={showToast} />
               ) : (
-                <Termine focus={path[1] === 'termin' ? focusId(path[2]) : undefined} />
+                <Termine focus={path[1] === 'termin' ? focusId(path[2]) : undefined} onToast={showToast} />
               ))}
             {tab === 'news' && <News id={newsId} onToast={showToast} />}
             {tab === 'galerie' &&

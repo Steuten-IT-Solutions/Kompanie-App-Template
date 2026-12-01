@@ -383,6 +383,9 @@ final class Kernel
             $this->beginPreview();
             $app = $this->app();
             $this->sendBody($app->attachments()->forDelivery($app->authContext->currentUser(), $m[1]));
+        } elseif (preg_match('#^/kalender/(kcf_[A-Za-z0-9_-]{1,80})\.ics$#', $path, $m)) {
+            // Kalender-Abo (Issue #571): ohne Anmeldung, das Token in der Adresse ist der Zugang
+            $this->sendBody($this->app()->calendarFeed()->forDelivery($m[1]));
         } elseif ($path === '/google/callback') {
             $this->sendGoogleCallback();
         } elseif ($path === '/cron') {

@@ -231,6 +231,7 @@ function Verbindung({
       <>
         <Calendar key={revision} {...props} />
         <CalendarResponses key={`r${revision}`} {...props} />
+        <CalendarFeedSetting key={`f${revision}`} {...props} />
         {config?.eventKinds !== undefined && <EventKinds onToast={onToast} />}
       </>
     );
@@ -1445,6 +1446,39 @@ export function Calendar({ settings, onSaved, onToast }: SectionProps) {
           {result}
         </p>
       )}
+    </Section>
+  );
+}
+
+/**
+ * Kalender-Abo (Issue #571): Jede Person kann die Termine mit einer persönlichen Adresse in ihrem Kalender abonnieren
+ * (Vorgabe an). Ältere Server kennen den Schalter nicht (dann keine Karte).
+ */
+function CalendarFeedSetting({ settings, onSaved, onToast }: SectionProps) {
+  const c = settings.calendar;
+  const [enabled, setEnabled] = useState(c.feed ?? true);
+  const { busy, error, save } = useSave(onSaved, onToast);
+  if (c.feed === undefined) return null;
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (enabled === c.feed) return onToast(t('Nichts geändert.'));
+    save({ calendar_feed: enabled ? '1' : '0' });
+  }
+
+  return (
+    <Section id="kalender-abo" title={t('Kalender abonnieren')} busy={busy} error={error} onSubmit={submit}>
+      <label className="toggle feature-toggle">
+        <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+        <span>
+          {t('Kalender-Abo für alle')}
+          <span className="small muted feature-desc">
+            {t(
+              'Jede Person kann die Termine, die sie in der App sieht, mit einer persönlichen Adresse in Google, Apple oder Outlook abonnieren. Ausgeschaltet liefern alle Adressen nichts mehr; wieder eingeschaltet gelten sie wieder.',
+            )}
+          </span>
+        </span>
+      </label>
     </Section>
   );
 }

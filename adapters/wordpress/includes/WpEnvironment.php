@@ -113,6 +113,11 @@ final class WpEnvironment implements Environment
         return $this->appUrl('sicherung');
     }
 
+    public function calendarFeedUrl(string $token): string
+    {
+        return $this->appUrl('kalender/' . $token . '.ics');
+    }
+
     public function resetUrl(): string
     {
         return $this->appUrl(AppPage::RESET_PATH);

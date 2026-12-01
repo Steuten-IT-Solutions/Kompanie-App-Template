@@ -4983,5 +4983,22 @@
   "{count} ohne Browser": "{count} without a browser",
   "{hour} Uhr": "{hour}:00",
   "{ms} ms": "{ms} ms",
-  "Ø {avg}": "avg. {avg}"
+  "Ø {avg}": "avg. {avg}",
+  "Adresse zum Eintragen in anderen Kalendern": "Address for adding to other calendars",
+  "Das Kalender-Abo gibt es für dein Konto nicht.": "Calendar subscriptions are not available for your account.",
+  "Die Adresse gehört nur dir: Wer sie kennt, sieht deine Termine. Google Kalender übernimmt Änderungen oft erst nach einigen Stunden.": "This address is yours alone: anyone who knows it can see your events. Google Calendar often picks up changes only after several hours.",
+  "Die Termine der App erscheinen in deinem Kalender und bleiben dort aktuell. Vergangene Termine bleiben drin.": "The app's events appear in your calendar and stay up to date there. Past events stay in it.",
+  "Fehler beim Laden": "Loading failed",
+  "In Apple Kalender oder Outlook abonnieren": "Subscribe in Apple Calendar or Outlook",
+  "In Google Kalender abonnieren": "Subscribe in Google Calendar",
+  "In der App: {url}": "In the app: {url}",
+  "Jede Person kann die Termine, die sie in der App sieht, mit einer persönlichen Adresse in Google, Apple oder Outlook abonnieren. Ausgeschaltet liefern alle Adressen nichts mehr; wieder eingeschaltet gelten sie wieder.": "Everyone can subscribe to the events they see in the app in Google, Apple or Outlook using a personal address. When switched off, no address delivers anything; when switched on again, they work again.",
+  "Kalender abonnieren": "Subscribe to calendar",
+  "Kalender-Abo für alle": "Calendar subscription for everyone",
+  "Neue Adresse": "New address",
+  "Neue Adresse erzeugen": "Create new address",
+  "Neue Adresse erzeugen? Die bisherige gilt danach nicht mehr; überall, wo du sie eingetragen hast, musst du das Abo neu einrichten.": "Create a new address? The current one will stop working; wherever you added it, you will have to set up the subscription again.",
+  "Neue Adresse erzeugt": "New address created",
+  "Noch keine Rückmeldung. Zu- oder absagen in der App.": "No reply yet. Accept or decline in the app.",
+  "Ungültiger Wert für das Kalender-Abo (0 oder 1).": "Invalid value for the calendar subscription (0 or 1)."
 }
