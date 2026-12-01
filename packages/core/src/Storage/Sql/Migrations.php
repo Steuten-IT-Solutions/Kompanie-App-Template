@@ -2380,6 +2380,38 @@ WHERE title IS NULL",
                     'CREATE INDEX IF NOT EXISTS {notification_mails}_status ON {notification_mails} (status)',
                 ],
             ],
+            // Kalender-Abo (Domain\CalendarFeedService): Kopie vergangener Termine aus Google oder iCal, damit sie dauerhaft im
+            // abonnierten Kalender bleiben (der Kalender selbst liefert nur CalendarService::PAST_DAYS zurück). Je Termin
+            // eine Zeile unter seiner stabilen Kennung; keine Personendaten.
+            80 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {calendar_archive} (
+  event_key varchar(191) NOT NULL,
+  title varchar(255) NOT NULL,
+  location varchar(255) NOT NULL DEFAULT \'\',
+  description text NOT NULL,
+  start_at varchar(32) NOT NULL,
+  end_at varchar(32) NOT NULL,
+  all_day tinyint(1) NOT NULL DEFAULT 0,
+  archived_at bigint(20) NOT NULL,
+  PRIMARY KEY (event_key),
+  KEY start_at (start_at)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {calendar_archive} (
+  event_key TEXT NOT NULL PRIMARY KEY,
+  title TEXT NOT NULL,
+  location TEXT NOT NULL DEFAULT \'\',
+  description TEXT NOT NULL,
+  start_at TEXT NOT NULL,
+  end_at TEXT NOT NULL,
+  all_day INTEGER NOT NULL DEFAULT 0,
+  archived_at INTEGER NOT NULL
+)',
+                    'CREATE INDEX IF NOT EXISTS {calendar_archive}_start ON {calendar_archive} (start_at)',
+                ],
+            ],
         ];
     }
 

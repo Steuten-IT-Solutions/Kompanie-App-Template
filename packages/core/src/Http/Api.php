@@ -904,6 +904,9 @@ final class Api
             'newsEditorUrl' => ($features['news'] ?? false) ? $a->newsService()->editorUrl($user) : null,
             // Interner Kalender in der App gepflegt (Quelle „app“): Wer manage_calendar hat, sieht bei den Terminen den Knopf dafür
             'calendarInApp' => ($features['calendar'] ?? false) && $a->calendar()->inApp(),
+            // Kalender-Abo (Issue #571): Knopf „Kalender abonnieren“ bei den Terminen und Karte unter Meins → Konto; nicht in
+            // der Vorschau (die Identität bleibt die des Admins, die Adresse wäre seine)
+            'calendarFeed' => !$a->preview()->active() && $a->calendarFeed()->available($user),
             // Eigene Seiten (Issue #287), die die Person lesen darf: für die Kacheln unter „Seiten“ (ohne Text)
             'pages' => array_map(static fn (array $p): array => ['id' => $p['id'], 'title' => $p['title']] + (isset($p['title_i18n']) ? ['title_i18n' => $p['title_i18n']] : []), $a->pages()->list($user)),
             'setupPending' => $this->can(Cap::ManageSettings) && !(bool) $a->settings->get(self::SETUP_SETTING, false),
@@ -1066,10 +1069,15 @@ final class Api
             }),
             new Route('POST', '/me/password', $L, function (Request $r) use ($a) {
                 $a->members()->changeOwnPassword($this->user(), $r->input('current_password'), $r->input('new_password'));
-                // Ein neues Passwort beendet auch die Zugänge für KI-Assistenten (wie die anderen Sitzungen).
+                // Ein neues Passwort beendet auch die Zugänge für KI-Assistenten (wie die anderen Sitzungen) und die Adresse des
+                // Kalender-Abos.
                 $a->accessTokens()->revokeAllFor($this->user()->id);
+                $a->calendarFeed()->revokeAll($this->user()->id);
                 return ['changed' => true];
             }),
+            // Kalender-Abo (Issue #571): eigene Adresse ansehen und durch eine neue ersetzen (die alte gilt danach nicht mehr)
+            new Route('GET', '/me/calendar-feed', $L, fn () => $a->calendarFeed()->mine($this->user())),
+            new Route('POST', '/me/calendar-feed', $L, fn () => $a->calendarFeed()->renew($this->user())),
             // Zugänge für KI-Assistenten (Plan „MCP-Server“): eigene ansehen und widerrufen
             new Route('GET', '/me/ai-access', $L, fn () => $this->aiAccess($this->user()->id)),
             new Route('DELETE', '/me/ai-access/{id}', $L, function (Request $r) use ($a) {
@@ -1728,8 +1736,9 @@ final class Api
             new Route('DELETE', '/members/{id}/photo', [Cap::CreateUsers, Cap::ManageFormer], fn (Request $r) => $a->memberPhotos()->remove($this->user(), $r->id()), null, $denyUsers),
             new Route('POST', '/members/{id}/password', Cap::CreateUsers, function (Request $r) use ($a) {
                 $result = $a->members()->resetPassword($this->user(), $r->id());
-                // Startpasswort: Zugänge für KI-Assistenten der Person enden wie ihre Sitzungen.
+                // Startpasswort: Zugänge für KI-Assistenten der Person enden wie ihre Sitzungen, ebenso die Adresse ihres Kalender-Abos.
                 $a->accessTokens()->revokeAllFor($r->id());
+                $a->calendarFeed()->revokeAll($r->id());
                 return $result;
             }, null, $denyUsers),
             new Route('POST', '/users', Cap::CreateUsers, function (Request $r) use ($a) {

@@ -169,6 +169,9 @@ final class AppPage
             self::sendBody(self::companyLogoResponse($app, (int) $m[1]));
         } elseif (preg_match('#^bild/([a-f0-9]{32})/?$#', $path, $m)) {
             self::sendBody($app->richImages()->forDelivery($app->authContext->currentUser(), $m[1]));
+        } elseif (preg_match('#^kalender/(kcf_[A-Za-z0-9_-]{1,80})\.ics/?$#', $path, $m)) {
+            // Kalender-Abo (Issue #571): ohne Anmeldung, das Token in der Adresse ist der Zugang
+            self::sendBody($app->calendarFeed()->forDelivery($m[1]));
         } elseif ($path === 'sicherung') {
             self::sendBody($app->backupDownload()->forDelivery($app->authContext->currentUser(), ($_GET['verschluesselt'] ?? '') === '1', is_string($_GET['datei'] ?? null) ? $_GET['datei'] : null));
         } elseif (preg_match('#^anhang/([a-f0-9]{32})/?$#', $path, $m)) {

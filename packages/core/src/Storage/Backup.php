@@ -40,6 +40,9 @@ use KompanieApp\Core\Storage\Sql\Schema;
  * nicht in Sicherungen weiterleben.
  * Auch nicht die Zugänge für KI-Assistenten (access_tokens): Sie gehören zu dieser Installation und werden nach einem
  * Wiederherstellen neu freigegeben.
+ * Die Kopie vergangener Termine aus Google/iCal für das Kalender-Abo (calendar_archive, Issue #571) ist enthalten: Google
+ * und iCal liefern sie nicht mehr, nach einem Umzug fehlten sie sonst im Abo. Eine ältere Sicherung ohne diese Tabelle
+ * lässt die vorhandene Kopie stehen (KEEP_IF_MISSING).
  */
 final class Backup
 {
@@ -86,12 +89,12 @@ final class Backup
         'ai_access',
     ];
     /** Tabellen des Kerns, in einer Reihenfolge, die beim Einfügen passt. */
-    public const CORE_TABLES = ['point_catalog', 'points', 'penalties', 'events', 'albums', 'photos', 'ranks', 'member_ranks', 'rank_history', 'titles', 'member_titles', 'member_roles', 'attendance_lists', 'attendance_entries', 'doc_categories', 'documents', 'board_messages', 'board_message_revisions', 'rich_images', 'user_signatures', 'user_settings', 'polls', 'poll_options', 'poll_votes', 'poll_answers', 'birthdays', 'join_years', 'inventory_items', 'inventory_log', 'member_photos', 'member_contacts', 'office_groups', 'offices', 'office_terms', 'office_holders', 'office_group_terms', 'former_members', 'lists', 'list_columns', 'list_rows', 'mailings', 'attachments', 'sponsors', 'companies', 'member_companies', 'gallery_submissions', 'app_pages', 'app_news', 'push_subscriptions', 'internal_events', 'event_responses', 'passive_members', 'passive_payments', 'event_kinds', 'candidate_since', 'translations'];
+    public const CORE_TABLES = ['point_catalog', 'points', 'penalties', 'events', 'albums', 'photos', 'ranks', 'member_ranks', 'rank_history', 'titles', 'member_titles', 'member_roles', 'attendance_lists', 'attendance_entries', 'doc_categories', 'documents', 'board_messages', 'board_message_revisions', 'rich_images', 'user_signatures', 'user_settings', 'polls', 'poll_options', 'poll_votes', 'poll_answers', 'birthdays', 'join_years', 'inventory_items', 'inventory_log', 'member_photos', 'member_contacts', 'office_groups', 'offices', 'office_terms', 'office_holders', 'office_group_terms', 'former_members', 'lists', 'list_columns', 'list_rows', 'mailings', 'attachments', 'sponsors', 'companies', 'member_companies', 'gallery_submissions', 'app_pages', 'app_news', 'push_subscriptions', 'internal_events', 'event_responses', 'passive_members', 'passive_payments', 'event_kinds', 'candidate_since', 'translations', 'calendar_archive'];
     /**
      * Tabellen, die beim Wiederherstellen nur geleert werden, wenn die Sicherung sie enthält: Push-Abos waren früher nicht
      * in Sicherungen; eine ältere Sicherung soll die Geräte nicht abmelden (der Schlüssel bleibt dann ebenfalls).
      */
-    public const KEEP_IF_MISSING = ['push_subscriptions'];
+    public const KEEP_IF_MISSING = ['push_subscriptions', 'calendar_archive'];
     /** Tabelle und Einstellung, die nur zu einer Sicherung derselben Adresse passen (pushBelongsHere()). */
     public const PUSH_TABLE = 'push_subscriptions';
     public const PUSH_SETTING = 'push_vapid';

@@ -294,19 +294,30 @@ final class CalendarService
     }
 
     /**
-     * Termine der App im selben Zeitraum und Format wie die anderen Quellen; Kennung mit APP_ID_PREFIX. url wie bei den
-     * öffentlichen Terminen (Knopf „Mehr Infos“).
+     * Für das Kalender-Abo (CalendarFeedService): bei der Quelle App alle Termine ohne Grenze in der Vergangenheit, sonst
+     * wie events() (die vergangenen ergänzt dort die Kopie in calendar_archive).
      *
      * @return array<int, array<string, mixed>> nach Beginn sortiert
      */
-    private function appEvents(): array
+    public function feedEvents(): array
+    {
+        return $this->source() === self::SOURCE_APP ? $this->appEvents(true) : $this->events();
+    }
+
+    /**
+     * Termine der App im selben Zeitraum und Format wie die anderen Quellen; Kennung mit APP_ID_PREFIX. url wie bei den
+     * öffentlichen Terminen (Knopf „Mehr Infos“). $allPast: auch ältere als PAST_DAYS (Kalender-Abo).
+     *
+     * @return array<int, array<string, mixed>> nach Beginn sortiert
+     */
+    private function appEvents(bool $allPast = false): array
     {
         if ($this->internal === null) {
             return [];
         }
         [$min, $max] = $this->range();
         $tz = $this->time->timezone();
-        $from = (new \DateTimeImmutable('@' . $min))->setTimezone($tz)->format('Y-m-d');
+        $from = $allPast ? '1000-01-01' : (new \DateTimeImmutable('@' . $min))->setTimezone($tz)->format('Y-m-d');
         $to = (new \DateTimeImmutable('@' . $max))->setTimezone($tz)->format('Y-m-d');
         $events = array_map(static fn (array $e): array => [
             'id' => self::APP_ID_PREFIX . $e['id'],
