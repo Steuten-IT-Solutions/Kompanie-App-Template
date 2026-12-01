@@ -61,6 +61,15 @@ final class GalleryPortsTest extends TestCase
                 return $this->tree[$folderId] ?? [];
             }
 
+            public function listChildrenOfMany(array $folderIds): array
+            {
+                $out = [];
+                foreach ($folderIds as $id) {
+                    $out[$id] = $this->tree[$id] ?? [];
+                }
+                return $out;
+            }
+
             public function download(string $fileId): string
             {
                 $this->downloads[] = $fileId;

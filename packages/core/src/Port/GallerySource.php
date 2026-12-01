@@ -22,6 +22,14 @@ interface GallerySource
     /** @return array<int, array<string, mixed>> alle Einträge eines Ordners */
     public function listChildren(string $folderId): array;
 
+    /**
+     * Einträge mehrerer Ordner auf einmal (Abgleich der Galerie: eine Sammelabfrage statt einer je Ordner).
+     *
+     * @param list<string> $folderIds
+     * @return array<string, array<int, array<string, mixed>>> Ordner → Einträge, jeder angefragte Ordner als Schlüssel
+     */
+    public function listChildrenOfMany(array $folderIds): array;
+
     /** Lädt eine Datei in eine temporäre Datei; der Aufrufer löscht sie. */
     public function download(string $fileId): string;
 

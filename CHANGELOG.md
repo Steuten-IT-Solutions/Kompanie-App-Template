@@ -46,6 +46,12 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   jede Person sieht ihre eigene unter Meins → Meine Ausrüstung. Wird jemand als ehemalig eingetragen, der noch etwas hat,
   weist die App darauf hin. Ausgeben und zurücknehmen darf, wer das Inventar pflegt; ein neues Recht gibt es nicht.
 
+### Geändert
+
+- Der Abgleich der Galerie mit Google Drive ist deutlich schneller: Die App fragt die Ordner einer Ebene (Jahre, Alben,
+  „intern“) gesammelt bei Google ab, statt jeden Ordner einzeln. Bei rund 100 Alben sind das etwa 5 statt über 110
+  Anfragen je Abgleich; das entlastet auch den Server.
+
 ## [0.14.0] – 2026-11-30
 
 ### Neu
