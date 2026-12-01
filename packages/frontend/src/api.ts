@@ -180,6 +180,8 @@ export interface AppConfig {
    * view_jubilees, sonst null (keine Kachel). Fehlt bei älteren Servern.
    */
   jubileesDue?: number | null;
+  /** Ausrüstung der angemeldeten Person (Summe der Mengen, Issue #575); null ohne Anmeldung oder ohne Bereich Inventar */
+  myEquipment?: number | null;
   /** Einreichen von Bildern und Videos erlaubt (Einstellungen → Galerie); fehlt bei älteren Servern (dann erlaubt) */
   gallerySubmissions?: boolean;
   /** Zu- und Absagen bei Terminen eingeschaltet (Einstellungen → Kalender); fehlt bei älteren Servern (dann an) */
@@ -1546,6 +1548,8 @@ export interface FormerOfficesPreview {
     /** Gemeinsam mit anderen, die weiterlaufen */
     shared: boolean;
   }[];
+  /** Ausrüstung, die die Person noch hat (Summe der Mengen, Issue #575); null ohne Bereich Inventar */
+  equipment: number | null;
 }
 
 /** Eintrag der Liste „Ehemalige“ (manage_former). */
@@ -1723,11 +1727,44 @@ export interface InventoryMove {
   source_removed?: boolean;
 }
 
+/** Ausgegebene Ausrüstung (Issue #575): Material aus dem Inventar bei einer Person. */
+export interface InventoryIssue {
+  id: number;
+  item_id: number;
+  /** null: Konto gelöscht (name ist der gespeicherte Name) */
+  user_id: number | null;
+  name: string;
+  deleted: boolean;
+  title: string;
+  category: string | null;
+  unit: string | null;
+  /** Ort, von dem es ausgegeben wurde (Vorgabe beim Zurücknehmen) */
+  location: string;
+  quantity: number;
+  issued_on: string;
+  note: string | null;
+  issued_by_name: string | null;
+}
+
+/** Ausgeben bzw. Zurücknehmen im Verlauf (changes.issue / changes.return) */
+export interface InventoryIssueLog {
+  issue_id: number;
+  user_id: number | null;
+  name: string;
+  quantity: number;
+  date?: string;
+  note?: string;
+}
+
 export interface InventoryLogEntry {
   id: number;
   item_id: number;
-  action: 'create' | 'update' | 'move' | 'delete';
-  changes: Partial<Record<'title' | 'quantity' | 'unit' | 'location' | 'category' | 'note', InventoryChange>> & { move?: InventoryMove };
+  action: 'create' | 'update' | 'move' | 'delete' | 'issue' | 'return';
+  changes: Partial<Record<'title' | 'quantity' | 'unit' | 'location' | 'category' | 'note', InventoryChange>> & {
+    move?: InventoryMove;
+    issue?: InventoryIssueLog;
+    return?: InventoryIssueLog;
+  };
   reason: string | null;
   title: string;
   unit: string | null;
@@ -3393,6 +3430,15 @@ export const api = {
   deleteInventory: (id: number, reason: string) => request<{ deleted: boolean }>('DELETE', `/inventory/${id}`, { reason }),
   moveInventory: (id: number, data: { quantity: number | string; location: string; reason?: string }) =>
     request<{ source: InventoryItem | null; target: InventoryItem }>('POST', `/inventory/${id}/move`, data),
+  // Ausrüstung je Mitglied (Issue #575)
+  inventoryIssues: () => request<InventoryIssue[]>('GET', '/inventory/issues'),
+  inventoryRecipients: () => request<{ id: number; name: string }[]>('GET', '/inventory/recipients'),
+  issueInventory: (id: number, data: { user_id: number; quantity: number | string; date?: string; note?: string; reason?: string }) =>
+    request<{ item: InventoryItem; issue: InventoryIssue }>('POST', `/inventory/${id}/issue`, data),
+  returnInventoryIssue: (id: number, data: { quantity?: number | string; location?: string; reason?: string }) =>
+    request<{ item: InventoryItem; issue: InventoryIssue | null }>('POST', `/inventory/issues/${id}/return`, data),
+  memberEquipment: (id: number) => request<InventoryIssue[]>('GET', `/members/${id}/equipment`),
+  myEquipment: () => request<InventoryIssue[]>('GET', '/me/equipment'),
 
   // Anwesenheit (Issue #21)
   attendanceLists: () => request<AttendanceSummary[]>('GET', '/attendance'),

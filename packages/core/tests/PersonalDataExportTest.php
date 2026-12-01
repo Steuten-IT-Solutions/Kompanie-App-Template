@@ -28,6 +28,7 @@ final class PersonalDataExportTest extends TestCase
         'inventory_log' => 'user_id ist nur „geändert von“ (Issue #6)',
         'office_holders' => 'Chronik; Auskunft fragt sie eigens ab, beim Löschen wird nur die Verknüpfung gelöst',
         'list_rows' => 'Auskunft fragt sie eigens ab, beim Löschen wird nur die Verknüpfung gelöst',
+        'inventory_issues' => 'Ausrüstung (Issue #575): Auskunft fragt sie eigens ab, beim Löschen wird nur die Verknüpfung gelöst (Material bleibt im Bestand)',
         'push_subscriptions' => 'Auskunft und Löschen fragen sie eigens ab (ohne Schlüssel bzw. mit Warteschlange)',
         'board_message_revisions' => 'Verlauf der Nachricht, bleibt beim Löschen; Auskunft fragt ihn eigens ab',
         'rich_images' => 'user_id ist „hochgeladen von“, das Bild gehört der Nachricht; Signatur und Entwürfe fragt die Auskunft eigens ab',

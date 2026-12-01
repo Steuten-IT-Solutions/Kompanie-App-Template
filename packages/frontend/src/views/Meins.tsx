@@ -16,6 +16,7 @@ import { RankBadge, rankName } from '../RankBadge';
 import { formatBirthday, ownBirthday } from '../birthdays';
 import { joinText, profileChoice } from '../joinYear';
 import { PersonOffices } from './Aemter';
+import { MyEquipment } from './Ausruestung';
 import { sources, usePrefetchMenu } from '../viewData';
 import { localeTag, t } from '../i18n';
 
@@ -59,7 +60,9 @@ export default function Meins({
   )
     .filter(([, , on]) => member && on)
     .map(([id, label]) => [id, label] as const);
-  const parts = [...dataParts, ['konto', t('Konto')] as const];
+  // Meine Ausrüstung (Issue #575): nur, wenn die Person etwas hat, auch ohne Recht für das Inventar
+  const equipment = (config?.myEquipment ?? 0) > 0 ? [['ausruestung', t('Meine Ausrüstung')] as const] : [];
+  const parts = [...dataParts, ...equipment, ['konto', t('Konto')] as const];
   const active = parts.find(([id]) => id === sub)?.[0] ?? parts[0]?.[0];
   // Die anderen Seiten von „Meins“ im Leerlauf vorab laden: Sie erscheinen dann schon beim ersten Öffnen ohne Warten.
   usePrefetchMenu(
@@ -80,6 +83,8 @@ export default function Meins({
         <Konto onToast={onToast} onLogout={onLogout} />
       ) : active === 'passive' ? (
         <MyPassives focus={focus} />
+      ) : active === 'ausruestung' ? (
+        <MyEquipment />
       ) : me.loading && !me.data ? (
         <Loading shape={active === 'uebersicht' ? 'overview' : active === 'anwesenheit' ? 'list' : 'stat'} />
       ) : me.error && !me.data ? (

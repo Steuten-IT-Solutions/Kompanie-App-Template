@@ -14,7 +14,7 @@ use KompanieApp\Core\Storage\Sql\Connection;
  * (namentliche über user_id, anonyme über das Pseudonym, wenn das Geheimnis der Umfragen mitkommt), Geburtstag,
  * Eintrittsjahr, Foto, Handynummer, Eintrag als ehemaliges Mitglied, wartende Fehlermeldungen mit ihrem Namen (Issue #64), Einträge der
  * Nutzungsauswertung (Issue #175), Protokollzeilen der E-Mails aus der Verwaltung an sie. Was sie für andere eingetragen
- * hat (created_by, updated_by), bleibt; ebenso Inventar und Inventar-Verlauf (Issue #6: user_id dort ist nur „geändert von“). Amtszeiten (Issue #112) bleiben als Chronik
+ * hat (created_by, updated_by), bleibt; ebenso Inventar und Inventar-Verlauf (Issue #6: user_id dort ist nur „geändert von“) und ausgegebene Ausrüstung (Issue #575, mit dem gespeicherten Namen, ohne Verknüpfung). Amtszeiten (Issue #112) bleiben als Chronik
  * mit dem gespeicherten Namen stehen; nur die Verknüpfung mit dem Konto wird gelöst. Zeilen in Listen (Issue #121) bleiben
  * ohne Verknüpfung und ohne Namen stehen, bis die Liste aktualisiert wird. Ohne App: WordPress-Multisite löscht
  * damit auch in den Tabellen anderer Seiten des Netzwerks.
@@ -182,6 +182,11 @@ final class UserData
             $ok = false;
         }
         try {
+            // Ausrüstung (Issue #575): Die Ausgabe bleibt mit dem gespeicherten Namen stehen, damit kein Material aus dem
+            // Bestand verschwindet; nur die Verknüpfung mit dem Konto wird gelöst.
+            if (!$keepChronicle) {
+                $db->execute('UPDATE {inventory_issues} SET user_id = NULL WHERE user_id = ?', [$userId]);
+            }
             // Betreuer von Passiven: Die Passiven bleiben, nur ohne Betreuer.
             $db->execute('UPDATE {passive_members} SET caretaker_id = NULL WHERE caretaker_id = ?', [$userId]);
         } catch (\RuntimeException) {

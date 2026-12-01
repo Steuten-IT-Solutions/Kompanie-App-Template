@@ -455,6 +455,13 @@ final class Subjects
             return is_scalar($id) ? [(string) $id] : [];
         }, true);
         $map['DELETE /jubilees/honors/{id}'] = $this->table($jubilees);
+        // Ausrüstung je Mitglied (Issue #575): die Ausgabe mit Person, Material und Menge; Ausgeben legt eine an, Zurücknehmen
+        // ändert die Menge oder entfernt sie
+        $issues = $this->spec('Ausrüstung', 'inventory_issues', static fn (array $r): string => $r['name'] . ': ' . $r['title'], [
+            'user_id' => ['Mitglied', 'user'], 'title' => 'Bezeichnung', 'quantity' => 'Menge', 'unit' => 'Einheit', 'location' => 'Lagerort', 'issued_on' => 'Ausgegeben am', 'note' => 'Notiz',
+        ], subject: 'user_id');
+        $map['POST /inventory/{id}/issue'] = $this->table($issues, static fn (): array => [], true);
+        $map['POST /inventory/issues/{id}/return'] = $this->table($issues);
         // Mehrere Bilder auf einmal; Kopie einer Liste (die Adresse trägt die ID der Vorlage)
         $map['POST /gallery/photos/move'] = $this->table($photos, Subject::fromBody('ids'));
         $map['POST /gallery/photos/delete'] = $this->table($photos, Subject::fromBody('ids'));

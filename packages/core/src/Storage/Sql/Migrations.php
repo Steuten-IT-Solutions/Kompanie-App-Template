@@ -2438,6 +2438,54 @@ WHERE title IS NULL",
                     'CREATE UNIQUE INDEX IF NOT EXISTS {jubilee_honors}_user_years ON {jubilee_honors} (user_id, years)',
                 ],
             ],
+            // Ausrüstung je Mitglied (Domain\InventoryService, Issue #575): ausgegebenes Material aus dem Inventar. Bezeichnung,
+            // Einheit, Kategorie, Herkunftsort und Name als Momentaufnahme, damit die Ausgabe auch nach dem Löschen des Eintrags
+            // oder des Kontos (user_id NULL, UserData::purge) lesbar bleibt. Zurückgegebenes verschwindet (Menge 0 → Zeile weg).
+            82 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {inventory_issues} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  item_id bigint(20) unsigned NOT NULL,
+  user_id bigint(20) unsigned DEFAULT NULL,
+  name varchar(190) NOT NULL DEFAULT \'\',
+  title varchar(100) NOT NULL,
+  category varchar(100) NOT NULL DEFAULT \'\',
+  unit varchar(20) NOT NULL DEFAULT \'\',
+  location varchar(100) NOT NULL,
+  quantity decimal(15,3) NOT NULL DEFAULT 0,
+  issued_on varchar(10) NOT NULL,
+  note text NOT NULL,
+  created_by bigint(20) unsigned NOT NULL,
+  created_at datetime NOT NULL,
+  updated_by bigint(20) unsigned NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY (id),
+  KEY user_id (user_id),
+  KEY item_id (item_id)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {inventory_issues} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  item_id INTEGER NOT NULL,
+  user_id INTEGER DEFAULT NULL,
+  name TEXT NOT NULL DEFAULT \'\',
+  title TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT \'\',
+  unit TEXT NOT NULL DEFAULT \'\',
+  location TEXT NOT NULL,
+  quantity NUMERIC NOT NULL DEFAULT 0,
+  issued_on TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT \'\',
+  created_by INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_by INTEGER NOT NULL,
+  updated_at TEXT NOT NULL
+)',
+                    'CREATE INDEX IF NOT EXISTS {inventory_issues}_user_id ON {inventory_issues} (user_id)',
+                    'CREATE INDEX IF NOT EXISTS {inventory_issues}_item_id ON {inventory_issues} (item_id)',
+                ],
+            ],
         ];
     }
 

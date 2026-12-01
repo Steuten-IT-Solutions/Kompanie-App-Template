@@ -85,6 +85,7 @@ import { CompanyAdmin, MemberCompanies } from './KompanienVerwalten';
 import { ListAdmin } from './ListenVerwalten';
 import { MailAdmin } from './EmailsVerwalten';
 import { PersonOffices } from './Aemter';
+import { MemberEquipment } from './Ausruestung';
 import {
   browseOrder,
   defaultDir,
@@ -1199,6 +1200,9 @@ function MemberDetailView({
               />
             </section>
           )}
+
+          {/* Ausrüstung aus dem Inventar (Issue #575), nur lesen; ausgeben und zurücknehmen im Inventar */}
+          {config?.features.inventory && can('view_inventory') && <MemberEquipment key={m.id} userId={m.id} />}
 
           {m.personal && (
             <PersonalPanel

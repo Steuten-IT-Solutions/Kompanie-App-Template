@@ -213,6 +213,21 @@ paths:
                       - type: 'null'
         '401': { $ref: '#/components/responses/Error' }
 
+  /me/equipment:
+    get:
+      tags: [Eigene Daten]
+      summary: Meine Ausrüstung (Issue #575), nur lesen
+      description: Was die angemeldete Person aus dem Inventar bekommen hat; auch ohne Recht für das Inventar. Nur mit Bereich Inventar (sonst 403).
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/InventoryIssue' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
   /me/attendance:
     get:
       tags: [Eigene Daten]
@@ -4253,6 +4268,144 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
 
+  /inventory/issues:
+    get:
+      tags: [Inventar]
+      summary: Ausgegebene Ausrüstung (Issue #575), nach Name und Bezeichnung
+      x-capability: view_inventory
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/InventoryIssue' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /inventory/recipients:
+    get:
+      tags: [Inventar]
+      summary: Wem Ausrüstung ausgegeben werden kann (Konten ohne Gäste und Ehemalige), nach Name
+      x-capability: manage_inventory
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, name]
+                  properties:
+                    id: { type: integer }
+                    name: { type: string }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /inventory/{id}/issue:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Inventar]
+      summary: Ausrüstung an ein Mitglied ausgeben (Issue #575)
+      description: |
+        Die Menge geht vom Eintrag ab (er bleibt, auch mit 0). Mehr als vorhanden, Menge 0 oder ein Datum in der Zukunft → 400;
+        Gast, ehemalige Person oder unbekanntes Konto → 404. Verlauf: ein Eintrag `issue` mit `quantity {old, new}` und
+        `issue` = {issue_id, user_id, name, quantity, date, note?}. Im Änderungsprotokoll.
+      x-capability: manage_inventory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id, quantity]
+              properties:
+                user_id: { type: integer }
+                quantity:
+                  oneOf:
+                    - { type: number, exclusiveMinimum: 0 }
+                    - { type: string, description: 'z. B. „2,5“' }
+                date: { type: string, format: date, description: 'Ausgegeben am; Standard heute' }
+                note: { type: string, maxLength: 1000, description: 'z. B. Größe oder Nummer' }
+                reason: { type: string, maxLength: 255 }
+      responses:
+        '200':
+          description: Ausgegeben
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [item, issue]
+                properties:
+                  item: { $ref: '#/components/schemas/InventoryItem' }
+                  issue: { $ref: '#/components/schemas/InventoryIssue' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /inventory/issues/{id}/return:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Inventar]
+      summary: Ausrüstung ganz oder teilweise zurücknehmen (Issue #575)
+      description: |
+        An `location` (Standard: der Ort, von dem sie kam). Gibt es dort einen Eintrag mit derselben Bezeichnung und Einheit,
+        kommt die Menge dazu (der Herkunftseintrag hat Vorrang), sonst entsteht ein neuer Eintrag. Ohne `quantity` alles;
+        mehr als ausgegeben → 400. Verlauf: ein Eintrag `return` am Ziel mit `quantity {old, new}` (bzw. `{old: null, new}`)
+        und `return` = {issue_id, user_id, name, quantity}. Im Änderungsprotokoll.
+      x-capability: manage_inventory
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                quantity:
+                  oneOf:
+                    - { type: number, exclusiveMinimum: 0 }
+                    - { type: string }
+                location: { type: string, maxLength: 100 }
+                reason: { type: string, maxLength: 255 }
+      responses:
+        '200':
+          description: Zurückgenommen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [item, issue]
+                properties:
+                  item: { $ref: '#/components/schemas/InventoryItem' }
+                  issue:
+                    description: Was die Person davon noch hat; null, wenn alles zurück ist
+                    oneOf:
+                      - $ref: '#/components/schemas/InventoryIssue'
+                      - type: 'null'
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /members/{id}/equipment:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Inventar]
+      summary: Ausrüstung einer Person (Issue #575)
+      x-capability: view_inventory
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/InventoryIssue' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
   /inventory/{id}/move:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -6555,9 +6708,12 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [end_year, terms]
+                required: [end_year, terms, equipment]
                 properties:
                   end_year: { type: integer }
+                  equipment:
+                    type: [number, 'null']
+                    description: 'Ausrüstung, die die Person noch hat (Summe der Mengen, Issue #575); null ohne Bereich Inventar'
                   terms:
                     type: array
                     items:
@@ -9933,17 +10089,37 @@ components:
         category: { type: [string, 'null'], maxLength: 100 }
         note: { type: [string, 'null'], maxLength: 1000 }
         reason: { type: [string, 'null'], maxLength: 255 }
+    InventoryIssue:
+      type: object
+      description: Ausgegebene Ausrüstung (Issue #575)
+      required: [id, item_id, user_id, name, deleted, title, category, unit, location, quantity, issued_on, note, issued_by_name]
+      properties:
+        id: { type: integer }
+        item_id: { type: integer, description: Eintrag, von dem es ausgegeben wurde }
+        user_id: { type: [integer, 'null'], description: 'null: Konto gelöscht' }
+        name: { type: string, description: Name des Kontos bzw. der gespeicherte Name nach dem Löschen }
+        deleted: { type: boolean }
+        title: { type: string }
+        category: { type: [string, 'null'] }
+        unit: { type: [string, 'null'] }
+        location: { type: string, description: Ort, von dem es kam (Vorgabe beim Zurücknehmen) }
+        quantity: { type: number }
+        issued_on: { type: string, format: date }
+        note: { type: [string, 'null'] }
+        issued_by_name: { type: [string, 'null'] }
     InventoryLogEntry:
       type: object
       properties:
         id: { type: integer }
         item_id: { type: integer }
-        action: { type: string, enum: [create, update, move, delete] }
+        action: { type: string, enum: [create, update, move, delete, issue, return] }
         changes:
           type: object
           description: |
             Feld => {old, new} für jedes geänderte Feld (title, quantity, unit, location, category, note; Mengen als Zahl,
-            leere Texte als ""). Beim Umlagern zusätzlich `move` = {from, to, quantity, source_id, target_id, source_removed?}.
+            leere Texte als ""). Beim Umlagern zusätzlich `move` = {from, to, quantity, source_id, target_id, source_removed?};
+            beim Ausgeben `issue` = {issue_id, user_id, name, quantity, date, note?}, beim Zurücknehmen `return` = {issue_id,
+            user_id, name, quantity}.
           additionalProperties: true
         reason: { type: [string, 'null'] }
         title: { type: string, description: Bezeichnung zum Zeitpunkt der Änderung }
@@ -11721,6 +11897,9 @@ components:
         registration: { type: boolean, description: 'Zugang beantragen eingeschaltet (Issue #314): Link „Zugang beantragen“ für Gäste' }
         pendingRegistrations:
           { type: [integer, 'null'], description: 'Offene Anfragen auf einen Zugang; nur für Angemeldete mit view_accounts, sonst null' }
+        myEquipment:
+          type: [number, 'null']
+          description: 'Ausrüstung der angemeldeten Person (Summe der Mengen, Issue #575; „Meine Ausrüstung“ nur bei > 0); null ohne Anmeldung, in der Vorschau oder ohne Bereich Inventar'
         jubileesDue:
           type: [integer, 'null']
           description: 'Jubiläen im laufenden Jahr, noch nicht als geehrt abgehakt (Kachel „Jubiläen“, Issue #574); nur mit view_jubilees, sonst null'
