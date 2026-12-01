@@ -105,6 +105,8 @@ final class PersonalDataExport
             // Noch nicht zugestellte Benachrichtigungen an ihre Geräte: nur in der eigenen Auskunft (wie die Push-Adresse)
             ...($self ? ['push_queue' => 'SELECT q.* FROM {push_queue} q JOIN {push_subscriptions} s ON s.id = q.subscription_id WHERE s.user_id = ?'] : []),
             'list_rows' => 'SELECT * FROM {list_rows} WHERE user_id = ?',
+            // Ausrüstung (Issue #575): für sich selbst immer, über andere nur mit dem Recht, das Inventar zu sehen
+            ...($self || $actor->can(Capability::ViewInventory) ? ['inventory_issues' => 'SELECT * FROM {inventory_issues} WHERE user_id = ?'] : []),
             // Änderungen am Schwarzen Brett, die sie gemacht hat (bleiben beim Löschen als Verlauf der Nachricht)
             'board_message_revisions' => 'SELECT * FROM {board_message_revisions} WHERE user_id = ?',
             // Entwürfe (Bilder, Anhänge) sieht in der App nur die Person selbst (RichImageService, AttachmentService::canView):

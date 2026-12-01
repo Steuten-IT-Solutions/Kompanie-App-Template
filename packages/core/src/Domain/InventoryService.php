@@ -22,9 +22,12 @@ use KompanieApp\Core\Storage\InventoryRepository;
  *   geänderten Feldern ({old, new}), optionalem Grund und Bezeichnung, Einheit und Ort als Momentaufnahme. Ändert ein
  *   PATCH nichts, entsteht kein Eintrag.
  * - Umlagern (move) in einer Transaktion; Einzelheiten bei move().
+ * - Ausrüstung (Issue #575): issue() gibt einen Teil eines Eintrags an ein Mitglied aus (Tabelle inventory_issues, die Menge
+ *   geht vom Ort ab), giveBack() nimmt sie ganz oder teilweise zurück an einen Ort (Vorgabe: der Herkunftsort).
  *
  * @phpstan-import-type InventoryItem from InventoryRepository
  * @phpstan-import-type InventoryLogRow from InventoryRepository
+ * @phpstan-import-type InventoryIssue from InventoryRepository
  */
 final class InventoryService
 {
@@ -43,6 +46,9 @@ final class InventoryService
     public const ACTION_UPDATE = 'update';
     public const ACTION_MOVE = 'move';
     public const ACTION_DELETE = 'delete';
+    /** Ausrüstung an ein Mitglied ausgeben bzw. zurücknehmen (Issue #575) */
+    public const ACTION_ISSUE = 'issue';
+    public const ACTION_RETURN = 'return';
 
     /** Felder, die ein PATCH ändern kann (ohne quantity). */
     private const TEXT_FIELDS = ['title', 'category', 'unit', 'location', 'note'];
@@ -308,6 +314,212 @@ final class InventoryService
             return [$all ? null : $id, $targetId];
         });
         return ['source' => $sourceId === null ? null : $this->one($sourceId), 'target' => $this->one($targetId)];
+    }
+
+    /**
+     * Ausgegebene Ausrüstung (Issue #575), nach Name und Bezeichnung; mit $userId nur die einer Person.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function issues(?int $userId = null): array
+    {
+        $rows = $this->repository()->issues($userId);
+        $names = (new UserNames($this->app->users))->prime([...array_filter(array_column($rows, 'user_id')), ...array_column($rows, 'created_by')]);
+        return array_map(fn (array $r): array => $this->formatIssue($r, $names), $rows);
+    }
+
+    /**
+     * Einen Teil (oder alles) eines Eintrags an ein Mitglied ausgeben. Die Menge geht vom Ort ab (der Eintrag bleibt, auch
+     * mit 0); im Verlauf ein Eintrag „issue“ mit quantity {alt, neu} und issue {issue_id, user_id, name, quantity, note}.
+     *
+     * @param array<string, mixed> $in user_id, quantity (> 0), date (JJJJ-MM-TT, Vorgabe heute), note, reason
+     * @return array{item: array<string, mixed>, issue: array<string, mixed>}
+     */
+    public function issue(User $actor, int $id, array $in): array
+    {
+        $recipient = $this->recipient($in['user_id'] ?? null);
+        $amount = self::quantity($in['quantity'] ?? null, I18n::t('Die Menge zum Ausgeben'));
+        if ($amount === 0) {
+            throw ApiError::invalid(I18n::t('Bitte eine Menge größer als 0 angeben.'));
+        }
+        $date = $this->pastDate($in['date'] ?? null);
+        $note = self::note($in['note'] ?? null);
+        $reason = self::reason($in['reason'] ?? null);
+        $repo = $this->repository();
+        $issueId = $repo->db()->transaction(function () use ($repo, $actor, $id, $recipient, $amount, $date, $note, $reason): int {
+            $item = $this->activeItem($id, true);
+            if ($amount > $item['quantity']) {
+                throw ApiError::invalid(I18n::t('Es sind nur {quantity} vorhanden.', ['quantity' => self::display($item['quantity'], $item['unit'])]));
+            }
+            $now = $this->app->time()->nowUtc();
+            $issueId = $repo->insertIssue([
+                'item_id' => $id, 'user_id' => $recipient->id, 'name' => $recipient->name, 'title' => $item['title'], 'category' => $item['category'],
+                'unit' => $item['unit'], 'location' => $item['location'], 'quantity' => $amount, 'issued_on' => $date, 'note' => $note,
+                'created_by' => $actor->id, 'created_at' => $now, 'updated_by' => $actor->id, 'updated_at' => $now,
+            ]);
+            $left = $item['quantity'] - $amount;
+            $repo->update($id, ['quantity' => $left, 'updated_by' => $actor->id, 'updated_at' => $now]);
+            $repo->log($id, self::ACTION_ISSUE, [
+                'quantity' => self::change(self::number($item['quantity']), self::number($left)),
+                'issue' => ['issue_id' => $issueId, 'user_id' => $recipient->id, 'name' => $recipient->name, 'quantity' => self::number($amount), 'date' => $date] + ($note === '' ? [] : ['note' => $note]),
+            ], $reason, $item['title'], $item['unit'], $item['location'], $actor->id, $now);
+            return $issueId;
+        });
+        return ['item' => $this->one($id), 'issue' => $this->oneIssue($issueId)];
+    }
+
+    /**
+     * Ausrüstung ganz oder teilweise zurücknehmen, an einen Ort (Vorgabe: der Ort, von dem sie kam). Gibt es dort einen
+     * Eintrag mit derselben Bezeichnung und Einheit, kommt die Menge dazu; sonst entsteht ein neuer Eintrag. Im Verlauf des
+     * Eintrags am Ort ein Eintrag „return“ mit quantity {alt, neu} und return {issue_id, user_id, name, quantity}.
+     *
+     * @param array<string, mixed> $in quantity (Vorgabe: alles), location, reason
+     * @return array{item: array<string, mixed>, issue: array<string, mixed>|null} issue: was die Person davon noch hat
+     */
+    public function giveBack(User $actor, int $issueId, array $in): array
+    {
+        $amount = ($in['quantity'] ?? null) === null || $in['quantity'] === '' ? null : self::quantity($in['quantity'], I18n::t('Die Menge zum Zurücknehmen'));
+        if ($amount === 0) {
+            throw ApiError::invalid(I18n::t('Bitte eine Menge größer als 0 angeben.'));
+        }
+        $to = ($in['location'] ?? null) === null || $in['location'] === ''
+            ? null
+            : self::requiredText($in['location'], self::LOCATION_MAX, I18n::t('Bitte einen Ort eingeben.'), I18n::t('Der Ort'));
+        $reason = self::reason($in['reason'] ?? null);
+        $repo = $this->repository();
+        [$targetId, $remaining] = $repo->db()->transaction(function () use ($repo, $actor, $issueId, $amount, $to, $reason): array {
+            $issue = $repo->findIssue($issueId, true) ?? throw ApiError::notFound(I18n::t('Diese Ausgabe gibt es nicht (mehr).'));
+            $amount ??= $issue['quantity'];
+            if ($amount > $issue['quantity']) {
+                throw ApiError::invalid(I18n::t('Ausgegeben sind nur {quantity}.', ['quantity' => self::display($issue['quantity'], $issue['unit'])]));
+            }
+            $active = $repo->active();
+            $to = self::canonical($to ?? $issue['location'], array_column($active, 'location'));
+            $target = null;
+            foreach ($active as $item) {
+                if (mb_strtolower($item['location']) === mb_strtolower($to)
+                    && mb_strtolower($item['title']) === mb_strtolower($issue['title'])
+                    && mb_strtolower($item['unit']) === mb_strtolower($issue['unit'])) {
+                    // Der Eintrag, von dem sie kam, hat Vorrang
+                    if ($target === null || $item['id'] === $issue['item_id']) {
+                        $target = $item;
+                    }
+                }
+            }
+            $now = $this->app->time()->nowUtc();
+            $stamp = ['updated_by' => $actor->id, 'updated_at' => $now];
+            if ($target === null) {
+                $targetId = $repo->insert([
+                    'title' => $issue['title'], 'category' => $issue['category'], 'quantity' => $amount, 'unit' => $issue['unit'], 'location' => $to,
+                    'note' => '', 'created_by' => $actor->id, 'created_at' => $now,
+                ] + $stamp);
+                $before = null;
+                $after = $amount;
+                [$title, $unit, $location] = [$issue['title'], $issue['unit'], $to];
+            } else {
+                $targetId = $target['id'];
+                $before = ($repo->find($targetId, true) ?? $target)['quantity'];
+                $after = $before + $amount;
+                if ($after > self::MAX_MILLI) {
+                    throw ApiError::invalid(I18n::t('Die Menge am Zielort wäre zu groß.'));
+                }
+                $repo->update($targetId, ['quantity' => $after] + $stamp);
+                [$title, $unit, $location] = [$target['title'], $target['unit'], $target['location']];
+            }
+            $remaining = $issue['quantity'] - $amount;
+            if ($remaining === 0) {
+                $repo->deleteIssue($issueId);
+            } else {
+                $repo->updateIssue($issueId, ['quantity' => $remaining] + $stamp);
+            }
+            $repo->log($targetId, self::ACTION_RETURN, [
+                'quantity' => self::change($before === null ? null : self::number($before), self::number($after)),
+                'return' => ['issue_id' => $issueId, 'user_id' => $issue['user_id'], 'name' => $issue['name'], 'quantity' => self::number($amount)],
+            ], $reason, $title, $unit, $location, $actor->id, $now);
+            return [$targetId, $remaining];
+        });
+        return ['item' => $this->one($targetId), 'issue' => $remaining === 0 ? null : $this->oneIssue($issueId)];
+    }
+
+    /** Wie viel eine Person noch hat (Summe der Mengen, ohne Einheit); null ohne Bereich Inventar. */
+    public function issuedTo(int $userId): int|float|null
+    {
+        if (!$this->app->features()->enabled('inventory')) {
+            return null;
+        }
+        return self::number($this->repository()->issuedTo($userId));
+    }
+
+    /**
+     * Wem Ausrüstung ausgegeben werden kann (Auswahl beim Ausgeben): Konten ohne Gäste und Ehemalige, nach Name.
+     *
+     * @return list<array{id: int, name: string}>
+     */
+    public function recipients(): array
+    {
+        $former = $this->app->formerMembers();
+        $out = [];
+        foreach ($this->app->users->list(false) as $u) {
+            if ($u->role !== \KompanieApp\Core\Auth\Roles::GUEST && $former->previousRole($u) === null) {
+                $out[] = ['id' => $u->id, 'name' => $u->name];
+            }
+        }
+        return $out;
+    }
+
+    /** Wem ausgegeben werden kann: ein Konto, kein Gast, nicht als ehemalig eingetragen. */
+    private function recipient(mixed $value): User
+    {
+        $id = Input::integer($value);
+        $user = $id === null ? null : $this->app->users->find($id);
+        if ($user === null || $user->role === \KompanieApp\Core\Auth\Roles::GUEST || $this->app->formerMembers()->previousRole($user) !== null) {
+            throw ApiError::notFound(I18n::t('Mitglied nicht gefunden.'));
+        }
+        return $user;
+    }
+
+    /** Datum JJJJ-MM-TT, nicht in der Zukunft; leer: heute (Zeitzone der Kompanie). */
+    private function pastDate(mixed $value): string
+    {
+        $today = $this->app->time()->today()->format('Y-m-d');
+        if ($value === null || $value === '') {
+            return $today;
+        }
+        if (!Input::isDate($value) || $value > $today || $value < '1900-01-01') {
+            throw ApiError::invalid(I18n::t('Bitte ein gültiges Datum angeben, nicht in der Zukunft.'));
+        }
+        return (string) $value;
+    }
+
+    /** @return array<string, mixed> */
+    private function oneIssue(int $id): array
+    {
+        $row = $this->repository()->findIssue($id) ?? throw ApiError::notFound(I18n::t('Diese Ausgabe gibt es nicht (mehr).'));
+        return $this->formatIssue($row, new UserNames($this->app->users));
+    }
+
+    /**
+     * @param InventoryIssue $r
+     * @return array<string, mixed>
+     */
+    private function formatIssue(array $r, UserNames $names): array
+    {
+        return [
+            'id' => $r['id'],
+            'item_id' => $r['item_id'],
+            'user_id' => $r['user_id'],
+            // Name des Kontos (aktuell); nach dem Löschen des Kontos (user_id NULL) der gespeicherte
+            'name' => $r['user_id'] === null ? $r['name'] : ($names->name($r['user_id']) ?? $r['name']),
+            'deleted' => $r['user_id'] === null,
+            'title' => $r['title'],
+            'category' => $r['category'] === '' ? null : $r['category'],
+            'unit' => $r['unit'] === '' ? null : $r['unit'],
+            'location' => $r['location'],
+            'quantity' => self::number($r['quantity']),
+            'issued_on' => $r['issued_on'],
+            'note' => $r['note'] === '' ? null : $r['note'],
+            'issued_by_name' => $names->name($r['created_by']),
+        ];
     }
 
     /** @return InventoryItem */

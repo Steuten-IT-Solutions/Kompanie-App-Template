@@ -15,7 +15,8 @@ Tap **Admin** at the bottom and then the **{bereich.inventory}** button. If this
 - **The list**: each row is an item with the total across all places, e.g. “18 pieces”. Below it is the location or “in 2 places”. Identical names belong together, even with different upper and lower case. The app doesn’t add up different units but shows them side by side, e.g. “12 pieces · 3 kg”.
 - **Tap an item**: opens it. You see the quantity, category and note per place.
 - **−** and **+**: change the quantity at this place by 1.
-- **Move**, **Edit** (pencil), **History** (clock), **Delete** (bin): buttons for the entry at this place.
+- **Move**, **Issue**, **Edit** (pencil), **History** (clock), **Delete** (bin): buttons for the entry at this place.
+- **Issued to**: shown below the places when members have some of this item, per person with quantity, date and note. The item’s row then says e.g. “3 pieces in stock · 12 pieces issued”.
 
 ## Step by step
 ### Create an item
@@ -45,6 +46,23 @@ For larger changes, tap **Edit**, enter the new **Quantity**, add a reason if ne
 
 ![The form for moving, filled in](bild:inventar-umlagern)
 
+### Issue equipment to a member
+1. Open the item and tap **Issue** at the place it comes from.
+2. Choose the person under **To**.
+3. Enter the **Quantity** and, if it wasn’t today, the date under **Issued on**.
+4. Enter a note if needed, e.g. “Size 52” or “Sabre no. 12”.
+5. Tap **Issue**.
+
+The quantity is taken from this place. The person sees their equipment under **My area → My equipment**.
+
+### Take equipment back
+1. Open the item and tap **Take back** next to the person under **Issued to**.
+2. Everything they have is filled in; change the **Quantity** for part of it.
+3. **Return to** shows the place it came from. Change it if it goes somewhere else.
+4. Tap **Take back**.
+
+If the same item with the same unit is already at that place, the quantity is added there; otherwise a new entry is created.
+
 ### Delete an entry
 1. Open the item and tap **Delete** at the place.
 2. The app asks for a reason. You can leave it empty.
@@ -59,6 +77,9 @@ For larger changes, tap **Edit**, enter the new **Quantity**, add a reason if ne
 - You can’t move more than there is. The destination must be a different place. The app reports this, and nothing changes.
 - If you change the location under **Edit**, you only correct the detail. Nothing is merged with the same item at the new place; use **Move** for that.
 - Every change appears in the history, even for deleted entries.
+- Issuing is recorded with the entry it came from, taking back with the entry it went back to. Both also appear in the change log.
+- You can issue to all accounts except guests and former members. If someone who still has equipment is marked as former, the app points this out. If an account is deleted, the issued equipment stays with the name and “account deleted” so nothing disappears from the stock.
+- There are no sizes, item numbers or deposits; put such things in the note.
 - Only people with one of the two {bereich.inventory} permissions see the {bereich.inventory}. Other {rolle.member} accounts don’t see it.
 
 ## See also

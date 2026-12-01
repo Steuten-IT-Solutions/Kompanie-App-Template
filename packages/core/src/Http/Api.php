@@ -859,6 +859,9 @@ final class Api
             // jubileesDue: Jubiläen im laufenden Jahr, die noch nicht als geehrt abgehakt sind (Kachel „Jubiläen“), mit
             // view_jubilees; sonst null (keine Kachel)
             'jubileesDue' => $this->can(Cap::ViewJubilees) ? $a->jubilees()->due() : null,
+            // myEquipment: wie viel Ausrüstung die angemeldete Person hat (Summe der Mengen, Issue #575; Karte „Meine
+            // Ausrüstung“ unter Meins nur, wenn größer 0); null ohne Anmeldung oder ohne Bereich Inventar
+            'myEquipment' => $user !== null && !$user->preview && ($features['inventory'] ?? false) ? $a->inventory()->issuedTo($user->id) : null,
             // Impressum und Datenschutzerklärung der Kompanie (Einstellungen → Impressum und Datenschutz): für alle, auch Gäste
             'legal' => self::legalLinks($a->settingsService()->legal()),
             // Handbuch auf GitHub Pages der Kompanie: neben updates.json (Issue #12)
@@ -1038,6 +1041,8 @@ final class Api
                 + ['ranks' => $a->ranks()->list(false), 'history' => $a->ranks()->history($this->user()->id)], 'ranks', $denyMember),
             // Aufnahme: eigener Stand als Anwärter (Regel und was fehlt), null für alle anderen; nie der Stand anderer
             new Route('GET', '/me/admission', $L, fn () => ['admission' => $a->features()->enabled('attendance') ? $a->admissions()->statusOf($this->user()->id) : null]),
+            // Meine Ausrüstung (Issue #575): nur lesen, auch ohne Recht für das Inventar
+            new Route('GET', '/me/equipment', $L, fn () => $a->inventory()->issues($this->user()->id), 'inventory'),
             new Route('GET', '/me/attendance', Cap::ViewOwnAttendance, fn () => $a->attendance()->mine($this->user()->id), 'attendance', $denyMember),
             new Route('GET', '/me/points', Cap::ViewOwnPoints, fn () => $a->scores()->pointsFor($this->user()->id), 'points', $denyMember),
             // Meins → Meine Passiven: die Passiven, die die Person betreut, mit allen Angaben (bewusst auch ohne view_personal,
@@ -1568,6 +1573,12 @@ final class Api
             }, 'inventory', $denyRights),
             new Route('GET', '/inventory/{id}/log', Cap::ViewInventory, fn (Request $r) => $a->inventory()->itemLog($r->id(), $r->query['limit'] ?? null, $r->query['before'] ?? null), 'inventory', $denyRights),
             new Route('POST', '/inventory/{id}/move', Cap::ManageInventory, fn (Request $r) => $a->inventory()->move($this->user(), $r->id(), $r->body), 'inventory', $denyRights),
+            // Ausrüstung je Mitglied (Issue #575): ausgeben und zurücknehmen mit manage_inventory, sehen mit view_inventory
+            new Route('GET', '/inventory/issues', Cap::ViewInventory, fn () => $a->inventory()->issues(), 'inventory', $denyRights),
+            new Route('GET', '/inventory/recipients', Cap::ManageInventory, fn () => $a->inventory()->recipients(), 'inventory', $denyRights),
+            new Route('POST', '/inventory/{id}/issue', Cap::ManageInventory, fn (Request $r) => $a->inventory()->issue($this->user(), $r->id(), $r->body), 'inventory', $denyRights),
+            new Route('POST', '/inventory/issues/{id}/return', Cap::ManageInventory, fn (Request $r) => $a->inventory()->giveBack($this->user(), $r->id(), $r->body), 'inventory', $denyRights),
+            new Route('GET', '/members/{id}/equipment', Cap::ViewInventory, fn (Request $r) => $a->inventory()->issues($r->id()), 'inventory', $denyRights),
 
             // Anwesenheit (Issue #21): Listen je Termin; Gruppen für den Zähler stellen Admins bei den Rollen ein
             new Route('GET', '/attendance', Cap::ViewAttendance, fn () => $a->attendance()->lists(), 'attendance', $denyRights),

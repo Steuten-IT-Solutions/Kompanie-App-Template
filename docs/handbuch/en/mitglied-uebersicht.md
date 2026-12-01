@@ -22,6 +22,7 @@ You only see what you have the permission for and what the company uses.
 - **Personal details**: the person’s email address, mobile number and address, only with the permission **See personal details**. A tap on the email address or mobile number writes or calls.
 - **{bereich.attendance}** (with the permission **See {bereich.attendance}**): how often the person was **present**, how often **excused** and how often **unexcused** absent. On the right you choose the year or **Total**; the current year is preset. A tap on the numbers opens the events behind them.
 - **{bereich.offices}**: the person’s offices as a timeline, for viewing only.
+- **Equipment** (with the permission to see the {bereich.inventory}): what the person has been given from the {bereich.inventory}, with quantity, date and note. Issuing and taking back is done in the {bereich.inventory}.
 - **Account and role** at the very bottom: opens when tapped (see [Account and role](seite:rollen-vergeben)).
 
 ## Step by step

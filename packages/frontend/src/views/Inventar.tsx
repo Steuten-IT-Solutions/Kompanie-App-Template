@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { api, can, type InventoryInput, type InventoryItem, type InventoryLogEntry } from '../api';
+import { api, can, type InventoryInput, type InventoryIssue, type InventoryItem, type InventoryLogEntry } from '../api';
 import brand from '../generated/brand';
-import { formatNumber, formatShortTime } from '../format';
+import { formatDate, formatNumber, formatShortTime } from '../format';
 import { navigate } from '../router';
 import { Empty, ErrorBox, Loading, useAsync } from '../ui';
 import { sources } from '../viewData';
@@ -11,7 +11,8 @@ import { t } from '../i18n';
 
 // Inventar (Issue #6): Liste nach Material gruppiert (Summe über alle Orte, je Einheit), aufklappbar zu den Einträgen je
 // Ort; anlegen, ändern, −/+, umlagern, löschen; Verlauf je Eintrag und gesamt. Sehen mit view_inventory, alles zum
-// Ändern nur mit manage_inventory.
+// Ändern nur mit manage_inventory. Ausrüstung (Issue #575): je Eintrag an ein Mitglied ausgeben, in der Gruppe sieht man,
+// wer was hat, und nimmt es zurück.
 
 const sec = brand.labels.sections;
 
@@ -31,23 +32,42 @@ export interface InventoryGroup {
   items: InventoryItem[];
   /** Summen je Einheit (Einheiten ohne Unterschied in Groß- und Kleinschreibung), in der Reihenfolge des ersten Auftretens */
   sums: { unit: string | null; quantity: number }[];
+  /** Ausgegebene Ausrüstung dieses Materials (Issue #575) und ihre Summen je Einheit */
+  issues: InventoryIssue[];
+  issued: { unit: string | null; quantity: number }[];
 }
 
-/** Gruppiert nach Bezeichnung (ohne Unterschied in Groß- und Kleinschreibung); verschiedene Einheiten werden nicht addiert. */
-export function groupInventory(items: InventoryItem[]): InventoryGroup[] {
+/** Menge zu den Summen je Einheit addieren (in Tausendsteln: keine Rundungsfehler wie 0,1 + 0,2). */
+function addSum(sums: { unit: string | null; quantity: number }[], unit: string | null, quantity: number) {
+  const sum = sums.find((s) => key(s.unit) === key(unit));
+  if (sum) sum.quantity = (Math.round(sum.quantity * 1000) + Math.round(quantity * 1000)) / 1000;
+  else sums.push({ unit, quantity });
+}
+
+/**
+ * Gruppiert nach Bezeichnung (ohne Unterschied in Groß- und Kleinschreibung); verschiedene Einheiten werden nicht addiert.
+ * Ausgegebene Ausrüstung kommt zur Gruppe mit derselben Bezeichnung (auch, wenn es im Lager keinen Eintrag mehr gibt).
+ */
+export function groupInventory(items: InventoryItem[], issues: InventoryIssue[] = []): InventoryGroup[] {
   const groups = new Map<string, InventoryGroup>();
-  for (const item of items) {
-    const k = key(item.title);
+  const group = (title: string) => {
+    const k = key(title);
     let g = groups.get(k);
     if (!g) {
-      g = { key: k, title: item.title.trim(), items: [], sums: [] };
+      g = { key: k, title: title.trim(), items: [], sums: [], issues: [], issued: [] };
       groups.set(k, g);
     }
+    return g;
+  };
+  for (const item of items) {
+    const g = group(item.title);
     g.items.push(item);
-    const sum = g.sums.find((s) => key(s.unit) === key(item.unit));
-    // In Tausendsteln rechnen: keine Rundungsfehler wie 0,1 + 0,2.
-    if (sum) sum.quantity = (Math.round(sum.quantity * 1000) + Math.round(item.quantity * 1000)) / 1000;
-    else g.sums.push({ unit: item.unit, quantity: item.quantity });
+    addSum(g.sums, item.unit, item.quantity);
+  }
+  for (const issue of issues) {
+    const g = group(issue.title);
+    g.issues.push(issue);
+    addSum(g.issued, issue.unit, issue.quantity);
   }
   const list = [...groups.values()];
   list.sort((a, b) => a.title.localeCompare(b.title, 'de'));
@@ -56,6 +76,14 @@ export function groupInventory(items: InventoryItem[]): InventoryGroup[] {
 }
 
 export const sumText = (g: InventoryGroup) => g.sums.map((s) => formatQuantity(s.quantity, s.unit)).join(' · ');
+
+/** Summe in der Kopfzeile: mit Ausgegebenem „3 im Lager · 12 ausgegeben“, sonst nur die Summe. */
+export function groupSumText(g: InventoryGroup): string {
+  if (g.issues.length === 0) return sumText(g);
+  const issued = g.issued.map((s) => formatQuantity(s.quantity, s.unit)).join(' · ');
+  if (g.items.length === 0) return t('{issued} ausgegeben', { issued });
+  return t('{stock} im Lager · {issued} ausgegeben', { stock: sumText(g), issued });
+}
 
 /** Vorschläge ohne Dubletten in anderer Schreibweise. */
 function distinct(values: (string | null)[]): string[] {
@@ -79,22 +107,29 @@ export default function Inventar({ path, onToast }: { path: string[]; onToast: (
 function InventoryList({ onToast }: { onToast: (msg: string) => void }) {
   const list = useAsync(sources.inventory.load, sources.inventory.deps, sources.inventory.key);
   const locations = useAsync(sources.inventoryLocations.load, sources.inventoryLocations.deps, sources.inventoryLocations.key);
+  const issues = useAsync(sources.inventoryIssues.load, sources.inventoryIssues.deps, sources.inventoryIssues.key);
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const editable = can('manage_inventory');
 
   const items = list.data ?? [];
-  const groups = useMemo(() => groupInventory(items), [items]);
+  const groups = useMemo(() => groupInventory(items, issues.data ?? []), [items, issues.data]);
   const shown = useMemo(() => {
     const q = key(query);
     if (!q) return groups;
-    return groups.filter((g) => g.items.some((i) => [i.title, i.location, i.category, i.note].some((v) => key(v).includes(q))));
+    return groups.filter(
+      (g) =>
+        key(g.title).includes(q) ||
+        g.items.some((i) => [i.title, i.location, i.category, i.note].some((v) => key(v).includes(q))) ||
+        g.issues.some((i) => [i.name, i.note].some((v) => key(v).includes(q))),
+    );
   }, [groups, query]);
 
   const reload = () => {
     list.reload();
     locations.reload();
+    issues.reload();
   };
   const toggle = (k: string) =>
     setOpen((prev) => {
@@ -178,10 +213,14 @@ function InventoryList({ onToast }: { onToast: (msg: string) => void }) {
                   <span className="inventory-group-main">
                     <span className="inventory-group-title">{g.title}</span>
                     <span className="inventory-group-places">
-                      {g.items.length === 1 ? g.items[0].location : t('an {count} Orten', { count: g.items.length })}
+                      {g.items.length === 0
+                        ? t('nur ausgegeben')
+                        : g.items.length === 1
+                          ? g.items[0].location
+                          : t('an {count} Orten', { count: g.items.length })}
                     </span>
                   </span>
-                  <span className="inventory-sum">{sumText(g)}</span>
+                  <span className="inventory-sum">{groupSumText(g)}</span>
                 </button>
                 {expanded && (
                   <ul className="inventory-entries">
@@ -190,6 +229,7 @@ function InventoryList({ onToast }: { onToast: (msg: string) => void }) {
                     ))}
                   </ul>
                 )}
+                {expanded && g.issues.length > 0 && <Issued issues={g.issues} onToast={onToast} onChanged={reload} />}
               </li>
             );
           })}
@@ -199,7 +239,7 @@ function InventoryList({ onToast }: { onToast: (msg: string) => void }) {
   );
 }
 
-type Mode = 'view' | 'edit' | 'move';
+type Mode = 'view' | 'edit' | 'move' | 'issue';
 
 function Entry({ item, onToast, onChanged }: { item: InventoryItem; onToast: (msg: string) => void; onChanged: () => void }) {
   const editable = can('manage_inventory');
@@ -272,6 +312,15 @@ function Entry({ item, onToast, onChanged }: { item: InventoryItem; onToast: (ms
               {t('Umlagern')}
             </button>
           )}
+          {editable && (
+            <button
+              className="btn btn-secondary btn-small inventory-issue"
+              disabled={busy || item.quantity <= 0}
+              onClick={() => setMode('issue')}
+            >
+              {t('Ausgeben')}
+            </button>
+          )}
           {editable && <IconButton icon="edit" label={t('Bearbeiten')} disabled={busy} onClick={() => setMode('edit')} />}
           <IconButton icon="history" label={t('Verlauf')} onClick={() => navigate(`inventar/verlauf/${item.id}`)} />
           {editable && <IconButton icon="delete" label={t('Löschen')} variant="danger" disabled={busy} onClick={remove} />}
@@ -291,6 +340,13 @@ function Entry({ item, onToast, onChanged }: { item: InventoryItem; onToast: (ms
           item={item}
           onCancel={() => setMode('view')}
           onSubmit={(data) => run(() => api.moveInventory(item.id, data), t('Umgelagert'))}
+        />
+      )}
+      {mode === 'issue' && (
+        <IssueForm
+          item={item}
+          onCancel={() => setMode('view')}
+          onSubmit={(data) => run(() => api.issueInventory(item.id, data), t('Ausgegeben'))}
         />
       )}
     </li>
@@ -450,6 +506,181 @@ function MoveForm({
   );
 }
 
+const todayIso = (): string => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+/** Ausgeben an ein Mitglied (Issue #575): Person, Menge, Datum (heute vorgeschlagen), Notiz wie „Größe 52“. */
+function IssueForm({
+  item,
+  onSubmit,
+  onCancel,
+}: {
+  item: InventoryItem;
+  onSubmit: (data: { user_id: number; quantity: string; date: string; note: string; reason: string }) => Promise<unknown>;
+  onCancel: () => void;
+}) {
+  const people = useAsync(() => api.inventoryRecipients(), [], 'inventory-recipients');
+  const [userId, setUserId] = useState('');
+  const [quantity, setQuantity] = useState(item.quantity >= 1 ? '1' : asText(item.quantity));
+  const [date, setDate] = useState(todayIso());
+  const [note, setNote] = useState('');
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await onSubmit({ user_id: Number(userId), quantity, date, note, reason });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="form card inventory-form inventory-issue-form" onSubmit={submit}>
+      <h3>{t('Ausgeben')}</h3>
+      <p className="muted small">
+        {t('Vorhanden in {location}: {quantity}. Was du ausgibst, geht von hier ab und steht bei der Person.', {
+          location: item.location,
+          quantity: formatQuantity(item.quantity, item.unit),
+        })}
+      </p>
+      <label className="field">
+        <span>{t('An')}</span>
+        <select value={userId} onChange={(e) => setUserId(e.target.value)} required>
+          <option value="">{people.loading ? t('Lädt …') : t('Mitglied wählen')}</option>
+          {(people.data ?? []).map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {people.error && <p className="form-error small">{people.error}</p>}
+      <div className="field-row">
+        <label className="field">
+          <span>{t('Menge')}</span>
+          <input type="text" inputMode="decimal" value={quantity} onChange={(e) => setQuantity(e.target.value)} required />
+        </label>
+        <label className="field">
+          <span>{t('Ausgegeben am')}</span>
+          <input type="date" value={date} max={todayIso()} onChange={(e) => setDate(e.target.value)} required />
+        </label>
+      </div>
+      <label className="field">
+        <span>{t('Notiz (optional, z. B. Größe oder Nummer)')}</span>
+        <input type="text" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+      </label>
+      <label className="field">
+        <span>{t('Grund (optional)')}</span>
+        <input type="text" maxLength={255} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </label>
+      <div className="button-row">
+        <button className="btn" type="submit" disabled={busy || userId === ''}>
+          {busy ? t('Speichert …') : t('Ausgeben')}
+        </button>
+        <button className="btn btn-secondary" type="button" disabled={busy} onClick={onCancel}>
+          {t('Abbrechen')}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** Wer von diesem Material etwas hat (Issue #575), mit „Zurücknehmen“ für alle, die das Inventar pflegen. */
+function Issued({ issues, onToast, onChanged }: { issues: InventoryIssue[]; onToast: (msg: string) => void; onChanged: () => void }) {
+  return (
+    <div className="inventory-issued">
+      <h4 className="inventory-issued-title">{t('Ausgegeben an')}</h4>
+      <ul className="inventory-entries">
+        {issues.map((issue) => (
+          <IssuedRow key={`${issue.id}-${issue.quantity}`} issue={issue} onToast={onToast} onChanged={onChanged} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function IssuedRow({ issue, onToast, onChanged }: { issue: InventoryIssue; onToast: (msg: string) => void; onChanged: () => void }) {
+  const editable = can('manage_inventory');
+  const [returning, setReturning] = useState(false);
+  const [quantity, setQuantity] = useState(asText(issue.quantity));
+  const [location, setLocation] = useState(issue.location);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.returnInventoryIssue(issue.id, { quantity, location, reason });
+      onToast(t('Zurückgenommen'));
+      setReturning(false);
+      onChanged();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <li className="inventory-entry inventory-issued-entry" data-name={issue.name}>
+      <div className="inventory-entry-head">
+        <div className="inventory-entry-main">
+          <div className="inventory-location">{issue.deleted ? t('{name} (Konto gelöscht)', { name: issue.name }) : issue.name}</div>
+          <div className="muted small inventory-entry-meta">
+            {[t('seit {date}', { date: formatDate(issue.issued_on) }), issue.note].filter(Boolean).join(' · ')}
+          </div>
+        </div>
+        <div className="inventory-qty">
+          <span className="inventory-qty-value">{formatQuantity(issue.quantity, issue.unit)}</span>
+        </div>
+      </div>
+      {editable && !returning && (
+        <div className="row-actions inventory-actions">
+          <button className="btn btn-secondary btn-small inventory-return" onClick={() => setReturning(true)}>
+            {t('Zurücknehmen')}
+          </button>
+        </div>
+      )}
+      {returning && (
+        <form className="form card inventory-form inventory-return-form" onSubmit={submit}>
+          <h3>{t('Zurücknehmen')}</h3>
+          <div className="field-row">
+            <label className="field">
+              <span>{t('Menge')}</span>
+              <input type="text" inputMode="decimal" value={quantity} onChange={(e) => setQuantity(e.target.value)} required />
+            </label>
+            <label className="field">
+              <span>{t('Zurück nach')}</span>
+              <input type="text" maxLength={100} list={LOCATIONS} value={location} onChange={(e) => setLocation(e.target.value)} required />
+            </label>
+          </div>
+          <label className="field">
+            <span>{t('Grund (optional)')}</span>
+            <input type="text" maxLength={255} value={reason} onChange={(e) => setReason(e.target.value)} />
+          </label>
+          {error && <p className="form-error small">{error}</p>}
+          <div className="button-row">
+            <button className="btn" type="submit" disabled={busy || location.trim() === ''}>
+              {busy ? t('Speichert …') : t('Zurücknehmen')}
+            </button>
+            <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => setReturning(false)}>
+              {t('Abbrechen')}
+            </button>
+          </div>
+        </form>
+      )}
+    </li>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 
 const FIELD_LABELS: Record<string, string> = {
@@ -487,6 +718,25 @@ export function describeLog(e: InventoryLogEntry): string[] {
       if (m?.source_removed && e.item_id === m.source_id) lines.push(t('Eintrag in {location} entfällt', { location: m.from }));
       return lines;
     }
+    case 'issue': {
+      const i = c.issue;
+      const lines = i ? [t('{quantity} ausgegeben an {name}', { quantity: q(i.quantity), name: i.name })] : [t('Ausgegeben')];
+      if (i?.note) lines.push(t('Notiz: {note}', { note: i.note }));
+      if (c.quantity) lines.push(t('Menge hier: {old} → {new}', { old: q(c.quantity.old), new: q(c.quantity.new) }));
+      return lines;
+    }
+    case 'return': {
+      const r = c.return;
+      const lines = r ? [t('{quantity} zurückgenommen von {name}', { quantity: q(r.quantity), name: r.name })] : [t('Zurückgenommen')];
+      if (c.quantity) {
+        lines.push(
+          c.quantity.old === null
+            ? t('Neu angelegt in {location} mit {quantity}', { location: e.location, quantity: q(c.quantity.new) })
+            : t('Menge hier: {old} → {new}', { old: q(c.quantity.old), new: q(c.quantity.new) }),
+        );
+      }
+      return lines;
+    }
     default:
       return Object.entries(c)
         .filter(([field]) => field in FIELD_LABELS)
@@ -503,6 +753,8 @@ const ACTION_LABELS: Record<InventoryLogEntry['action'], string> = {
   update: t('Geändert'),
   move: t('Umgelagert'),
   delete: t('Gelöscht'),
+  issue: t('Ausgegeben'),
+  return: t('Zurückgenommen'),
 };
 
 /** So viele Einträge liefert die API je Seite (InventoryService::LOG_LIMIT). */

@@ -40,6 +40,11 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Januarwoche kommt eine Übersicht als Benachrichtigung, und der Bericht hat einen Abschnitt Jubiläen. Dafür gibt es zwei
   neue Rechte, **Jubiläen der Mitglieder sehen** und **Jubiläen: Stufen einstellen und als geehrt abhaken**; anfangs
   haben sie nur Admins, vergeben lassen sie sich unter [Einstellungen → Rollen](app:einstellungen/rollen).
+- **Ausrüstung je Mitglied**: Im [Inventar](app:inventar) lässt sich Material mit Menge, Datum und Notiz (z. B. Größe
+  oder Nummer) an ein Mitglied ausgeben und ganz oder teilweise zurücknehmen. Beim Material steht, wie viel im Lager und
+  wie viel ausgegeben ist und wer was hat; auf der Seite eines Mitglieds in der Verwaltung steht seine Ausrüstung, und
+  jede Person sieht ihre eigene unter Meins → Meine Ausrüstung. Wird jemand als ehemalig eingetragen, der noch etwas hat,
+  weist die App darauf hin. Ausgeben und zurücknehmen darf, wer das Inventar pflegt; ein neues Recht gibt es nicht.
 
 ## [0.14.0] – 2026-11-30
 

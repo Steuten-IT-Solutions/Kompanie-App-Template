@@ -14,7 +14,7 @@ import {
 } from '../api';
 import { BirthdayFields, birthdayString, canEnterFormerBirthdays, emptyBirthday, readBirthday } from '../birthdays';
 import brand from '../generated/brand';
-import { editYearOrDate, formatEuro, formatYearOrDate } from '../format';
+import { editYearOrDate, formatEuro, formatNumber, formatYearOrDate } from '../format';
 import { navigate } from '../router';
 import { readSheet } from '../sheet';
 import { Empty, emptyName, ErrorBox, FileInput, Loading, NameFields, trimName, useAsync } from '../ui';
@@ -648,21 +648,34 @@ function EndingOffices({ id, leftOn }: { id: number; leftOn: string }) {
       window.clearTimeout(timer);
     };
   }, [id, leftOn]);
-  if (!preview || preview.terms.length === 0) return null;
+  if (!preview) return null;
+  // Ausrüstung (Issue #575): nur ein Hinweis, Eintragen geht trotzdem
+  const equipment = (preview.equipment ?? 0) > 0 && (
+    <p className="small ending-equipment" role="status">
+      {t('Hat noch {count} Teile Ausrüstung. Eintragen geht trotzdem; zurücknehmen kannst du sie unter {inventory}.', {
+        count: formatNumber(preview.equipment ?? 0, { maximumFractionDigits: 3 }),
+        inventory: sec.inventory,
+      })}
+    </p>
+  );
+  if (preview.terms.length === 0) return equipment || null;
   const clamped = preview.terms.filter((term) => term.clamped);
   return (
-    <p className="small ending-offices" role="status">
-      {t('Mit dem Ausscheiden enden: {list} – Ende {year}.', {
-        list: preview.terms.map((term) => t('{office} (seit {year})', { office: term.office, year: term.start_year })).join(', '),
-        year: preview.end_year,
-      })}
-      {clamped.length > 0 &&
-        ' ' +
-          t('Der Austritt liegt vor dem Beginn von {list}; dort ist das Ende deshalb das Jahr des Beginns.', {
-            list: clamped.map((term) => term.office).join(', '),
-          })}
-      {preview.terms.some((term) => term.shared) && ' ' + t('Wer ein Amt gemeinsam innehat, bleibt darin; nur dieser Eintrag endet.')}
-    </p>
+    <>
+      {equipment}
+      <p className="small ending-offices" role="status">
+        {t('Mit dem Ausscheiden enden: {list} – Ende {year}.', {
+          list: preview.terms.map((term) => t('{office} (seit {year})', { office: term.office, year: term.start_year })).join(', '),
+          year: preview.end_year,
+        })}
+        {clamped.length > 0 &&
+          ' ' +
+            t('Der Austritt liegt vor dem Beginn von {list}; dort ist das Ende deshalb das Jahr des Beginns.', {
+              list: clamped.map((term) => term.office).join(', '),
+            })}
+        {preview.terms.some((term) => term.shared) && ' ' + t('Wer ein Amt gemeinsam innehat, bleibt darin; nur dieser Eintrag endet.')}
+      </p>
+    </>
   );
 }
 
