@@ -1,0 +1,100 @@
+{
+    "format": 3,
+    "installation": "0123456789abcdef0123456789abcdef",
+    "kompanie": "Steuten-IT-Solutions/kompanie-musterstadt",
+    "version": "1.4.0.3",
+    "variant": "standalone",
+    "php": "8.3",
+    "database": "sqlite",
+    "kind": "heartbeat",
+    "checks": {
+        "updates": "ok",
+        "gallery": "ok",
+        "calendar": "ok",
+        "backup": "ok",
+        "legal": "ok",
+        "server": "ok",
+        "push": "ok",
+        "website": "ok"
+    },
+    "errors": {
+        "CALENDAR_FETCH": 1
+    },
+    "details": {
+        "CALENDAR_FETCH": {
+            "ics_http_404": 1
+        }
+    },
+    "cron": {
+        "kind": "real",
+        "last": 0
+    },
+    "features": [
+        "events",
+        "calendar",
+        "news",
+        "gallery",
+        "points",
+        "penalties",
+        "ranks",
+        "titles",
+        "attendance",
+        "documents",
+        "board",
+        "polls",
+        "birthdays",
+        "inventory",
+        "directory",
+        "offices",
+        "lists",
+        "mail",
+        "companies",
+        "sponsors",
+        "pages",
+        "website",
+        "passive",
+        "work_duties"
+    ],
+    "usage": {
+        "users": 1,
+        "active": {
+            "d1": 1,
+            "d7": 1,
+            "d30": 1
+        },
+        "areas": {
+            "app": 1,
+            "attendance": 1,
+            "birthdays": 1,
+            "board": 1,
+            "calendar": 1,
+            "companies": 1,
+            "directory": 1,
+            "documents": 1,
+            "events": 1,
+            "gallery": 1,
+            "inventory": 1,
+            "lists": 1,
+            "login": 1,
+            "mail": 1,
+            "news": 1,
+            "offices": 1,
+            "pages": 1,
+            "passive": 1,
+            "penalties": 1,
+            "points": 1,
+            "polls": 1,
+            "ranks": 1,
+            "sponsors": 1,
+            "titles": 1,
+            "website": 1,
+            "work_duties": 1
+        }
+    },
+    "update": null,
+    "updateCheckOk": true,
+    "gallery": null,
+    "maintenance": false,
+    "sent": 1796126400,
+    "nonce": "0123456789abcdef"
+}

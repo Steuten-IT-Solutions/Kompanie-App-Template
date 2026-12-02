@@ -43,7 +43,7 @@ final class StatusExampleTest extends TestCase
         $users = new FakeUsers();
         $clock = new FixedClock(new \DateTimeImmutable('2026-12-01 12:00:00 UTC'));
         $app = TestApp::create(TestApp::connection(), $users, clock: $clock, websiteHost: new FakeWebsiteHost(),
-            packageConfig: ['statusUrl' => 'https://status.example.org/', 'kompanie' => 'steuten-it-solutions/kompanie-musterstadt']);
+            packageConfig: ['statusUrl' => 'https://status.example.org/', 'kompanie' => 'Steuten-IT-Solutions/kompanie-musterstadt']);
         try {
             $member = $users->find($users->add('mitglied', Roles::MEMBER));
             $this->assertNotNull($member);
@@ -51,6 +51,8 @@ final class StatusExampleTest extends TestCase
             foreach (ActivityService::areas() as $area) {
                 $app->activity()->record($member, $area, 'view');
             }
+            // Fehlerzähler laufen nur mit Zustimmung zu den Statusmeldungen.
+            $app->settings->set(StatusReporter::SETTING, true);
             $app->telemetry()->record(Code::CalendarFetch, 'ics_http_404', 'Beispiel');
             $payload = $app->statusReporter()->payload();
 
