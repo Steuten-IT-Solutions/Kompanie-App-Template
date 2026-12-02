@@ -5284,5 +5284,15 @@
     "other": "{count} of {needed} places taken"
   },
   "{day}, {time} Uhr": "{day}, {time}",
-  "„Erschienen“ und „fehlt“ lassen sich erst ab dem Tag des Dienstes eintragen.": "“Turned up” and “absent” can only be entered from the day of the duty."
+  "„Erschienen“ und „fehlt“ lassen sich erst ab dem Tag des Dienstes eintragen.": "“Turned up” and “absent” can only be entered from the day of the duty.",
+  "Absage: {name}": "Cancellation: {name}",
+  "Arbeitsdienst: {title}": "Work duty: {title}",
+  "Arbeitsdienste: Einteilung, Änderung und Erinnerung": "Work duties: assignment, changes and reminder",
+  "Ausgetragen: {title}": "Removed: {title}",
+  "Du hast dabei Arbeitsdienst: {duty}": "You have a work duty here: {duty}",
+  "Eingeteilt: {title}": "Assigned: {title}",
+  "Fällt aus: {title}": "Cancelled: {title}",
+  "Geändert: {title}": "Changed: {title}",
+  "Morgen Arbeitsdienst: {title}": "Work duty tomorrow: {title}",
+  "{title} am {when}. Grund: {note}": "{title} on {when}. Reason: {note}"
 }

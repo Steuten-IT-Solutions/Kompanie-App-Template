@@ -115,6 +115,7 @@ export type Feature =
   | 'directory'
   | 'offices'
   | 'lists'
+  | 'work_duties'
   | 'mail'
   | 'sponsors'
   | 'companies'
@@ -4241,6 +4242,7 @@ export type PushType =
   | 'responses'
   | 'waitlist'
   | 'lists'
+  | 'work_duties'
   | 'news';
 
 /** Angaben des Browsers zu seinem Push-Abo (PushSubscription.toJSON()). */

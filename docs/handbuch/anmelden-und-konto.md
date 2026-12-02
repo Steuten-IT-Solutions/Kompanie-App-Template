@@ -21,7 +21,7 @@ Tippe unten auf **Meins** und wähle oben im Menü **Konto**. Gibt es unter **Me
 - **Signatur**: dein Gruß für Nachrichten am Brett, mit Text und Bildern (für {rolle.member}, Anwärter und alle, die am Brett schreiben). Mehr dazu steht auf der Hilfeseite **Signatur**.
 - **Darstellung**: **Wie Gerät**, **Hell** oder **Dunkel**.
 - **Sprache** (nur, wenn die {kompanie.name} außer Deutsch eine weitere Sprache eingeschaltet hat): **Deutsch** oder **English**. Sie gilt für die App, für Mails und für Benachrichtigungen an dich. Dieselbe Wahl hast du über die Flagge oben in der Kopfzeile.
-- **Kalender abonnieren**: die Termine der App in deinem eigenen Kalender, siehe [Kalender abonnieren](seite:kalender-abonnieren). Die Karte fehlt, wenn das Kalender-Abo ausgeschaltet ist oder du keine Termine siehst.
+- **Kalender abonnieren**: die Termine der App in deinem eigenen Kalender, siehe [Kalender abonnieren](seite:kalender-abonnieren). Die Karte fehlt, wenn das Kalender-Abo ausgeschaltet ist oder du weder Termine noch Arbeitsdienste siehst.
 - **App installieren**: die Anleitung, wie du die App aufs Handy holst. Die Karte fehlt, wenn du die App schon installiert geöffnet hast.
 - **Passwort ändern**: dein Passwort neu festlegen.
 - **Abmelden**: dich auf diesem Gerät abmelden.

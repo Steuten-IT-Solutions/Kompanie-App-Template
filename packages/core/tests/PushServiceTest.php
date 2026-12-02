@@ -114,14 +114,14 @@ final class PushServiceTest extends TestCase
         $member = $this->users->find($this->users->add('m', Roles::MEMBER));
         $guest = $this->users->find($this->users->add('g', Roles::GUEST));
         $p = $app->push();
-        $this->assertSame(['board', 'board_reminder', 'polls', 'birthdays', 'reports', 'penalties', 'points', 'ranks', 'titles', 'events', 'reminder', 'lists', 'news'], $p->availableTypes($member), 'Zu- und Absagen erst nach dem Einschalten');
+        $this->assertSame(['board', 'board_reminder', 'polls', 'birthdays', 'reports', 'penalties', 'points', 'ranks', 'titles', 'events', 'reminder', 'lists', 'work_duties', 'news'], $p->availableTypes($member), 'Zu- und Absagen erst nach dem Einschalten');
         $app->settings->set(EventResponseService::ENABLED_SETTING, true);
-        $this->assertSame(['board', 'board_reminder', 'polls', 'birthdays', 'reports', 'penalties', 'points', 'ranks', 'titles', 'events', 'reminder', 'responses', 'waitlist', 'lists', 'news'], $p->availableTypes($member));
+        $this->assertSame(['board', 'board_reminder', 'polls', 'birthdays', 'reports', 'penalties', 'points', 'ranks', 'titles', 'events', 'reminder', 'responses', 'waitlist', 'lists', 'work_duties', 'news'], $p->availableTypes($member));
         $this->assertSame(['board_public', 'events', 'reminder', 'news'], $p->availableTypes(null), 'Gäste ohne Konto: nur Öffentliches');
         $this->assertSame(['board_public', 'reports', 'events', 'reminder', 'news'], $p->availableTypes($guest), 'Konto ohne Mitgliederbereich; Antworten auf Fehlermeldungen für alle Konten');
 
         $app->features()->update(['penalties' => false, 'news' => false, 'events' => false, 'ranks' => false, 'titles' => false, 'board' => false, 'polls' => false, 'birthdays' => false]);
-        $this->assertSame(['reports', 'points', 'events', 'reminder', 'responses', 'waitlist', 'lists'], $p->availableTypes($member), 'Termine aus dem Kalender');
+        $this->assertSame(['reports', 'points', 'events', 'reminder', 'responses', 'waitlist', 'lists', 'work_duties'], $p->availableTypes($member), 'Termine aus dem Kalender');
         $this->assertSame([], $p->availableTypes(null), 'ohne öffentliche Termine und News nichts für Gäste');
         $this->assertSame(0, $p->notifyAll('news', PushService::message('x', 'y', 'news')), 'ausgeschalteter Bereich: kein Versand');
     }
@@ -185,7 +185,7 @@ final class PushServiceTest extends TestCase
         $this->assertNotContains($p->types()['news']['label'], array_column($changes, 'f'), 'selbst abgeschaltete News bleibt aus');
         $sub = $p->repository()->byEndpoint($d['endpoint']);
         $this->assertNotNull($sub);
-        $this->assertSame(['board', 'board_public', 'board_reminder', 'polls', 'birthdays', 'penalties', 'points', 'ranks', 'titles', 'events', 'reminder', 'lists'], $sub['types'], 'neue Arten der Rolle an, News bleibt aus');
+        $this->assertSame(['board', 'board_public', 'board_reminder', 'polls', 'birthdays', 'penalties', 'points', 'ranks', 'titles', 'events', 'reminder', 'lists', 'work_duties'], $sub['types'], 'neue Arten der Rolle an, News bleibt aus');
         $this->assertSame(0, $p->addNewTypes(), 'nur einmal');
 
         // Bereich aus und wieder an: Die Art kennt das Gerät schon, abgeschaltet bleibt abgeschaltet.

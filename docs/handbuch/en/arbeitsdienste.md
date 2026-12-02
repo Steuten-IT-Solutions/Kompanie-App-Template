@@ -28,4 +28,6 @@ Tap **{bereich.intern}** at the bottom and then the **Work duties** tile. The nu
 
 ## Good to know
 - All members see who is on a duty. Only the management sees your reason for cancelling.
+- If you are assigned or removed, if the date, time or place changes or a duty is cancelled, you get a notification, and a reminder the day before. You can switch this off under **My area → Account → Notifications** at “Work duties: assignment, changes and reminder” (see [Notifications](seite:benachrichtigungen)).
+- If you have subscribed to the calendar, your duties are in it too, except the ones you cancelled (see [Subscribe to the calendar](seite:kalender-abonnieren)).
 - After the duty, the management records who turned up, who is excused and who was absent.
