@@ -4535,6 +4535,48 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+  /work-duties/{id}/points:
+    post:
+      tags: [Arbeitsdienste]
+      summary: Punkte aus dem Dienst buchen
+      description: |
+        Die Punkte des Dienstes für alle mit dem Stand `present`, die aus diesem Dienst noch keine (nicht stornierten) Punkte
+        haben; Grund „Arbeitsdienst: <Titel>“, Datum des Dienstes, mit Punktefaktor. Braucht dazu view_work_duties und die
+        Bereiche Punkte und Arbeitsdienste. 400, wenn am Dienst keine Punkte stehen oder nichts zu buchen ist. Im Änderungsprotokoll.
+      x-capability: manage_points
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Gebucht; der Dienst danach
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDuty' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /work-duties/{id}/penalties:
+    post:
+      tags: [Arbeitsdienste]
+      summary: Strafen aus dem Dienst buchen
+      description: |
+        Der Strafbetrag des Dienstes für alle mit dem Stand `absent`, die aus diesem Dienst noch keine (nicht stornierte)
+        Strafe haben; Grund „Arbeitsdienst: <Titel>“, Datum des Dienstes. Braucht dazu view_work_duties und die Bereiche
+        Strafen und Arbeitsdienste. 400, wenn am Dienst kein Betrag steht oder nichts zu buchen ist. Im Änderungsprotokoll.
+      x-capability: manage_penalties
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Gebucht; der Dienst danach
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDuty' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
   /inventory:
     get:
       tags: [Inventar]
@@ -11099,6 +11141,8 @@ components:
         cancelled: { type: boolean, description: 'Nur mit view_work_duties' }
         cancel_note: { type: [string, 'null'], description: 'Nur mit view_work_duties' }
         cancelled_at: { type: [string, 'null'], format: date-time, description: 'Nur mit view_work_duties' }
+        points_booked: { type: boolean, description: 'Nur mit view_work_duties: aus diesem Dienst schon Punkte gebucht (ohne stornierte)' }
+        penalty_booked: { type: boolean, description: 'Nur mit view_work_duties: aus diesem Dienst schon eine Strafe gebucht (ohne stornierte)' }
     WorkDuty:
       type: object
       required:
@@ -11133,6 +11177,15 @@ components:
         withdraw_until: { type: [string, 'null'], format: date-time, description: 'Bis wann sich selbst Gemeldete austragen können (24 Stunden vor Beginn)' }
         cancelled: { type: integer, description: 'Zahl der Absagen; nur mit view_work_duties' }
         open: { type: integer, description: 'Eingetragene ohne Stand; nur mit view_work_duties' }
+        points: { type: [integer, 'null'], description: 'Punkte fürs Erscheinen; nur mit view_work_duties' }
+        penalty_cents: { type: [integer, 'null'], description: 'Strafe fürs Fehlen in Cent; nur mit view_work_duties' }
+        to_book:
+          type: object
+          description: 'Nur mit view_work_duties: wie viele noch Punkte (Stand present) bzw. eine Strafe (absent) bekämen; ohne Betrag am Dienst 0'
+          required: [points, penalties]
+          properties:
+            points: { type: integer }
+            penalties: { type: integer }
         candidates:
           type: array
           description: 'Nur beim einzelnen Dienst mit manage_work_duties: alle Mitglieder zum Einteilen'
@@ -11149,6 +11202,8 @@ components:
         needed: { type: [integer, 'null'], minimum: 1, maximum: 999 }
         self_signup: { type: boolean }
         event_key: { type: [string, 'null'] }
+        points: { type: [integer, 'null'], minimum: 1, maximum: 10000, description: 'Punkte fürs Erscheinen; leer = keine' }
+        penalty_cents: { type: [integer, 'null'], minimum: 1, maximum: 100000, description: 'Strafe fürs Fehlen in Cent; leer = keine' }
     JubileeSettings:
       type: object
       required: [levels]

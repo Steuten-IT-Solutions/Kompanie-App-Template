@@ -24,7 +24,8 @@ Tippe unten auf **Verwaltung** und dann auf **Arbeitsdienste**.
 3. Gehört der Dienst zu einem Termin im Kalender, tippe auf **Termin wählen** und wähle ihn aus. Datum, Uhrzeit und Ort des Termins werden übernommen; du kannst sie danach ändern, z. B. wenn der Aufbau schon morgens ist.
 4. Trage bei **Benötigte Personen** ein, wie viele ihr braucht. Leer heißt: beliebig viele.
 5. Lass **Mitglieder dürfen sich selbst melden** angehakt, wenn sich Mitglieder selbst melden sollen. Ohne Haken teilst nur du ein.
-6. Tippe auf **Anlegen**.
+6. Nutzt die {kompanie.name} {bereich.points} oder {bereich.penalties}, kannst du **Punkte fürs Erscheinen** und eine **Strafe fürs Fehlen** eintragen. Beides ist freiwillig.
+7. Tippe auf **Anlegen**.
 
 ### Mitglieder einteilen
 1. Öffne den Dienst und tippe auf **Personen einteilen**.
@@ -35,6 +36,13 @@ Tippe unten auf **Verwaltung** und dann auf **Arbeitsdienste**.
 1. Sagt jemand ab, steht bei ihm **abgesagt** mit seinem Grund.
 2. Wähle neben dem Namen den Stand: **entschuldigt** geht jederzeit, **erschienen** und **fehlt** ab dem Tag des Dienstes.
 3. Die App speichert die Auswahl sofort.
+
+### Punkte und Strafen buchen
+1. Trag zuerst bei allen den Stand ein (siehe oben).
+2. Öffne den Dienst. Unter **Punkte und Strafen** zeigt der Knopf, wie viele Punkte er bucht und für wie viele Personen: für alle mit **erschienen**, die aus diesem Dienst noch keine Punkte haben. Tippe darauf und bestätige.
+3. Genauso bucht der zweite Knopf die Strafe für alle mit **fehlt**.
+4. Neben dem Namen steht danach **Punkte gebucht** bzw. **Strafe gebucht**. Ein zweites Tippen bucht niemanden doppelt. Eine falsche Buchung stornierst du wie sonst unter {bereich.points} bzw. {bereich.penalties}; danach lässt sie sich hier neu buchen.
+5. Die Knöpfe siehst du nur, wenn am Dienst Punkte bzw. eine Strafe stehen und du **{bereich.points} vergeben** bzw. **{bereich.penalties} vergeben** darfst.
 
 ### Einen Dienst ändern oder löschen
 1. Öffne den Dienst, ändere die Angaben und tippe auf **Speichern**.

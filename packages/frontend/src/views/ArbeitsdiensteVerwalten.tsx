@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { api, can, type MemberSummary, type WorkDuty, type WorkDutyEvent, type WorkDutyInput, type WorkDutyStatus } from '../api';
+import { api, can, config, type MemberSummary, type WorkDuty, type WorkDutyEvent, type WorkDutyInput, type WorkDutyStatus } from '../api';
 import { confirmAsk } from '../ask';
-import { formatWeekdayDateYear, parseLocalDate, todayYmd } from '../format';
+import { formatEuro, formatWeekdayDateYear, parseEuroToCents, parseLocalDate, todayYmd } from '../format';
 import { t, tn } from '../i18n';
 import { navigate } from '../router';
 import { Empty, ErrorBox, FoldSection, Loading, MemberPicker, Sheet, useAsync, useUnsaved } from '../ui';
@@ -79,6 +79,8 @@ const EMPTY: WorkDutyInput = {
   needed: null,
   self_signup: true,
   event_key: null,
+  points: null,
+  penalty_cents: null,
 };
 
 function inputOf(d: WorkDuty): WorkDutyInput {
@@ -92,6 +94,8 @@ function inputOf(d: WorkDuty): WorkDutyInput {
     needed: d.needed,
     self_signup: d.self_signup,
     event_key: d.event_key,
+    points: d.points ?? null,
+    penalty_cents: d.penalty_cents ?? null,
   };
 }
 
@@ -143,9 +147,12 @@ function DutyForm({
   const [draft, setDraft] = useState<WorkDutyInput>(initial);
   const [events, setEvents] = useState<WorkDutyEvent[] | null>(null);
   const [eventsError, setEventsError] = useState<string | null>(null);
+  // Strafe als Text in Euro („2,50“), gespeichert in Cent
+  const [penalty, setPenalty] = useState(initial.penalty_cents === null ? '' : (initial.penalty_cents / 100).toFixed(2).replace('.', ','));
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
   useUnsaved(dirty);
   const update = (patch: Partial<WorkDutyInput>) => setDraft((d) => ({ ...d, ...patch }));
+  const features = { points: !!config?.features.points, penalties: !!config?.features.penalties };
 
   async function loadEvents() {
     setEventsError(null);
@@ -171,6 +178,11 @@ function DutyForm({
       location: ev.location || draft.location,
       title: draft.title || ev.title,
     });
+  }
+
+  function setPenaltyText(text: string) {
+    setPenalty(text);
+    update({ penalty_cents: text.trim() === '' ? null : (parseEuroToCents(text) ?? -1) });
   }
 
   function submit(e: FormEvent) {
@@ -267,6 +279,33 @@ function DutyForm({
         <input type="checkbox" checked={draft.self_signup} onChange={(e) => update({ self_signup: e.target.checked })} />
         <span>{t('Mitglieder dürfen sich selbst melden')}</span>
       </label>
+      {(features.points || features.penalties) && (
+        <div className="field-row">
+          {features.points && (
+            <label className="field">
+              <span>{t('Punkte fürs Erscheinen (optional)')}</span>
+              <input
+                type="number"
+                min={1}
+                inputMode="numeric"
+                value={draft.points ?? ''}
+                onChange={(e) => update({ points: e.target.value === '' ? null : Number(e.target.value) })}
+              />
+            </label>
+          )}
+          {features.penalties && (
+            <label className="field">
+              <span>{t('Strafe fürs Fehlen in € (optional)')}</span>
+              <input type="text" inputMode="decimal" value={penalty} onChange={(e) => setPenaltyText(e.target.value)} placeholder="5,00" />
+            </label>
+          )}
+        </div>
+      )}
+      {(features.points || features.penalties) && (
+        <span className="small muted">
+          {t('Nach dem Dienst bucht ein Knopf die Punkte für alle, die erschienen sind, und die Strafe für alle, die gefehlt haben.')}
+        </span>
+      )}
       {error && (
         <p className="form-error" role="alert">
           {error}
@@ -350,6 +389,8 @@ function DutyDetail({ id, onToast }: { id: number; onToast: Toast }) {
                       {p.cancel_note ? `: ${p.cancel_note}` : ''}
                     </span>
                   )}
+                  {p.points_booked && <span className="small muted"> · {t('Punkte gebucht')}</span>}
+                  {p.penalty_booked && <span className="small muted"> · {t('Strafe gebucht')}</span>}
                 </span>
                 {manage ? (
                   <select
@@ -390,6 +431,8 @@ function DutyDetail({ id, onToast }: { id: number; onToast: Toast }) {
           </button>
         )}
       </section>
+
+      <Booking duty={duty} busy={busy} run={run} />
 
       {manage && (
         <DutyForm
@@ -441,5 +484,71 @@ function DutyDetail({ id, onToast }: { id: number; onToast: Toast }) {
         </Sheet>
       )}
     </div>
+  );
+}
+
+/**
+ * Punkte fürs Erscheinen und Strafe fürs Fehlen buchen: je ein Knopf für alle mit dem passenden Stand, die aus diesem
+ * Dienst noch nichts haben. Nur mit dem Recht zum Buchen und dem Bereich (prüft auch der Server).
+ */
+function Booking({
+  duty,
+  busy,
+  run,
+}: {
+  duty: WorkDuty;
+  busy: boolean;
+  run: (action: () => Promise<WorkDuty>, msg: string) => Promise<boolean>;
+}) {
+  const points = duty.points != null && !!config?.features.points && can('manage_points');
+  const penalties = duty.penalty_cents != null && !!config?.features.penalties && can('manage_penalties');
+  if (!points && !penalties) return null;
+  const toBook = duty.to_book ?? { points: 0, penalties: 0 };
+
+  async function book(kind: 'points' | 'penalties') {
+    const count = kind === 'points' ? toBook.points : toBook.penalties;
+    const question =
+      kind === 'points'
+        ? tn('{count} Person bekommt {points} Punkte. Buchen?', '{count} Personen bekommen je {points} Punkte. Buchen?', count, {
+            points: duty.points ?? 0,
+          })
+        : tn(
+            '{count} Person bekommt eine Strafe von {amount}. Buchen?',
+            '{count} Personen bekommen je eine Strafe von {amount}. Buchen?',
+            count,
+            {
+              amount: formatEuro(duty.penalty_cents ?? 0),
+            },
+          );
+    if (!(await confirmAsk(question))) return;
+    await run(
+      () => (kind === 'points' ? api.bookWorkDutyPoints(duty.id) : api.bookWorkDutyPenalties(duty.id)),
+      kind === 'points' ? t('Punkte gebucht') : t('Strafen gebucht'),
+    );
+  }
+
+  return (
+    <section className="card stack">
+      <h3>{t('Punkte und Strafen')}</h3>
+      {points && (
+        <button className="btn btn-block" disabled={busy || toBook.points === 0} onClick={() => book('points')}>
+          {tn('{points} Punkte buchen ({count} Person)', '{points} Punkte buchen ({count} Personen)', toBook.points, {
+            points: duty.points ?? 0,
+          })}
+        </button>
+      )}
+      {penalties && (
+        <button className="btn btn-secondary btn-block" disabled={busy || toBook.penalties === 0} onClick={() => book('penalties')}>
+          {tn('Strafe {amount} buchen ({count} Person)', 'Strafe {amount} buchen ({count} Personen)', toBook.penalties, {
+            amount: formatEuro(duty.penalty_cents ?? 0),
+          })}
+        </button>
+      )}
+      <p className="small muted">
+        {t(
+          'Gebucht wird für alle mit dem Stand „erschienen“ bzw. „fehlt“, die aus diesem Dienst noch nichts haben. Stornieren geht wie sonst bei Punkten und Strafen.',
+        )}
+      </p>
+    </section>
   );
 }

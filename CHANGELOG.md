@@ -83,7 +83,9 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   „Arbeitsdienste: Einteilung, Änderung und Erinnerung“ (anfangs an, auch per Mail) erfahren Mitglieder, wenn sie
   eingeteilt oder ausgetragen werden, wenn sich Datum, Uhrzeit oder Ort ändern oder ein Dienst ausfällt, und am Vortag;
   die Verwaltung bekommt jede Absage mit Grund. Im [Kalender-Abo](app:meins/konto) stehen die eigenen Dienste mit drin,
-  bei einem verknüpften Termin als Hinweis an diesem Termin.
+  bei einem verknüpften Termin als Hinweis an diesem Termin. Am Dienst lassen sich Punkte fürs Erscheinen und eine Strafe
+  fürs Fehlen eintragen; nach dem Dienst bucht je ein Knopf sie für alle mit „erschienen“ bzw. „fehlt“ (mit den Rechten
+  „Punkte vergeben“ bzw. „Strafen vergeben“). Niemand bekommt sie aus einem Dienst doppelt.
 
 ### Geändert
 

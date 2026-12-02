@@ -1419,6 +1419,10 @@ final class Api
             new Route('DELETE', '/work-duties/{id}/signup', Cap::Member, fn (Request $r) => $a->workDuties()->withdraw($this->user(), $r->id()), 'work_duties'),
             new Route('PUT', '/work-duties/{id}/cancel', Cap::Member, fn (Request $r) => $a->workDuties()->cancel($this->user(), $r->id(), $r->input('note')), 'work_duties'),
             new Route('DELETE', '/work-duties/{id}/cancel', Cap::Member, fn (Request $r) => $a->workDuties()->uncancel($this->user(), $r->id()), 'work_duties'),
+            // Punkte bzw. Strafen aus dem Dienst buchen: Recht und Bereich wie beim Buchen sonst; WorkDutyService::book prüft
+            // dazu den Bereich Arbeitsdienste und view_work_duties
+            new Route('POST', '/work-duties/{id}/points', Cap::ManagePoints, fn (Request $r) => $a->workDuties()->book($this->user(), $r->id(), 'points'), 'points', $denyManage),
+            new Route('POST', '/work-duties/{id}/penalties', Cap::ManagePenalties, fn (Request $r) => $a->workDuties()->book($this->user(), $r->id(), 'penalties'), 'penalties', $denyManage),
 
             // Dokumente (Issue #2): sichtbare für Mitglieder, Pflege mit manage_documents; Dateien Base64 im JSON
             new Route('GET', '/documents', [Cap::ViewDocuments, Cap::ViewRestrictedDocuments], fn (Request $r) => $a->documents()->list($a->viewer(), $r->queryFlag('source')), 'documents', $denyView),
