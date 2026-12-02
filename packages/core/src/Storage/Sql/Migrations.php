@@ -2679,6 +2679,24 @@ WHERE title IS NULL",
                     'CREATE INDEX IF NOT EXISTS {work_duty_people}_user_id ON {work_duty_people} (user_id)',
                 ],
             ],
+            // Arbeitsdienste: Punkte fürs Erscheinen und Strafe fürs Fehlen am Dienst (Vorschlag zum Buchen); points und
+            // penalties merken sich den Dienst, aus dem gebucht wurde (work_duty_id, wie attendance_id), gegen doppeltes Buchen.
+            87 => [
+                'mysql' => [
+                    'ALTER TABLE {work_duties} ADD COLUMN points int(11) DEFAULT NULL',
+                    'ALTER TABLE {work_duties} ADD COLUMN penalty_cents int(11) DEFAULT NULL',
+                    'ALTER TABLE {points} ADD COLUMN work_duty_id bigint(20) unsigned DEFAULT NULL, ADD KEY work_duty_id (work_duty_id)',
+                    'ALTER TABLE {penalties} ADD COLUMN work_duty_id bigint(20) unsigned DEFAULT NULL, ADD KEY work_duty_id (work_duty_id)',
+                ],
+                'sqlite' => [
+                    'ALTER TABLE {work_duties} ADD COLUMN points INTEGER DEFAULT NULL',
+                    'ALTER TABLE {work_duties} ADD COLUMN penalty_cents INTEGER DEFAULT NULL',
+                    'ALTER TABLE {points} ADD COLUMN work_duty_id INTEGER DEFAULT NULL',
+                    'CREATE INDEX IF NOT EXISTS {points}_work_duty_id ON {points} (work_duty_id)',
+                    'ALTER TABLE {penalties} ADD COLUMN work_duty_id INTEGER DEFAULT NULL',
+                    'CREATE INDEX IF NOT EXISTS {penalties}_work_duty_id ON {penalties} (work_duty_id)',
+                ],
+            ],
         ];
     }
 

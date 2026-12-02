@@ -468,6 +468,7 @@ final class Subjects
         $duties = $this->spec('Arbeitsdienst', 'work_duties', 'title', [
             'title' => 'Titel', 'description' => 'Beschreibung', 'duty_date' => 'Datum', 'start_time' => 'Beginn', 'end_time' => 'Ende', 'location' => 'Ort',
             'needed' => 'Benötigte Personen', 'self_signup' => ['Selbst melden erlaubt', 'bool'], 'event_title' => 'Termin',
+            'points' => 'Punkte fürs Erscheinen', 'penalty_cents' => ['Strafe fürs Fehlen', 'cents'],
         ], extra: function (array $r): array {
             $rows = $this->app->db->select('SELECT user_id, source, status, cancel_note, cancelled_at FROM {work_duty_people} WHERE duty_id = ? ORDER BY user_id', [$r['id']]);
             $names = $this->people($rows);
@@ -483,6 +484,9 @@ final class Subjects
             'POST /work-duties/{id}/signup', 'DELETE /work-duties/{id}/signup', 'PUT /work-duties/{id}/cancel', 'DELETE /work-duties/{id}/cancel'] as $key) {
             $map[$key] = $this->table($duties);
         }
+        // Aus dem Dienst gebuchte Punkte und Strafen: wie POST /points und POST /penalties die neuen Einträge
+        $map['POST /work-duties/{id}/points'] = $this->table($points, static fn (): array => [], true);
+        $map['POST /work-duties/{id}/penalties'] = $this->table($penalties, static fn (): array => [], true);
         // Ausrüstung je Mitglied (Issue #575): die Ausgabe mit Person, Material und Menge; Ausgeben legt eine an, Zurücknehmen
         // ändert die Menge oder entfernt sie
         $issues = $this->spec('Ausrüstung', 'inventory_issues', static fn (array $r): string => $r['name'] . ': ' . $r['title'], [

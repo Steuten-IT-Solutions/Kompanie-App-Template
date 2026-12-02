@@ -20,7 +20,8 @@ Tap **Verwaltung** at the bottom and then **Work duties**.
 3. If the duty belongs to an event in the calendar, tap **Choose an event** and select it. The date, time and place of the event are copied; you can change them afterwards, e.g. if setting up starts in the morning.
 4. Under **People needed**, enter how many you need. Empty means any number.
 5. Leave **Members may sign up themselves** ticked if members should be able to sign up. Without the tick, only you assign people.
-6. Tap **Create**.
+6. If {kompanie.name} uses {bereich.points} or {bereich.penalties}, you can enter **Points for turning up** and a **Penalty for absence**. Both are optional.
+7. Tap **Create**.
 
 ### Assign members
 1. Open the duty and tap **Assign people**.
@@ -31,6 +32,13 @@ Tap **Verwaltung** at the bottom and then **Work duties**.
 1. If someone cancels, **cancelled** and their reason appear next to them.
 2. Choose the status next to the name: **excused** works at any time, **turned up** and **absent** from the day of the duty.
 3. The app saves your choice straight away.
+
+### Book points and penalties
+1. First record everyone's status (see above).
+2. Open the duty. Under **Points and penalties**, the button shows how many points it books and for how many people: everyone marked **turned up** who has no points from this duty yet. Tap it and confirm.
+3. The second button books the penalty for everyone marked **absent** in the same way.
+4. Afterwards **Points booked** or **Penalty booked** appears next to the name. Tapping again never books anyone twice. You cancel a wrong entry as usual under {bereich.points} or {bereich.penalties}; after that it can be booked again here.
+5. You only see the buttons if the duty has points or a penalty and you may **Award {bereich.points}** or **Issue {bereich.penalties}**.
 
 ### Change or delete a duty
 1. Open the duty, change the details and tap **Save**.

@@ -64,9 +64,9 @@ final class PointRepository
      * @param string|null $requestId Kennung der Buchung aus der App (idsForRequest), null ohne
      * @return int[] IDs der neuen Einträge
      */
-    public function add(array $factors, int $points, string $reason, ?int $catalogId, string $date, int $by, string $now, ?int $attendanceId = null, ?string $requestId = null): array
+    public function add(array $factors, int $points, string $reason, ?int $catalogId, string $date, int $by, string $now, ?int $attendanceId = null, ?string $requestId = null, ?int $workDutyId = null): array
     {
-        return $this->db->transaction(function () use ($factors, $points, $reason, $catalogId, $date, $by, $now, $attendanceId, $requestId): array {
+        return $this->db->transaction(function () use ($factors, $points, $reason, $catalogId, $date, $by, $now, $attendanceId, $requestId, $workDutyId): array {
             $ids = [];
             foreach ($factors as $userId => $factor) {
                 $ids[] = $this->db->insert('points', [
@@ -80,6 +80,7 @@ final class PointRepository
                     'created_at' => $now,
                     'attendance_id' => $attendanceId,
                     'request_id' => $requestId,
+                    'work_duty_id' => $workDutyId,
                 ]);
             }
             return $ids;

@@ -192,6 +192,49 @@ final class WorkDutyTest extends TestCase
         $this->assertNull($this->ok('PUT', "/work-duties/{$d['id']}/status", ['user_id' => $this->anna, 'status' => null])['people'][0]['status']);
     }
 
+    public function testBookPointsAndPenalties(): void
+    {
+        $this->fails(400, 'POST', '/work-duties', ['title' => 'X', 'date' => '2026-03-07', 'points' => 0]);
+        $this->fails(400, 'POST', '/work-duties', ['title' => 'X', 'date' => '2026-03-07', 'penalty_cents' => 100001]);
+        $d = $this->duty(['points' => 5, 'penalty_cents' => 1000]);
+        $this->assertSame(5, $d['points']);
+        $this->assertSame(['points' => 0, 'penalties' => 0], $d['to_book']);
+        $this->assertArrayNotHasKey('points', $this->ok('GET', "/work-duties/{$d['id']}", [], $this->anna), 'Beträge sieht nur die Verwaltung');
+        $this->ok('PUT', "/work-duties/{$d['id']}/people", ['user_ids' => [$this->anna, $this->ben, $this->cara]]);
+        $this->fails(400, 'POST', "/work-duties/{$d['id']}/points");
+
+        $this->clock->at = new \DateTimeImmutable('2026-03-07 15:00:00', new \DateTimeZone('Europe/Berlin'));
+        $this->ok('PUT', "/work-duties/{$d['id']}/status", ['user_id' => $this->anna, 'status' => 'present']);
+        $this->ok('PUT', "/work-duties/{$d['id']}/status", ['user_id' => $this->ben, 'status' => 'absent']);
+        $this->ok('PUT', "/work-duties/{$d['id']}/status", ['user_id' => $this->cara, 'status' => 'excused']);
+        $this->assertSame(['points' => 1, 'penalties' => 1], $this->ok('GET', "/work-duties/{$d['id']}")['to_book']);
+
+        // Nur mit dem Recht zum Buchen
+        $this->fails(403, 'POST', "/work-duties/{$d['id']}/points", [], $this->anna);
+        $after = $this->ok('POST', "/work-duties/{$d['id']}/points");
+        $this->assertSame(['points' => 0, 'penalties' => 1], $after['to_book']);
+        $this->assertSame([$this->anna => true, $this->ben => false, $this->cara => false], array_column($after['people'], 'points_booked', 'user_id'));
+        $rows = $this->app->db->select('SELECT user_id, points, reason, entry_date, work_duty_id FROM {points}');
+        $this->assertCount(1, $rows);
+        $this->assertSame([$this->anna, 5, 'Arbeitsdienst: Zelt aufbauen', '2026-03-07', $d['id']], [(int) $rows[0]['user_id'], (int) $rows[0]['points'], $rows[0]['reason'], substr((string) $rows[0]['entry_date'], 0, 10), (int) $rows[0]['work_duty_id']]);
+        $this->fails(400, 'POST', "/work-duties/{$d['id']}/points");
+
+        $after = $this->ok('POST', "/work-duties/{$d['id']}/penalties");
+        $this->assertSame([$this->ben => true], array_filter(array_column($after['people'], 'penalty_booked', 'user_id')));
+        $penalty = $this->app->db->selectOne('SELECT id, user_id, amount_cents FROM {penalties} WHERE work_duty_id = ?', [$d['id']]);
+        $this->assertSame([$this->ben, 1000], [(int) ($penalty['user_id'] ?? 0), (int) ($penalty['amount_cents'] ?? 0)]);
+
+        // Storniert: wieder zu buchen
+        $this->ok('DELETE', '/penalties/' . (int) ($penalty['id'] ?? 0));
+        $this->assertSame(['points' => 0, 'penalties' => 1], $this->ok('GET', "/work-duties/{$d['id']}")['to_book']);
+
+        // Ohne Betrag am Dienst gibt es nichts zu buchen; ohne Bereich Arbeitsdienste geht es nicht
+        $this->ok('PATCH', "/work-duties/{$d['id']}", ['penalty_cents' => null]);
+        $this->fails(400, 'POST', "/work-duties/{$d['id']}/penalties");
+        $this->app->features()->update(['work_duties' => false]);
+        $this->fails(403, 'POST', "/work-duties/{$d['id']}/points");
+    }
+
     public function testListsAndTileCount(): void
     {
         $past = $this->duty(['date' => '2026-02-20', 'title' => 'Aufräumen']);

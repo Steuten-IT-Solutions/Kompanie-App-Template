@@ -2811,6 +2811,9 @@ export interface WorkDutyPerson {
   cancelled?: boolean;
   cancel_note?: string | null;
   cancelled_at?: string | null;
+  /** Nur mit view_work_duties: aus diesem Dienst schon Punkte bzw. eine Strafe gebucht (ohne stornierte) */
+  points_booked?: boolean;
+  penalty_booked?: boolean;
 }
 
 /** Ein Arbeitsdienst aus Sicht der angemeldeten Person (Zeiten in der Zeitzone der Kompanie) */
@@ -2847,6 +2850,11 @@ export interface WorkDuty {
   /** Nur mit view_work_duties: wie viele abgesagt haben und wessen Stand noch offen ist */
   cancelled?: number;
   open?: number;
+  /** Nur mit view_work_duties: Punkte fürs Erscheinen und Strafe fürs Fehlen (Cent); null = keine */
+  points?: number | null;
+  penalty_cents?: number | null;
+  /** Nur mit view_work_duties: wie viele noch Punkte („erschienen“) bzw. eine Strafe („fehlt“) bekämen */
+  to_book?: { points: number; penalties: number };
   /** Nur mit manage_work_duties (einzelner Dienst): wer eingeteilt werden kann */
   candidates?: { id: number; name: string }[];
 }
@@ -2862,6 +2870,10 @@ export interface WorkDutyInput {
   needed: number | null;
   self_signup: boolean;
   event_key: string | null;
+  /** Punkte fürs Erscheinen; null = keine */
+  points: number | null;
+  /** Strafe fürs Fehlen in Cent; null = keine */
+  penalty_cents: number | null;
 }
 
 /** Termin des internen Kalenders zum Verknüpfen mit einem Arbeitsdienst */
@@ -3798,6 +3810,8 @@ export const api = {
   withdrawWorkDuty: (id: number) => request<WorkDuty>('DELETE', `/work-duties/${id}/signup`),
   cancelWorkDuty: (id: number, note: string) => request<WorkDuty>('PUT', `/work-duties/${id}/cancel`, { note }),
   uncancelWorkDuty: (id: number) => request<WorkDuty>('DELETE', `/work-duties/${id}/cancel`),
+  bookWorkDutyPoints: (id: number) => request<WorkDuty>('POST', `/work-duties/${id}/points`),
+  bookWorkDutyPenalties: (id: number) => request<WorkDuty>('POST', `/work-duties/${id}/penalties`),
 
   roles: () => request<RoleAdmin[]>('GET', '/admin/roles'),
   createRole: (data: RoleInput) => request<RoleAdmin[]>('POST', '/admin/roles', data),
