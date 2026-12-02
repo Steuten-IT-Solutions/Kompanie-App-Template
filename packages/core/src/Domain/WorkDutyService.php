@@ -28,6 +28,10 @@ use KompanieApp\Core\Storage\WorkDutyRepository;
  *   (erschienen, entschuldigt, fehlt) sieht nur, wer view_work_duties hat.
  * - Eingeteilt werden und melden können nur Personen mit dem Recht member (Punkte und Strafen gibt es nur für Mitglieder).
  *
+ * - Punkte und Strafen: Am Dienst stehen Punkte fürs Erscheinen (points) und ein Strafbetrag fürs Fehlen (penalty_cents).
+ *   Ein Knopf bucht sie für alle mit dem Stand „erschienen“ bzw. „fehlt“, die aus diesem Dienst noch keine haben
+ *   (points.work_duty_id, penalties.work_duty_id; stornierte zählen nicht). Punkte buchen braucht manage_points und den
+ *   Bereich Punkte, Strafen manage_penalties und den Bereich Strafen. Beträge und Buchungen sieht nur view_work_duties.
  * - Benachrichtigungen (Art work_duties, Push und Mail): eingeteilt, ausgetragen, Datum/Uhrzeit/Ort geändert, Dienst
  *   gelöscht und Erinnerung am Vortag an die Personen des Dienstes (ohne Abgesagte, nie an die Person, die es auslöst);
  *   Absagen mit Grund an alle mit manage_work_duties. Nur für Dienste ab heute.
@@ -277,6 +281,65 @@ final class WorkDutyService
         return $this->detail($actor, $id);
     }
 
+    /**
+     * Punkte (points) bzw. Strafen (penalties) aus dem Dienst buchen: für alle mit dem Stand „erschienen“ bzw. „fehlt“, die
+     * aus diesem Dienst noch keine haben. Grund „Arbeitsdienst: <Titel>“, Datum des Dienstes; Punkte mit dem Punktefaktor
+     * wie sonst auch. Die Route prüft manage_points bzw. manage_penalties und den Bereich.
+     *
+     * @return array<string, mixed> der Dienst danach
+     */
+    public function book(User $actor, int $id, string $kind): array
+    {
+        if (!$this->app->features()->enabled(self::FEATURE)) {
+            throw new ApiError(403, 'feature_disabled', I18n::t('Dieser Bereich ist ausgeschaltet.'));
+        }
+        $duty = $this->find($id);
+        if (!$actor->can(Capability::ViewWorkDuties)) {
+            throw ApiError::forbidden(I18n::t('Dafür fehlt dir die Berechtigung.'));
+        }
+        $points = $kind === 'points';
+        $amount = $points ? $duty['points'] : $duty['penalty_cents'];
+        if ($amount === null) {
+            throw ApiError::invalid($points ? I18n::t('Am Dienst sind keine Punkte eingetragen.') : I18n::t('Am Dienst ist kein Strafbetrag eingetragen.'));
+        }
+        $userIds = $this->toBook($duty, $kind);
+        if ($userIds === []) {
+            throw ApiError::invalid(I18n::t('Hier ist nichts mehr zu buchen.'));
+        }
+        $reason = I18n::in(I18n::base(), static fn (): string => I18n::t('Arbeitsdienst: {title}', ['title' => $duty['title']]));
+        $in = ['user_ids' => $userIds, 'reason' => mb_substr($reason, 0, 255), 'date' => $duty['duty_date']];
+        if ($points) {
+            $rows = $this->app->scores()->givePoints($in + ['points' => $amount], $actor->id, $id);
+            $this->notify(fn () => $this->app->pushTriggers()->pointsAdded($rows));
+        } else {
+            $rows = $this->app->scores()->givePenalty($in + ['amount_cents' => $amount], $actor->id, $id);
+            $this->notify(fn () => $this->app->pushTriggers()->penaltiesAdded($rows));
+        }
+        return $this->detail($actor, $id);
+    }
+
+    /**
+     * Wer aus dem Dienst noch Punkte (Stand „erschienen“) bzw. eine Strafe (Stand „fehlt“) bekäme.
+     *
+     * @param Duty $duty
+     * @param array<int, array<int, true>>|null $booked Dienst-ID => Benutzer-ID => schon gebucht (null = aus der Datenbank)
+     * @param list<Person>|null $people
+     * @return list<int>
+     */
+    private function toBook(array $duty, string $kind, ?array $booked = null, ?array $people = null): array
+    {
+        $status = $kind === 'points' ? self::PRESENT : self::ABSENT;
+        $booked ??= $this->repository()->booked($kind, [$duty['id']]);
+        $people ??= $this->repository()->people([$duty['id']])[$duty['id']] ?? [];
+        $out = [];
+        foreach ($people as $p) {
+            if ($p['status'] === $status && !isset($booked[$duty['id']][$p['user_id']])) {
+                $out[] = $p['user_id'];
+            }
+        }
+        return $out;
+    }
+
     /* ---------------------------------------------------------------- */
     /* Mitglieder: melden, austragen, absagen                            */
     /* ---------------------------------------------------------------- */
@@ -384,6 +447,8 @@ final class WorkDutyService
         }
         $names = (new UserNames($this->app->users))->prime($ids);
         $full = $viewer->can(Capability::ViewWorkDuties);
+        $bookedPoints = $full ? $this->repository()->booked('points', array_column($duties, 'id')) : [];
+        $bookedPenalties = $full ? $this->repository()->booked('penalties', array_column($duties, 'id')) : [];
         $today = $this->today();
         $out = [];
         foreach ($duties as $d) {
@@ -409,7 +474,8 @@ final class WorkDutyService
                     'mine' => $p['user_id'] === $viewer->id,
                 ];
                 if ($full) {
-                    $row += ['status' => $p['status'], 'cancelled' => $p['cancelled_at'] !== null, 'cancel_note' => $p['cancel_note'], 'cancelled_at' => Time::utcToIso($p['cancelled_at'])];
+                    $row += ['status' => $p['status'], 'cancelled' => $p['cancelled_at'] !== null, 'cancel_note' => $p['cancel_note'], 'cancelled_at' => Time::utcToIso($p['cancelled_at']),
+                        'points_booked' => isset($bookedPoints[$d['id']][$p['user_id']]), 'penalty_booked' => isset($bookedPenalties[$d['id']][$p['user_id']])];
                 }
                 $shown[] = $row;
             }
@@ -443,7 +509,17 @@ final class WorkDutyService
                 // Absagen mit Grund: wer sich nicht (mehr) selbst austragen kann, solange der Dienst nicht begonnen hat
                 'can_cancel' => $mine !== null && !$started && !($mine['source'] === self::SIGNUP && $this->canWithdraw($d)),
                 'withdraw_until' => $startTs === null ? null : $this->app->time()->format($startTs - self::WITHDRAW_BEFORE, 'c'),
-            ] + ($full ? ['cancelled' => count(array_filter($list, static fn (array $p): bool => $p['cancelled_at'] !== null)), 'open' => count(array_filter($list, static fn (array $p): bool => $p['status'] === null))] : []);
+            ] + ($full ? [
+                'cancelled' => count(array_filter($list, static fn (array $p): bool => $p['cancelled_at'] !== null)),
+                'open' => count(array_filter($list, static fn (array $p): bool => $p['status'] === null)),
+                'points' => $d['points'],
+                'penalty_cents' => $d['penalty_cents'],
+                // Noch zu buchen (Knöpfe „Punkte buchen“ und „Strafen buchen“); ohne Betrag am Dienst 0
+                'to_book' => [
+                    'points' => $d['points'] === null ? 0 : count($this->toBook($d, 'points', $bookedPoints, $list)),
+                    'penalties' => $d['penalty_cents'] === null ? 0 : count($this->toBook($d, 'penalties', $bookedPenalties, $list)),
+                ],
+            ] : []);
         }
         return $out;
     }
@@ -523,6 +599,30 @@ final class WorkDutyService
                 $event = $this->calendarEvent($key);
                 $out['event_key'] = $key;
                 $out['event_title'] = mb_substr((string) $event['title'], 0, 191);
+            }
+        }
+        if ($has('points')) {
+            $raw = $in['points'] ?? null;
+            if ($raw === null || $raw === '') {
+                $out['points'] = null;
+            } else {
+                $n = Input::integer($raw);
+                if ($n === null || $n < 1 || $n > ScoreService::MAX_POINTS) {
+                    throw ApiError::invalid(I18n::t('Bitte als Punkte eine ganze Zahl von 1 bis {max} angeben oder das Feld leer lassen.', ['max' => ScoreService::MAX_POINTS]));
+                }
+                $out['points'] = $n;
+            }
+        }
+        if ($has('penalty_cents')) {
+            $raw = $in['penalty_cents'] ?? null;
+            if ($raw === null || $raw === '') {
+                $out['penalty_cents'] = null;
+            } else {
+                $n = Input::integer($raw);
+                if ($n === null || $n < 1 || $n > ScoreService::MAX_CENTS) {
+                    throw ApiError::invalid(I18n::t('Bitte einen Betrag zwischen 0,01 € und 1.000 € angeben.'));
+                }
+                $out['penalty_cents'] = $n;
             }
         }
         return $out;

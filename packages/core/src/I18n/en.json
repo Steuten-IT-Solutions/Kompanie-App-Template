@@ -5294,5 +5294,33 @@
   "Fällt aus: {title}": "Cancelled: {title}",
   "Geändert: {title}": "Changed: {title}",
   "Morgen Arbeitsdienst: {title}": "Work duty tomorrow: {title}",
-  "{title} am {when}. Grund: {note}": "{title} on {when}. Reason: {note}"
+  "{title} am {when}. Grund: {note}": "{title} on {when}. Reason: {note}",
+  "Am Dienst ist kein Strafbetrag eingetragen.": "No penalty amount is set on this duty.",
+  "Am Dienst sind keine Punkte eingetragen.": "No points are set on this duty.",
+  "Bitte als Punkte eine ganze Zahl von 1 bis {max} angeben oder das Feld leer lassen.": "Please enter a whole number of points from 1 to {max} or leave the field empty.",
+  "Gebucht wird für alle mit dem Stand „erschienen“ bzw. „fehlt“, die aus diesem Dienst noch nichts haben. Stornieren geht wie sonst bei Punkten und Strafen.": "This books for everyone marked “turned up” or “absent” who has nothing from this duty yet. You cancel entries as usual for points and penalties.",
+  "Hier ist nichts mehr zu buchen.": "There is nothing left to book here.",
+  "Nach dem Dienst bucht ein Knopf die Punkte für alle, die erschienen sind, und die Strafe für alle, die gefehlt haben.": "After the duty, one button books the points for everyone who turned up and the penalty for everyone who was absent.",
+  "Punkte fürs Erscheinen (optional)": "Points for turning up (optional)",
+  "Punkte gebucht": "Points booked",
+  "Punkte und Strafen": "Points and penalties",
+  "Strafe fürs Fehlen in € (optional)": "Penalty for absence in € (optional)",
+  "Strafe gebucht": "Penalty booked",
+  "Strafe {amount} buchen ({count} Personen)": {
+    "one": "Book penalty {amount} ({count} person)",
+    "other": "Book penalty {amount} ({count} people)"
+  },
+  "Strafen gebucht": "Penalties booked",
+  "{count} Personen bekommen je eine Strafe von {amount}. Buchen?": {
+    "one": "{count} person gets a penalty of {amount}. Book it?",
+    "other": "{count} people each get a penalty of {amount}. Book them?"
+  },
+  "{count} Personen bekommen je {points} Punkte. Buchen?": {
+    "one": "{count} person gets {points} points. Book them?",
+    "other": "{count} people each get {points} points. Book them?"
+  },
+  "{points} Punkte buchen ({count} Personen)": {
+    "one": "Book {points} points ({count} person)",
+    "other": "Book {points} points ({count} people)"
+  }
 }

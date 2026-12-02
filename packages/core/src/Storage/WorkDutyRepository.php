@@ -14,7 +14,7 @@ use KompanieApp\Core\Storage\Sql\Connection;
  * - work_duty_people: wer auf einem Dienst steht, je Person höchstens einmal; source assigned (eingeteilt) oder signup
  *   (selbst gemeldet), status null/present/excused/absent, Absage mit Grund (cancel_note, cancelled_at in UTC).
  *
- * @phpstan-type Duty array{id: int, title: string, description: string, duty_date: string, start_time: string|null, end_time: string|null, location: string, needed: int|null, self_signup: bool, event_key: string|null, event_title: string|null, created_by: int, created_at: string, updated_at: string}
+ * @phpstan-type Duty array{id: int, title: string, description: string, duty_date: string, start_time: string|null, end_time: string|null, location: string, needed: int|null, self_signup: bool, event_key: string|null, event_title: string|null, points: int|null, penalty_cents: int|null, created_by: int, created_at: string, updated_at: string}
  * @phpstan-type Person array{id: int, duty_id: int, user_id: int, source: string, status: string|null, cancel_note: string|null, cancelled_at: string|null, created_by: int, created_at: string}
  */
 final class WorkDutyRepository
@@ -122,6 +122,27 @@ final class WorkDutyRepository
         return array_map(self::duty(...), $this->db->select('SELECT d.* FROM {work_duties} d JOIN {work_duty_people} p ON p.duty_id = d.id WHERE p.user_id = ? AND p.cancelled_at IS NULL ORDER BY d.duty_date, d.start_time, d.id', [$userId]));
     }
 
+    /**
+     * Wer aus diesen Diensten schon Punkte (table points) bzw. Strafen (penalties) hat, ohne stornierte.
+     *
+     * @param int[] $dutyIds
+     * @return array<int, array<int, true>> Dienst-ID => Benutzer-ID => true
+     */
+    public function booked(string $table, array $dutyIds): array
+    {
+        if (!in_array($table, ['points', 'penalties'], true)) {
+            throw new \InvalidArgumentException($table);
+        }
+        $out = [];
+        foreach (array_chunk(array_values(array_unique($dutyIds)), 200) as $chunk) {
+            $rows = $this->db->select('SELECT work_duty_id, user_id FROM {' . $table . '} WHERE deleted_at IS NULL AND work_duty_id IN (' . implode(', ', array_fill(0, count($chunk), '?')) . ')', $chunk);
+            foreach ($rows as $r) {
+                $out[(int) $r['work_duty_id']][(int) $r['user_id']] = true;
+            }
+        }
+        return $out;
+    }
+
     /** Wie viele kommende Dienste (ab dem Tag) die Person hat, ohne abgesagte. */
     public function countFor(int $userId, string $from): int
     {
@@ -143,6 +164,8 @@ final class WorkDutyRepository
             'self_signup' => (bool) (int) $r['self_signup'],
             'event_key' => $r['event_key'] === null || $r['event_key'] === '' ? null : (string) $r['event_key'],
             'event_title' => $r['event_title'] === null || $r['event_title'] === '' ? null : (string) $r['event_title'],
+            'points' => ($r['points'] ?? null) === null ? null : (int) $r['points'],
+            'penalty_cents' => ($r['penalty_cents'] ?? null) === null ? null : (int) $r['penalty_cents'],
             'created_by' => (int) $r['created_by'],
             'created_at' => (string) $r['created_at'],
             'updated_at' => (string) $r['updated_at'],

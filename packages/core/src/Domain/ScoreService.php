@@ -71,11 +71,12 @@ final class ScoreService
      * apply_factor = false bucht für alle mit Faktor 1 (die Leitung kann den Faktor so übergehen).
      *
      * attendance_id: die Anwesenheitsliste, aus deren Vorschlag gebucht wird (geprüft von AttendanceService::forBooking).
+     * $workDutyId: der Arbeitsdienst, aus dem gebucht wird (WorkDutyService::book, nicht aus der Anfrage).
      *
      * @param array<string, mixed> $in user_ids, points, catalog_id, reason, date, apply_factor, attendance_id, request_id
      * @return array<int, array<string, mixed>>
      */
-    public function givePoints(array $in, int $by): array
+    public function givePoints(array $in, int $by, ?int $workDutyId = null): array
     {
         $users = $this->members($in['user_ids'] ?? null);
         $applyFactor = !array_key_exists('apply_factor', $in) || Input::bool($in['apply_factor']);
@@ -106,7 +107,7 @@ final class ScoreService
         }
 
         $attendanceId = Input::integer($in['attendance_id'] ?? null) ?: null;
-        $ids = $this->points->add($factors, $points, $reason, $catalogId, $date, $by, $this->time->nowUtc(), $attendanceId, self::requestId($in));
+        $ids = $this->points->add($factors, $points, $reason, $catalogId, $date, $by, $this->time->nowUtc(), $attendanceId, self::requestId($in), $workDutyId);
         return $this->formatPointRows($this->points->findMany($ids));
     }
 
@@ -202,7 +203,7 @@ final class ScoreService
      * @param array<string, mixed> $in user_ids, amount_cents, reason, date, request_id
      * @return array<int, array<string, mixed>>
      */
-    public function givePenalty(array $in, int $by): array
+    public function givePenalty(array $in, int $by, ?int $workDutyId = null): array
     {
         $userIds = $this->memberIds($in['user_ids'] ?? null);
         $date = Input::date($in['date'] ?? null, $this->time->today());
@@ -214,7 +215,7 @@ final class ScoreService
         if ($reason === '') {
             throw ApiError::invalid(I18n::t('Bitte einen Grund angeben.'));
         }
-        $ids = $this->penalties->add($userIds, $cents, $reason, $date, $by, $this->time->nowUtc(), self::requestId($in));
+        $ids = $this->penalties->add($userIds, $cents, $reason, $date, $by, $this->time->nowUtc(), self::requestId($in), $workDutyId);
         $rows = $this->penalties->findMany($ids);
         $this->names->prime(array_column($rows, 'created_by'));
         return array_map([$this, 'formatPenalty'], $rows);
