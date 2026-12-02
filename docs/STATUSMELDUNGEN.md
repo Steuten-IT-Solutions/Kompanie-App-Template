@@ -121,6 +121,16 @@ Einstellung `error_log`): die letzten 50 Fehler der letzten 14 Tage mit Code, Ur
 Zustimmung, nicht in Sicherungen. Adressen darin sind auf den Server gekürzt, Dateien ohne Verzeichnis.
 Admins können es kopieren und bei Bedarf an uns schicken.
 
+## Vertrag mit dem Cockpit
+
+`docs/status-heartbeat.example.json` ist ein echtes Lebenszeichen mit allen Bereichen und Nutzung in jedem Bereich (feste
+Werte für Installation, Nonce, Version und Umgebung, alle Ampeln `ok`). Der Test `StatusExampleTest` prüft, dass es zum
+Code passt und dass alle Schlüssel den Regeln oben folgen; neu schreiben mit
+`KOMPANIE_UPDATE_EXAMPLES=1 vendor/bin/phpunit --filter StatusExampleTest`. Das Cockpit lädt die Datei aus `develop` und
+`main` täglich und bei Änderungen am Empfänger und prüft, dass es sie vollständig übernimmt (project-cockpit, Workflow
+„Contract“). Lehnt das Cockpit Meldungen einer bekannten Installation ab, warnt es sofort („Meldung abgelehnt“), statt
+erst nach zwei Stunden ohne Lebenszeichen.
+
 ## Signatur und erste Meldung
 
 - Header `X-Kompanie-Signature: sha256=<hex>`: HMAC-SHA256 über den gesendeten Text (UTF-8, genau die Bytes
