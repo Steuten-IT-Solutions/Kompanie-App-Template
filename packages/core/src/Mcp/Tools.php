@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KompanieApp\Core\Mcp;
 
 /**
- * Werkzeuge des MCP-Endpunkts (Plan „MCP-Server für die Kompanie-Apps“, Schritt 2). Jedes Werkzeug ruft genau eine
+ * Werkzeuge des MCP-Endpunkts (Plan „MCP-Server für die Kompanie-Apps“, Schritt 2, erweitert in Schritt 5). Jedes Werkzeug ruft genau eine
  * bestehende Route der API auf (Http\Api::handle), damit Rechte, Bereiche, Wartung, Änderungsprotokoll und
  * Nutzungsauswertung dieselben bleiben wie in der App. Nur diese Routen nehmen ein Zugriffstoken an (neben denen mit
  * Route::$token).
@@ -75,7 +75,10 @@ final class Tools
         if ($tool['name'] === 'post_board_message') {
             $args['mail'] = false;
         }
-        return $tool['method'] === 'GET' ? [$tool['method'], $path, [], []] : [$tool['method'], $path, [], $args];
+        // Bei GET werden übrige Argumente zur Abfrage (z. B. page, days, from), wie die App sie schickt.
+        return $tool['method'] === 'GET'
+            ? [$tool['method'], $path, array_map(static fn (mixed $v): string => is_scalar($v) ? (string) $v : '', $args), []]
+            : [$tool['method'], $path, [], $args];
     }
 
     /** @return list<ToolDef> */
@@ -108,6 +111,42 @@ final class Tools
             self::tool('list_polls', 'List polls', 'Polls with their state; results as far as the person may see them.', 'GET', '/polls', false, true, $listOnly),
             self::tool('get_poll', 'Get poll', 'One poll with its options and, if visible, the results.', 'GET', '/polls/{id}', false, false, self::object($id('Id of the poll (from list_polls).'), ['id'])),
             self::tool('get_app_status', 'Get app status', 'Technical status of the installation (version, updates, tasks, errors). Admins only.', 'GET', '/admin/status', false, false, $none),
+            // Weitere Bereiche zum Lesen (Schritt 5): je eine Route der App, Rechte wie dort.
+            self::tool('list_birthdays', 'List birthdays', 'Visible birthdays of members from today on (never the year of birth). Optional days limits to the next N days.', 'GET', '/birthdays', false, true, self::object($limit + ['days' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 366, 'description' => 'Only the next N days.']])),
+            self::tool('list_jubilees', 'List jubilees', 'Membership jubilees of a year (default: current year) with their honors.', 'GET', '/jubilees', false, false, self::object(['year' => ['type' => 'integer', 'minimum' => 1000, 'maximum' => 9999, 'description' => 'Year, default current year.']])),
+            self::tool('list_promotions', 'List promotions', 'Members due for promotion to the next rank and those close to it.', 'GET', '/promotions', false, false, $none),
+            self::tool('list_ranks', 'List ranks', 'Ranks of the company in their order.', 'GET', '/ranks', false, true, $listOnly),
+            self::tool('get_my_rank', 'Get my rank', 'Own rank, points and what is missing for the next rank.', 'GET', '/me/rank', false, false, $none),
+            self::tool('list_titles', 'List titles', 'Titles (e.g. functions) and who holds them.', 'GET', '/titles', false, true, $listOnly),
+            self::tool('list_offices', 'List offices', 'Offices with their current and former holders.', 'GET', '/offices', false, false, $none),
+            self::tool('list_companies', 'List companies', 'Companies of the brotherhood, with members as far as the person may see them.', 'GET', '/companies', false, false, $none),
+            self::tool('list_former_members', 'List former members', 'Directory of former members as far as the person may see them.', 'GET', '/directory/former', false, true, $listOnly),
+            self::tool('list_passive_members', 'List passive members', 'Passive members with fee payments; address, phone, e-mail and date of birth only with the permission for personal data.', 'GET', '/passive-members', false, false, $none),
+            self::tool('get_passive_member', 'Get passive member', 'One passive member with payments.', 'GET', '/passive-members/{id}', false, false, self::object($id('Id of the passive member (from list_passive_members).'), ['id'])),
+            self::tool('list_news', 'List news', 'News of the company, newest first, in pages.', 'GET', '/news', false, true, self::object($limit + ['page' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Page, default 1.']])),
+            self::tool('get_news', 'Get news', 'One news item with its full text.', 'GET', '/news/{key}', false, false, self::object(['key' => ['type' => 'string', 'pattern' => '^[A-Za-z0-9_-]+$', 'description' => 'Key of the news item (from list_news).']], ['key'])),
+            self::tool('list_pages', 'List pages', 'Own pages of the app that the person may see.', 'GET', '/pages', false, false, $none),
+            self::tool('get_page', 'Get page', 'One own page with its blocks.', 'GET', '/pages/{id}', false, false, self::object($id('Id of the page (from list_pages).'), ['id'])),
+            self::tool('list_documents', 'List documents', 'Documents (names, categories, links) that the person may see.', 'GET', '/documents', false, false, $none),
+            self::tool('list_gallery', 'List gallery', 'Gallery albums by year.', 'GET', '/gallery', false, false, $none),
+            self::tool('get_album', 'Get album', 'One gallery album with its pictures and videos.', 'GET', '/gallery/{id}', false, false, self::object($id('Id of the album (from list_gallery).'), ['id'])),
+            self::tool('list_lists', 'List lists', 'Lists of the company (e.g. who brings what) with counts.', 'GET', '/lists', false, true, $listOnly),
+            self::tool('get_list', 'Get list', 'One list with all entries.', 'GET', '/lists/{id}', false, false, self::object($id('Id of the list (from list_lists).'), ['id'])),
+            self::tool('list_my_lists', 'List my lists to fill in', 'Lists the person is asked to fill in.', 'GET', '/fill-lists', false, true, $listOnly),
+            self::tool('get_my_points', 'Get my points', 'Own points with their entries.', 'GET', '/me/points', false, false, $none),
+            self::tool('get_my_penalties', 'Get my penalties', 'Own penalties and what is still open.', 'GET', '/me/penalties', false, false, $none),
+            self::tool('get_my_attendance', 'Get my attendance', 'Own attendance (present, excused, absent) per year.', 'GET', '/me/attendance', false, false, $none),
+            self::tool('list_point_catalog', 'List point catalog', 'What gives how many points.', 'GET', '/catalog', false, true, $listOnly),
+            self::tool('list_open_penalties', 'List open penalties', 'Penalties not paid yet, per person.', 'GET', '/penalties/open', false, true, $listOnly),
+            self::tool('list_inventory', 'List inventory', 'Items of the inventory with location and stock.', 'GET', '/inventory', false, true, $listOnly),
+            self::tool('list_inventory_issues', 'List issued items', 'Items currently issued to persons.', 'GET', '/inventory/issues', false, true, $listOnly),
+            self::tool('list_registrations', 'List access requests', 'Open requests for an access to the app.', 'GET', '/registrations', false, false, $none),
+            self::tool('list_admissions', 'List admissions', 'Candidates and whether they meet the rules for admission as a member.', 'GET', '/admissions', false, false, $none),
+            self::tool('list_bug_reports', 'List bug reports', 'Bug reports from the app waiting for review.', 'GET', '/reports/review', false, false, $none),
+            self::tool('get_change_log', 'Get change log', 'Changes in the app with old and new values. Optional period (default: recent changes).', 'GET', '/admin/changes', false, false, self::object([
+                'from' => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$', 'description' => 'From YYYY-MM-DD.'],
+                'to' => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$', 'description' => 'To YYYY-MM-DD.'],
+            ])),
             self::tool('create_public_event', 'Create public event', 'Creates a public event (shown on the website and in the app). Members may get a notification.', 'POST', '/events', true, false, self::object($event, ['title', 'start_date'])),
             self::tool('update_public_event', 'Update public event', 'Changes fields of a public event; fields not given stay as they are.', 'PATCH', '/events/{id}', true, false, self::object($id('Id of the event (from list_public_events).') + $event, ['id'])),
             self::tool('create_calendar_entry', 'Create calendar entry', 'Creates an entry in the internal calendar of the app (only when the calendar is kept in the app). Members may get a notification.', 'POST', '/calendar/entries', true, false, self::object($calendar, ['title', 'start_date'])),
@@ -137,6 +176,16 @@ final class Tools
                 'results' => ['type' => 'string', 'enum' => ['after_vote', 'after_end', 'managers'], 'description' => 'Who sees results when (default after_vote).'],
                 'ends_at' => ['type' => 'string', 'description' => 'End: YYYY-MM-DDTHH:MM in the time zone of the company or ISO 8601 with time zone; in the future.'],
             ], ['title', 'type'])),
+            self::tool('respond_to_event', 'Accept or decline an event', 'Own reply to an entry of the internal calendar: yes (accept) or no (decline), with an optional note.', 'PUT', '/calendar/{key}/response', true, false, self::object([
+                'key' => ['type' => 'string', 'pattern' => '^[A-Za-z0-9_-]+$', 'description' => 'Key of the calendar entry (from list_calendar).'],
+                'status' => ['type' => 'string', 'enum' => ['yes', 'no']],
+                'note' => ['type' => 'string', 'maxLength' => 191, 'description' => 'Short note, e.g. a reason.'],
+                'guests' => ['type' => 'integer', 'minimum' => 0, 'description' => 'Number of guests, if the event allows them.'],
+            ], ['key', 'status'])),
+            self::tool('vote_poll', 'Vote in a poll', 'Own vote in an open poll: option_ids for single or multiple choice, text for free text. A new vote replaces the old one.', 'PUT', '/polls/{id}/vote', true, false, self::object($id('Id of the poll (from list_polls).') + [
+                'option_ids' => ['type' => 'array', 'minItems' => 1, 'items' => ['type' => 'integer'], 'description' => 'Ids of the chosen options (from get_poll).'],
+                'text' => ['type' => 'string', 'description' => 'Answer for a free text poll.'],
+            ], ['id'])),
         ];
     }
 

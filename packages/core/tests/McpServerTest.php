@@ -216,7 +216,7 @@ final class McpServerTest extends TestCase
         $this->assertSame(403, $this->app->api()->handle(new Request('POST', '/polls', [], ['title' => 'X', 'type' => 'text'], [], '', null, null, $read))->status);
         // Routen der Werkzeuge nehmen Tokens auch direkt an, andere weiter nicht
         $this->assertSame(200, $this->app->api()->handle(new Request('GET', '/polls', [], [], [], '', null, null, $read))->status);
-        $this->assertSame(403, $this->app->api()->handle(new Request('GET', '/admin/changes', [], [], [], '', null, null, $read))->status);
+        $this->assertSame(403, $this->app->api()->handle(new Request('GET', '/admin/settings', [], [], [], '', null, null, $read))->status);
 
         $this->users->current = $this->admin;
         $entries = $this->app->api()->handle(new Request('GET', '/admin/changes'))->data['entries'];
@@ -239,6 +239,40 @@ final class McpServerTest extends TestCase
         $this->assertSame(['POST', '/board', false], [$method, $path, $body['mail']]);
         $this->assertNull(McpServer::check($tool['input'], ['title' => 'Hallo', 'text' => 'Text']));
         $this->assertNotNull(McpServer::check($tool['input'], ['title' => 'Hallo', 'text' => 'Text', 'mail' => true]), 'mail gibt es nicht');
+    }
+
+    public function testReadToolsAnswerForAnAdmin(): void
+    {
+        $admin = $this->token($this->admin, AccessTokenService::READ);
+        $names = $this->toolNames($admin);
+        $shapes = [];
+        foreach (Tools::all() as $tool) {
+            if ($tool['write'] || in_array('id', (array) ($tool['input']['required'] ?? []), true) || in_array('key', (array) ($tool['input']['required'] ?? []), true)) {
+                continue;
+            }
+            $this->assertContains($tool['name'], $names, 'Admin sieht ' . $tool['name']);
+            $res = $this->callTool($admin, $tool['name']);
+            if ($res['isError'] && str_contains($res['content'][0]['text'], '(not_configured)')) {
+                continue; // z. B. Kalender ohne Quelle: Antwort der Route, kein Fehler des Werkzeugs
+            }
+            $this->assertFalse($res['isError'], $tool['name'] . ': ' . $res['content'][0]['text']);
+            $shapes[$tool['name']] = $tool['list'] ? array_key_exists('truncated', $res['structuredContent']) : true;
+        }
+        $this->assertSame([], array_keys(array_filter($shapes, static fn (bool $listed): bool => !$listed)), 'Werkzeuge mit limit, deren Route keine Liste liefert');
+        $this->assertSame(['GET', '/news', ['page' => '2'], []], array_slice(Tools::request(Tools::find('list_news') ?? [], ['page' => 2, 'limit' => 5]), 0, 4));
+    }
+
+    public function testVoteInAPollAsMember(): void
+    {
+        $admin = $this->token($this->admin);
+        $poll = $this->callTool($admin, 'create_poll', ['title' => 'Grillfest?', 'type' => 'single', 'options' => ['Ja', 'Nein']])['structuredContent'];
+        $member = $this->token($this->member);
+        $this->assertContains('vote_poll', $this->toolNames($member));
+        $this->assertNotContains('vote_poll', $this->toolNames($this->token($this->member, AccessTokenService::READ)), 'nur mit Lesen und ändern');
+        $option = (int) $poll['options'][0]['id'];
+        $res = $this->callTool($member, 'vote_poll', ['id' => (int) $poll['id'], 'option_ids' => [$option]]);
+        $this->assertFalse($res['isError'], $res['content'][0]['text']);
+        $this->assertTrue($this->callTool($member, 'vote_poll', ['id' => (int) $poll['id'], 'option_ids' => [999999]])['isError']);
     }
 
     public function testEveryToolRouteExists(): void
