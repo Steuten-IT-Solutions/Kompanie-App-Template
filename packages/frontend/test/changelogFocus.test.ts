@@ -1,6 +1,5 @@
 // Links auf einen Eintrag oder eine Version in „Was ist neu“ (src/changelogFocus.ts, Kennungen aus scripts/changelog.php).
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { changelogFocus, changelogUrl, type ChangelogSection } from '../src/changelogFocus.ts';
 
@@ -26,15 +25,4 @@ test('Eintrag, den es nicht mehr gibt, und andere Ziele', () => {
 
 test('Adresse zum Teilen', () => {
   assert.equal(changelogUrl('https://x.de/app/#/einstellungen', 'e11111111'), 'https://x.de/app/#/einstellungen/neuerungen/e11111111');
-});
-
-test('Die Kennungen im gebauten Changelog sind eindeutig und passen zum Link', () => {
-  const d = JSON.parse(readFileSync(new URL('../src/generated/changelog.json', import.meta.url), 'utf8')) as {
-    versionen: { abschnitte: ChangelogSection[] }[];
-    unveroeffentlicht: ChangelogSection[] | null;
-  };
-  const ids = [...d.versionen.flatMap((v) => v.abschnitte), ...(d.unveroeffentlicht ?? [])].flatMap((a) => a.eintraege.map((e) => e.id));
-  assert.ok(ids.length > 0);
-  assert.equal(new Set(ids).size, ids.length);
-  for (const id of ids) assert.match(id, /^e[0-9a-f]{8}(-\d+)?$/);
 });

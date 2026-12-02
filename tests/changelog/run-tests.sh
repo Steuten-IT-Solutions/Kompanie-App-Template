@@ -140,5 +140,19 @@ if ($b !== $id || $a !== "$id-2" || $c !== "$id-3") $fail("Gleiche Texte: $c $a 
 ' "$T/gut.json" "$T/offen.json" "$T/gleich.json" || fail "Ausgabe für die App"
 ok "Ausgabe für die App: Versionen, Datum, Unterabschnitte, maskiertes HTML, nur https-Verweise und Verweise in die App, Unveröffentlicht, Kennungen je Eintrag"
 
+# Kennungen im echten Changelog: eindeutig und in der Form, die die App als Link annimmt (src/changelogFocus.ts)
+php scripts/changelog.php --app="$T/echt.json" > /dev/null
+php -r '
+$d = json_decode(file_get_contents($argv[1]), true);
+$ids = [];
+foreach ([...array_merge(...array_column($d["versionen"], "abschnitte")), ...($d["unveroeffentlicht"] ?? [])] as $a) {
+    foreach ($a["eintraege"] as $e) $ids[] = $e["id"];
+}
+if (!$ids) { fwrite(STDERR, "keine Einträge\n"); exit(1); }
+if (count(array_unique($ids)) !== count($ids)) { fwrite(STDERR, "doppelte Kennungen\n"); exit(1); }
+foreach ($ids as $id) if (!preg_match("/^e[0-9a-f]{8}(-\\d+)?$/", $id)) { fwrite(STDERR, "Kennung $id\n"); exit(1); }
+' "$T/echt.json" || fail "Kennungen in CHANGELOG.md"
+ok "Kennungen in CHANGELOG.md sind eindeutig"
+
 echo
 echo "$pass bestanden, 0 fehlgeschlagen"
