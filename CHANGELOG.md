@@ -26,6 +26,10 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Neu
 
+- **Link auf einen Eintrag in „Was ist neu“**: Neben jedem Eintrag unter
+  [Einstellungen → Was ist neu](app:einstellungen/neuerungen) steht ein Kettensymbol, das einen Link auf genau diesen
+  Eintrag teilt oder kopiert. Der Link öffnet die Seite mit der passenden Version aufgeklappt und hebt den Eintrag kurz
+  hervor. Wird der Eintrag später umformuliert, zeigt die Seite einen Hinweis statt ins Leere zu führen.
 - **Kalender abonnieren**: Jede Person kann die Termine, die sie in der App sieht, mit einer persönlichen Adresse in
   Google Kalender, Apple Kalender oder Outlook abonnieren. Der Knopf steht bei den [Terminen](app:termine) und unter
   [Meins → Konto](app:meins/konto). Termine, bei denen man abgesagt hat, fehlen; die eigene Rückmeldung und ein Link zum

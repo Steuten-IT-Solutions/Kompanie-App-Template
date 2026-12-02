@@ -147,7 +147,7 @@ export default function Einstellungen({ path, onToast }: { path: string[]; onToa
       {page.id === 'zustand' && <Wartung part="zustand" onToast={onToast} />}
       {page.id === 'wartung' && <MaintenanceCard onToast={onToast} />}
       {page.id === 'datensicherung' && <Wartung part="datensicherung" onToast={onToast} />}
-      {page.id === 'neuerungen' && <Neuerungen />}
+      {page.id === 'neuerungen' && <Neuerungen focus={path[1]} onToast={onToast} />}
       {(page.id === 'google' ||
         page.id === 'kalender' ||
         page.id === 'galerie' ||
