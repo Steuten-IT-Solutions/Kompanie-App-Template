@@ -15,6 +15,7 @@ You see the buttons of the sections {kompanie.name} uses and that you may see. F
 - **{bereich.board}**: all messages currently on the board, including those hidden on this device. Those allowed to post there get to the admin area from here.
 - **{bereich.ranks}**: all {bereich.ranks} in order, with badges and, if you use {bereich.points}, from how many {bereich.points} they can be reached.
 - **{bereich.catalog}**: how many {bereich.points} there are for what.
+- **Work duties**: upcoming work duties you are assigned to or can sign up for. The number in the circle shows how many duties you have.
 
 ## Step by step
 1. Tap the button of the section you want to open.

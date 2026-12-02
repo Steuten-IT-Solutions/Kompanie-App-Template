@@ -395,6 +395,19 @@ export const CAPABILITY_GROUPS: CapabilityGroup[] = [
         label: t('Jubiläen: Stufen einstellen und als geehrt abhaken'),
         short: t('Jubiläen'),
       },
+      {
+        key: 'view_work_duties',
+        label: t('Arbeitsdienste mit Absagen, Gründen und Stand nach dem Dienst sehen'),
+        short: t('Arbeitsdienste sehen'),
+        area: t('Arbeitsdienste'),
+        features: ['work_duties'],
+      },
+      {
+        key: 'manage_work_duties',
+        label: t('Arbeitsdienste: anlegen, Personen einteilen und Erscheinen eintragen'),
+        short: t('Arbeitsdienste'),
+        features: ['work_duties'],
+      },
     ],
   },
   {

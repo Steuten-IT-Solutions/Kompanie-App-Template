@@ -77,3 +77,10 @@ test('Kachel Listen unter Intern (Issue #572): Listen, in denen für die Person 
   assert.equal(tileCount('listen', { listsOpen: 1 })?.title, '1 Liste wartet auf deinen Eintrag');
   assert.equal(tileCount('listen', { listsOpen: 3 })?.title, '3 Listen warten auf deinen Eintrag');
 });
+
+test('Kachel Arbeitsdienste unter Intern: eigene kommende Dienste', () => {
+  assert.equal(tileCount('arbeitsdienste', { workDutiesMine: 0 }), null);
+  assert.equal(tileCount('arbeitsdienste', {}), null, 'in der Verwaltung keine Zahl');
+  assert.equal(tileCount('arbeitsdienste', { workDutiesMine: 1 })?.title, 'Du hast 1 kommenden Arbeitsdienst');
+  assert.equal(tileCount('arbeitsdienste', { workDutiesMine: 2 })?.title, 'Du hast 2 kommende Arbeitsdienste');
+});

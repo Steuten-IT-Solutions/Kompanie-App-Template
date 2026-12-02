@@ -86,6 +86,10 @@ export const sources = {
   // Listen zum Ausfüllen (Issue #572)
   fillLists: source('fill-lists', api.fillLists),
   fillList: (id: number) => source('fill-list', () => api.fillList(id), [id]),
+  // Arbeitsdienste: kommende unter Intern, alle in der Verwaltung, ein einzelner Dienst
+  workDuties: source('work-duties', api.workDuties),
+  workDutiesManage: source('work-duties-manage', api.workDutiesManage),
+  workDuty: (id: number) => source('work-duty', () => api.workDuty(id), [id]),
   events: source('events', api.events),
   eventsSource: source('events-source', api.eventsSource),
   calendarEntries: source('calendar-entries', api.calendarEntries),
@@ -140,6 +144,7 @@ export function menuSources(menu: 'meins' | 'verwaltung' | 'einstellungen', id: 
       umfragen: [s.polls],
       inventar: [s.inventory, s.inventoryLocations, s.inventoryIssues],
       listen: [s.lists],
+      arbeitsdienste: [s.workDutiesManage],
       einstellungen: [s.settings],
     },
     einstellungen: {
@@ -215,6 +220,7 @@ export type TabId =
   | 'dienstgrade'
   | 'punktekatalog'
   | 'listen'
+  | 'arbeitsdienste'
   | 'meins'
   | 'verwaltung';
 
@@ -262,6 +268,8 @@ export function tabSources(tab: TabId | `seiten/${number}`): Source[] {
       return [sources.catalog];
     case 'listen':
       return [sources.fillLists];
+    case 'arbeitsdienste':
+      return [sources.workDuties];
     case 'meins': {
       // wie Meins.tsx: Mitglieder sehen zuerst die Übersicht, alle anderen Angemeldeten ihr Konto (lädt nichts vorab)
       if (!isMember()) return [];

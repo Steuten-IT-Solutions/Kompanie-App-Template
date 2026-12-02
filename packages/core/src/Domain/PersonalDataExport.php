@@ -50,7 +50,7 @@ final class PersonalDataExport
     public const OTHERS_REQUIRE = [
         Capability::ViewAccounts, Capability::ManageFormer, Capability::ViewPersonal, Capability::ViewPoints, Capability::ViewPenalties,
         Capability::ViewPromotions, Capability::ViewTitles, Capability::ViewAttendance, Capability::ViewPollResults, Capability::ViewMail,
-        Capability::ViewLists, Capability::ViewBoardHistory, Capability::ViewOffices, Capability::ViewResponses,
+        Capability::ViewLists, Capability::ViewBoardHistory, Capability::ViewOffices, Capability::ViewResponses, Capability::ViewWorkDuties,
     ];
 
     public function __construct(private readonly App $app)

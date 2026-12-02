@@ -21,7 +21,7 @@ export function InternMenu({ tabs, label = 'Intern', page = 'intern' }: { tabs: 
           className="admin-tiles"
           tiles={tabs.map((t) => {
             // Zahl im Kreis wie in der Verwaltung: Listen zum Ausfüllen, in denen für die Person noch etwas offen ist
-            const badge = tileCount(t.id, { listsOpen: config?.listsToFill?.open });
+            const badge = tileCount(t.id, { listsOpen: config?.listsToFill?.open, workDutiesMine: config?.workDuties?.mine });
             return {
               id: t.id,
               label: t.label,

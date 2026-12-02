@@ -40,7 +40,16 @@ test('Standard mit dem Recht Intern: Termine, News, Galerie, Kompanien und Inter
   const nav = buildNav(null, ctx([...NAV_TARGETS], true));
   assert.deepEqual(keys(nav), ['termine', 'news', 'galerie', 'kompanien', 'intern']);
   // Höchstens fünf Hauptpunkte: Sponsoren rutscht vorne ins Untermenü
-  assert.deepEqual(nav[4].children, ['sponsoren', 'mitglieder', 'dokumente', 'brett', 'dienstgrade', 'punktekatalog', 'listen']);
+  assert.deepEqual(nav[4].children, [
+    'sponsoren',
+    'mitglieder',
+    'dokumente',
+    'brett',
+    'dienstgrade',
+    'punktekatalog',
+    'listen',
+    'arbeitsdienste',
+  ]);
   const noCompanies = buildNav(
     null,
     ctx(
@@ -104,7 +113,7 @@ test('Entwurf: Standard als Ausgangspunkt, verschieben, Untermenü entfernen, pr
   assert.equal(placeOf(d, 'news'), 0);
   d = removeMenu(d, 0);
   assert.deepEqual(d.items, ['termine', 'galerie', 'dokumente']);
-  assert.deepEqual(d.hidden.sort(), ['brett', 'dienstgrade', 'listen', 'mitglieder', 'news', 'punktekatalog']);
+  assert.deepEqual(d.hidden.sort(), ['arbeitsdienste', 'brett', 'dienstgrade', 'listen', 'mitglieder', 'news', 'punktekatalog']);
   d = { ...d, items: [...d.items, 'news', 'brett', 'mitglieder'] };
   assert.equal(draftError(d), null, 'beliebig viele Hauptpunkte (Issue #362)');
   assert.match(draftError({ items: [{ label: ' ', icon: 'ordner', items: ['news'] }], hidden: [] }) ?? '', /Namen/);
@@ -263,7 +272,7 @@ test('Erster Entwurf für Gäste: Mitglieder und Dokumente aus Untermenüs nach 
       'news',
       'galerie',
       'kompanien',
-      { label: 'Intern', icon: 'ordner', items: ['sponsoren', 'brett', 'dienstgrade', 'punktekatalog', 'listen'] },
+      { label: 'Intern', icon: 'ordner', items: ['sponsoren', 'brett', 'dienstgrade', 'punktekatalog', 'listen', 'arbeitsdienste'] },
       'mitglieder',
       'dokumente',
     ],
@@ -300,6 +309,10 @@ test('targetAllowed: Bereich an und Recht, wie die Tab-Leiste und Einstellungen 
   // Listen zum Ausfüllen (Issue #572): mit dem Bereich, nie für Gäste
   assert.equal(targetAllowed('listen', all, on('lists')), true);
   assert.equal(targetAllowed('listen', all, on()), false);
+  // Arbeitsdienste: mit dem Bereich, nur für Mitglieder
+  assert.equal(targetAllowed('arbeitsdienste', all, on('work_duties')), true);
+  assert.equal(targetAllowed('arbeitsdienste', all, on()), false);
+  assert.equal(targetAllowed('arbeitsdienste', caps('calendar'), on('work_duties')), false);
 });
 
 test('pageAllowedForGuests: öffentliche Seiten alle, Seiten für Mitglieder nur mit view_board oder manage_pages', () => {

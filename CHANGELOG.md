@@ -70,6 +70,16 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   „Listen: zum Ausfüllen freigegeben und Erinnerung“ (anfangs an, auch per Mail) an alle, deren Eintrag fehlt; die Zahl
   an der Kachel zeigt die offenen Listen. Die Zeilen anderer ändert nur, wer das neue Recht „Listen: Zeilen anderer
   ändern“ hat (anfangs nur Admins). Die Einträge stehen im Ausdruck, im PDF, in der CSV und im Änderungsprotokoll.
+- **Arbeitsdienste**: Neuer Bereich, den ein Admin unter [Einstellungen → Bereiche](app:einstellungen/bereiche)
+  einschaltet. Unter [Verwaltung → Arbeitsdienste](app:verwaltung/arbeitsdienste) legt ihr Dienste mit Datum, Uhrzeit,
+  Ort, Beschreibung und benötigten Personen an, auf Wunsch verknüpft mit einem Termin im Kalender, und teilt Mitglieder
+  ein. Mitglieder sehen alle kommenden Dienste unter [Intern → Arbeitsdienste](app:arbeitsdienste), mit der Zahl ihrer
+  Dienste an der Kachel, und melden sich selbst, solange Plätze frei sind (je Dienst abschaltbar). Wer sich selbst
+  gemeldet hat, trägt sich bis 24 Stunden vor Beginn wieder aus; Eingeteilte sagen mit Grund ab. Die Verwaltung sieht
+  Absagen mit Grund und trägt je Person ein, ob sie erschienen, entschuldigt oder nicht erschienen ist. Alle Mitglieder
+  sehen, wer auf einem Dienst steht; Gründe und Stand sieht nur die Verwaltung. Dafür gibt es die Rechte „Arbeitsdienste
+  sehen“ und „Arbeitsdienste: anlegen, Personen einteilen und Erscheinen eintragen“ (beim Einschalten in der neuen Rolle
+  „Arbeitsdienste verwalten“). Alle Änderungen stehen im Änderungsprotokoll.
 
 ### Geändert
 

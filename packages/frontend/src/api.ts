@@ -66,6 +66,8 @@ export type Capability =
   | 'manage_inventory'
   | 'view_jubilees'
   | 'manage_jubilees'
+  | 'view_work_duties'
+  | 'manage_work_duties'
   | 'manage_offices'
   | 'view_lists'
   | 'manage_lists'
@@ -118,7 +120,8 @@ export type Feature =
   | 'companies'
   | 'pages'
   | 'website'
-  | 'passive';
+  | 'passive'
+  | 'work_duties';
 
 export interface AppUser {
   id: number;
@@ -188,6 +191,8 @@ export interface AppConfig {
    * wenn größer 0) und bei wie vielen noch etwas offen ist (Zahl im Kreis); null ohne Anmeldung oder ohne Bereich Listen
    */
   listsToFill?: { lists: number; open: number } | null;
+  /** Arbeitsdienste: wie viele kommende Dienste die Person hat (Zahl im Kreis); null ohne Anmeldung oder ohne Bereich */
+  workDuties?: { mine: number } | null;
   /** Einreichen von Bildern und Videos erlaubt (Einstellungen → Galerie); fehlt bei älteren Servern (dann erlaubt) */
   gallerySubmissions?: boolean;
   /** Zu- und Absagen bei Terminen eingeschaltet (Einstellungen → Kalender); fehlt bei älteren Servern (dann an) */
@@ -700,6 +705,14 @@ export function applyListsToFill(lists: number, open: number): void {
   const now = config?.listsToFill;
   if (!config || now == null || (now.lists === lists && now.open === open)) return;
   config.listsToFill = { lists, open };
+  window.dispatchEvent(new Event(CONFIG_CHANGED));
+}
+
+/** Eigene kommende Arbeitsdienste neu zählen (Kachel „Arbeitsdienste“ unter Intern), z. B. nach dem Melden. */
+export function applyWorkDuties(duties: WorkDuty[]): void {
+  const mine = duties.filter((d) => d.mine && !d.mine.cancelled && !d.past).length;
+  if (!config || config.workDuties == null || config.workDuties.mine === mine) return;
+  config.workDuties = { mine };
   window.dispatchEvent(new Event(CONFIG_CHANGED));
 }
 
@@ -2783,6 +2796,83 @@ export interface PrintListInput {
   updated_at?: string;
 }
 
+/** Stand einer Person nach einem Arbeitsdienst */
+export type WorkDutyStatus = 'present' | 'excused' | 'absent';
+
+/** Eine Person auf einem Arbeitsdienst; status und Absage nur mit view_work_duties */
+export interface WorkDutyPerson {
+  user_id: number;
+  name: string;
+  /** assigned: eingeteilt, signup: selbst gemeldet */
+  source: 'assigned' | 'signup';
+  mine: boolean;
+  status?: WorkDutyStatus | null;
+  cancelled?: boolean;
+  cancel_note?: string | null;
+  cancelled_at?: string | null;
+}
+
+/** Ein Arbeitsdienst aus Sicht der angemeldeten Person (Zeiten in der Zeitzone der Kompanie) */
+export interface WorkDuty {
+  id: number;
+  title: string;
+  description: string;
+  /** JJJJ-MM-TT */
+  date: string;
+  /** HH:MM oder null */
+  start_time: string | null;
+  end_time: string | null;
+  location: string;
+  /** Benötigte Personen; null = beliebig viele */
+  needed: number | null;
+  self_signup: boolean;
+  /** Verknüpfter Termin des internen Kalenders (Titel als Momentaufnahme) */
+  event_key: string | null;
+  event_title: string | null;
+  past: boolean;
+  started: boolean;
+  /** Wie viele auf dem Dienst stehen, ohne Abgesagte */
+  count: number;
+  /** Freie Plätze; null = beliebig viele */
+  free: number | null;
+  people: WorkDutyPerson[];
+  /** Die eigene Teilnahme oder null */
+  mine: { source: 'assigned' | 'signup'; cancelled: boolean; cancel_note: string | null } | null;
+  can_signup: boolean;
+  can_withdraw: boolean;
+  can_cancel: boolean;
+  /** Bis wann sich selbst Gemeldete austragen können (ISO 8601) */
+  withdraw_until: string | null;
+  /** Nur mit view_work_duties: wie viele abgesagt haben und wessen Stand noch offen ist */
+  cancelled?: number;
+  open?: number;
+  /** Nur mit manage_work_duties (einzelner Dienst): wer eingeteilt werden kann */
+  candidates?: { id: number; name: string }[];
+}
+
+/** Felder zum Anlegen und Ändern eines Arbeitsdienstes */
+export interface WorkDutyInput {
+  title: string;
+  description: string;
+  date: string;
+  start_time: string | null;
+  end_time: string | null;
+  location: string;
+  needed: number | null;
+  self_signup: boolean;
+  event_key: string | null;
+}
+
+/** Termin des internen Kalenders zum Verknüpfen mit einem Arbeitsdienst */
+export interface WorkDutyEvent {
+  key: string;
+  title: string;
+  date: string;
+  start_time: string | null;
+  end_time: string | null;
+  location: string;
+}
+
 /** Eine freigegebene Liste in der Übersicht „Listen“ unter Intern (Issue #572) */
 export interface FillListSummary {
   id: number;
@@ -3691,6 +3781,22 @@ export const api = {
   fillList: (id: number) => request<FillList>('GET', `/fill-lists/${id}`),
   setListCell: (id: number, row: string, column: string, value: string, claim = true) =>
     request<FillList>('PUT', `/lists/${id}/cells`, { row, column, value, claim }),
+
+  // Arbeitsdienste: ansehen und melden (Mitglieder), pflegen (manage_work_duties)
+  workDuties: () => request<WorkDuty[]>('GET', '/work-duties'),
+  workDutiesManage: () => request<{ upcoming: WorkDuty[]; past: WorkDuty[] }>('GET', '/work-duties/manage'),
+  workDutyEvents: () => request<WorkDutyEvent[]>('GET', '/work-duties/events'),
+  workDuty: (id: number) => request<WorkDuty>('GET', `/work-duties/${id}`),
+  createWorkDuty: (data: WorkDutyInput) => request<WorkDuty>('POST', '/work-duties', data),
+  updateWorkDuty: (id: number, data: Partial<WorkDutyInput>) => request<WorkDuty>('PATCH', `/work-duties/${id}`, data),
+  deleteWorkDuty: (id: number) => request<{ deleted: boolean }>('DELETE', `/work-duties/${id}`),
+  setWorkDutyPeople: (id: number, userIds: number[]) => request<WorkDuty>('PUT', `/work-duties/${id}/people`, { user_ids: userIds }),
+  setWorkDutyStatus: (id: number, userId: number, status: WorkDutyStatus | null) =>
+    request<WorkDuty>('PUT', `/work-duties/${id}/status`, { user_id: userId, status }),
+  signUpWorkDuty: (id: number) => request<WorkDuty>('POST', `/work-duties/${id}/signup`),
+  withdrawWorkDuty: (id: number) => request<WorkDuty>('DELETE', `/work-duties/${id}/signup`),
+  cancelWorkDuty: (id: number, note: string) => request<WorkDuty>('PUT', `/work-duties/${id}/cancel`, { note }),
+  uncancelWorkDuty: (id: number) => request<WorkDuty>('DELETE', `/work-duties/${id}/cancel`),
 
   roles: () => request<RoleAdmin[]>('GET', '/admin/roles'),
   createRole: (data: RoleInput) => request<RoleAdmin[]>('POST', '/admin/roles', data),

@@ -126,6 +126,7 @@ import { promotionsAllowed, refreshPromotions, setReached, useReached } from '..
 import { confirmAsk, promptAsk } from '../ask';
 import { AdmissionNotice, Admissions, MemberAdmission } from './Aufnahmen';
 import { Jubilees } from './Jubilaeen';
+import { WorkDutyAdmin } from './ArbeitsdiensteVerwalten';
 import { localeTag, t, tn } from '../i18n';
 
 type Sub =
@@ -151,6 +152,7 @@ type Sub =
   | 'webseite'
   | 'anwesenheit'
   | 'listen'
+  | 'arbeitsdienste'
   | 'mail';
 
 const sec = brand.labels.sections;
@@ -293,6 +295,8 @@ export default function Verwaltung({ path, onToast }: { path: string[]; onToast:
         <Anwesenheit key={arg ?? ''} id={arg && /^\d+$/.test(arg) ? Number(arg) : undefined} onToast={onToast} />
       ) : active === 'listen' ? (
         <ListAdmin path={path.slice(1)} onToast={onToast} />
+      ) : active === 'arbeitsdienste' ? (
+        <WorkDutyAdmin path={path.slice(1)} onToast={onToast} />
       ) : active === 'mail' ? (
         <MailAdmin path={path.slice(1)} onToast={onToast} />
       ) : active === 'mitglieder' ? (

@@ -72,6 +72,8 @@ final class Features
         'website' => ['label' => 'Webseite', 'requires' => ['pages'], 'setup' => null, 'role' => ['member', 'manage_website']],
         // Passive: interne Liste passiver Mitglieder ohne Konto, mit Betreuer (Domain\PassiveMemberService).
         'passive' => ['label' => 'Passive', 'requires' => [], 'setup' => null, 'role' => ['member', 'view_passive', 'manage_passive']],
+        // Arbeitsdienste (Domain\WorkDutyService): Dienste mit Einteilung und Meldungen; Mitglieder sehen sie unter Intern.
+        'work_duties' => ['label' => 'Arbeitsdienste', 'requires' => [], 'setup' => null, 'role' => ['member', 'view_work_duties', 'manage_work_duties']],
     ];
 
     /**
@@ -150,6 +152,7 @@ final class Features
             'pages' => I18n::t('Eigene Seiten mit formatiertem Text und Bildern, z. B. Geschichte, Festprogramm oder Anfahrt; je Seite für alle oder nur für Mitglieder.'),
             'website' => I18n::t('Eine Webseite für Besucher unter eurer Adresse, gebaut aus euren Seiten, die für alle sichtbar sind; ohne Anmeldung und ohne Cookies.'),
             'passive' => I18n::t('Interne Liste eurer passiven Mitglieder mit Adresse, Telefon, E-Mail und Geburtsdatum, je mit einem Mitglied als Betreuer; Passive bekommen keinen Zugang zur App.'),
+            'work_duties' => I18n::t('Arbeitsdienste mit Datum, Ort und benötigten Personen: Mitglieder einteilen oder selbst melden lassen und nach dem Dienst festhalten, wer erschienen ist.'),
             default => '',
         };
     }
@@ -303,8 +306,8 @@ final class Features
         $state = [];
         foreach (self::keys() as $key) {
             // Dienstgrade, Titel, Anwesenheit, Dokumente, das Schwarze Brett, Umfragen, Geburtstage, Inventar, die
-            // Mitgliederliste, Ämter, Listen, E-Mails und Sponsoren gab es in den alten Versionen nicht: nie aus kompanie.json einschalten.
-            $state[$key] = $existingInstallation && !in_array($key, ['ranks', 'titles', 'attendance', 'documents', 'board', 'polls', 'birthdays', 'inventory', 'directory', 'offices', 'lists', 'mail', 'sponsors', 'companies', 'pages', 'website', 'passive'], true) && $this->app->config->legacyFeature($key);
+            // Mitgliederliste, Ämter, Listen, E-Mails, Sponsoren und Arbeitsdienste gab es in den alten Versionen nicht: nie aus kompanie.json einschalten.
+            $state[$key] = $existingInstallation && !in_array($key, ['ranks', 'titles', 'attendance', 'documents', 'board', 'polls', 'birthdays', 'inventory', 'directory', 'offices', 'lists', 'mail', 'sponsors', 'companies', 'pages', 'website', 'passive', 'work_duties'], true) && $this->app->config->legacyFeature($key);
         }
         $this->save($state);
     }

@@ -66,6 +66,9 @@ final class Subjects
     /** Stand eines Eintrags der Anwesenheit (AttendanceService) */
     private const ATTENDANCE = ['present' => 'anwesend', 'excused' => 'entschuldigt', 'absent' => 'fehlt'];
 
+    /** Stand einer Person nach einem Arbeitsdienst (WorkDutyService) */
+    private const WORK_DUTY = ['present' => 'erschienen', 'excused' => 'entschuldigt', 'absent' => 'fehlt'];
+
     /** Zu- oder Absage bei einem Termin (EventResponseService) */
     private const RESPONSE = ['yes' => 'zugesagt', 'no' => 'abgesagt', 'wait' => 'Warteliste'];
 
@@ -460,6 +463,26 @@ final class Subjects
             return is_scalar($id) ? [(string) $id] : [];
         }, true);
         $map['DELETE /jubilees/honors/{id}'] = $this->table($jubilees);
+        // Arbeitsdienste: der Dienst mit allen Personen darauf (Herkunft, Absage, Stand); auch Melden, Austragen und Absagen
+        // der Mitglieder selbst, weil die Verwaltung danach über „entschuldigt“ oder „fehlt“ entscheidet
+        $duties = $this->spec('Arbeitsdienst', 'work_duties', 'title', [
+            'title' => 'Titel', 'description' => 'Beschreibung', 'duty_date' => 'Datum', 'start_time' => 'Beginn', 'end_time' => 'Ende', 'location' => 'Ort',
+            'needed' => 'Benötigte Personen', 'self_signup' => ['Selbst melden erlaubt', 'bool'], 'event_title' => 'Termin',
+        ], extra: function (array $r): array {
+            $rows = $this->app->db->select('SELECT user_id, source, status, cancel_note, cancelled_at FROM {work_duty_people} WHERE duty_id = ? ORDER BY user_id', [$r['id']]);
+            $names = $this->people($rows);
+            return ['Personen' => array_map(static fn (array $p, string $name): string => $name
+                . ' (' . ($p['source'] === 'signup' ? 'gemeldet' : 'eingeteilt') . ')'
+                . ($p['cancelled_at'] !== null ? ', abgesagt: ' . (string) $p['cancel_note'] : '')
+                . ($p['status'] !== null && $p['status'] !== '' ? ': ' . (self::WORK_DUTY[$p['status']] ?? $p['status']) : ''), $rows, $names)];
+        });
+        foreach (['POST /work-duties'] as $key) {
+            $map[$key] = $this->table($duties, static fn (): array => [], true);
+        }
+        foreach (['PATCH /work-duties/{id}', 'DELETE /work-duties/{id}', 'PUT /work-duties/{id}/people', 'PUT /work-duties/{id}/status',
+            'POST /work-duties/{id}/signup', 'DELETE /work-duties/{id}/signup', 'PUT /work-duties/{id}/cancel', 'DELETE /work-duties/{id}/cancel'] as $key) {
+            $map[$key] = $this->table($duties);
+        }
         // Ausrüstung je Mitglied (Issue #575): die Ausgabe mit Person, Material und Menge; Ausgeben legt eine an, Zurücknehmen
         // ändert die Menge oder entfernt sie
         $issues = $this->spec('Ausrüstung', 'inventory_issues', static fn (array $r): string => $r['name'] . ': ' . $r['title'], [

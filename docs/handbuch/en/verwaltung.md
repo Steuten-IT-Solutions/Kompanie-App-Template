@@ -20,6 +20,7 @@ You only see the buttons you have the permission for and whose section the compa
 - **{bereich.attendance}**: attendance lists per event (those who may only view them see the existing lists).
 - **{bereich.board}**, **{bereich.polls}** and **{bereich.inventory}**: lead to the own pages of these sections.
 - **{bereich.lists}**: lists for printing.
+- **Work duties**: create duties, assign members, see cancellations and record who turned up.
 - **{bereich.mail}**: write emails to roles, members and any addresses.
 - **Setup**: what you create once and rarely change. Behind it are the buttons
   - **{bereich.catalog}**: maintain templates for awarding {bereich.points},

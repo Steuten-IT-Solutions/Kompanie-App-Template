@@ -1586,6 +1586,7 @@ test('Intern: Knöpfe für Mitglieder, Dokumente, Brett, Dienstgrade und Punktek
     'Schwarzes Brett',
     'Dienstgrade',
     'Punktekatalog',
+    'Arbeitsdienste',
   ]);
 
   await tiles.getByRole('button', { name: 'Dokumente', exact: true }).click();
