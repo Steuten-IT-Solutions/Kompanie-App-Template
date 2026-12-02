@@ -57,6 +57,7 @@ export const READ_OF: Partial<Record<Capability, Capability>> = {
   post_board: 'view_board_history',
   manage_companies: 'view_company_members',
   manage_jubilees: 'view_jubilees',
+  manage_work_duties: 'view_work_duties',
 };
 
 /**
@@ -195,6 +196,8 @@ const ORDER: Capability[] = [
   'manage_inventory',
   'view_jubilees',
   'manage_jubilees',
+  'view_work_duties',
+  'manage_work_duties',
   'view_personal',
   'manage_personal',
   'view_accounts',

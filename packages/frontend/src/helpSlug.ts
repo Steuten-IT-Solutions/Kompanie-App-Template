@@ -59,6 +59,8 @@ export function helpSlug(path: string[], ctx: HelpContext): string | null {
       return 'punktekatalog-ansehen';
     case 'listen':
       return 'listen-ausfuellen';
+    case 'arbeitsdienste':
+      return 'arbeitsdienste';
     case 'mitglieder':
       // Ämter (Issue #112): eigener Abschnitt im Tab, ohne Mitgliederverzeichnis der ganze Tab
       return on('offices') && (sub === 'aemter' || !on('directory')) ? 'aemter' : 'mitglieder';
@@ -141,6 +143,7 @@ function adminSlug([sub, arg, page]: string[], ctx: HelpContext): string | null 
     befoerderungen: 'befoerderungen',
     aufnahmen: 'aufnahmen',
     jubilaeen: 'jubilaeen',
+    arbeitsdienste: 'arbeitsdienste-verwalten',
     titel: 'titel-verwalten',
     aemter: 'aemter-verwalten',
     sponsoren: 'sponsoren-verwalten',

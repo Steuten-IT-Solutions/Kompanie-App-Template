@@ -25,6 +25,7 @@ use KompanieApp\Core\Domain\BoardService;
 use KompanieApp\Core\Domain\BugReportService;
 use KompanieApp\Core\Domain\CalendarFeedService;
 use KompanieApp\Core\Domain\JubileeService;
+use KompanieApp\Core\Domain\WorkDutyService;
 use KompanieApp\Core\Domain\CalendarService;
 use KompanieApp\Core\Domain\DocumentService;
 use KompanieApp\Core\Domain\DriveClient;
@@ -936,6 +937,12 @@ final class App
     public function lists(): ListService
     {
         return $this->service(ListService::class, fn () => new ListService($this));
+    }
+
+    /** Arbeitsdienste: einteilen, selbst melden, absagen, Stand nach dem Dienst. */
+    public function workDuties(): WorkDutyService
+    {
+        return $this->service(WorkDutyService::class, fn () => new WorkDutyService($this));
     }
 
     public function members(): MemberService

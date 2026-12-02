@@ -8397,3 +8397,27 @@ fieldset.block-source legend {
 .fill-cells .toggle.fill-cell {
   align-self: flex-end;
 }
+
+/* Arbeitsdienste: Beschreibung mit Zeilenumbrüchen, Namen der Personen als schlichte Liste, Stand je Person in der Verwaltung */
+.work-duty-desc {
+  white-space: pre-line;
+  margin: 0;
+}
+.work-duty-people {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.work-duty-people > li + li {
+  margin-top: 6px;
+}
+.work-duty-person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.work-duty-person select {
+  width: auto;
+}

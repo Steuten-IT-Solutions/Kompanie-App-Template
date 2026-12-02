@@ -23,6 +23,7 @@ Du siehst nur die Knöpfe, für die du das Recht hast und deren Bereich die Komp
 - **{bereich.attendance}**: Anwesenheitslisten je Termin (wer sie nur sehen darf, sieht die vorhandenen Listen).
 - **{bereich.board}**, **{bereich.polls}** und **{bereich.inventory}**: führen zu den eigenen Seiten dieser Bereiche.
 - **{bereich.lists}**: Listen zum Drucken.
+- **Arbeitsdienste**: Dienste anlegen, Mitglieder einteilen, Absagen sehen und eintragen, wer erschienen ist.
 - **{bereich.mail}**: E-Mails an Rollen, Mitglieder und beliebige Adressen schreiben.
 - **Einrichtungen**: was ihr einmal anlegt und selten ändert. Dahinter liegen die Knöpfe
   - **{bereich.catalog}**: Vorlagen zum Vergeben von {bereich.points} pflegen,

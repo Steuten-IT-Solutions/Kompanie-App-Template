@@ -21,6 +21,7 @@ export const NAV_TARGETS = [
   'dienstgrade',
   'punktekatalog',
   'listen',
+  'arbeitsdienste',
 ] as const;
 /** Feste Bereiche der Navigation. */
 export type FixedTarget = (typeof NAV_TARGETS)[number];
@@ -81,7 +82,7 @@ export type NavigationSetting = { items: (string | NavMenuSetting)[]; hidden: st
 const OPTIONAL_MAIN: NavTarget[] = ['kompanien', 'sponsoren'];
 
 /** Bereiche unter „Intern“ in der Standardnavigation, in dieser Reihenfolge. */
-export const INTERN_TARGETS: NavTarget[] = ['mitglieder', 'dokumente', 'brett', 'dienstgrade', 'punktekatalog', 'listen'];
+export const INTERN_TARGETS: NavTarget[] = ['mitglieder', 'dokumente', 'brett', 'dienstgrade', 'punktekatalog', 'listen', 'arbeitsdienste'];
 /** Ohne das Recht „Intern“ stehen diese in der Standardnavigation unten als eigene Tabs. */
 const OWN_TABS: NavTarget[] = ['mitglieder', 'dokumente'];
 /**
@@ -174,6 +175,9 @@ export function targetAllowed(t: FixedTarget, has: (cap: Capability) => boolean,
     // Person freigegebene Listen gibt (auch Rollen ohne Mitgliederbereich können dazugehören).
     case 'listen':
       return on('lists') && has('member');
+    // Arbeitsdienste: ansehen und melden für Mitglieder (Recht member), nie für Gäste
+    case 'arbeitsdienste':
+      return on('work_duties') && has('member');
   }
 }
 
@@ -435,6 +439,7 @@ export const ADMIN_START = [
   'umfragen',
   'inventar',
   'listen',
+  'arbeitsdienste',
   'mail',
   SETUP,
   'einstellungen',

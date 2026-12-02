@@ -2608,6 +2608,77 @@ WHERE title IS NULL",
                     'CREATE UNIQUE INDEX IF NOT EXISTS {list_values}_cell ON {list_values} (list_id, row_uid, col_uid)',
                 ],
             ],
+            // Arbeitsdienste (Domain\WorkDutyService): Dienste mit Datum, Uhrzeit und Ort in der Zeitzone der Kompanie, optional
+            // mit einem Termin des internen Kalenders verknüpft (event_key, Titel als Momentaufnahme), und wer darauf steht
+            // (work_duty_people: eingeteilt oder selbst gemeldet, Absage mit Grund, Stand nach dem Dienst).
+            86 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {work_duties} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  title varchar(191) NOT NULL,
+  description text NOT NULL,
+  duty_date date NOT NULL,
+  start_time varchar(5) DEFAULT NULL,
+  end_time varchar(5) DEFAULT NULL,
+  location varchar(191) NOT NULL DEFAULT \'\',
+  needed int(11) DEFAULT NULL,
+  self_signup tinyint(1) NOT NULL DEFAULT 1,
+  event_key varchar(191) DEFAULT NULL,
+  event_title varchar(191) DEFAULT NULL,
+  created_by bigint(20) unsigned NOT NULL,
+  created_at datetime NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY (id),
+  KEY duty_date (duty_date)
+) {options}',
+                    'CREATE TABLE IF NOT EXISTS {work_duty_people} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  duty_id bigint(20) unsigned NOT NULL,
+  user_id bigint(20) unsigned NOT NULL,
+  source varchar(10) NOT NULL,
+  status varchar(10) DEFAULT NULL,
+  cancel_note varchar(500) DEFAULT NULL,
+  cancelled_at datetime DEFAULT NULL,
+  created_by bigint(20) unsigned NOT NULL,
+  created_at datetime NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY duty_user (duty_id, user_id),
+  KEY user_id (user_id)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {work_duties} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT \'\',
+  duty_date TEXT NOT NULL,
+  start_time TEXT DEFAULT NULL,
+  end_time TEXT DEFAULT NULL,
+  location TEXT NOT NULL DEFAULT \'\',
+  needed INTEGER DEFAULT NULL,
+  self_signup INTEGER NOT NULL DEFAULT 1,
+  event_key TEXT DEFAULT NULL,
+  event_title TEXT DEFAULT NULL,
+  created_by INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+)',
+                    'CREATE INDEX IF NOT EXISTS {work_duties}_duty_date ON {work_duties} (duty_date)',
+                    'CREATE TABLE IF NOT EXISTS {work_duty_people} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  duty_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  source TEXT NOT NULL,
+  status TEXT DEFAULT NULL,
+  cancel_note TEXT DEFAULT NULL,
+  cancelled_at TEXT DEFAULT NULL,
+  created_by INTEGER NOT NULL,
+  created_at TEXT NOT NULL
+)',
+                    'CREATE UNIQUE INDEX IF NOT EXISTS {work_duty_people}_duty_user ON {work_duty_people} (duty_id, user_id)',
+                    'CREATE INDEX IF NOT EXISTS {work_duty_people}_user_id ON {work_duty_people} (user_id)',
+                ],
+            ],
         ];
     }
 

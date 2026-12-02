@@ -110,6 +110,13 @@ enum Capability: string
     case ViewJubilees = 'view_jubilees';
     /** Jubiläumsstufen einstellen und Jubiläen als geehrt abhaken (Kachel Jubiläen; setzt view_jubilees voraus). */
     case ManageJubilees = 'manage_jubilees';
+    /** Arbeitsdienste mit Einteilung, Absagen samt Grund und Stand nach dem Dienst sehen (Bereich Arbeitsdienste). */
+    case ViewWorkDuties = 'view_work_duties';
+    /**
+     * Arbeitsdienste anlegen, ändern und löschen, Personen einteilen und austragen, Erscheinen eintragen (Bereich
+     * Arbeitsdienste; setzt view_work_duties voraus). Punkte und Strafen bucht nur, wer sie auch sonst vergeben darf.
+     */
+    case ManageWorkDuties = 'manage_work_duties';
     /** Ämter, ihre Gruppen und Amtszeiten pflegen, auch frühere (Bereich Ämter, Issue #112). */
     case ManageOffices = 'manage_offices';
     /** Listen ansehen, drucken und als CSV laden (ohne sie zu ändern). */
@@ -257,6 +264,7 @@ enum Capability: string
         'post_board' => 'view_board_history',
         'manage_companies' => 'view_company_members',
         'manage_jubilees' => 'view_jubilees',
+        'manage_work_duties' => 'view_work_duties',
     ];
 
     /**

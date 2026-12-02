@@ -37,6 +37,8 @@ final class UserData
         // Zu- und Absagen bei Terminen des internen Kalenders
         'event_responses' => 'user_id',
         'jubilee_honors' => 'user_id',
+        // Arbeitsdienste: wer auf einem Dienst steht (mit Absage und Stand)
+        'work_duty_people' => 'user_id',
         // „Anwärter seit“ je Anwärter-Rolle (Aufnahmen)
         'candidate_since' => 'user_id',
         'poll_votes' => 'user_id',

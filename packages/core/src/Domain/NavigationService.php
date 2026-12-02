@@ -51,7 +51,7 @@ final class NavigationService
     /** Kacheln der Startseite der Verwaltung (wie adminTabs() in der App), „einrichtungen“ ist der Sammelknopf. */
     public const ADMIN_START = [
         'mitglieder', 'ehemalige', 'passive', 'anfragen', 'meldungen', 'aenderungen', 'bericht', 'punkte', 'strafe', 'befoerderungen', 'aufnahmen', 'jubilaeen', 'anwesenheit', 'brett', 'umfragen',
-        'inventar', 'listen', 'mail', 'einrichtungen', 'einstellungen',
+        'inventar', 'listen', 'arbeitsdienste', 'mail', 'einrichtungen', 'einstellungen',
     ];
     /** Kacheln unter „Einrichtungen“ in der Verwaltung. */
     public const ADMIN_SETUP = ['katalog', 'dienstgrade', 'titel', 'aemter', 'kompanien', 'sponsoren', 'seiten', 'webseite'];
@@ -68,7 +68,7 @@ final class NavigationService
     public const MINE = 'meins';
 
     /** Bereiche, die in der Navigation stehen können, in der Reihenfolge der Standardnavigation (Ansichten der App). */
-    public const TARGETS = ['termine', 'news', 'galerie', 'kompanien', 'sponsoren', 'mitglieder', 'dokumente', 'brett', 'dienstgrade', 'punktekatalog', 'listen'];
+    public const TARGETS = ['termine', 'news', 'galerie', 'kompanien', 'sponsoren', 'mitglieder', 'dokumente', 'brett', 'dienstgrade', 'punktekatalog', 'listen', 'arbeitsdienste'];
 
     /** Eigene Seiten (Issue #287) stehen je Seite als „seiten/<id>“ in der Navigation (Adresse #/seiten/<id>). */
     public const PAGE_PREFIX = 'seiten/';

@@ -866,6 +866,9 @@ final class Api
             // Person sieht (Kachel nur, wenn größer 0) und bei wie vielen noch etwas offen ist (Zahl im Kreis); null ohne Anmeldung
             // oder ohne Bereich Listen
             'listsToFill' => $user !== null && ($features['lists'] ?? false) ? $a->lists()->counts($user) : null,
+            // workDuties: Arbeitsdienste für die Kachel unter Intern: wie viele kommende Dienste die Person hat (Zahl im Kreis);
+            // null ohne Anmeldung oder ohne Bereich Arbeitsdienste
+            'workDuties' => $user !== null && ($features['work_duties'] ?? false) ? $a->workDuties()->counts($user) : null,
             // Impressum und Datenschutzerklärung der Kompanie (Einstellungen → Impressum und Datenschutz): für alle, auch Gäste
             'legal' => self::legalLinks($a->settingsService()->legal()),
             // Handbuch auf GitHub Pages der Kompanie: neben updates.json (Issue #12)
@@ -1397,6 +1400,25 @@ final class Api
             new Route('GET', '/fill-lists/{id}', $L, fn (Request $r) => $a->lists()->fillDetail($this->user(), $r->id()), 'lists'),
             new Route('PUT', '/lists/{id}/cells', $L, fn (Request $r) => $a->lists()->setCell($this->user(), $r->id(), $r->input('row'), $r->input('column'), $r->input('value'), Input::bool($r->input('claim'))), 'lists'),
             new Route('POST', '/lists/{id}/sync-members', Cap::ManageLists, fn (Request $r) => $a->lists()->syncMembers($this->user(), $r->id(), Input::bool($r->input('apply'))), 'lists', $denyRights),
+
+            // Arbeitsdienste: ansehen, melden, austragen und absagen für Mitglieder (was jemand sieht, entscheidet
+            // WorkDutyService nach view_work_duties); pflegen mit manage_work_duties
+            new Route('GET', '/work-duties', Cap::Member, fn () => $a->workDuties()->upcoming($this->user()), 'work_duties'),
+            new Route('GET', '/work-duties/manage', Cap::ViewWorkDuties, fn () => $a->workDuties()->overview($this->user()), 'work_duties', $denyRights),
+            new Route('GET', '/work-duties/events', Cap::ManageWorkDuties, fn () => $a->workDuties()->events(), 'work_duties', $denyRights),
+            new Route('GET', '/work-duties/{id}', Cap::Member, fn (Request $r) => $a->workDuties()->detail($this->user(), $r->id()), 'work_duties'),
+            new Route('POST', '/work-duties', Cap::ManageWorkDuties, fn (Request $r) => Response::created($a->workDuties()->create($this->user(), $r->body)), 'work_duties', $denyRights),
+            new Route('PATCH', '/work-duties/{id}', Cap::ManageWorkDuties, fn (Request $r) => $a->workDuties()->update($this->user(), $r->id(), $r->body), 'work_duties', $denyRights),
+            new Route('DELETE', '/work-duties/{id}', Cap::ManageWorkDuties, function (Request $r) use ($a) {
+                $a->workDuties()->delete($r->id());
+                return ['deleted' => true];
+            }, 'work_duties', $denyRights),
+            new Route('PUT', '/work-duties/{id}/people', Cap::ManageWorkDuties, fn (Request $r) => $a->workDuties()->setPeople($this->user(), $r->id(), $r->input('user_ids')), 'work_duties', $denyRights),
+            new Route('PUT', '/work-duties/{id}/status', Cap::ManageWorkDuties, fn (Request $r) => $a->workDuties()->setStatus($this->user(), $r->id(), $r->input('user_id'), $r->input('status')), 'work_duties', $denyRights),
+            new Route('POST', '/work-duties/{id}/signup', Cap::Member, fn (Request $r) => $a->workDuties()->signup($this->user(), $r->id()), 'work_duties'),
+            new Route('DELETE', '/work-duties/{id}/signup', Cap::Member, fn (Request $r) => $a->workDuties()->withdraw($this->user(), $r->id()), 'work_duties'),
+            new Route('PUT', '/work-duties/{id}/cancel', Cap::Member, fn (Request $r) => $a->workDuties()->cancel($this->user(), $r->id(), $r->input('note')), 'work_duties'),
+            new Route('DELETE', '/work-duties/{id}/cancel', Cap::Member, fn (Request $r) => $a->workDuties()->uncancel($this->user(), $r->id()), 'work_duties'),
 
             // Dokumente (Issue #2): sichtbare für Mitglieder, Pflege mit manage_documents; Dateien Base64 im JSON
             new Route('GET', '/documents', [Cap::ViewDocuments, Cap::ViewRestrictedDocuments], fn (Request $r) => $a->documents()->list($a->viewer(), $r->queryFlag('source')), 'documents', $denyView),

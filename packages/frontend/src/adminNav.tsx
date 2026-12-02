@@ -100,6 +100,8 @@ export function adminTabs(): AdminTab[] {
       { id: 'umfragen', label: sec.polls, on: canManagePolls(), route: 'umfragen/verwalten' },
       { id: 'inventar', label: sec.inventory, on: seeInventory(), route: 'inventar' },
       { id: 'listen', label: sec.lists, on: seeLists() },
+      // Arbeitsdienste: anlegen, einteilen, Absagen und Erscheinen (sehen mit view_work_duties)
+      { id: 'arbeitsdienste', label: t('Arbeitsdienste'), on: !!config?.features.work_duties && can('view_work_duties') },
       { id: 'mail', label: sec.mail, on: seeMail() },
       { id: 'einstellungen', label: t('Einstellungen'), on: can('manage_settings'), route: 'einstellungen' },
     ] as AdminTab[]
@@ -133,6 +135,7 @@ export function adminTileCatalog(): Record<string, { label: string; on: boolean 
     umfragen: { label: sec.polls, on: on('polls') },
     inventar: { label: sec.inventory, on: on('inventory') },
     listen: { label: sec.lists, on: on('lists') },
+    arbeitsdienste: { label: t('Arbeitsdienste'), on: on('work_duties') },
     mail: { label: sec.mail, on: on('mail') },
     [SETUP]: { label: t('Einrichtungen'), on: true },
     einstellungen: { label: t('Einstellungen'), on: true },
@@ -394,6 +397,13 @@ const ADMIN_ICONS: Record<string, ReactNode> = {
     <>
       <rect x="4" y="3" width="16" height="18" rx="2" />
       <path d="M8 8h8M8 12h8M8 16h5" />
+    </>
+  ),
+  // Arbeitsdienste: Schaufel (auch die Kachel unter Intern)
+  arbeitsdienste: (
+    <>
+      <path d="M14.5 3.5l6 6M17.5 6.5L9 15" />
+      <path d="M9 15l-3.5-.5L3 17l4 4 2.5-2.5L9 15z" />
     </>
   ),
   brett: (

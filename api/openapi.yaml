@@ -68,6 +68,7 @@ tags:
   - name: Geburtstage
   - name: Inventar
   - name: Jubiläen
+  - name: Arbeitsdienste
   - name: Mitgliederliste
   - name: Ämter
   - name: Listen
@@ -4254,6 +4255,282 @@ paths:
           content:
             application/json:
               schema: { type: object, required: [deleted], properties: { deleted: { type: boolean } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /work-duties:
+    get:
+      tags: [Arbeitsdienste]
+      summary: Kommende Arbeitsdienste
+      description: |
+        Alle Dienste ab heute (Zeitzone der Kompanie), aufsteigend. Abgesagte Einträge anderer, Stand nach dem Dienst und
+        Gründe sieht nur, wer view_work_duties hat. Bereich `work_duties`.
+      x-capability: member
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/WorkDuty' } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Arbeitsdienste]
+      summary: Arbeitsdienst anlegen
+      description: |
+        `title` und `date` sind Pflicht. `needed` leer = unbegrenzt. `self_signup` (Vorgabe true): Mitglieder können sich
+        selbst melden. `event_key` verknüpft den Dienst mit einem Termin des internen Kalenders (Titel wird übernommen).
+        Im Änderungsprotokoll.
+      x-capability: manage_work_duties
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WorkDutyInput' }
+      responses:
+        '201':
+          description: Angelegt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDuty' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /work-duties/manage:
+    get:
+      tags: [Arbeitsdienste]
+      summary: Übersicht für die Verwaltung
+      description: Kommende Dienste und die letzten 50 vergangenen (neueste zuerst), mit Stand, Gründen und Zahlen `cancelled`/`open`.
+      x-capability: view_work_duties
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [upcoming, past]
+                properties:
+                  upcoming: { type: array, items: { $ref: '#/components/schemas/WorkDuty' } }
+                  past: { type: array, items: { $ref: '#/components/schemas/WorkDuty' } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /work-duties/events:
+    get:
+      tags: [Arbeitsdienste]
+      summary: Termine zum Verknüpfen
+      description: Termine des internen Kalenders ab heute; leer, wenn der Bereich Kalender aus oder nicht eingerichtet ist.
+      x-capability: manage_work_duties
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [key, title, date, start_time, end_time, location]
+                  properties:
+                    key: { type: string }
+                    title: { type: string }
+                    date: { type: string, format: date }
+                    start_time: { type: [string, 'null'], description: 'HH:MM; null bei ganztägigen Terminen' }
+                    end_time: { type: [string, 'null'], description: 'HH:MM, nur wenn der Termin am selben Tag endet' }
+                    location: { type: string }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /work-duties/{id}:
+    get:
+      tags: [Arbeitsdienste]
+      summary: Ein Arbeitsdienst
+      description: Mit manage_work_duties zusätzlich `candidates` (alle Mitglieder) zum Einteilen.
+      x-capability: member
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDuty' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [Arbeitsdienste]
+      summary: Arbeitsdienst ändern
+      description: Nur die gesendeten Felder ändern sich. Im Änderungsprotokoll.
+      x-capability: manage_work_duties
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WorkDutyInput' }
+      responses:
+        '200':
+          description: Gespeichert
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDuty' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Arbeitsdienste]
+      summary: Arbeitsdienst löschen
+      description: Löscht den Dienst mit allen Eingetragenen. Im Änderungsprotokoll.
+      x-capability: manage_work_duties
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Gelöscht
+          content:
+            application/json:
+              schema: { type: object, required: [deleted], properties: { deleted: { type: boolean } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /work-duties/{id}/people:
+    put:
+      tags: [Arbeitsdienste]
+      summary: Personen einteilen
+      description: |
+        Die ganze Liste der Eingeteilten und Gemeldeten: Neue kommen als eingeteilt dazu, Fehlende werden ausgetragen. Nur
+        Mitglieder. Im Änderungsprotokoll.
+      x-capability: manage_work_duties
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_ids]
+              properties:
+                user_ids: { type: array, items: { type: integer } }
+      responses:
+        '200':
+          description: Gespeichert
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDuty' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /work-duties/{id}/status:
+    put:
+      tags: [Arbeitsdienste]
+      summary: Stand nach dem Dienst setzen
+      description: |
+        `present` und `absent` erst ab dem Tag des Dienstes, `excused` jederzeit (z. B. nach einer Absage); null nimmt den
+        Stand zurück. Im Änderungsprotokoll.
+      x-capability: manage_work_duties
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id, status]
+              properties:
+                user_id: { type: integer }
+                status: { type: [string, 'null'], enum: [present, excused, absent, null] }
+      responses:
+        '200':
+          description: Gespeichert
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDuty' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /work-duties/{id}/signup:
+    post:
+      tags: [Arbeitsdienste]
+      summary: Selbst melden
+      description: Nur Mitglieder, nur bei Diensten mit `self_signup`, vor Beginn und solange Plätze frei sind. Im Änderungsprotokoll.
+      x-capability: member
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Gemeldet
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDuty' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Arbeitsdienste]
+      summary: Selbst austragen
+      description: Nur wer sich selbst gemeldet hat, bis 24 Stunden vor Beginn. Im Änderungsprotokoll.
+      x-capability: member
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Ausgetragen
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDuty' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /work-duties/{id}/cancel:
+    put:
+      tags: [Arbeitsdienste]
+      summary: Mit Grund absagen
+      description: |
+        Für Eingeteilte (und Gemeldete nach Ablauf der Frist zum Austragen), vor Beginn. `note` ist Pflicht (höchstens 500
+        Zeichen); die Verwaltung entscheidet, ob entschuldigt. Im Änderungsprotokoll.
+      x-capability: member
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [note]
+              properties:
+                note: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: Abgesagt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDuty' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Arbeitsdienste]
+      summary: Absage zurücknehmen
+      x-capability: member
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Zurückgenommen
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDuty' }
+        '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
@@ -10809,6 +11086,68 @@ components:
           type: object
           description: 'Nur mit manage_polls, wenn eine weitere Sprache an ist: Fassungen je weiterer Sprache (leere Möglichkeit = deutsch)'
           additionalProperties: { $ref: '#/components/schemas/PollTranslation' }
+    WorkDutyPerson:
+      type: object
+      required: [user_id, name, source, mine]
+      properties:
+        user_id: { type: integer }
+        name: { type: string }
+        source: { type: string, enum: [assigned, signup], description: 'eingeteilt oder selbst gemeldet' }
+        mine: { type: boolean }
+        status: { type: [string, 'null'], enum: [present, excused, absent, null], description: 'Nur mit view_work_duties' }
+        cancelled: { type: boolean, description: 'Nur mit view_work_duties' }
+        cancel_note: { type: [string, 'null'], description: 'Nur mit view_work_duties' }
+        cancelled_at: { type: [string, 'null'], format: date-time, description: 'Nur mit view_work_duties' }
+    WorkDuty:
+      type: object
+      required:
+        [id, title, description, date, start_time, end_time, location, needed, self_signup, event_key, event_title, past, started, count, free, people, mine, can_signup, can_withdraw, can_cancel, withdraw_until]
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        description: { type: string }
+        date: { type: string, format: date }
+        start_time: { type: [string, 'null'], description: HH:MM }
+        end_time: { type: [string, 'null'], description: HH:MM }
+        location: { type: string }
+        needed: { type: [integer, 'null'], description: 'Plätze; null = unbegrenzt' }
+        self_signup: { type: boolean }
+        event_key: { type: [string, 'null'], description: 'Verknüpfter Termin des internen Kalenders' }
+        event_title: { type: [string, 'null'] }
+        past: { type: boolean }
+        started: { type: boolean, description: 'Beginn (Datum + Uhrzeit, Zeitzone der Kompanie) erreicht' }
+        count: { type: integer, description: 'Eingetragene ohne Abgesagte' }
+        free: { type: [integer, 'null'], description: 'Freie Plätze; null = unbegrenzt' }
+        people: { type: array, items: { $ref: '#/components/schemas/WorkDutyPerson' }, description: 'Abgesagte anderer nur mit view_work_duties' }
+        mine:
+          type: [object, 'null']
+          description: 'Eigener Eintrag; null, wenn nicht eingetragen'
+          properties:
+            source: { type: string, enum: [assigned, signup] }
+            cancelled: { type: boolean }
+            cancel_note: { type: [string, 'null'] }
+        can_signup: { type: boolean }
+        can_withdraw: { type: boolean }
+        can_cancel: { type: boolean }
+        withdraw_until: { type: [string, 'null'], format: date-time, description: 'Bis wann sich selbst Gemeldete austragen können (24 Stunden vor Beginn)' }
+        cancelled: { type: integer, description: 'Zahl der Absagen; nur mit view_work_duties' }
+        open: { type: integer, description: 'Eingetragene ohne Stand; nur mit view_work_duties' }
+        candidates:
+          type: array
+          description: 'Nur beim einzelnen Dienst mit manage_work_duties: alle Mitglieder zum Einteilen'
+          items: { type: object, required: [id, name], properties: { id: { type: integer }, name: { type: string } } }
+    WorkDutyInput:
+      type: object
+      properties:
+        title: { type: string, maxLength: 120 }
+        description: { type: string, maxLength: 2000 }
+        date: { type: string, format: date }
+        start_time: { type: [string, 'null'], description: HH:MM }
+        end_time: { type: [string, 'null'], description: 'HH:MM, nach dem Beginn' }
+        location: { type: string, maxLength: 191 }
+        needed: { type: [integer, 'null'], minimum: 1, maximum: 999 }
+        self_signup: { type: boolean }
+        event_key: { type: [string, 'null'] }
     JubileeSettings:
       type: object
       required: [levels]
@@ -11591,6 +11930,8 @@ components:
                       manage_inventory,
                       view_jubilees,
                       manage_jubilees,
+                      view_work_duties,
+                      manage_work_duties,
                       manage_offices,
                       view_lists,
                       manage_lists,
@@ -11698,6 +12039,8 @@ components:
                   manage_inventory,
                   view_jubilees,
                   manage_jubilees,
+                  view_work_duties,
+                  manage_work_duties,
                   manage_offices,
                   view_lists,
                   manage_lists,
@@ -11873,6 +12216,8 @@ components:
                 manage_inventory,
                 view_jubilees,
                 manage_jubilees,
+                view_work_duties,
+                manage_work_duties,
                 manage_offices,
                 view_lists,
                 manage_lists,
@@ -12122,6 +12467,11 @@ components:
           properties:
             lists: { type: integer }
             open: { type: integer }
+        workDuties:
+          type: [object, 'null']
+          description: 'Arbeitsdienste für die Kachel unter Intern: mine = eigene kommende Dienste ohne Abgesagte (Zahl im Kreis); null ohne Anmeldung oder ohne Bereich Arbeitsdienste'
+          properties:
+            mine: { type: integer }
         myEquipment:
           type: [number, 'null']
           description: 'Ausrüstung der angemeldeten Person (Summe der Mengen, Issue #575; „Meine Ausrüstung“ nur bei > 0); null ohne Anmeldung, in der Vorschau oder ohne Bereich Inventar'
@@ -13031,6 +13381,8 @@ components:
           manage_inventory,
           view_jubilees,
           manage_jubilees,
+          view_work_duties,
+          manage_work_duties,
           manage_offices,
           view_lists,
           manage_lists,
