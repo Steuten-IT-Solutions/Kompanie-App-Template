@@ -115,7 +115,8 @@ final class ActivityService
     /**
      * Zahlen ohne Personenbezug für die Statusmeldungen (Format 3, docs/STATUSMELDUNGEN.md): Konten mit einer Rolle in der
      * App, aktive Konten in den letzten 1, 7 und 30 Tagen (je 24 Stunden ab jetzt zurück) und Personen je Bereich in den
-     * letzten 30 Tagen (auch 'app' und 'login'). Immer d1 ≤ d7 ≤ d30 ≤ users (wie das Cockpit prüft); Bereiche nur mit Schlüsseln nach ^[a-z]{1,20}$.
+     * letzten 30 Tagen (auch 'app' und 'login'). Immer d1 ≤ d7 ≤ d30 ≤ users (wie das Cockpit prüft); Bereiche nur mit Schlüsseln nach ^[a-z][a-z0-9_]{0,31}$
+     * (wie die Bereiche in features, z. B. work_duties).
      *
      * @return array{users: int, active: array{d1: int, d7: int, d30: int}, areas: object}
      */
@@ -128,7 +129,7 @@ final class ActivityService
         $d1 = min($d7, $this->repo->activeSince(self::ALL, $now - 86400));
         $areas = array_filter(
             $this->repo->areasSince($now - 30 * 86400, self::ALL),
-            static fn (string $k): bool => preg_match('/^[a-z]{1,20}$/', $k) === 1,
+            static fn (string $k): bool => preg_match('/^[a-z][a-z0-9_]{0,31}$/D', $k) === 1,
             ARRAY_FILTER_USE_KEY,
         );
         return ['users' => $users, 'active' => ['d1' => $d1, 'd7' => $d7, 'd30' => $d30], 'areas' => (object) $areas];

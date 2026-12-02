@@ -105,7 +105,7 @@ durch das ausbleibende Lebenszeichen auf.
   - `active.d1`, `active.d7`, `active.d30`: Konten mit mindestens einer Nutzung in den letzten 24 Stunden bzw. 7 und 30
     Tagen (je ab dem Zeitpunkt der Meldung zurück). Immer `d1 ≤ d7 ≤ d30 ≤ users`.
   - `areas`: je Bereich die Zahl der **Personen**, die ihn in den letzten 30 Tagen genutzt haben (nicht die Aufrufe).
-    Schlüssel nach `^[a-z]{1,20}$`: die Bereiche aus `features` (auch neue), dazu `app` (Allgemeines wie Verwaltung,
+    Schlüssel nach `^[a-z][a-z0-9_]{0,31}$` (z. B. `work_duties`): die Bereiche aus `features` (auch neue), dazu `app` (Allgemeines wie Verwaltung,
     Konto, Einstellungen) und `login` (Anmeldung). Bereiche ohne Nutzung fehlen; ohne jede Nutzung ist es `{}`.
     Höchstens so viele Einträge wie Bereiche (heute 19).
   - Gezählt wird an den API-Routen für angemeldete Konten mit einer Rolle in der App, nicht in der Vorschau „App als
