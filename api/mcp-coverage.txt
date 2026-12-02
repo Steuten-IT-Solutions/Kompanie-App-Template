@@ -179,6 +179,8 @@ PUT /work-duties/{id}/people
 PUT /work-duties/{id}/status
 POST /work-duties/{id}/signup
 PUT /work-duties/{id}/cancel
+POST /work-duties/{id}/points
+POST /work-duties/{id}/penalties
 POST /documents
 PATCH /documents/{id}
 POST /document-categories
