@@ -3347,6 +3347,51 @@ fieldset.rights-tree legend {
 .changelog-text h4:first-child {
   margin-top: 6px;
 }
+/* Einträge mit dem Knopf „Link zu diesem Eintrag“ rechts daneben; der verlinkte Eintrag ist kurz hervorgehoben */
+.changelog-entry {
+  border-radius: 6px;
+  transition: background-color 0.3s;
+}
+.changelog-entry-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+.changelog-entry-row > span {
+  flex: 1;
+  min-width: 0;
+}
+.changelog-entry.focused {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.changelog-link {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  /* Fingergroße Fläche (44 px) wie bei den anderen Symbol-Knöpfen; der negative Rand hält die Zeile so hoch wie der Text */
+  width: 44px;
+  height: 44px;
+  margin: -10px -10px -10px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.changelog-link svg {
+  width: 16px;
+  height: 16px;
+}
+.changelog-link:hover {
+  color: var(--accent-text);
+  background: color-mix(in srgb, var(--accent-text) 10%, transparent);
+}
+.changelog-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 
 /* Fehler melden (Issue #64) */
 .hilfe-melden {

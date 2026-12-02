@@ -7,7 +7,8 @@
  *   php scripts/changelog.php --check --require-version
  *       zusätzlich für ein Release: Die Version aus VERSION hat einen Abschnitt, „Unveröffentlicht“ ist leer
  *   php scripts/changelog.php --app=packages/frontend/src/generated/changelog.json
- *       Versionen als HTML für die App (passend zur installierten Version, offline)
+ *       Versionen für die App (passend zur installierten Version, offline): je Unterabschnitt die Einträge als HTML,
+ *       jeder mit einer Kennung, damit man auf ihn verlinken kann (#/einstellungen/neuerungen/<Kennung>)
  *   Für Tests: --src=datei statt CHANGELOG.md, --version=x.y.z statt der Datei VERSION.
  *
  * Aufbau:
@@ -181,11 +182,80 @@ function appLinkErrors(int $n, string $text): array
     return $errors;
 }
 
-/** HTML eines Abschnitts: Unterabschnitte als h4 (die Version selbst ist in der App die h3), Wege als Verweise in die App. */
-function html(string $markdown): string
+/**
+ * Einträge eines Abschnitts nach Unterabschnitt (Neu, Behoben …), je Eintrag der Markdown-Text ohne „- “, eingerückte
+ * Fortsetzungen angehängt. Der Aufbau ist durch load() schon geprüft.
+ *
+ * @return list<array{art: string, eintraege: list<string>}>
+ */
+function entries(string $markdown): array
 {
-    $html = kompanie_markdown($markdown, static fn (string $s): string => '#', null, true);
-    return str_replace(['<h3>', '</h3>'], ['<h4>', '</h4>'], $html);
+    $out = [];
+    foreach (explode("\n", $markdown) as $line) {
+        if (preg_match('/^### (.+)$/u', $line, $m)) {
+            $out[] = ['art' => trim($m[1]), 'eintraege' => []];
+        } elseif ($out && preg_match('/^- (.+)$/u', $line, $m)) {
+            $out[count($out) - 1]['eintraege'][] = trim($m[1]);
+        } elseif ($out && $out[count($out) - 1]['eintraege'] && preg_match('/^\s{2,}(\S.*)$/u', $line, $m)) {
+            $last = count($out) - 1;
+            $out[$last]['eintraege'][count($out[$last]['eintraege']) - 1] .= ' ' . trim($m[1]);
+        }
+    }
+    return $out;
+}
+
+/**
+ * Kennung eines Eintrags für Links (#/einstellungen/neuerungen/<Kennung>): aus dem Text, nicht aus Version und Position.
+ * So bleibt der Link gültig, wenn der Eintrag beim Release von „Unveröffentlicht“ in die neue Version wandert oder neue
+ * Einträge darüber kommen. Ändert sich der Text, ändert sich die Kennung; die App sagt dann, dass es den Eintrag so
+ * nicht mehr gibt. Zeilenumbrüche und Leerzeichen zählen nicht mit.
+ */
+function entryId(string $text): string
+{
+    return 'e' . substr(hash('sha256', (string) preg_replace('/\s+/u', ' ', trim($text))), 0, 8);
+}
+
+/** HTML eines Eintrags (ohne <li>), Wege als Verweise in die App. */
+function entryHtml(string $text): string
+{
+    $html = kompanie_markdown('- ' . $text, static fn (string $s): string => '#', null, true);
+    return (string) preg_replace('#^<ul><li>(.*)</li></ul>$#su', '$1', $html);
+}
+
+/**
+ * Abschnitte für die App mit Kennung je Eintrag. Gleiche Texte (z. B. in zwei Versionen) bekommen -2, -3 …, gezählt
+ * von der ältesten Version an: Neue Einträge kommen oben dazu, die Kennungen älterer bleiben so gleich.
+ *
+ * @param list<string> $sections Markdown je Abschnitt, neueste zuerst
+ * @return list<list<array{art: string, eintraege: list<array{id: string, html: string}>}>>
+ */
+function appSections(array $sections): array
+{
+    $parsed = array_map(entries(...), $sections);
+    $seen = [];
+    $ids = [];
+    for ($s = count($parsed) - 1; $s >= 0; $s--) {
+        for ($k = count($parsed[$s]) - 1; $k >= 0; $k--) {
+            for ($e = count($parsed[$s][$k]['eintraege']) - 1; $e >= 0; $e--) {
+                $text = $parsed[$s][$k]['eintraege'][$e];
+                $id = entryId($text);
+                $seen[$id] = ($seen[$id] ?? 0) + 1;
+                $ids[$s][$k][$e] = $seen[$id] > 1 ? $id . '-' . $seen[$id] : $id;
+            }
+        }
+    }
+    $out = [];
+    foreach ($parsed as $s => $kinds) {
+        $out[$s] = [];
+        foreach ($kinds as $k => $kind) {
+            $items = [];
+            foreach ($kind['eintraege'] as $e => $text) {
+                $items[] = ['id' => $ids[$s][$k][$e], 'html' => entryHtml($text)];
+            }
+            $out[$s][] = ['art' => $kind['art'], 'eintraege' => $items];
+        }
+    }
+    return $out;
 }
 
 [$unreleased, $versions, $errors] = load($src, $coreVersion);
@@ -210,9 +280,16 @@ if (isset($opt['check'])) {
 }
 
 if (isset($opt['app'])) {
+    // Unveröffentlicht zuerst mitzählen (leer, wenn es keine Einträge hat), damit gleiche Texte eindeutig bleiben
+    $sections = appSections([$unreleased['markdown'] ?? '', ...array_column($versions, 'markdown')]);
+    $vorab = array_shift($sections);
     $out = [
-        'versionen' => array_map(static fn (array $v): array => ['version' => $v['version'], 'datum' => $v['datum'], 'html' => html($v['markdown'])], $versions),
-        'unveroeffentlicht' => $unreleased !== null && $unreleased['markdown'] !== '' ? html($unreleased['markdown']) : null,
+        'versionen' => array_map(
+            static fn (array $v, array $abschnitte): array => ['version' => $v['version'], 'datum' => $v['datum'], 'abschnitte' => $abschnitte],
+            $versions,
+            $sections,
+        ),
+        'unveroeffentlicht' => $vorab ?: null,
     ];
     $file = (string) $opt['app'];
     @mkdir(dirname($file), 0775, true);

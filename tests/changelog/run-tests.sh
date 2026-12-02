@@ -109,6 +109,8 @@ ok "Fehlerhaftes Changelog wird nicht ausgegeben"
 # Ausgabe für die App
 php scripts/changelog.php --app="$T/gut.json" --src="$T/gut.md" --version=1.2.0 > /dev/null
 php scripts/changelog.php --app="$T/offen.json" --src="$T/offen.md" --version=1.2.0 > /dev/null
+printf '# Changelog\n\n## [Unveröffentlicht]\n### Neu\n- **Fett** und `Code` <script>alert(1)</script> mit Fortsetzung\n\n## [1.3.0] – 2026-11-05\n### Neu\n- **Fett** und `Code`\n  <script>alert(1)</script>   mit Fortsetzung\n\n## [1.2.0] – 2026-11-03\n### Neu\n- **Fett** und `Code` <script>alert(1)</script>\n  mit Fortsetzung\n' > "$T/gleich.md"
+php scripts/changelog.php --app="$T/gleich.json" --src="$T/gleich.md" --version=1.3.0 > /dev/null
 php -r '
 $d = json_decode(file_get_contents($argv[1]), true);
 $o = json_decode(file_get_contents($argv[2]), true);
@@ -116,14 +118,41 @@ $fail = static function (string $m) { fwrite(STDERR, $m . "\n"); exit(1); };
 if (array_column($d["versionen"], "version") !== ["1.2.0", "1.1.0"]) $fail("Versionen: " . json_encode($d["versionen"]));
 if ($d["versionen"][1]["datum"] !== "2026-11-01") $fail("Datum fehlt");
 if ($d["unveroeffentlicht"] !== null) $fail("Leeres Unveröffentlicht muss null sein");
-$h = $d["versionen"][0]["html"];
-foreach (["<h4>Neu</h4>", "<h4>Behoben</h4>", "<strong>Fett</strong>", "<code>Code</code>", "&lt;script&gt;", "mit Fortsetzung</li>", "<a href=\"https://example.org\"", "kein Verweis", "<a href=\"#/einstellungen/rollen\">Einstellungen → Rollen</a>", "<a href=\"#/verwaltung/aemter\">Verwaltung → Einrichtungen → Ämter</a>"] as $w) {
+$v = $d["versionen"][0]["abschnitte"];
+if (array_column($v, "art") !== ["Neu", "Behoben"]) $fail("Unterabschnitte: " . json_encode($v));
+if (count($v[0]["eintraege"]) !== 3) $fail("Einträge: " . json_encode($v[0]));
+$h = implode("\n", array_column($v[0]["eintraege"], "html"));
+foreach (["<strong>Fett</strong>", "<code>Code</code>", "&lt;script&gt;", "mit Fortsetzung", "<a href=\"https://example.org\"", "kein Verweis", "<a href=\"#/einstellungen/rollen\">Einstellungen → Rollen</a>", "<a href=\"#/verwaltung/aemter\">Verwaltung → Einrichtungen → Ämter</a>"] as $w) {
     if (!str_contains($h, $w)) $fail("HTML ohne $w: $h");
 }
-if (str_contains($h, "<script") || str_contains($h, "javascript:") || str_contains($h, "<h3>")) $fail("HTML nicht sauber: $h");
-if (!str_contains((string) $o["unveroeffentlicht"], "Noch offen")) $fail("Unveröffentlicht fehlt");
-' "$T/gut.json" "$T/offen.json" || fail "Ausgabe für die App"
-ok "Ausgabe für die App: Versionen, Datum, maskiertes HTML, nur https-Verweise und Verweise in die App, Unveröffentlicht"
+if (str_contains($h, "<script") || str_contains($h, "javascript:") || str_contains($h, "<li>") || str_contains($h, "<ul>")) $fail("HTML nicht sauber: $h");
+// Kennungen: aus dem Text, gleich bei gleichem Text unabhängig vom Zeilenumbruch, gleiche Texte -2 ab der älteren Version
+$id = $v[0]["eintraege"][0]["id"];
+if (!preg_match("/^e[0-9a-f]{8}$/", $id)) $fail("Kennung: $id");
+$o0 = $o["unveroeffentlicht"][0]["eintraege"][0];
+if (!str_contains($o0["html"], "Noch offen")) $fail("Unveröffentlicht fehlt");
+if (!preg_match("/^e[0-9a-f]{8}$/", $o0["id"])) $fail("Kennung Unveröffentlicht: " . $o0["id"]);
+$g = json_decode(file_get_contents($argv[3]), true);
+$a = $g["versionen"][0]["abschnitte"][0]["eintraege"][0]["id"];
+$b = $g["versionen"][1]["abschnitte"][0]["eintraege"][0]["id"];
+$c = $g["unveroeffentlicht"][0]["eintraege"][0]["id"];
+if ($b !== $id || $a !== "$id-2" || $c !== "$id-3") $fail("Gleiche Texte: $c $a $b (erwartet $id-3 $id-2 $id)");
+' "$T/gut.json" "$T/offen.json" "$T/gleich.json" || fail "Ausgabe für die App"
+ok "Ausgabe für die App: Versionen, Datum, Unterabschnitte, maskiertes HTML, nur https-Verweise und Verweise in die App, Unveröffentlicht, Kennungen je Eintrag"
+
+# Kennungen im echten Changelog: eindeutig und in der Form, die die App als Link annimmt (src/changelogFocus.ts)
+php scripts/changelog.php --app="$T/echt.json" > /dev/null
+php -r '
+$d = json_decode(file_get_contents($argv[1]), true);
+$ids = [];
+foreach ([...array_merge(...array_column($d["versionen"], "abschnitte")), ...($d["unveroeffentlicht"] ?? [])] as $a) {
+    foreach ($a["eintraege"] as $e) $ids[] = $e["id"];
+}
+if (!$ids) { fwrite(STDERR, "keine Einträge\n"); exit(1); }
+if (count(array_unique($ids)) !== count($ids)) { fwrite(STDERR, "doppelte Kennungen\n"); exit(1); }
+foreach ($ids as $id) if (!preg_match("/^e[0-9a-f]{8}(-\\d+)?$/", $id)) { fwrite(STDERR, "Kennung $id\n"); exit(1); }
+' "$T/echt.json" || fail "Kennungen in CHANGELOG.md"
+ok "Kennungen in CHANGELOG.md sind eindeutig"
 
 echo
 echo "$pass bestanden, 0 fehlgeschlagen"
