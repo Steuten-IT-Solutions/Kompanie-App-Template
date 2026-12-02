@@ -1,0 +1,280 @@
+# MCP-Abdeckung der API (ADR 0007, docs/adr/0007-mcp-server-aktuell-halten.md)
+#
+# Jede Route der API (Http\Api::routes) hat ein Werkzeug des MCP-Servers (Mcp\Tools), ist hier unter [ausgenommen]
+# mit Grund eingetragen oder steht unter [offen]. packages/core/tests/McpCoverageTest.php prüft das bei jedem Lauf.
+#
+# [ausgenommen]: bewusste Entscheidung, dass ein KI-Assistent das nicht tun soll. Eine Zeile ist
+#   „METHODE PFAD | Grund“. METHODE ist GET, POST, PUT, PATCH, DELETE oder * (alle). PFAD wie in der Route, mit
+#   Platzhaltern {id}/{key}; ein * am Ende passt auf jeden Pfad, der so beginnt. Eine neue Ausnahme ist eine
+#   Entscheidung: im Pull Request nennen und begründen.
+# [offen]: Routen, die es beim Einführen der Prüfung (02.12.2026) schon gab und die noch kein Werkzeug haben. Die Liste
+#   darf nur kürzer werden (scripts/check-mcp-backlog.sh): Wer ein Werkzeug ergänzt, streicht die Zeile hier. Eine neue
+#   Route kommt nie hierher, sondern bekommt ein Werkzeug oder eine Ausnahme mit Grund.
+
+[ausgenommen]
+# Anmeldung, Grundeinstellungen der App und der KI-Zugang selbst
+* /auth/*                         | Anmeldung und Abmeldung laufen im Browser, nicht über einen Zugang für KI-Assistenten
+GET /config                       | Öffentliche Grundeinstellungen, die die App beim Start lädt
+POST /mcp                         | Der MCP-Endpunkt selbst
+* /oauth/*                        | Anmeldung des KI-Assistenten (OAuth)
+GET /.well-known/*                | Metadaten für die Anmeldung des KI-Assistenten (OAuth)
+* /me/ai-access                   | KI-Zugänge verwaltet nur die Person selbst in der App, nie ein KI-Assistent
+* /admin/ai-access                | KI-Zugänge verwaltet nur die Person selbst in der App, nie ein KI-Assistent
+
+# Löschen (Entscheidung MCP-Plan, 22.11.2026)
+DELETE *                          | Löschen bleibt der App vorbehalten
+POST /gallery/photos/delete       | Löschen bleibt der App vorbehalten
+POST /admin/backup/server/delete  | Löschen bleibt der App vorbehalten
+
+# Rollen und Rechte (Entscheidung MCP-Plan)
+* /admin/roles*                   | Rollen und Rechte bleiben der App vorbehalten
+PUT /members/{id}/rights          | Rollen und Rechte bleiben der App vorbehalten
+PATCH /members/{id}/role          | Rollen und Rechte bleiben der App vorbehalten
+
+# Konten und Passwörter (Entscheidung MCP-Plan)
+* /me/account                     | Konten bleiben der App vorbehalten
+* /members/{id}/account           | Konten bleiben der App vorbehalten
+POST /me/password                 | Passwörter bleiben der App vorbehalten
+POST /members/{id}/password       | Passwörter bleiben der App vorbehalten
+POST /users*                      | Konten anlegen bleibt der App vorbehalten
+POST /registrations/*             | Zugänge freigeben oder ablehnen bleibt der App vorbehalten
+* /registration                   | Öffentlicher Ablauf „Zugang beantragen“ ohne Anmeldung
+* /registration/*                 | Öffentlicher Ablauf „Zugang beantragen“ ohne Anmeldung
+GET /me/calendar-feed             | Persönliche, geheime Abo-Adresse des Kalenders
+POST /me/calendar-feed            | Persönliche, geheime Abo-Adresse des Kalenders
+
+# E-Mails (Entscheidung MCP-Plan: Text aus der App soll niemanden außerhalb der App erreichen)
+* /mails*                         | E-Mails bleiben der App vorbehalten
+* /me/mail*                       | E-Mail-Einstellungen bleiben der App vorbehalten
+* /me/signature                   | E-Mail-Signatur bleibt der App vorbehalten
+* /admin/mail*                    | E-Mail-Einstellungen bleiben der App vorbehalten
+GET /board/mail                   | Wer eine Nachricht vom Brett per E-Mail bekäme; Werkzeuge senden nie E-Mails
+
+# Einstellungen (Entscheidung MCP-Plan)
+* /admin/settings                 | Einstellungen bleiben der App vorbehalten
+* /admin/features                 | Einstellungen bleiben der App vorbehalten
+* /admin/navigation               | Einstellungen bleiben der App vorbehalten
+* /admin/tiles                    | Einstellungen bleiben der App vorbehalten
+* /admin/translations             | Einstellungen bleiben der App vorbehalten
+* /admin/registration             | Einstellungen bleiben der App vorbehalten
+* /admin/push                     | Einstellungen bleiben der App vorbehalten
+* /admin/birthdays                | Einstellungen bleiben der App vorbehalten
+* /admin/website*                 | Einstellungen bleiben der App vorbehalten
+* /admin/maintenance              | Einstellungen bleiben der App vorbehalten
+* /admin/request-log              | Einstellungen bleiben der App vorbehalten
+* /admin/activity/settings        | Einstellungen bleiben der App vorbehalten
+* /admin/changes/settings         | Einstellungen bleiben der App vorbehalten
+* /admin/former/retention         | Einstellungen bleiben der App vorbehalten
+* /admin/google/*                 | Verbindung mit Google bleibt der App vorbehalten
+* /admin/calendar/test            | Einstellungen bleiben der App vorbehalten
+* /admin/news/test                | Einstellungen bleiben der App vorbehalten
+* /admin/event-kinds              | Einstellungen bleiben der App vorbehalten
+* /admin/setup/done               | Einrichtung bleibt der App vorbehalten
+PUT /me/tiles                     | Anordnung der Kacheln ist eine Einstellung der App
+PUT /me/locale                    | Sprache ist eine Einstellung der App
+
+# Updates und Sicherungen (Entscheidung MCP-Plan)
+* /admin/update*                  | Updates bleiben der App vorbehalten
+* /admin/backup*                  | Sicherungen bleiben der App vorbehalten
+
+# Gerät und Dateien: braucht den Browser oder eine Datei vom Gerät
+* /push*                          | Push-Abo eines Geräts, entsteht nur im Browser
+* /me/push*                       | Push-Abo eines Geräts, entsteht nur im Browser
+* /attachments*                   | Hochladen von Dateien
+* /rich-images*                   | Hochladen von Bildern
+POST /gallery/submissions         | Hochladen von Bildern
+POST /gallery/video-uploads*      | Hochladen von Videos
+POST /documents/{id}/file         | Hochladen von Dateien
+PUT /members/{id}/photo           | Hochladen eines Fotos
+POST /ranks/{id}/badge            | Hochladen eines Abzeichens
+POST /sponsors/{id}/logo          | Hochladen eines Logos
+POST /companies/{id}/logo         | Hochladen eines Logos
+POST /admin/gallery/albums/{id}/photos | Hochladen von Bildern
+POST /members/import              | Einlesen einer Datei (Excel/CSV)
+POST /members/former/import       | Einlesen einer Datei (Excel/CSV)
+POST /passive-members/import      | Einlesen einer Datei (Excel/CSV)
+GET /reports/form                 | Grundeinstellungen des Formulars „Fehler melden“ für die App
+GET /reports/review/{id}/screenshot | Bilddatei eines Bildschirmfotos
+
+[offen]
+GET /me/data
+GET /me/rank
+GET /me/admission
+GET /me/equipment
+GET /me/attendance
+GET /me/points
+GET /me/passive-members
+GET /me/penalties
+GET /me/birthday
+PUT /me/birthday
+GET /me/join-year
+PUT /me/join-year
+POST /reports
+GET /reports/mine
+GET /reports/review
+POST /reports/review/{id}/close
+POST /reports/review/{id}/forward
+PUT /calendar/{key}/kind
+PUT /calendar/{key}/response
+PUT /calendar/{key}/places
+PUT /calendar/{key}/responses/{id}
+GET /calendar/entries
+GET /gallery
+GET /gallery/{id}
+GET /gallery/submissions
+PATCH /gallery/photos/{id}
+GET /gallery/albums
+PUT /gallery/albums/{id}/cover
+POST /gallery/photos/move
+GET /gallery/review
+POST /gallery/review/{id}/approve
+POST /gallery/review/{id}/reject
+POST /gallery/review/{id}/remove
+GET /news
+GET /news/{key}
+POST /news
+PATCH /news/{id}
+GET /catalog
+POST /catalog
+PUT /catalog/order
+PATCH /catalog/{id}
+GET /ranks
+POST /ranks
+PUT /ranks/order
+PATCH /ranks/{id}
+PUT /members/{id}/rank
+PATCH /members/{id}/rank-history/{key}
+PUT /members/{id}/rank-history/{key}/rank
+GET /promotions
+GET /titles
+POST /titles
+PUT /titles/order
+PATCH /titles/{id}
+PUT /members/{id}/titles
+GET /offices
+POST /office-groups
+PUT /office-groups/order
+PATCH /office-groups/{id}
+POST /office-groups/{id}/terms
+PATCH /office-group-terms/{id}
+POST /offices
+PUT /offices/order
+GET /offices/link-suggestions
+POST /offices/link
+POST /offices/import
+PATCH /offices/{id}
+GET /offices/{id}/title-preview
+POST /offices/{id}/terms
+PATCH /office-terms/{id}
+GET /pages
+GET /pages/{id}
+POST /pages
+PUT /pages/order
+PATCH /pages/{id}
+GET /sponsors
+POST /sponsors
+PUT /sponsors/order
+PATCH /sponsors/{id}
+GET /companies
+POST /companies
+PUT /companies/order
+PATCH /companies/{id}
+PUT /companies/{id}/members
+PUT /members/{id}/companies
+GET /lists
+POST /lists
+GET /lists/{id}
+PUT /lists/{id}
+POST /lists/{id}/copy
+GET /fill-lists
+GET /fill-lists/{id}
+PUT /lists/{id}/cells
+POST /lists/{id}/sync-members
+GET /work-duties
+GET /work-duties/manage
+GET /work-duties/events
+GET /work-duties/{id}
+POST /work-duties
+PATCH /work-duties/{id}
+PUT /work-duties/{id}/people
+PUT /work-duties/{id}/status
+POST /work-duties/{id}/signup
+PUT /work-duties/{id}/cancel
+GET /documents
+POST /documents
+PATCH /documents/{id}
+POST /document-categories
+PUT /document-categories/order
+PATCH /document-categories/{id}
+GET /board/audiences
+POST /board/read
+GET /board/{id}/reads
+GET /board/history
+GET /board/{id}/history
+PATCH /board/{id}
+PATCH /polls/{id}
+POST /polls/{id}/close
+PUT /polls/{id}/vote
+GET /birthdays
+PUT /members/{id}/birthday
+PUT /members/{id}/join-year
+GET /inventory
+GET /inventory/locations
+GET /inventory/log
+POST /inventory
+PATCH /inventory/{id}
+GET /inventory/{id}/log
+POST /inventory/{id}/move
+GET /inventory/issues
+GET /inventory/recipients
+POST /inventory/{id}/issue
+POST /inventory/issues/{id}/return
+GET /members/{id}/equipment
+GET /attendance/events
+GET /attendance/groups
+PUT /attendance/groups
+GET /directory/counts
+GET /directory/former
+GET /members
+GET /members/{id}
+GET /members/details
+GET /passive-members
+POST /passive-members
+GET /passive-members/{id}
+PATCH /passive-members/{id}
+GET /passive-members/settings
+PATCH /passive-members/settings
+POST /passive-members/{id}/payments
+PATCH /passive-payments/{id}
+GET /members/former
+POST /members/former
+GET /members/{id}/former/offices
+PUT /members/{id}/former
+PATCH /members/{id}/former
+POST /members/{id}/promote
+GET /jubilees
+GET /jubilees/settings
+PATCH /jubilees/settings
+PUT /jubilees/honors
+GET /admissions
+POST /members/{id}/admit
+PUT /members/{id}/candidate-since
+GET /members/{id}/data
+PUT /members/{id}/personal
+GET /registrations
+GET /admin/activity
+GET /admin/activity/entries
+GET /admin/report/sections
+GET /admin/report
+GET /admin/changes
+GET /admin/gallery/failed
+POST /admin/gallery/retry
+POST /admin/gallery/sync
+GET /admin/gallery/albums
+POST /admin/gallery/albums
+GET /admin/gallery/albums/{id}
+PATCH /admin/gallery/albums/{id}
+POST /points
+POST /penalties
+GET /penalties/open
+PATCH /penalties/{id}

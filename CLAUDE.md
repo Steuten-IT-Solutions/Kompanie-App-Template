@@ -1,0 +1,18 @@
+# CLAUDE.md
+
+Hinweise für KI-Assistenten, die in diesem Repo arbeiten. Aufbau und Abläufe stehen in `README.md` und `docs/`.
+
+## Architekturentscheidungen
+
+Vor jeder Änderung `docs/adr/README.md` lesen und die dort genannten Entscheidungen einhalten. Kurz:
+
+- Der Kern bleibt neutral, Branding kommt aus dem Kompanie-Repo (ADR 0002).
+- `packages/core/` ruft kein WordPress auf; Umgebungsabhängiges über `packages/core/src/Port/` (ADR 0003).
+- Migrationen innerhalb einer Hauptversion nur additiv (ADR 0004).
+- Persönliche Angaben anderer nur mit `view_personal`/`manage_personal`, geprüft im Server (ADR 0005).
+- Änderungen, die Nutzer merken, kommen ins `CHANGELOG.md` unter `[Unveröffentlicht]` (ADR 0006).
+- Neue oder geänderte API-Routen: Werkzeug des MCP-Servers in `packages/core/src/Mcp/Tools.php` ergänzen bzw.
+  anpassen oder die Route mit Grund in `api/mcp-coverage.txt` ausnehmen (ADR 0007).
+
+Schlägt eine dieser Prüfungen fehl, die Ursache beheben, nicht die Prüfung abschwächen. Soll eine Entscheidung nicht
+mehr gelten, ein neues ADR vorschlagen, das sie ablöst (ADR 0001).

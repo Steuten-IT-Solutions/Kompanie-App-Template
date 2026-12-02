@@ -50,9 +50,15 @@ tests/                Tests der Adapter, des Release-Ablaufs, des Installers und
 
 ## Prüfungen
 
+Dauerhafte Entscheidungen für den Kern stehen als Architekturentscheidungen (ADR) in [`docs/adr/`](docs/adr/README.md);
+die meisten prüft eines der Skripte unten automatisch.
+
 ```bash
-scripts/check-core-boundary.sh   # Kern enthält keine WordPress-Aufrufe
-scripts/check-neutral.sh         # keine Namen oder Motive einer bestimmten Kompanie
+scripts/check-core-boundary.sh   # Kern enthält keine WordPress-Aufrufe (ADR 0003)
+scripts/check-neutral.sh         # keine Namen oder Motive einer bestimmten Kompanie (ADR 0002)
+php scripts/check-adr.php        # Architekturentscheidungen vollständig und in der Liste (ADR 0001)
+scripts/check-migrations.sh      # Migrationen nur additiv (ADR 0004)
+scripts/check-mcp-backlog.sh     # Liste der Routen ohne MCP-Werkzeug wird nicht länger (ADR 0007)
 npm run format:check             # Formatierung von TypeScript, JavaScript und CSS (Prettier; npm run format korrigiert)
 npm run test:frontend            # Service Worker und Zwischenspeicher der App
 ```
