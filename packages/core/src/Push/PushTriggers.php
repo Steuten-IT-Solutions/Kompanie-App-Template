@@ -392,6 +392,7 @@ final class PushTriggers
         }
         $count += $this->sendReminders($now);
         $count += $this->sendResponseReminders($now);
+        $count += $this->sendWorkDutyReminders($now);
         $this->push->expireGuests();
         return $count;
     }
@@ -687,6 +688,97 @@ final class PushTriggers
             ))];
         }
         return $this->push->notifyUsers(PushService::TYPE_LISTS, $messages);
+    }
+
+    /**
+     * Arbeitsdienste (WorkDutyService), an jede Person in ihrer Sprache: eingeteilt (assigned), ausgetragen (removed),
+     * Datum, Uhrzeit oder Ort geändert (changed), Dienst gelöscht (deleted) oder Erinnerung am Vortag (reminder).
+     *
+     * @param array{id: int, title: string, duty_date: string, start_time: string|null, end_time: string|null, location: string} $duty
+     * @param list<int> $userIds
+     */
+    public function workDuty(array $duty, array $userIds, string $kind): int
+    {
+        $messages = [];
+        foreach (array_values(array_unique($userIds)) as $uid) {
+            $messages[] = [$uid, $this->forUser($uid, fn (): array => PushService::message(
+                match ($kind) {
+                    'assigned' => I18n::t('Eingeteilt: {title}', ['title' => $duty['title']]),
+                    'removed' => I18n::t('Ausgetragen: {title}', ['title' => $duty['title']]),
+                    'changed' => I18n::t('Geändert: {title}', ['title' => $duty['title']]),
+                    'deleted' => I18n::t('Fällt aus: {title}', ['title' => $duty['title']]),
+                    default => I18n::t('Morgen Arbeitsdienst: {title}', ['title' => $duty['title']]),
+                },
+                $this->dutyBody($duty),
+                in_array($kind, ['removed', 'deleted'], true) ? 'arbeitsdienste' : 'arbeitsdienste/' . $duty['id'],
+                'arbeitsdienst-' . $duty['id'],
+            ))];
+        }
+        return $this->push->notifyUsers(PushService::TYPE_WORK_DUTIES, $messages);
+    }
+
+    /**
+     * Absage mit Grund auf einem Arbeitsdienst: an die Verwaltung (manage_work_duties), die über „entschuldigt“ entscheidet.
+     *
+     * @param array{id: int, title: string, duty_date: string, start_time: string|null, end_time: string|null, location: string} $duty
+     * @param list<int> $managerIds
+     */
+    public function workDutyCancelled(array $duty, string $name, string $note, array $managerIds): int
+    {
+        $messages = [];
+        foreach (array_values(array_unique($managerIds)) as $uid) {
+            $messages[] = [$uid, $this->forUser($uid, fn (): array => PushService::message(
+                I18n::t('Absage: {name}', ['name' => $name]),
+                I18n::t('{title} am {when}. Grund: {note}', ['title' => $duty['title'], 'when' => $this->dutyWhen($duty), 'note' => $note]),
+                'verwaltung/arbeitsdienste/' . $duty['id'],
+                'arbeitsdienst-absage-' . $duty['id'],
+            ))];
+        }
+        return $this->push->notifyUsers(PushService::TYPE_WORK_DUTIES, $messages);
+    }
+
+    /**
+     * Erinnerung an die Arbeitsdienste von morgen: einmal am Tag im selben Zeitfenster wie die Erinnerung an die Termine,
+     * an alle, die auf dem Dienst stehen und nicht abgesagt haben.
+     */
+    public function sendWorkDutyReminders(?\DateTimeImmutable $now = null): int
+    {
+        if (!$this->app->features()->enabled('work_duties')) {
+            return 0;
+        }
+        $now ??= $this->app->time()->today()->setTimestamp($this->app->time()->timestamp());
+        $now = $now->setTimezone($this->app->time()->timezone());
+        $hour = (int) $now->format('G');
+        $from = $this->push->reminderHour();
+        $today = $now->format('Y-m-d');
+        if ($hour < $from || $hour >= $from + 4 || $this->app->settings->get(PushService::WORK_DUTIES_DATE_SETTING) === $today) {
+            return 0;
+        }
+        $this->app->settings->set(PushService::WORK_DUTIES_DATE_SETTING, $today);
+        $count = 0;
+        foreach ($this->app->workDuties()->dueTomorrow($now->modify('+1 day')->format('Y-m-d')) as [$duty, $userIds]) {
+            $count += $this->workDuty($duty, $userIds, 'reminder');
+        }
+        return $count;
+    }
+
+    /** @param array{duty_date: string, start_time: string|null, end_time: string|null, location: string} $duty */
+    private function dutyBody(array $duty): string
+    {
+        $location = trim($duty['location']);
+        return $this->dutyWhen($duty) . ($location !== '' ? ' – ' . $location : '');
+    }
+
+    /** „Sa 07.03.2027, 09:00–13:00 Uhr“ (ohne Uhrzeit nur der Tag) @param array{duty_date: string, start_time: string|null, end_time: string|null} $duty */
+    private function dutyWhen(array $duty): string
+    {
+        $d = new \DateTimeImmutable($duty['duty_date'], $this->app->time()->timezone());
+        $day = self::weekday($d) . ' ' . $d->format('d.m.Y');
+        if ($duty['start_time'] === null) {
+            return $day;
+        }
+        $time = $duty['end_time'] !== null ? $duty['start_time'] . '–' . $duty['end_time'] : $duty['start_time'];
+        return $day . ', ' . I18n::t('{time} Uhr', ['time' => $time]);
     }
 
     /**

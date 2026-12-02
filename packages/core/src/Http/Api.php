@@ -1410,7 +1410,7 @@ final class Api
             new Route('POST', '/work-duties', Cap::ManageWorkDuties, fn (Request $r) => Response::created($a->workDuties()->create($this->user(), $r->body)), 'work_duties', $denyRights),
             new Route('PATCH', '/work-duties/{id}', Cap::ManageWorkDuties, fn (Request $r) => $a->workDuties()->update($this->user(), $r->id(), $r->body), 'work_duties', $denyRights),
             new Route('DELETE', '/work-duties/{id}', Cap::ManageWorkDuties, function (Request $r) use ($a) {
-                $a->workDuties()->delete($r->id());
+                $a->workDuties()->delete($this->user(), $r->id());
                 return ['deleted' => true];
             }, 'work_duties', $denyRights),
             new Route('PUT', '/work-duties/{id}/people', Cap::ManageWorkDuties, fn (Request $r) => $a->workDuties()->setPeople($this->user(), $r->id(), $r->input('user_ids')), 'work_duties', $denyRights),

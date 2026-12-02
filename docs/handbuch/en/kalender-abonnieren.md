@@ -37,6 +37,7 @@ Tap **{bereich.events}** at the bottom and **Subscribe to calendar** at the top.
 
 - The subscription contains the same events you see in the app under **{bereich.events}**, up to one year ahead. Past events stay in it.
 - Events you have declined are left out of the subscription. An event's description says whether you have accepted or can still reply, and has a link to the event in the app. You can only accept or decline in the app.
+- If {kompanie.name} uses work duties, your own duties are in the subscription too, except the ones you cancelled. If a duty belongs to an event, it only appears as a note in that event's description.
 - The address is yours alone: anyone who knows it can see your events. Do not pass it on. If it has fallen into the wrong hands, tap **Create new address**. The current address then stops working, and you have to set up the subscription again everywhere. The same happens when you change your password.
 - How often your calendar checks for changes is up to your calendar app; the app suggests hourly. Google does not say how often it checks. In practice it can take several hours for a change to show up there.
 - You cannot change the events in the subscribed calendar. That is only possible in the app or in the calendar of {kompanie.name}.

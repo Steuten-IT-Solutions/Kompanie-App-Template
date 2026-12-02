@@ -199,10 +199,15 @@ final class McpServer
             $data = ['installation' => ['name' => $this->app->config->name(), 'short_name' => $this->app->config->shortName()], 'scope' => $this->app->tokenContext()->scope(), 'person' => $data];
         }
         $truncated = false;
+        $limit = is_int($args['limit'] ?? null) ? $args['limit'] : Tools::LIMIT;
         if ($tool['list'] && is_array($data) && array_is_list($data)) {
-            $limit = is_int($args['limit'] ?? null) ? $args['limit'] : Tools::LIMIT;
             $truncated = count($data) > $limit;
             $data = ['items' => array_slice($data, 0, $limit), 'total' => count($data), 'truncated' => $truncated];
+        } elseif ($tool['list'] && is_array($data) && is_array($data['items'] ?? null) && array_is_list($data['items'])) {
+            // Route liefert schon {items: [...]} (z. B. das Brett): dieselbe Begrenzung auf die Einträge
+            $truncated = count($data['items']) > $limit;
+            $data = ['total' => count($data['items']), 'truncated' => $truncated] + $data;
+            $data['items'] = array_slice($data['items'], 0, $limit);
         } elseif (is_array($data) && array_is_list($data)) {
             $data = ['items' => $data];
         }

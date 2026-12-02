@@ -112,6 +112,16 @@ final class WorkDutyRepository
         $this->db->update('work_duty_people', $values, ['duty_id' => $dutyId, 'user_id' => $userId]);
     }
 
+    /**
+     * Alle Dienste, auf denen die Person steht und nicht abgesagt hat (Kalender-Abo), nach Datum.
+     *
+     * @return list<Duty>
+     */
+    public function ofUser(int $userId): array
+    {
+        return array_map(self::duty(...), $this->db->select('SELECT d.* FROM {work_duties} d JOIN {work_duty_people} p ON p.duty_id = d.id WHERE p.user_id = ? AND p.cancelled_at IS NULL ORDER BY d.duty_date, d.start_time, d.id', [$userId]));
+    }
+
     /** Wie viele kommende Dienste (ab dem Tag) die Person hat, ohne abgesagte. */
     public function countFor(int $userId, string $from): int
     {

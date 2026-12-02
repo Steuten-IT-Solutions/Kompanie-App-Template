@@ -79,13 +79,22 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Absagen mit Grund und trägt je Person ein, ob sie erschienen, entschuldigt oder nicht erschienen ist. Alle Mitglieder
   sehen, wer auf einem Dienst steht; Gründe und Stand sieht nur die Verwaltung. Dafür gibt es die Rechte „Arbeitsdienste
   sehen“ und „Arbeitsdienste: anlegen, Personen einteilen und Erscheinen eintragen“ (beim Einschalten in der neuen Rolle
-  „Arbeitsdienste verwalten“). Alle Änderungen stehen im Änderungsprotokoll.
+  „Arbeitsdienste verwalten“). Alle Änderungen stehen im Änderungsprotokoll. Über die neue Benachrichtigung
+  „Arbeitsdienste: Einteilung, Änderung und Erinnerung“ (anfangs an, auch per Mail) erfahren Mitglieder, wenn sie
+  eingeteilt oder ausgetragen werden, wenn sich Datum, Uhrzeit oder Ort ändern oder ein Dienst ausfällt, und am Vortag;
+  die Verwaltung bekommt jede Absage mit Grund. Im [Kalender-Abo](app:meins/konto) stehen die eigenen Dienste mit drin,
+  bei einem verknüpften Termin als Hinweis an diesem Termin.
 
 ### Geändert
 
 - Der Abgleich der Galerie mit Google Drive ist deutlich schneller: Die App fragt die Ordner einer Ebene (Jahre, Alben,
   „intern“) gesammelt bei Google ab, statt jeden Ordner einzeln. Bei rund 100 Alben sind das etwa 5 statt über 110
   Anfragen je Abgleich; das entlastet auch den Server.
+- Ein verbundener KI-Assistent kann jetzt fast alles lesen, was die Person in der App sieht: neben Terminen,
+  Mitgliedern, Anwesenheit, Brett und Umfragen auch Geburtstage, Jubiläen, Beförderungen, Passive, News, eigene Seiten,
+  Dokumente, Galerie, Listen, Punkte, Strafen, Dienstgrade, Titel, Ämter, Inventar, Zugangsanfragen, Aufnahmen,
+  Fehlermeldungen und das Änderungsprotokoll, jeweils nur mit den Rechten der Person. Ändern kann er zusätzlich die
+  eigene Zu- oder Absage zu einem Termin und die eigene Stimme in einer Umfrage.
 
 ## [0.14.0] – 2026-11-30
 
