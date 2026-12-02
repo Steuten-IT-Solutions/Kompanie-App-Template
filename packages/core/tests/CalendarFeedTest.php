@@ -158,8 +158,8 @@ final class CalendarFeedTest extends TestCase
         $this->ok('PATCH', '/admin/settings', ['calendar_feed' => '1']);
         $this->assertSame(200, $this->fetch($url)['status'], 'wieder eingeschaltet: dieselbe Adresse gilt');
 
-        // Ohne Termine, die die Person sehen darf: kein Abo
-        $this->app->features()->update(['calendar' => false, 'events' => false]);
+        // Ohne Termine, die die Person sehen darf (und ohne Arbeitsdienste): kein Abo
+        $this->app->features()->update(['calendar' => false, 'events' => false, 'work_duties' => false]);
         $this->assertSame(404, $this->fetch($url)['status']);
         $this->assertFalse($this->ok('GET', '/config', [], $this->anna)['calendarFeed']);
         // Öffentliche Termine, wenn es den internen Kalender nicht gibt

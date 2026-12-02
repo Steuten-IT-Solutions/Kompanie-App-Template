@@ -8,6 +8,7 @@ use KompanieApp\Core\App;
 use KompanieApp\Core\Auth\Capability;
 use KompanieApp\Core\Auth\User;
 use KompanieApp\Core\Http\ApiError;
+use KompanieApp\Core\Push\PushService;
 use KompanieApp\Core\I18n\I18n;
 use KompanieApp\Core\Storage\WorkDutyRepository;
 
@@ -26,6 +27,10 @@ use KompanieApp\Core\Storage\WorkDutyRepository;
  * - Alle Mitglieder sehen die Namen auf einem Dienst (Abgesagte nicht); Absagen mit Grund und den Stand nach dem Dienst
  *   (erschienen, entschuldigt, fehlt) sieht nur, wer view_work_duties hat.
  * - Eingeteilt werden und melden können nur Personen mit dem Recht member (Punkte und Strafen gibt es nur für Mitglieder).
+ *
+ * - Benachrichtigungen (Art work_duties, Push und Mail): eingeteilt, ausgetragen, Datum/Uhrzeit/Ort geändert, Dienst
+ *   gelöscht und Erinnerung am Vortag an die Personen des Dienstes (ohne Abgesagte, nie an die Person, die es auslöst);
+ *   Absagen mit Grund an alle mit manage_work_duties. Nur für Dienste ab heute.
  *
  * Beginn eines Dienstes: Datum mit Uhrzeit (ohne Uhrzeit 0:00) in der Zeitzone der Kompanie.
  *
@@ -161,6 +166,8 @@ final class WorkDutyService
         $values = $this->validate($in, null);
         $now = $this->app->time()->nowUtc();
         $id = $this->repository()->create($values + ['created_by' => $actor->id, 'created_at' => $now, 'updated_at' => $now]);
+        // Beim ersten Dienst bekommen bestehende Abos der Mitglieder die neue Art (wie bei den Listen).
+        $this->notify(fn () => $this->app->push()->offerTypeToExisting(PushService::TYPE_WORK_DUTIES));
         return $this->detail($actor, $id);
     }
 
@@ -175,13 +182,23 @@ final class WorkDutyService
         $duty = $this->find($id);
         $values = $this->validate($in, $duty);
         $this->repository()->update($id, $values + ['updated_at' => $this->app->time()->nowUtc()]);
+        $after = $this->find($id);
+        $moved = false;
+        foreach (['duty_date', 'start_time', 'end_time', 'location'] as $field) {
+            $moved = $moved || $duty[$field] !== $after[$field];
+        }
+        if ($moved) {
+            $this->notifyPeople($after, $actor->id, 'changed');
+        }
         return $this->detail($actor, $id);
     }
 
-    public function delete(int $id): void
+    public function delete(User $actor, int $id): void
     {
-        $this->find($id);
+        $duty = $this->find($id);
+        $people = $this->repository()->people([$id])[$id] ?? [];
         $this->repository()->delete($id);
+        $this->notifyPeople($duty, $actor->id, 'deleted', $people);
     }
 
     /**
@@ -227,6 +244,13 @@ final class WorkDutyService
                 $this->repository()->addPerson($id, $uid, self::ASSIGNED, $actor->id, $now);
             }
         });
+        $duty = $this->find($id);
+        if ($duty['duty_date'] >= $this->today()) {
+            $removed = array_keys(array_filter(array_diff_key($current, $wanted), static fn (array $p): bool => $p['cancelled_at'] === null));
+            $others = static fn (array $ids): array => array_values(array_filter(array_map('intval', $ids), static fn (int $uid): bool => $uid !== $actor->id));
+            $this->notify(fn () => $this->app->pushTriggers()->workDuty($duty, $others($new), 'assigned'));
+            $this->notify(fn () => $this->app->pushTriggers()->workDuty($duty, $others($removed), 'removed'));
+        }
         return $this->detail($actor, $id);
     }
 
@@ -320,6 +344,11 @@ final class WorkDutyService
             throw ApiError::invalid(I18n::t('Der Grund darf höchstens {max} Zeichen lang sein.', ['max' => self::NOTE_MAX]));
         }
         $this->repository()->updatePerson($id, $user->id, ['cancel_note' => $text, 'cancelled_at' => $this->app->time()->nowUtc()]);
+        $managers = array_values(array_map(
+            static fn (User $u): int => $u->id,
+            array_filter($this->app->users->list(false), static fn (User $u): bool => $u->id !== $user->id && $u->can(Capability::ManageWorkDuties)),
+        ));
+        $this->notify(fn () => $this->app->pushTriggers()->workDutyCancelled($duty, $user->name, $text, $managers));
         return $this->detail($user, $id);
     }
 
@@ -542,6 +571,57 @@ final class WorkDutyService
         $members = array_values(array_filter($this->app->users->list(false), static fn (User $u): bool => $u->isMember()));
         usort($members, static fn (User $a, User $b): int => strcasecmp($a->name, $b->name));
         return $members;
+    }
+
+    /**
+     * Für die Erinnerung am Vortag (PushTriggers::sendWorkDutyReminders): die Dienste des Tages mit den Personen, die
+     * darauf stehen und nicht abgesagt haben.
+     *
+     * @return list<array{0: Duty, 1: list<int>}>
+     */
+    public function dueTomorrow(string $date): array
+    {
+        $duties = array_values(array_filter($this->repository()->from($date), static fn (array $d): bool => $d['duty_date'] === $date));
+        $people = $this->repository()->people(array_column($duties, 'id'));
+        $out = [];
+        foreach ($duties as $d) {
+            $ids = array_column(array_filter($people[$d['id']] ?? [], static fn (array $p): bool => $p['cancelled_at'] === null), 'user_id');
+            if ($ids !== []) {
+                $out[] = [$d, array_values($ids)];
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Nachricht an die Personen eines Dienstes ab heute (ohne Abgesagte und ohne die Person, die es auslöst).
+     *
+     * @param Duty $duty
+     * @param list<Person>|null $people null = aus der Datenbank
+     */
+    private function notifyPeople(array $duty, int $actorId, string $kind, ?array $people = null): void
+    {
+        if ($duty['duty_date'] < $this->today()) {
+            return;
+        }
+        $people ??= $this->repository()->people([$duty['id']])[$duty['id']] ?? [];
+        $ids = array_values(array_filter(
+            array_column(array_filter($people, static fn (array $p): bool => $p['cancelled_at'] === null), 'user_id'),
+            static fn (int $uid): bool => $uid !== $actorId,
+        ));
+        if ($ids !== []) {
+            $this->notify(fn () => $this->app->pushTriggers()->workDuty($duty, $ids, $kind));
+        }
+    }
+
+    /** Benachrichtigen darf nie die Änderung selbst scheitern lassen (wie bei den Listen). */
+    private function notify(\Closure $send): void
+    {
+        try {
+            $send();
+        } catch (\Throwable $e) {
+            error_log('Kompanie-App: Benachrichtigung zum Arbeitsdienst nicht verschickt: ' . $e->getMessage());
+        }
     }
 
     /** @param list<Person> $people Wie viele auf dem Dienst stehen, ohne Abgesagte */

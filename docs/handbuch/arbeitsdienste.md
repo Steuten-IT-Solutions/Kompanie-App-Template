@@ -31,4 +31,6 @@ Tippe unten auf **{bereich.intern}** und dann auf die Kachel **Arbeitsdienste**.
 
 ## Gut zu wissen
 - Alle Mitglieder sehen, wer auf einem Dienst steht. Deinen Grund für eine Absage sieht nur die Verwaltung.
+- Wirst du eingeteilt oder ausgetragen, ändern sich Datum, Uhrzeit oder Ort oder fällt ein Dienst aus, bekommst du eine Benachrichtigung, und am Vortag eine Erinnerung. Abschalten kannst du das unter **Meins → Konto → Benachrichtigungen** bei „Arbeitsdienste: Einteilung, Änderung und Erinnerung“ (siehe [Benachrichtigungen](seite:benachrichtigungen)).
+- Hast du den Kalender abonniert, stehen deine Dienste dort mit drin, außer denen, bei denen du abgesagt hast (siehe [Kalender abonnieren](seite:kalender-abonnieren)).
 - Nach dem Dienst trägt die Verwaltung ein, wer erschienen ist, wer entschuldigt ist und wer gefehlt hat.

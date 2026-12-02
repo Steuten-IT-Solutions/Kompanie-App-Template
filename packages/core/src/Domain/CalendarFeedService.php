@@ -33,6 +33,9 @@ use KompanieApp\Core\Storage\UserSettings;
  * - Rückmeldungen löscht EventResponseService::cleanup nach PAST_DAYS. Ältere Termine, bei denen die Person abgesagt
  *   hatte, stehen danach wieder im Abo, ohne Angabe zur Rückmeldung.
  * - Die Termine stehen in der Sprache der Person (LanguageService::forRecipient).
+ * - Arbeitsdienste (Bereich work_duties, Entscheidung vom 02.12.2026): eigene Dienste, bei denen die Person nicht abgesagt
+ *   hat, stehen mit im Abo. Ist ein Dienst mit einem Termin verknüpft, der im Abo steht, steht er nur als Hinweis in der
+ *   Beschreibung dieses Termins, nicht doppelt.
  */
 final class CalendarFeedService
 {
@@ -80,7 +83,8 @@ final class CalendarFeedService
     /** Darf diese Person ein Abo haben: eingeschaltet, Konto mit Zugang und kein(e) Ehemalige(r), und es gibt Termine für sie. */
     public function available(?User $user): bool
     {
-        return $user !== null && $user->id > 0 && $this->enabled() && $this->app->accessTokens()->mayUse($user) && $this->source($user) !== null;
+        return $user !== null && $user->id > 0 && $this->enabled() && $this->app->accessTokens()->mayUse($user)
+            && ($this->source($user) !== null || $this->withDuties($user));
     }
 
     /**
@@ -260,9 +264,10 @@ final class CalendarFeedService
         }
         $limit = (new \DateTimeImmutable($until . ' 23:59:59', $this->app->time()->timezone()))->getTimestamp();
         $tz = $this->app->time()->timezone();
+        $events = $this->addDuties($user, $events);
         $out = [];
         foreach ($events as $e) {
-            if (($e['responses']['mine'] ?? null) === EventResponseService::NO) {
+            if (($e['responses']['mine'] ?? null) === EventResponseService::NO && !isset($e['work_duties'])) {
                 continue;
             }
             if (self::startOf($e, $tz) > $limit) {
@@ -272,6 +277,49 @@ final class CalendarFeedService
         }
         usort($out, static fn (array $a, array $b): int => self::startOf($a, $tz) <=> self::startOf($b, $tz) ?: strcmp((string) $a['id'], (string) $b['id']));
         return $out;
+    }
+
+    /** Stehen die eigenen Arbeitsdienste im Abo: Bereich an und die Person darf Dienste haben (member). */
+    private function withDuties(User $user): bool
+    {
+        return $this->app->features()->enabled(WorkDutyService::FEATURE) && $user->isMember();
+    }
+
+    /**
+     * Eigene Arbeitsdienste (ohne abgesagte) dazu: als Hinweis am verknüpften Termin, wenn er im Abo steht, sonst als
+     * eigener Eintrag (id arbeitsdienst-<Dienst>, Link auf den Dienst in der App).
+     *
+     * @param list<array<string, mixed>> $events
+     * @return list<array<string, mixed>>
+     */
+    private function addDuties(User $user, array $events): array
+    {
+        if (!$this->withDuties($user)) {
+            return $events;
+        }
+        $byKey = [];
+        foreach ($events as $i => $e) {
+            $byKey[(string) $e['id']] = $i;
+        }
+        foreach ($this->app->workDuties()->repository()->ofUser($user->id) as $d) {
+            $when = $d['start_time'] === null ? '' : ' (' . ($d['end_time'] !== null ? $d['start_time'] . '–' . $d['end_time'] : $d['start_time']) . ')';
+            if ($d['event_key'] !== null && isset($byKey[$d['event_key']])) {
+                $events[$byKey[$d['event_key']]]['work_duties'][] = $d['title'] . $when;
+                continue;
+            }
+            $start = $d['duty_date'] . ($d['start_time'] !== null ? ' ' . $d['start_time'] : '');
+            $events[] = [
+                'id' => 'arbeitsdienst-' . $d['id'],
+                'title' => I18n::t('Arbeitsdienst: {title}', ['title' => $d['title']]),
+                'start' => $start,
+                'end' => $d['start_time'] !== null && $d['end_time'] !== null ? $d['duty_date'] . ' ' . $d['end_time'] : ($d['start_time'] !== null ? $start : ''),
+                'all_day' => $d['start_time'] === null,
+                'location' => $d['location'],
+                'description' => $d['description'],
+                'work_duty' => $d['id'],
+            ];
+        }
+        return $events;
     }
 
     /** Welche Termine die Person sieht, wie die Terminliste der App: 'calendar' (interner Kalender), 'events' (öffentliche) oder null. */
@@ -306,6 +354,9 @@ final class CalendarFeedService
                 $parts[] = I18n::t('Noch keine Rückmeldung. Zu- oder absagen in der App.');
             }
         }
+        foreach ((array) ($e['work_duties'] ?? []) as $duty) {
+            $parts[] = I18n::t('Du hast dabei Arbeitsdienst: {duty}', ['duty' => (string) $duty]);
+        }
         $text = trim((string) ($e['description'] ?? ''));
         if ($text !== '') {
             $parts[] = $text;
@@ -317,6 +368,9 @@ final class CalendarFeedService
     /** @param array<string, mixed> $e */
     private function eventLink(array $e): string
     {
+        if (isset($e['work_duty'])) {
+            return $this->app->env->appUrl() . '#/arbeitsdienste/' . (int) $e['work_duty'];
+        }
         return $this->app->env->appUrl() . '#/' . \KompanieApp\Core\Push\PushTriggers::eventRoute((string) $e['id']);
     }
 

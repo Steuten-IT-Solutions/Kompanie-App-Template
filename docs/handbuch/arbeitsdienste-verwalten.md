@@ -43,4 +43,5 @@ Tippe unten auf **Verwaltung** und dann auf **Arbeitsdienste**.
 ## Gut zu wissen
 - Einteilen und melden können nur Personen mit dem Recht **Gehört zur Kompanie**.
 - Selbst Gemeldete tragen sich bis 24 Stunden vor Beginn selbst wieder aus, danach können sie nur noch mit Grund absagen.
+- Die Personen eines Dienstes bekommen eine Benachrichtigung, wenn du sie einteilst oder austrägst, wenn du Datum, Uhrzeit oder Ort änderst und wenn du den Dienst löschst, dazu eine Erinnerung am Vortag. Du selbst bekommst jede Absage mit Grund.
 - Alle Änderungen, auch Meldungen und Absagen der Mitglieder, stehen im Änderungsprotokoll.

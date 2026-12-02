@@ -39,4 +39,5 @@ Tap **Verwaltung** at the bottom and then **Work duties**.
 ## Good to know
 - Only people with the permission **Belongs to the company** can be assigned or sign up.
 - People who signed up themselves can remove themselves until 24 hours before the start; after that they can only cancel with a reason.
+- The people on a duty get a notification when you assign or remove them, when you change the date, time or place and when you delete the duty, plus a reminder the day before. You yourself get every cancellation with a reason.
 - All changes, including members signing up and cancelling, are in the change log.

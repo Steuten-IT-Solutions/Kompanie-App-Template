@@ -665,7 +665,8 @@ paths:
       description: |
         Persönliche Adresse `<App>/kalender/<Token>.ics` (Issue #571), die Google, Apple oder Outlook abonnieren. Der Abruf
         dort braucht keine Anmeldung; das Token ist der Zugang. Liefert die Termine, die die Person in der App sieht, ohne
-        abgesagte, mit vergangenen. 403, wenn das Abo ausgeschaltet ist oder die Person keine Termine sieht.
+        abgesagte, mit vergangenen, dazu die eigenen Arbeitsdienste (ohne abgesagte; mit einem Termin im Abo verknüpft nur
+        als Hinweis an diesem Termin). 403, wenn das Abo ausgeschaltet ist oder die Person weder Termine noch Arbeitsdienste sieht.
       responses:
         '200':
           description: OK
@@ -11199,8 +11200,9 @@ components:
           news,
           jubilees,
           lists,
+          work_duties,
         ]
-      description: '`board` (Schwarzes Brett, Issue #5) nur für Mitglieder und Anwärter (view_board); dringend (Urgency high), TTL höchstens bis zum Ablauf der Nachricht. `board_public`: öffentliche Nachrichten am Brett für alle anderen (Gäste ohne Konto, Konten ohne view_board), sonst wie `board`. `polls` (Umfragen, Issue #4) nur für Mitglieder: neue Umfrage und Erinnerung 24 Stunden vor dem Ende an alle ohne Antwort. `birthdays` (Geburtstage, Issue #1) nur für Mitglieder: am Tag selbst ab 7 Uhr (Zeitzone der Kompanie), nicht an das Geburtstagskind, nur für sichtbare Geburtstage; TTL bis Mitternacht. `passive_birthdays` (Geburtstage der Passiven) nur mit manage_passive und view_personal und nur mit eingestellten Altern: einmal je Geburtstag die eingestellten Tage vorher ab derselben Stunde. `responses` (Zu- und Absagen) nur mit respond_calendar: einmal am Tag zur Uhrzeit der Erinnerung an alle ohne Rückmeldung zu Terminen, die in den eingestellten Tagen beginnen bzw. deren Anmeldeschluss morgen ist. `reminder` (Erinnerung am Vortag) nennt keine Termine, bei denen die Person abgesagt hat. `jubilees` (Issue #574) nur mit view_jubilees und eingestellten Stufen: einmal im Jahr in der ersten Januarwoche die Zahl der Jubiläen. `board_reminder` (Issue #576) nur mit view_board: einmal zur eingestellten Erinnerung an alle, die die Nachricht noch nicht gelesen haben; bei der ersten Nachricht mit Erinnerung bestehenden Abos angeboten. `waitlist` (Issue #573) nur mit respond_calendar: an die Person, die bei einem Termin mit begrenzten Plätzen von der Warteliste nachgerückt ist; beim ersten Begrenzen der Plätze bestehenden Abos angeboten. `lists` (Issue #572) für alle außer Gäste: beim ersten Freigeben einer Liste zum Ausfüllen und 24 Stunden vor ihrem Ausfüllschluss an die Personen der Liste, deren Eintrag fehlt; beim ersten Freigeben bestehenden Abos angeboten.'
+      description: '`board` (Schwarzes Brett, Issue #5) nur für Mitglieder und Anwärter (view_board); dringend (Urgency high), TTL höchstens bis zum Ablauf der Nachricht. `board_public`: öffentliche Nachrichten am Brett für alle anderen (Gäste ohne Konto, Konten ohne view_board), sonst wie `board`. `polls` (Umfragen, Issue #4) nur für Mitglieder: neue Umfrage und Erinnerung 24 Stunden vor dem Ende an alle ohne Antwort. `birthdays` (Geburtstage, Issue #1) nur für Mitglieder: am Tag selbst ab 7 Uhr (Zeitzone der Kompanie), nicht an das Geburtstagskind, nur für sichtbare Geburtstage; TTL bis Mitternacht. `passive_birthdays` (Geburtstage der Passiven) nur mit manage_passive und view_personal und nur mit eingestellten Altern: einmal je Geburtstag die eingestellten Tage vorher ab derselben Stunde. `responses` (Zu- und Absagen) nur mit respond_calendar: einmal am Tag zur Uhrzeit der Erinnerung an alle ohne Rückmeldung zu Terminen, die in den eingestellten Tagen beginnen bzw. deren Anmeldeschluss morgen ist. `reminder` (Erinnerung am Vortag) nennt keine Termine, bei denen die Person abgesagt hat. `jubilees` (Issue #574) nur mit view_jubilees und eingestellten Stufen: einmal im Jahr in der ersten Januarwoche die Zahl der Jubiläen. `board_reminder` (Issue #576) nur mit view_board: einmal zur eingestellten Erinnerung an alle, die die Nachricht noch nicht gelesen haben; bei der ersten Nachricht mit Erinnerung bestehenden Abos angeboten. `waitlist` (Issue #573) nur mit respond_calendar: an die Person, die bei einem Termin mit begrenzten Plätzen von der Warteliste nachgerückt ist; beim ersten Begrenzen der Plätze bestehenden Abos angeboten. `lists` (Issue #572) für alle außer Gäste: beim ersten Freigeben einer Liste zum Ausfüllen und 24 Stunden vor ihrem Ausfüllschluss an die Personen der Liste, deren Eintrag fehlt; beim ersten Freigeben bestehenden Abos angeboten. `work_duties` (Arbeitsdienste) nur für Mitglieder: eingeteilt, ausgetragen, Datum/Uhrzeit/Ort geändert, Dienst gelöscht (nicht an die Person, die es auslöst, nicht an Abgesagte, nur für Dienste ab heute), Erinnerung am Vortag zur Uhrzeit der Erinnerung; an alle mit manage_work_duties jede Absage mit Grund; beim ersten Dienst bestehenden Abos angeboten.'
     PushSubscribe:
       type: object
       required: [endpoint, keys]
@@ -11250,6 +11252,7 @@ components:
               companies,
               sponsors,
               pages,
+              work_duties,
             ]
         label: { type: string, description: Bezeichnung (aus kompanie.json oder Standard) }
         description: { type: string, description: Ein Satz, wofür der Bereich da ist }
@@ -12562,7 +12565,7 @@ components:
           description: 'Der interne Kalender wird in der App gepflegt (Quelle app, Bereich calendar an); wer manage_calendar hat, sieht den Knopf dazu'
         calendarFeed:
           type: boolean
-          description: 'Kalender-Abo (Issue #571) für die angemeldete Person möglich: eingeschaltet, Konto mit Zugang, kein(e) Ehemalige(r), Termine sichtbar; in der Vorschau false'
+          description: 'Kalender-Abo (Issue #571) für die angemeldete Person möglich: eingeschaltet, Konto mit Zugang, kein(e) Ehemalige(r), Termine sichtbar oder eigene Arbeitsdienste möglich (Bereich work_duties, member); in der Vorschau false'
         pages:
           type: array
           description: 'Eigene Seiten (Issue #287), die die Person lesen darf, in ihrer Reihenfolge (Kacheln unter Seiten); leer mit Bereich pages aus'

@@ -39,6 +39,7 @@ Tippe unten auf **{bereich.events}** und oben auf **Kalender abonnieren**. Diese
 
 - Im Abo stehen dieselben Termine, die du in der App unter **{bereich.events}** siehst, bis ein Jahr im Voraus. Vergangene Termine bleiben drin.
 - Termine, bei denen du abgesagt hast, fehlen im Abo. In der Beschreibung eines Termins steht, ob du zugesagt hast oder noch antworten kannst, und ein Link zum Termin in der App. Zu- und absagen kannst du nur in der App.
+- Nutzt die {kompanie.name} Arbeitsdienste, stehen deine eigenen Dienste mit im Abo, außer denen, bei denen du abgesagt hast. Gehört ein Dienst zu einem Termin, steht er nur als Hinweis in der Beschreibung dieses Termins.
 - Die Adresse gehört nur dir: Wer sie kennt, sieht deine Termine. Gib sie nicht weiter. Ist sie doch in falsche Hände geraten, tippe auf **Neue Adresse erzeugen**. Die bisherige Adresse gilt danach nicht mehr, und du musst das Abo überall neu einrichten. Das gilt auch, wenn du dein Passwort änderst.
 - Wie oft dein Kalender nachsieht, entscheidet deine Kalender-App; die App schlägt stündlich vor. Google legt nicht offen, wie oft es nachsieht. Erfahrungsgemäß kann es dort mehrere Stunden dauern, bis eine Änderung ankommt.
 - Im abonnierten Kalender kannst du die Termine nicht ändern. Das geht nur in der App bzw. im Kalender der {kompanie.name}.

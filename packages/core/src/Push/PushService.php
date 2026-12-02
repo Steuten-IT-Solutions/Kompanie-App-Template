@@ -102,6 +102,13 @@ final class PushService
     public const TYPE_WAITLIST = 'waitlist';
     /** Listen zum Ausfüllen (Issue #572, ListService): beim ersten Freigeben und 24 Stunden vor dem Ausfüllschluss */
     public const TYPE_LISTS = 'lists';
+    /**
+     * Arbeitsdienste (WorkDutyService): eingeteilt, ausgetragen, Datum/Uhrzeit/Ort geändert, Erinnerung am Vortag; an die
+     * Verwaltung (manage_work_duties) die Absagen mit Grund
+     */
+    public const TYPE_WORK_DUTIES = 'work_duties';
+    /** Tag (JJJJ-MM-TT), an dem die Erinnerung an die Arbeitsdienste von morgen zuletzt verschickt wurde */
+    public const WORK_DUTIES_DATE_SETTING = 'push_work_duties_date';
     public const TYPE_NEWS = 'news';
     public const TYPE_BOARD = 'board';
     /** Öffentliche Nachrichten am Brett für alle, die das Brett sonst nicht lesen (Gäste, Konten ohne view_board). */
@@ -237,6 +244,7 @@ final class PushService
             self::TYPE_WAITLIST => ['label' => I18n::t('{section}: von der Warteliste nachgerückt', ['section' => $c->sectionLabel('events', I18n::t('Termine'))]), 'features' => [], 'audience' => 'respond_calendar',
                 'active' => $this->app->features()->enabled('calendar') && $this->app->eventResponses()->enabled()],
             self::TYPE_LISTS => ['label' => I18n::t('{section}: zum Ausfüllen freigegeben und Erinnerung', ['section' => $c->sectionLabel('lists', I18n::t('Listen'))]), 'features' => ['lists'], 'audience' => 'not_guest'],
+            self::TYPE_WORK_DUTIES => ['label' => I18n::t('Arbeitsdienste: Einteilung, Änderung und Erinnerung'), 'features' => ['work_duties'], 'audience' => 'member'],
             self::TYPE_NEWS => ['label' => I18n::t('{section}: neue Beiträge', ['section' => $c->sectionLabel('news', I18n::t('News'))]), 'features' => ['news'], 'audience' => 'all'],
         ];
     }

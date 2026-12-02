@@ -19,7 +19,7 @@ Tap **My area** at the bottom and choose **Account** in the menu at the top. If 
 - **Signature**: your sign-off for messages on the board, with text and pictures (for {rolle.member} accounts, candidates and everyone who writes on the board). More on the help page **Signature**.
 - **Appearance**: **Same as device**, **Light** or **Dark**.
 - **Language** (only if {kompanie.name} has switched on another language besides German): **Deutsch** or **English**. It applies to the app, to emails and to notifications sent to you. You have the same choice with the flag at the top of the header.
-- **Subscribe to calendar**: the app's events in your own calendar, see [Subscribe to the calendar](seite:kalender-abonnieren). The card is missing if calendar subscriptions are switched off or you see no events.
+- **Subscribe to calendar**: the app's events in your own calendar, see [Subscribe to the calendar](seite:kalender-abonnieren). The card is missing if calendar subscriptions are switched off or you see neither events nor work duties.
 - **Install app**: the instructions for getting the app onto your phone. The card is missing if you have opened the app already installed.
 - **Change password**: set a new password.
 - **Log out**: log out on this device.
