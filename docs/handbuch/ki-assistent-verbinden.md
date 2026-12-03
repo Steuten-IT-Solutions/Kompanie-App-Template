@@ -23,7 +23,7 @@ Verbinde nur, wenn du die Verbindung gerade selbst gestartet hast. Sonst tippe a
 2. Bestätige die Rückfrage.
 
 ## Gut zu wissen
-- Lesen kann der KI-Assistent fast alles, was du in der App siehst, z. B. Termine, Geburtstage, News, Punkte oder Listen. Ändern kann er öffentliche und interne Termine, Umfragen, das Brett und Anwesenheiten, wenn du das darfst, und deine eigenen Zusagen und Stimmen. Löschen, Rechte, Konten, Mails und Einstellungen sind für ihn gesperrt.
+- Lesen kann der KI-Assistent fast alles, was du in der App siehst, z. B. Termine, Geburtstage, News, Punkte oder Listen. Ändern kann er, wenn du das darfst, Termine, Umfragen, das Brett, Anwesenheiten, News, Punkte, Strafen, Listen, Inventar und Beiträge der Passiven, Zugangsanfragen annehmen (immer mit der Standardrolle) oder ablehnen, dazu deine eigenen Zusagen und Stimmen. Löschen, Rechte und Rollen, Mails und Einstellungen sind für ihn gesperrt.
 - Was der KI-Assistent ändert, steht im Änderungsprotokoll mit deinem Namen und dem Namen des Programms.
 - Wird der Zugang 30 Tage lang nicht benutzt, endet er. Wenn du dein Passwort änderst, enden alle deine Zugänge.
 

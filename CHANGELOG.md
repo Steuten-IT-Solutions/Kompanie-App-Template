@@ -100,7 +100,10 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Mitgliedern, Anwesenheit, Brett und Umfragen auch Geburtstage, Jubiläen, Beförderungen, Passive, News, eigene Seiten,
   Dokumente, Galerie, Listen, Punkte, Strafen, Dienstgrade, Titel, Ämter, Inventar, Zugangsanfragen, Aufnahmen,
   Fehlermeldungen und das Änderungsprotokoll, jeweils nur mit den Rechten der Person. Ändern kann er zusätzlich die
-  eigene Zu- oder Absage zu einem Termin und die eigene Stimme in einer Umfrage.
+  eigene Zu- oder Absage zu einem Termin und die eigene Stimme in einer Umfrage, und mit dem passenden Recht News
+  schreiben, Punkte vergeben, Strafen eintragen und als bezahlt markieren, Listen ausfüllen, Inventar ausgeben und
+  zurücknehmen, Beiträge der Passiven eintragen sowie Zugangsanfragen annehmen (immer mit der Standardrolle) oder
+  ablehnen.
 
 ## [0.14.0] – 2026-11-30
 

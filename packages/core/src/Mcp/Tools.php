@@ -10,7 +10,8 @@ namespace KompanieApp\Core\Mcp;
  * Nutzungsauswertung dieselben bleiben wie in der App. Nur diese Routen nehmen ein Zugriffstoken an (neben denen mit
  * Route::$token).
  *
- * Bewusst nicht dabei (Plan): Löschen, Rollen und Rechte, Konten, E-Mails, Einstellungen, Updates und Sicherungen.
+ * Bewusst nicht dabei (Plan): Löschen, Rollen und Rechte, Konten (außer dem Annehmen einer Zugangsanfrage mit der
+ * Standardrolle), E-Mails, Einstellungen, Updates und Sicherungen.
  * Nachrichten ans Brett gehen nie per Mail hinaus (mail ist fest false), damit Text aus der App, der wie eine Anweisung
  * aussieht, niemanden außerhalb der App erreicht.
  *
@@ -133,6 +134,7 @@ final class Tools
             self::tool('list_lists', 'List lists', 'Lists of the company (e.g. who brings what) with counts.', 'GET', '/lists', false, true, $listOnly),
             self::tool('get_list', 'Get list', 'One list with all entries.', 'GET', '/lists/{id}', false, false, self::object($id('Id of the list (from list_lists).'), ['id'])),
             self::tool('list_my_lists', 'List my lists to fill in', 'Lists the person is asked to fill in.', 'GET', '/fill-lists', false, true, $listOnly),
+            self::tool('get_my_list', 'Get list to fill in', 'One list the person fills in, with row and column keys for fill_list_cell.', 'GET', '/fill-lists/{id}', false, false, self::object($id('Id of the list (from list_my_lists).'), ['id'])),
             self::tool('get_my_points', 'Get my points', 'Own points with their entries.', 'GET', '/me/points', false, false, $none),
             self::tool('get_my_penalties', 'Get my penalties', 'Own penalties and what is still open.', 'GET', '/me/penalties', false, false, $none),
             self::tool('get_my_attendance', 'Get my attendance', 'Own attendance (present, excused, absent) per year.', 'GET', '/me/attendance', false, false, $none),
@@ -185,6 +187,61 @@ final class Tools
             self::tool('vote_poll', 'Vote in a poll', 'Own vote in an open poll: option_ids for single or multiple choice, text for free text. A new vote replaces the old one.', 'PUT', '/polls/{id}/vote', true, false, self::object($id('Id of the poll (from list_polls).') + [
                 'option_ids' => ['type' => 'array', 'minItems' => 1, 'items' => ['type' => 'integer'], 'description' => 'Ids of the chosen options (from get_poll).'],
                 'text' => ['type' => 'string', 'description' => 'Answer for a free text poll.'],
+            ], ['id'])),
+            // Ändernde Werkzeuge (Schritt 5, Teil 2): Verwaltung im Alltag, Rechte wie in der App.
+            self::tool('create_news', 'Create news', 'Publishes a news item in the app (only when news are kept in the app). Members may get a notification.', 'POST', '/news', true, false, self::object([
+                'title' => ['type' => 'string', 'maxLength' => 150, 'description' => 'Title (one line).'],
+                'body' => ['type' => 'string', 'description' => 'Content as simple HTML (paragraphs, lists, links, emphasis) or plain text.'],
+            ], ['title', 'body'])),
+            self::tool('update_news', 'Update news', 'Changes title or content of a news item kept in the app; fields not given stay as they are.', 'PATCH', '/news/{id}', true, false, self::object($id('Numeric id of the news item.') + [
+                'title' => ['type' => 'string', 'maxLength' => 150],
+                'body' => ['type' => 'string', 'description' => 'New content as simple HTML or plain text (replaces the old one).'],
+            ], ['id'])),
+            self::tool('give_points', 'Give points', 'Books points for one or more members, either from the point catalog (catalog_id) or with points and reason. The members may get a notification.', 'POST', '/points', true, false, self::object([
+                'user_ids' => ['type' => 'array', 'minItems' => 1, 'items' => ['type' => 'integer'], 'description' => 'Account ids (from list_members).'],
+                'catalog_id' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Entry of the point catalog (from list_point_catalog).'],
+                'points' => ['type' => 'number', 'description' => 'Points (without catalog_id, or to override it).'],
+                'reason' => ['type' => 'string', 'maxLength' => 255, 'description' => 'Reason (default: title of the catalog entry).'],
+                'date' => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$', 'description' => 'Date YYYY-MM-DD, default today.'],
+            ], ['user_ids'])),
+            self::tool('give_penalty', 'Record penalty', 'Records a penalty (amount in cents) for one or more members. The members may get a notification.', 'POST', '/penalties', true, false, self::object([
+                'user_ids' => ['type' => 'array', 'minItems' => 1, 'items' => ['type' => 'integer'], 'description' => 'Account ids (from list_members).'],
+                'amount_cents' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Amount in cents, e.g. 500 for 5.00.'],
+                'reason' => ['type' => 'string', 'maxLength' => 255],
+                'date' => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$', 'description' => 'Date YYYY-MM-DD, default today.'],
+            ], ['user_ids', 'amount_cents', 'reason'])),
+            self::tool('set_penalty_status', 'Mark penalty paid or open', 'Marks a penalty as paid or open again.', 'PATCH', '/penalties/{id}', true, false, self::object($id('Id of the penalty (from list_open_penalties).') + [
+                'status' => ['type' => 'string', 'enum' => ['open', 'paid']],
+            ], ['id', 'status'])),
+            self::tool('fill_list_cell', 'Fill in a list', 'Sets one cell of a list the person fills in (empty value clears it). Row and column keys come from get_my_list.', 'PUT', '/lists/{id}/cells', true, false, self::object($id('Id of the list.') + [
+                'row' => ['type' => 'string', 'description' => 'Key of the row.'],
+                'column' => ['type' => 'string', 'description' => 'Key of the column.'],
+                'value' => ['type' => ['string', 'number', 'boolean'], 'description' => 'Value; empty string clears the cell.'],
+                'claim' => ['type' => 'boolean', 'description' => 'Take a free row as the own row.'],
+            ], ['id', 'row', 'column', 'value'])),
+            self::tool('issue_inventory', 'Issue inventory item', 'Issues a quantity of an inventory item to a person.', 'POST', '/inventory/{id}/issue', true, false, self::object($id('Id of the item (from list_inventory).') + [
+                'user_id' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Account id of the recipient.'],
+                'quantity' => ['type' => 'integer', 'minimum' => 1],
+                'date' => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$', 'description' => 'Date YYYY-MM-DD, default today.'],
+                'note' => ['type' => 'string'],
+                'reason' => ['type' => 'string'],
+            ], ['id', 'user_id', 'quantity'])),
+            self::tool('return_inventory', 'Return inventory item', 'Takes back an issued item (all or a quantity).', 'POST', '/inventory/issues/{id}/return', true, false, self::object($id('Id of the issue (from list_inventory_issues).') + [
+                'quantity' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Default: everything.'],
+                'location' => ['type' => 'string', 'description' => 'Where it goes back to.'],
+                'reason' => ['type' => 'string'],
+            ], ['id'])),
+            self::tool('add_passive_payment', 'Record passive member fee', 'Records the fee payment of a passive member for one year (one per year).', 'POST', '/passive-members/{id}/payments', true, false, self::object($id('Id of the passive member (from list_passive_members).') + [
+                'year' => ['type' => 'integer', 'minimum' => 1900, 'maximum' => 9999],
+                'amount_cents' => ['type' => 'integer', 'minimum' => 0, 'description' => 'Amount in cents.'],
+                'paid_on' => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$', 'description' => 'Payment date YYYY-MM-DD.'],
+                'method' => ['type' => 'string', 'description' => 'Payment method as set up in the app (e.g. Bar, SEPA).'],
+            ], ['id', 'year', 'amount_cents', 'paid_on', 'method'])),
+            self::tool('approve_registration', 'Approve access request', 'Approves an open access request with the default role (never admin). With user_id the request is joined to an existing member without access.', 'POST', '/registrations/{id}/approve', true, false, self::object($id('Id of the request (from list_registrations).') + [
+                'user_id' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Existing member without access to connect.'],
+            ], ['id'])),
+            self::tool('reject_registration', 'Reject access request', 'Rejects an open access request.', 'POST', '/registrations/{id}/reject', true, false, self::object($id('Id of the request (from list_registrations).') + [
+                'reason' => ['type' => 'string', 'description' => 'Reason, shown to the person if mail is set up.'],
             ], ['id'])),
         ];
     }

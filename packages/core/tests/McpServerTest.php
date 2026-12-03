@@ -275,6 +275,29 @@ final class McpServerTest extends TestCase
         $this->assertTrue($this->callTool($member, 'vote_poll', ['id' => (int) $poll['id'], 'option_ids' => [999999]])['isError']);
     }
 
+    public function testManagementWritesGoThroughTheirRoutes(): void
+    {
+        $admin = $this->token($this->admin);
+        $points = $this->callTool($admin, 'give_points', ['user_ids' => [$this->member], 'points' => 2, 'reason' => 'Arbeitsdienst']);
+        $this->assertFalse($points['isError'], $points['content'][0]['text']);
+        $penalty = $this->callTool($admin, 'give_penalty', ['user_ids' => [$this->member], 'amount_cents' => 500, 'reason' => 'Zu spät']);
+        $this->assertFalse($penalty['isError'], $penalty['content'][0]['text']);
+        $penaltyId = (int) $penalty['structuredContent']['items'][0]['id'];
+        $paid = $this->callTool($admin, 'set_penalty_status', ['id' => $penaltyId, 'status' => 'paid']);
+        $this->assertFalse($paid['isError'], $paid['content'][0]['text']);
+        $this->assertSame('paid', $paid['structuredContent']['status']);
+        $this->assertTrue($this->callTool($admin, 'reject_registration', ['id' => 999])['isError'], 'unbekannte Anfrage');
+
+        // Ein Mitglied ohne Recht bekommt die Werkzeuge gar nicht angeboten
+        $member = $this->toolNames($this->token($this->member));
+        foreach (['give_points', 'give_penalty', 'set_penalty_status', 'approve_registration', 'issue_inventory', 'add_passive_payment'] as $name) {
+            $this->assertNotContains($name, $member, $name);
+        }
+        $approve = Tools::find('approve_registration');
+        $this->assertNotNull($approve);
+        $this->assertNotNull(McpServer::check($approve['input'], ['id' => 1, 'level' => 'admin']), 'keine Rolle wählbar');
+    }
+
     public function testEveryToolRouteExists(): void
     {
         foreach (Tools::all() as $tool) {
