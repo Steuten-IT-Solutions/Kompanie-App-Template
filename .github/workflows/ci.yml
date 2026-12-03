@@ -43,6 +43,23 @@ jobs:
       - name: Neutral, ohne Kompanie-spezifische Begriffe
         run: scripts/check-neutral.sh
 
+      - name: Architekturentscheidungen (docs/adr, ADR 0001)
+        run: php scripts/check-adr.php
+
+      - name: Migrationen nur additiv (ADR 0004)
+        run: scripts/check-migrations.sh
+
+      # ADR 0007: Die Liste der Routen ohne MCP-Werkzeug ([offen] in api/mcp-coverage.txt) darf nur kürzer werden.
+      # Vergleich mit dem Ziel-Zweig, deshalb nur bei Pull Requests. Ob jede Route ein Werkzeug oder eine Ausnahme hat,
+      # prüft McpCoverageTest im Job php.
+      - name: MCP-Server aktuell, Liste offener Routen nicht länger (ADR 0007)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+          scripts/check-mcp-backlog.sh "origin/$BASE_REF"
+
       - name: Handbuch (Seiten, Platzhalter, Verweise, App und Webseite)
         run: tests/handbuch/run-tests.sh
 
