@@ -37,7 +37,6 @@ PATCH /members/{id}/role          | Rollen und Rechte bleiben der App vorbehalte
 POST /me/password                 | Passwörter bleiben der App vorbehalten
 POST /members/{id}/password       | Passwörter bleiben der App vorbehalten
 POST /users*                      | Konten anlegen bleibt der App vorbehalten
-POST /registrations/*             | Zugänge freigeben oder ablehnen bleibt der App vorbehalten
 * /registration                   | Öffentlicher Ablauf „Zugang beantragen“ ohne Anmeldung
 * /registration/*                 | Öffentlicher Ablauf „Zugang beantragen“ ohne Anmeldung
 GET /me/calendar-feed             | Persönliche, geheime Abo-Adresse des Kalenders
@@ -122,8 +121,6 @@ GET /gallery/review
 POST /gallery/review/{id}/approve
 POST /gallery/review/{id}/reject
 POST /gallery/review/{id}/remove
-POST /news
-PATCH /news/{id}
 POST /catalog
 PUT /catalog/order
 PATCH /catalog/{id}
@@ -166,8 +163,6 @@ PUT /members/{id}/companies
 POST /lists
 PUT /lists/{id}
 POST /lists/{id}/copy
-GET /fill-lists/{id}
-PUT /lists/{id}/cells
 POST /lists/{id}/sync-members
 GET /work-duties
 GET /work-duties/manage
@@ -203,8 +198,6 @@ PATCH /inventory/{id}
 GET /inventory/{id}/log
 POST /inventory/{id}/move
 GET /inventory/recipients
-POST /inventory/{id}/issue
-POST /inventory/issues/{id}/return
 GET /members/{id}/equipment
 GET /attendance/events
 GET /attendance/groups
@@ -217,7 +210,6 @@ POST /passive-members
 PATCH /passive-members/{id}
 GET /passive-members/settings
 PATCH /passive-members/settings
-POST /passive-members/{id}/payments
 PATCH /passive-payments/{id}
 GET /members/former
 POST /members/former
@@ -243,6 +235,3 @@ GET /admin/gallery/albums
 POST /admin/gallery/albums
 GET /admin/gallery/albums/{id}
 PATCH /admin/gallery/albums/{id}
-POST /points
-POST /penalties
-PATCH /penalties/{id}

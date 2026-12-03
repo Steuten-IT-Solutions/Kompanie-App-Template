@@ -34,8 +34,8 @@ weniger, als die App kann, oder ein Werkzeug passt nicht mehr zur Route.
 
 - `packages/core/tests/McpCoverageTest.php` (CI-Job `php`) schlägt fehl, wenn eine Route weder ein Werkzeug noch eine
   Ausnahme hat und nicht unter `[offen]` steht, wenn eine Zeile unter `[offen]` schon ein Werkzeug hat oder die Route
-  nicht mehr gibt, wenn eine Ausnahme auf keine Route mehr passt und wenn ein Werkzeug eine Route aufruft, die es nicht
-  gibt.
+  nicht mehr gibt, wenn eine Ausnahme auf keine Route mehr passt, wenn ein Werkzeug eine ausgenommene Route aufruft
+  (Widerspruch zur Entscheidung) und wenn ein Werkzeug eine Route aufruft, die es nicht gibt.
 - `scripts/check-mcp-backlog.sh` (CI-Job `checks`, bei Pull Requests) schlägt fehl, wenn die Liste `[offen]` länger
   wird als im Ziel-Zweig.
 - Dass ein Werkzeug nach einer Änderung an seiner Route noch passt, lässt sich nicht vollständig automatisch prüfen:

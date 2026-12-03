@@ -166,6 +166,20 @@ final class McpCoverageTest extends TestCase
         self::assertSame([], array_values(array_unique(array_diff_assoc($keys, array_unique($keys)))), 'Doppelte Zeilen unter [offen] in api/mcp-coverage.txt.');
     }
 
+    /** Ein Werkzeug für eine bewusst ausgenommene Route widerspricht der Entscheidung: eins von beiden muss weg. */
+    public function testNoToolForAnExemptRoute(): void
+    {
+        $conflicts = [];
+        foreach (Tools::all() as $tool) {
+            $rule = $this->exemptionFor($tool['method'], $tool['path']);
+            if ($rule !== null) {
+                $conflicts[] = "{$tool['name']}: {$tool['method']} {$tool['path']} ist ausgenommen (Zeile {$rule['line']})";
+            }
+        }
+        self::assertSame([], $conflicts, 'Werkzeuge für Routen, die api/mcp-coverage.txt bewusst ausnimmt. Ist das Werkzeug gewollt, '
+            . 'die Ausnahme anpassen (im Pull Request nennen); sonst das Werkzeug entfernen. ' . self::HINT);
+    }
+
     public function testEveryToolCallsAnExistingRoute(): void
     {
         $broken = [];
