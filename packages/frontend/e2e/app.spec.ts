@@ -5539,8 +5539,8 @@ test('Sprachen: Handbuch auf Englisch, auch die Seiten für Admins', async ({ pa
 test('Was ist neu: Admin sieht das Changelog der gebauten Version, Mitglied nicht', async ({ page }) => {
   // So, wie scripts/changelog.php es beim Bauen in die App gelegt hat.
   const changelog = JSON.parse(readFileSync(new URL('../src/generated/changelog.json', import.meta.url), 'utf8')) as {
-    versionen: { version: string }[];
-    unveroeffentlicht: string | null;
+    versionen: { version: string; abschnitte: { eintraege: { id: string }[] }[] }[];
+    unveroeffentlicht: unknown[] | null;
   };
   await login(page, 'admin', ADMIN_PASSWORD);
   await page.goto('/app/#/einstellungen');
@@ -5573,6 +5573,22 @@ test('Was ist neu: Admin sieht das Changelog der gebauten Version, Mitglied nich
     await expect(last.locator('.changelog-text')).toBeVisible();
   }
   await shot(page, '19-was-ist-neu');
+
+  // Link auf einen Eintrag der ältesten Version: Sie klappt auf, der Eintrag ist hervorgehoben und hat den Knopf zum Teilen
+  const oldest = changelog.versionen.at(-1);
+  const entry = oldest?.abschnitte[0]?.eintraege[0]?.id;
+  if (oldest && entry) {
+    await page.goto(`/app/#/einstellungen/neuerungen/${entry}`);
+    const target = page.locator(`[data-focus-id="${entry}"]`);
+    await expect(target).toBeVisible();
+    await expect(target).toHaveClass(/focused/);
+    await expect(target.getByRole('button', { name: 'Link zu diesem Eintrag teilen' })).toBeVisible();
+    await expect(page.locator('details.changelog-version', { has: target })).toHaveAttribute('open', '');
+    // Einen Eintrag, den es nicht (mehr) gibt: Hinweis, die Seite bleibt benutzbar
+    await page.goto('/app/#/einstellungen/neuerungen/e00000000');
+    await expect(page.getByText('Den verlinkten Eintrag gibt es so nicht mehr.', { exact: false })).toBeVisible();
+    await expect(page.locator('.changelog-version').first()).toBeVisible();
+  }
 
   await login(page, 'mitglied1');
   await page.goto('/app/#/einstellungen/neuerungen');

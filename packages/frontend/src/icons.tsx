@@ -83,6 +83,10 @@ const ICONS = {
       <rect x="14" y="14" width="6.5" height="6.5" rx="1.5" />
     </>
   ),
+  // Kettenglieder: Link auf einen Eintrag (Was ist neu)
+  link: (
+    <path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L11.8 5.8M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1.4-1.4" />
+  ),
   share: (
     <>
       <circle cx="18" cy="5.5" r="2.5" />
