@@ -71,11 +71,14 @@ final class PushTriggers
         if (count($languages) === 1) {
             return I18n::in($languages[0], static fn (): int => $send(null));
         }
-        $count = 0;
-        foreach ($languages as $lang) {
-            $count += I18n::in($lang, fn (): int => $send(fn (int $uid): bool => $this->localeOf($uid) === $lang));
-        }
-        return $count;
+        // Alle Sprachen zusammen sind ein Versand: im Protokoll („Zuletzt verschickt“) die Geräte aller Sprachen.
+        return $this->push->batch(function () use ($languages, $send): int {
+            $count = 0;
+            foreach ($languages as $lang) {
+                $count += I18n::in($lang, fn (): int => $send(fn (int $uid): bool => $this->localeOf($uid) === $lang));
+            }
+            return $count;
+        });
     }
 
     /**

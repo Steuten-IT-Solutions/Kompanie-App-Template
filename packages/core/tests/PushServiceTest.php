@@ -7,6 +7,7 @@ namespace KompanieApp\Core\Tests;
 use KompanieApp\Core\App;
 use KompanieApp\Core\Auth\Roles;
 use KompanieApp\Core\Domain\EventResponseService;
+use KompanieApp\Core\Domain\LanguageService;
 use KompanieApp\Core\Http\ApiError;
 use KompanieApp\Core\Http\Request;
 use KompanieApp\Core\Port\NewsSource;
@@ -598,6 +599,31 @@ final class PushServiceTest extends TestCase
         // Ausgeschalteter Bereich: seine Art erscheint nicht mehr.
         $app->features()->update(['penalties' => false]);
         $this->assertSame(['points'], array_column($p->logStatus()['types'], 'type'));
+    }
+
+    public function testLogCountsDevicesOfAllLanguagesAsOneSend(): void
+    {
+        // Mit Deutsch und Englisch schickt perLanguage je Sprache eine Nachricht. Das Protokoll zeigte früher nur den
+        // letzten Teil (Englisch, oft ohne Gerät) und meldete „an kein Gerät“, obwohl die deutschen Geräte sie bekamen.
+        $app = $this->app();
+        $app->settings->set(LanguageService::SETTING, 'en');
+        $this->assertSame(['de', 'en'], $app->languages()->enabled());
+        $p = $app->push();
+        $m = $this->users->find($this->users->add('m', Roles::MEMBER));
+        $child = $this->users->add('geburtstag', Roles::MEMBER);
+        $a = self::device('a');
+        $b = self::device('b');
+        $p->subscribe($m, $a['endpoint'], $a['keys'], ['birthdays'], null, '');
+        $p->subscribe($m, $b['endpoint'], $b['keys'], ['birthdays'], null, '');
+
+        $this->assertSame(2, $app->pushTriggers()->birthday($child, 'Geburtstagskind', null));
+        $log = $p->logStatus()['types'];
+        $this->assertSame([['birthdays', 2]], array_map(static fn (array $t): array => [$t['type'], $t['devices']], $log), 'beide deutschen Geräte, nicht 0 aus dem englischen Teil');
+
+        // Der nächste Versand ersetzt den vorigen (zuletzt verschickt), statt dazuzuzählen.
+        $this->clock->at = $this->clock->now()->modify('+1 day');
+        $this->assertSame(2, $app->pushTriggers()->birthday($child, 'Geburtstagskind', null));
+        $this->assertSame(2, $p->logStatus()['types'][0]['devices']);
     }
 
     public function testClaimedMessagesAreNotSentTwiceAndOldOnesExpire(): void

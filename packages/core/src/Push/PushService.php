@@ -158,6 +158,9 @@ final class PushService
 
     private ?PushRepository $repo = null;
 
+    /** @var array<string, true>|null Arten, die der laufende Sammelversand (batch) schon protokolliert hat; null außerhalb */
+    private ?array $batchLogged = null;
+
     public function __construct(private readonly App $app)
     {
     }
@@ -890,12 +893,39 @@ final class PushService
         return $t !== null && $this->active($t);
     }
 
+    /**
+     * Mehrere Teile als einen Versand protokollieren: Ist mehr als eine Sprache an, schickt PushTriggers::perLanguage
+     * je Sprache eine eigene Nachricht. Ohne diese Klammer überschrieb jeder Teil den vorigen im Protokoll, und
+     * „Zuletzt verschickt“ zeigte nur die Geräte der letzten Sprache (oft „an kein Gerät“, obwohl die deutschen
+     * Geräte die Nachricht bekommen hatten). Innerhalb der Klammer zählen die Geräte je Art zusammen.
+     *
+     * @param \Closure(): int $send
+     */
+    public function batch(\Closure $send): int
+    {
+        if ($this->batchLogged !== null) {
+            return $send();
+        }
+        $this->batchLogged = [];
+        try {
+            return $send();
+        } finally {
+            $this->batchLogged = null;
+        }
+    }
+
     /** @param list<array{subscription_id: int, payload: string}> $items */
     private function enqueue(string $type, array $items, string $urgency = self::URGENCY, int $ttl = self::TTL): int
     {
         $now = $this->app->time()->timestamp();
-        $this->log(static function (array $log) use ($type, $items, $now): array {
-            $log['types'][$type] = ['at' => $now, 'devices' => count($items)];
+        // Im Sammelversand (batch) zählen spätere Teile derselben Art zum ersten dazu, statt ihn zu ersetzen.
+        $add = $this->batchLogged !== null && isset($this->batchLogged[$type]);
+        if ($this->batchLogged !== null) {
+            $this->batchLogged[$type] = true;
+        }
+        $this->log(static function (array $log) use ($type, $items, $now, $add): array {
+            $before = $add && is_array($log['types'][$type] ?? null) ? (int) ($log['types'][$type]['devices'] ?? 0) : 0;
+            $log['types'][$type] = ['at' => $now, 'devices' => $before + count($items)];
             return $log;
         });
         if ($items === []) {

@@ -105,6 +105,14 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   zurücknehmen, Beiträge der Passiven eintragen sowie Zugangsanfragen annehmen (immer mit der Standardrolle) oder
   ablehnen.
 
+### Behoben
+
+- **„Zuletzt verschickt“ zeigte „an kein Gerät“**: Ist neben Deutsch eine weitere Sprache an, geht eine Benachrichtigung
+  an viele (z. B. Geburtstage, Passive, Brett, Umfragen, Termine) je Sprache getrennt raus. Unter
+  [Einstellungen → Benachrichtigungen](app:einstellungen/benachrichtigungen) stand bisher nur die Zahl der Geräte der
+  letzten Sprache, oft „an kein Gerät“, obwohl die Nachricht an die Geräte der anderen Sprachen verschickt worden war.
+  Jetzt steht dort die Zahl aller Geräte. Am Versand selbst ändert sich nichts.
+
 ## [0.14.0] – 2026-11-30
 
 ### Neu
