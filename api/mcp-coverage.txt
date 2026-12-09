@@ -32,8 +32,8 @@ PUT /members/{id}/rights          | Rollen und Rechte bleiben der App vorbehalte
 PATCH /members/{id}/role          | Rollen und Rechte bleiben der App vorbehalten
 
 # Konten und Passwörter (Entscheidung MCP-Plan)
-* /me/account                     | Konten bleiben der App vorbehalten
-* /members/{id}/account           | Konten bleiben der App vorbehalten
+PATCH /me/account                 | Konten ändern bleibt der App vorbehalten
+PATCH /members/{id}/account       | Konten ändern bleibt der App vorbehalten
 POST /me/password                 | Passwörter bleiben der App vorbehalten
 POST /members/{id}/password       | Passwörter bleiben der App vorbehalten
 POST /users*                      | Konten anlegen bleibt der App vorbehalten
@@ -42,8 +42,12 @@ POST /users*                      | Konten anlegen bleibt der App vorbehalten
 GET /me/calendar-feed             | Persönliche, geheime Abo-Adresse des Kalenders
 POST /me/calendar-feed            | Persönliche, geheime Abo-Adresse des Kalenders
 
-# E-Mails (Entscheidung MCP-Plan: Text aus der App soll niemanden außerhalb der App erreichen)
-* /mails*                         | E-Mails bleiben der App vorbehalten
+# E-Mails (Entscheidung MCP-Plan: Text aus der App soll niemanden außerhalb der App erreichen). Versendete E-Mails
+# lesen darf ein Zugang seit dem 09.12.2026 (list_mails, get_mail).
+POST /mails*                      | E-Mails versenden bleibt der App vorbehalten
+PATCH /mails*                     | E-Mail-Gruppen pflegen bleibt der App vorbehalten
+GET /mails/options                | Hilfe für das Schreiben einer E-Mail; Werkzeuge senden nie E-Mails
+GET /mails/groups                 | Hilfe für das Schreiben einer E-Mail; Werkzeuge senden nie E-Mails
 * /me/mail*                       | E-Mail-Einstellungen bleiben der App vorbehalten
 * /me/signature                   | E-Mail-Signatur bleibt der App vorbehalten
 * /admin/mail*                    | E-Mail-Einstellungen bleiben der App vorbehalten
@@ -95,29 +99,30 @@ POST /passive-members/import      | Einlesen einer Datei (Excel/CSV)
 GET /reports/form                 | Grundeinstellungen des Formulars „Fehler melden“ für die App
 GET /reports/review/{id}/screenshot | Bilddatei eines Bildschirmfotos
 
+# Hilfen für Formulare der App und Dateien (Entscheidung „alles lesen“, 09.12.2026)
+GET /me/data                      | Datenauskunft als Datei; dieselben Angaben lesen die Werkzeuge einzeln
+GET /members/{id}/data            | Datenauskunft als Datei; dieselben Angaben lesen die Werkzeuge einzeln
+GET /offices/link-suggestions     | Hilfe für ein Formular der App (Vorschläge zum Verknüpfen), keine eigenen Daten
+GET /offices/{id}/title-preview   | Hilfe für ein Formular der App (Vorschau), keine eigenen Daten
+GET /members/{id}/former/offices  | Hilfe für ein Formular der App (Vorschau beim Ausscheiden), keine eigenen Daten
+GET /work-duties/events           | Hilfe für ein Formular der App (Termine zur Auswahl); die Termine liest list_calendar
+GET /board/audiences              | Hilfe für ein Formular der App (Empfänger zur Auswahl), keine eigenen Daten
+GET /inventory/recipients         | Hilfe für ein Formular der App (Empfänger zur Auswahl); Personen liest list_members
+GET /attendance/groups            | Einstellungen bleiben der App vorbehalten
+GET /admin/gallery/albums         | Dieselbe Liste wie GET /gallery/albums (list_gallery_albums)
+
 [offen]
-GET /me/data
-GET /me/admission
-GET /me/equipment
-GET /me/passive-members
-GET /me/birthday
 PUT /me/birthday
-GET /me/join-year
 PUT /me/join-year
 POST /reports
-GET /reports/mine
 POST /reports/review/{id}/close
 POST /reports/review/{id}/forward
 PUT /calendar/{key}/kind
 PUT /calendar/{key}/places
 PUT /calendar/{key}/responses/{id}
-GET /calendar/entries
-GET /gallery/submissions
 PATCH /gallery/photos/{id}
-GET /gallery/albums
 PUT /gallery/albums/{id}/cover
 POST /gallery/photos/move
-GET /gallery/review
 POST /gallery/review/{id}/approve
 POST /gallery/review/{id}/reject
 POST /gallery/review/{id}/remove
@@ -141,17 +146,14 @@ POST /office-groups/{id}/terms
 PATCH /office-group-terms/{id}
 POST /offices
 PUT /offices/order
-GET /offices/link-suggestions
 POST /offices/link
 POST /offices/import
 PATCH /offices/{id}
-GET /offices/{id}/title-preview
 POST /offices/{id}/terms
 PATCH /office-terms/{id}
 POST /pages
 PUT /pages/order
 PATCH /pages/{id}
-GET /sponsors
 POST /sponsors
 PUT /sponsors/order
 PATCH /sponsors/{id}
@@ -164,10 +166,6 @@ POST /lists
 PUT /lists/{id}
 POST /lists/{id}/copy
 POST /lists/{id}/sync-members
-GET /work-duties
-GET /work-duties/manage
-GET /work-duties/events
-GET /work-duties/{id}
 POST /work-duties
 PATCH /work-duties/{id}
 PUT /work-duties/{id}/people
@@ -181,57 +179,30 @@ PATCH /documents/{id}
 POST /document-categories
 PUT /document-categories/order
 PATCH /document-categories/{id}
-GET /board/audiences
 POST /board/read
-GET /board/{id}/reads
-GET /board/history
-GET /board/{id}/history
 PATCH /board/{id}
 PATCH /polls/{id}
 POST /polls/{id}/close
 PUT /members/{id}/birthday
 PUT /members/{id}/join-year
-GET /inventory/locations
-GET /inventory/log
 POST /inventory
 PATCH /inventory/{id}
-GET /inventory/{id}/log
 POST /inventory/{id}/move
-GET /inventory/recipients
-GET /members/{id}/equipment
-GET /attendance/events
-GET /attendance/groups
 PUT /attendance/groups
-GET /directory/counts
-GET /members
-GET /members/{id}
-GET /members/details
 POST /passive-members
 PATCH /passive-members/{id}
-GET /passive-members/settings
 PATCH /passive-members/settings
 PATCH /passive-payments/{id}
-GET /members/former
 POST /members/former
-GET /members/{id}/former/offices
 PUT /members/{id}/former
 PATCH /members/{id}/former
 POST /members/{id}/promote
-GET /jubilees/settings
 PATCH /jubilees/settings
 PUT /jubilees/honors
 POST /members/{id}/admit
 PUT /members/{id}/candidate-since
-GET /members/{id}/data
 PUT /members/{id}/personal
-GET /admin/activity
-GET /admin/activity/entries
-GET /admin/report/sections
-GET /admin/report
-GET /admin/gallery/failed
 POST /admin/gallery/retry
 POST /admin/gallery/sync
-GET /admin/gallery/albums
 POST /admin/gallery/albums
-GET /admin/gallery/albums/{id}
 PATCH /admin/gallery/albums/{id}

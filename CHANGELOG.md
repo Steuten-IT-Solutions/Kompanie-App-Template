@@ -96,10 +96,11 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 - Der Abgleich der Galerie mit Google Drive ist deutlich schneller: Die App fragt die Ordner einer Ebene (Jahre, Alben,
   „intern“) gesammelt bei Google ab, statt jeden Ordner einzeln. Bei rund 100 Alben sind das etwa 5 statt über 110
   Anfragen je Abgleich; das entlastet auch den Server.
-- Ein verbundener KI-Assistent kann jetzt fast alles lesen, was die Person in der App sieht: neben Terminen,
-  Mitgliedern, Anwesenheit, Brett und Umfragen auch Geburtstage, Jubiläen, Beförderungen, Passive, News, eigene Seiten,
-  Dokumente, Galerie, Listen, Punkte, Strafen, Dienstgrade, Titel, Ämter, Inventar, Zugangsanfragen, Aufnahmen,
-  Fehlermeldungen und das Änderungsprotokoll, jeweils nur mit den Rechten der Person. Ändern kann er zusätzlich die
+- Ein verbundener KI-Assistent kann jetzt alles lesen, was die Person in der App sieht: neben Terminen, Mitgliedern,
+  Anwesenheit, Brett und Umfragen auch Geburtstage, Jubiläen, Beförderungen, Passive, News, eigene Seiten, Dokumente,
+  Galerie, Listen, Punkte, Strafen, Dienstgrade, Titel, Ämter, Inventar, Arbeitsdienste, Sponsoren, Zugangsanfragen,
+  Aufnahmen, Fehlermeldungen, das Änderungsprotokoll, die Nutzung und den Bericht, dazu Konten mit Mailadresse,
+  persönliche Angaben und versendete E-Mails, jeweils nur mit den Rechten der Person. Ändern kann er zusätzlich die
   eigene Zu- oder Absage zu einem Termin und die eigene Stimme in einer Umfrage, und mit dem passenden Recht News
   schreiben, Punkte vergeben, Strafen eintragen und als bezahlt markieren, Listen ausfüllen, Inventar ausgeben und
   zurücknehmen, Beiträge der Passiven eintragen sowie Zugangsanfragen annehmen (immer mit der Standardrolle) oder

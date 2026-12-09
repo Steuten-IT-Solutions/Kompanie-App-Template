@@ -22,7 +22,7 @@ Only connect if you just started the connection yourself. Otherwise tap **Declin
 2. Confirm.
 
 ## Good to know
-- The AI assistant can read almost everything you see in the app, e.g. events, birthdays, news, points or lists. If you are allowed to, it can change events, polls, the board, attendance, news, points, penalties, lists, inventory and fees of passive members, approve access requests (always with the default role) or reject them, and your own replies and votes. Deleting, permissions and roles, e-mails and settings are blocked for it.
+- The AI assistant can read everything you see in the app, e.g. events, birthdays, news, points, lists, work duties or the inventory; with the right permissions also accounts with their e-mail address, personal details and sent e-mails. If you are allowed to, it can change events, polls, the board, attendance, news, points, penalties, lists, inventory and fees of passive members, approve access requests (always with the default role) or reject them, and your own replies and votes. Deleting, permissions and roles, changing accounts, sending e-mails and settings are blocked for it.
 - Only areas that are switched on in the app and that you can use with your permissions are offered. To change the areas later, remove the access and connect the AI assistant again. Accesses connected before the ticks existed may use all areas; the list then says **all areas**.
 - What the AI assistant changes appears in the change log with your name and the name of the program.
 - An access that is not used for 30 days ends. When you change your password, all your accesses end.
