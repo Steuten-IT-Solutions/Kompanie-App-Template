@@ -10,8 +10,9 @@ namespace KompanieApp\Core\Mcp;
  * Nutzungsauswertung dieselben bleiben wie in der App. Nur diese Routen nehmen ein Zugriffstoken an (neben denen mit
  * Route::$token).
  *
- * Bewusst nicht dabei (Plan): Löschen, Rollen und Rechte, Konten (außer dem Annehmen einer Zugangsanfrage mit der
- * Standardrolle), E-Mails, Einstellungen, Updates und Sicherungen.
+ * Bewusst nicht dabei (Plan): Löschen, Rollen und Rechte, Konten ändern (außer dem Annehmen einer Zugangsanfrage mit der
+ * Standardrolle), E-Mails senden, Einstellungen, Updates und Sicherungen. Lesen darf ein Zugang seit dem 09.12.2026
+ * alles, was die Person in der App sieht, auch Konten und versendete E-Mails, in den angehakten Bereichen (Mcp\Areas).
  * Nachrichten ans Brett gehen nie per Mail hinaus (mail ist fest false), damit Text aus der App, der wie eine Anweisung
  * aussieht, niemanden außerhalb der App erreicht.
  *
@@ -155,6 +156,61 @@ final class Tools
                 'from' => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$', 'description' => 'From YYYY-MM-DD.'],
                 'to' => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$', 'description' => 'To YYYY-MM-DD.'],
             ]), Areas::ADMIN),
+            // Alles lesen (Wunsch vom 09.12.2026): die übrigen lesenden Routen der App, Rechte wie dort. Konten und versendete
+            // E-Mails mit eigenem Häkchen (Bereiche accounts bzw. mail), Entscheidung von Christian am 09.12.2026.
+            self::tool('get_my_account', 'Get my account', 'Own account: name, login, e-mail address and phone.', 'GET', '/me/account', false, false, $none, Areas::GENERAL),
+            self::tool('get_my_admission', 'Get my admission status', 'For candidates: whether the own rules for admission as a member are met.', 'GET', '/me/admission', false, false, $none, Areas::GENERAL),
+            self::tool('get_my_birthday', 'Get my birthday', 'Own birthday as stored in the app and whether others see it.', 'GET', '/me/birthday', false, false, $none),
+            self::tool('get_my_join_year', 'Get my join year', 'Own year of joining.', 'GET', '/me/join-year', false, false, $none, Areas::GENERAL),
+            self::tool('get_my_equipment', 'Get my equipment', 'Inventory items currently issued to the person.', 'GET', '/me/equipment', false, true, $listOnly),
+            self::tool('list_my_passive_members', 'List my passive members', 'Passive members the person looks after.', 'GET', '/me/passive-members', false, true, $listOnly),
+            self::tool('list_my_bug_reports', 'List my bug reports', 'Bug reports the person sent from the app and their state.', 'GET', '/reports/mine', false, true, $listOnly, Areas::GENERAL),
+            self::tool('list_members_admin', 'List members (administration)', 'Members as in the administration with role, rank, titles and, with the permission to see accounts, the join date. all true adds accounts without member role; candidates true lists candidates. E-mail addresses come with get_member or get_account.', 'GET', '/members', false, true, self::object($limit + [
+                'all' => ['type' => 'boolean', 'description' => 'Also accounts without member role (needs the permission to see accounts).'],
+                'candidates' => ['type' => 'boolean', 'description' => 'Candidates instead of members.'],
+            ]), Areas::ACCOUNTS),
+            self::tool('get_member', 'Get member', 'Details of one member as in the administration; e-mail, phone and address only with the permission for personal data.', 'GET', '/members/{id}', false, false, self::object($id('Account id (from list_members_admin).'), ['id']), Areas::ACCOUNTS),
+            self::tool('get_members', 'Get several members', 'Details of up to 25 members at once, like get_member.', 'GET', '/members/details', false, false, self::object(['ids' => ['type' => 'string', 'pattern' => '^\d+(,\d+)*$', 'description' => 'Account ids separated by commas, at most 25.']], ['ids']), Areas::ACCOUNTS),
+            self::tool('get_account', 'Get account', 'Account of a person: name, login and the e-mail address of the login; phone only with the permission for personal data.', 'GET', '/members/{id}/account', false, false, self::object($id('Account id.'), ['id']), Areas::ACCOUNTS),
+            self::tool('list_former_members_admin', 'List former members (administration)', 'Former members with dates as in the administration.', 'GET', '/members/former', false, true, $listOnly, Areas::ACCOUNTS),
+            self::tool('get_jubilee_settings', 'Get jubilee settings', 'Which membership years count as jubilees and their honors.', 'GET', '/jubilees/settings', false, false, $none, 'directory'),
+            self::tool('get_directory_counts', 'Get member counts', 'Number of members per group in the member directory.', 'GET', '/directory/counts', false, false, $none),
+            self::tool('list_calendar_entries', 'List calendar entries kept in the app', 'Upcoming entries of the internal calendar kept in the app with their numeric ids (for update_calendar_entry).', 'GET', '/calendar/entries', false, true, $listOnly),
+            self::tool('list_attendance_events', 'List events for attendance', 'Calendar entries an attendance list can be made for.', 'GET', '/attendance/events', false, true, $listOnly),
+            self::tool('list_my_submissions', 'List my gallery submissions', 'Pictures and videos the person submitted to the gallery and their state.', 'GET', '/gallery/submissions', false, false, $none),
+            self::tool('list_gallery_review', 'List gallery submissions to review', 'Submitted pictures and videos waiting for review.', 'GET', '/gallery/review', false, false, $none),
+            self::tool('list_gallery_albums', 'List gallery albums (administration)', 'All albums with id, title, year and source.', 'GET', '/gallery/albums', false, false, $none),
+            self::tool('get_album_admin', 'Get album (administration)', 'One album of the own server with all pictures, also internal ones.', 'GET', '/admin/gallery/albums/{id}', false, false, self::object($id('Id of the album (from list_gallery_albums).'), ['id']), 'gallery'),
+            self::tool('list_gallery_failed', 'List failed gallery imports', 'Pictures that could not be taken over from Google Drive.', 'GET', '/admin/gallery/failed', false, false, $none, Areas::ADMIN),
+            self::tool('list_sponsors', 'List sponsors', 'Sponsors with link, in their order.', 'GET', '/sponsors', false, true, $listOnly),
+            self::tool('list_work_duties', 'List work duties', 'Upcoming work duties with the own assignment.', 'GET', '/work-duties', false, true, $listOnly),
+            self::tool('list_work_duties_admin', 'List work duties (administration)', 'All work duties with assigned people and state.', 'GET', '/work-duties/manage', false, false, $none),
+            self::tool('get_work_duty', 'Get work duty', 'One work duty with the people assigned.', 'GET', '/work-duties/{id}', false, false, self::object($id('Id of the work duty.'), ['id'])),
+            self::tool('get_board_readers', 'Get readers of a board message', 'Who read a message of the notice board (as far as the person may see it).', 'GET', '/board/{id}/reads', false, false, self::object($id('Id of the board message.'), ['id'])),
+            self::tool('list_board_history', 'List ended board messages', 'Board messages that are no longer shown.', 'GET', '/board/history', false, true, $listOnly),
+            self::tool('get_board_message_history', 'Get versions of a board message', 'Earlier versions of a board message.', 'GET', '/board/{id}/history', false, false, self::object($id('Id of the board message.'), ['id'])),
+            self::tool('list_inventory_locations', 'List inventory locations', 'Places where inventory is kept.', 'GET', '/inventory/locations', false, true, $listOnly),
+            self::tool('get_inventory_log', 'Get inventory log', 'Recent movements of the whole inventory, newest first; before for older entries.', 'GET', '/inventory/log', false, false, self::object(['before' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Only entries older than this log id.']])),
+            self::tool('get_inventory_item_log', 'Get log of an inventory item', 'Movements of one item, newest first.', 'GET', '/inventory/{id}/log', false, false, self::object($id('Id of the item (from list_inventory).') + ['before' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Only entries older than this log id.']], ['id'])),
+            self::tool('get_member_equipment', 'Get equipment of a member', 'Inventory items currently issued to a member.', 'GET', '/members/{id}/equipment', false, true, self::object($limit + $id('Account id.'), ['id'])),
+            self::tool('get_passive_settings', 'Get passive member settings', 'Yearly fee and payment methods for passive members.', 'GET', '/passive-members/settings', false, false, $none),
+            self::tool('list_mails', 'List sent e-mails', 'E-mails sent from the app, newest first.', 'GET', '/mails', false, true, $listOnly),
+            self::tool('get_mail', 'Get sent e-mail', 'One sent e-mail with recipients and content.', 'GET', '/mails/{id}', false, false, self::object($id('Id of the e-mail (from list_mails).'), ['id'])),
+            self::tool('get_activity', 'Get activity overview', 'Usage of the app: active people and areas in a period (default: recent days).', 'GET', '/admin/activity', false, false, self::object([
+                'from' => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$', 'description' => 'From YYYY-MM-DD.'],
+                'to' => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$', 'description' => 'To YYYY-MM-DD.'],
+            ]), Areas::ADMIN),
+            self::tool('get_activity_entries', 'Get activity entries', 'Single activity entries in a period, optionally of one person.', 'GET', '/admin/activity/entries', false, false, self::object([
+                'from' => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$', 'description' => 'From YYYY-MM-DD.'],
+                'to' => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$', 'description' => 'To YYYY-MM-DD.'],
+                'user_id' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Only this account.'],
+            ]), Areas::ADMIN),
+            self::tool('list_report_sections', 'List report sections', 'Sections the person may put into the report (for get_report).', 'GET', '/admin/report/sections', false, false, $none, Areas::ADMIN),
+            self::tool('get_report', 'Get report', 'Report of a period with the chosen sections (the data of the PDF report in the app).', 'GET', '/admin/report', false, false, self::object([
+                'from' => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$', 'description' => 'From YYYY-MM-DD.'],
+                'to' => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$', 'description' => 'To YYYY-MM-DD.'],
+                'sections' => ['type' => 'string', 'description' => 'Section keys separated by commas (from list_report_sections); default all.'],
+            ], ['from', 'to']), Areas::ADMIN),
             self::tool('create_public_event', 'Create public event', 'Creates a public event (shown on the website and in the app). Members may get a notification.', 'POST', '/events', true, false, self::object($event, ['title', 'start_date'])),
             self::tool('update_public_event', 'Update public event', 'Changes fields of a public event; fields not given stay as they are.', 'PATCH', '/events/{id}', true, false, self::object($id('Id of the event (from list_public_events).') + $event, ['id'])),
             self::tool('create_calendar_entry', 'Create calendar entry', 'Creates an entry in the internal calendar of the app (only when the calendar is kept in the app). Members may get a notification.', 'POST', '/calendar/entries', true, false, self::object($calendar, ['title', 'start_date'])),

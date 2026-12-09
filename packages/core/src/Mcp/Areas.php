@@ -24,7 +24,7 @@ final class Areas
 {
     /** Gilt immer (wer bin ich), ohne Häkchen */
     public const GENERAL = 'general';
-    /** Konten, Zugangsanfragen und persönliche Angaben */
+    /** Mitgliederverwaltung: Konten (mit Mailadresse), Zugangsanfragen und persönliche Angaben */
     public const ACCOUNTS = 'accounts';
     /** Verwaltung: Status der App, Änderungsprotokoll, Fehlermeldungen */
     public const ADMIN = 'admin';
@@ -78,7 +78,7 @@ final class Areas
                 $out[] = ['key' => $key, 'label' => $this->app->config->sectionLabel($key, $def['label'])];
             }
         }
-        foreach ([self::ACCOUNTS => I18n::t('Konten und Zugangsanfragen'), self::ADMIN => I18n::t('Verwaltung und Protokolle')] as $key => $label) {
+        foreach ([self::ACCOUNTS => I18n::t('Konten, Anfragen und persönliche Angaben'), self::ADMIN => I18n::t('Verwaltung und Protokolle')] as $key => $label) {
             if (isset($found[$key])) {
                 $out[] = ['key' => $key, 'label' => $label];
             }

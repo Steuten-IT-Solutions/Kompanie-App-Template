@@ -5325,7 +5325,6 @@
     "one": "Book {points} points ({count} person)",
     "other": "Book {points} points ({count} people)"
   },
-  "Konten und Zugangsanfragen": "Accounts and access requests",
   "Verwaltung und Protokolle": "Administration and logs",
   "Bitte mindestens einen Bereich anhaken.": "Please tick at least one area.",
   "Auf diesen Bereich darf dieser Zugang nicht zugreifen.": "This access may not use this area.",
@@ -5335,5 +5334,6 @@
     "one": "{count} area",
     "other": "{count} areas"
   },
-  "alle Bereiche": "all areas"
+  "alle Bereiche": "all areas",
+  "Konten, Anfragen und persönliche Angaben": "Accounts, requests and personal details"
 }

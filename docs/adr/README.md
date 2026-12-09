@@ -15,6 +15,7 @@ das alte still zu übergehen.
 | [0005](0005-persoenliche-angaben-nur-mit-recht.md) | Persönliche Angaben nur mit `view_personal`/`manage_personal` | angenommen | Tests, Pull-Request-Vorlage |
 | [0006](0006-changelog-fuer-admins.md) | Changelog für jede Änderung, die Nutzer merken | angenommen | `tests/changelog/run-tests.sh`, Pull-Request-Vorlage |
 | [0007](0007-mcp-server-aktuell-halten.md) | MCP-Server mit den Funktionen der App aktuell halten | angenommen | `packages/core/tests/McpCoverageTest.php`, `scripts/check-mcp-backlog.sh` |
+| [0008](0008-ki-zugang-liest-alles-in-angehakten-bereichen.md) | KI-Zugang liest alles, was die Person sieht, nur in angehakten Bereichen | angenommen | `packages/core/tests/McpServerTest.php`, `packages/core/tests/OAuthTest.php` |
 
 ## Ein neues ADR anlegen
 

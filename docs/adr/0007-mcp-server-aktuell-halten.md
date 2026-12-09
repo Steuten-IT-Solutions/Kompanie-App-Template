@@ -18,6 +18,7 @@ weniger, als die App kann, oder ein Werkzeug passt nicht mehr zur Route.
 - Bewusst ausgenommen sind (Entscheidungen zum MCP-Server vom 22.11.2026): Löschen, Rollen und Rechte, Konten und
   Passwörter, E-Mails, Einstellungen, Updates und Sicherungen. Dazu kommt, was technisch nicht passt: Anmeldung, der
   KI-Zugang selbst, Push-Abos eines Geräts und das Hochladen oder Einlesen von Dateien.
+  Seit ADR 0008 (09.12.2026) dürfen Konten und versendete E-Mails gelesen werden, nur in angehakten Bereichen.
 - Eine neue Ausnahme ist eine Entscheidung: Sie steht mit Grund in der Datei und wird im Pull Request genannt.
 - Routen, die es beim Einführen der Prüfung schon ohne Werkzeug gab, stehen unter `[offen]`. Diese Liste wird nur
   kürzer: Wer ein Werkzeug ergänzt, streicht die Zeile. Eine neue Route kommt nie auf diese Liste.

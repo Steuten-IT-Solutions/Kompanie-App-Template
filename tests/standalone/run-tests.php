@@ -155,7 +155,7 @@ try {
     $bearer = ['Authorization' => 'Bearer ' . $grant['access_token']];
     $me = $as(null, 'GET', 'me', null, $bearer);
     $c->ok($me[0] === 200 && $me[1]['name'] === 'Anna Admin', 'Token im Header Authorization gilt für /me ohne Cookie');
-    $c->ok($as(null, 'GET', 'members', null, $bearer)[1]['code'] === 'token_not_allowed', 'Routen ohne Freigabe für Tokens → 403');
+    $c->ok($as(null, 'GET', 'admin/settings', null, $bearer)[1]['code'] === 'token_not_allowed', 'Routen ohne Freigabe für Tokens → 403');
     $bad = $as(null, 'GET', 'me', null, ['Authorization' => 'Bearer kat_falsch']);
     $c->ok($bad[0] === 401 && $bad[1]['code'] === 'invalid_token' && str_contains($bad[2]['www-authenticate'] ?? '', 'invalid_token'), 'Falsches Token → 401 mit WWW-Authenticate');
 
