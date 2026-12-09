@@ -17,7 +17,7 @@ namespace KompanieApp\Core\Mcp;
  *
  * Namen und Beschreibungen sind englisch und neutral; die Daten kommen in der Sprache der Installation.
  *
- * @phpstan-type ToolDef array{name: string, title: string, description: string, method: string, path: string, write: bool, list: bool, input: array<string, mixed>}
+ * @phpstan-type ToolDef array{name: string, title: string, description: string, method: string, path: string, write: bool, list: bool, input: array<string, mixed>, area: string}
  */
 final class Tools
 {
@@ -48,12 +48,18 @@ final class Tools
     /** Nimmt die Route (Methode und Pfad mit Platzhaltern, z. B. „/events/{id}“) ein Zugriffstoken an, weil ein Werkzeug sie aufruft? */
     public static function covers(string $method, string $path): bool
     {
+        return self::forRoute($method, $path) !== null;
+    }
+
+    /** @return ToolDef|null Werkzeug, das diese Route aufruft */
+    public static function forRoute(string $method, string $path): ?array
+    {
         foreach (self::all() as $tool) {
             if ($tool['method'] === $method && $tool['path'] === $path) {
-                return true;
+                return $tool;
             }
         }
-        return false;
+        return null;
     }
 
     /**
@@ -101,7 +107,7 @@ final class Tools
         ];
         $calendar = $event + ['respond_until' => ['type' => 'string', 'description' => 'Deadline for replies YYYY-MM-DD (at most the start date) or empty.']];
         return [
-            self::tool('whoami', 'Who am I', 'Returns the installation (company app), the signed-in person with roles and permissions, and the scope of this access (read or write). Call this first to know where and as whom you act.', 'GET', '/me', false, false, $none),
+            self::tool('whoami', 'Who am I', 'Returns the installation (company app), the signed-in person with roles and permissions, and the scope of this access (read or write). Call this first to know where and as whom you act.', 'GET', '/me', false, false, $none, Areas::GENERAL),
             self::tool('list_public_events', 'List public events', 'Upcoming public events of the company (the ones shown on the website).', 'GET', '/events', false, true, $listOnly),
             self::tool('list_calendar', 'List internal calendar', 'Upcoming entries of the internal calendar with the own reply (accepted/declined) and, with the permission, counts of replies. The key of an entry is used by get_event_responses and record_attendance.', 'GET', '/calendar', false, true, $listOnly),
             self::tool('get_event_responses', 'Get replies to an event', 'Who accepted or declined an entry of the internal calendar.', 'GET', '/calendar/{key}/responses', false, false, self::object(['key' => ['type' => 'string', 'pattern' => '^[A-Za-z0-9_-]+$', 'description' => 'Key of the calendar entry (from list_calendar).']], ['key'])),
@@ -111,10 +117,10 @@ final class Tools
             self::tool('list_board_messages', 'List board messages', 'Current messages of the notice board that the person may read.', 'GET', '/board', false, true, $listOnly),
             self::tool('list_polls', 'List polls', 'Polls with their state; results as far as the person may see them.', 'GET', '/polls', false, true, $listOnly),
             self::tool('get_poll', 'Get poll', 'One poll with its options and, if visible, the results.', 'GET', '/polls/{id}', false, false, self::object($id('Id of the poll (from list_polls).'), ['id'])),
-            self::tool('get_app_status', 'Get app status', 'Technical status of the installation (version, updates, tasks, errors). Admins only.', 'GET', '/admin/status', false, false, $none),
+            self::tool('get_app_status', 'Get app status', 'Technical status of the installation (version, updates, tasks, errors). Admins only.', 'GET', '/admin/status', false, false, $none, Areas::ADMIN),
             // Weitere Bereiche zum Lesen (Schritt 5): je eine Route der App, Rechte wie dort.
             self::tool('list_birthdays', 'List birthdays', 'Visible birthdays of members from today on (never the year of birth). Optional days limits to the next N days.', 'GET', '/birthdays', false, true, self::object($limit + ['days' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 366, 'description' => 'Only the next N days.']])),
-            self::tool('list_jubilees', 'List jubilees', 'Membership jubilees of a year (default: current year) with their honors.', 'GET', '/jubilees', false, false, self::object(['year' => ['type' => 'integer', 'minimum' => 1000, 'maximum' => 9999, 'description' => 'Year, default current year.']])),
+            self::tool('list_jubilees', 'List jubilees', 'Membership jubilees of a year (default: current year) with their honors.', 'GET', '/jubilees', false, false, self::object(['year' => ['type' => 'integer', 'minimum' => 1000, 'maximum' => 9999, 'description' => 'Year, default current year.']]), 'directory'),
             self::tool('list_promotions', 'List promotions', 'Members due for promotion to the next rank and those close to it.', 'GET', '/promotions', false, false, $none),
             self::tool('list_ranks', 'List ranks', 'Ranks of the company in their order.', 'GET', '/ranks', false, true, $listOnly),
             self::tool('get_my_rank', 'Get my rank', 'Own rank, points and what is missing for the next rank.', 'GET', '/me/rank', false, false, $none),
@@ -142,13 +148,13 @@ final class Tools
             self::tool('list_open_penalties', 'List open penalties', 'Penalties not paid yet, per person.', 'GET', '/penalties/open', false, true, $listOnly),
             self::tool('list_inventory', 'List inventory', 'Items of the inventory with location and stock.', 'GET', '/inventory', false, true, $listOnly),
             self::tool('list_inventory_issues', 'List issued items', 'Items currently issued to persons.', 'GET', '/inventory/issues', false, true, $listOnly),
-            self::tool('list_registrations', 'List access requests', 'Open requests for an access to the app.', 'GET', '/registrations', false, false, $none),
+            self::tool('list_registrations', 'List access requests', 'Open requests for an access to the app.', 'GET', '/registrations', false, false, $none, Areas::ACCOUNTS),
             self::tool('list_admissions', 'List admissions', 'Candidates and whether they meet the rules for admission as a member.', 'GET', '/admissions', false, false, $none),
-            self::tool('list_bug_reports', 'List bug reports', 'Bug reports from the app waiting for review.', 'GET', '/reports/review', false, false, $none),
+            self::tool('list_bug_reports', 'List bug reports', 'Bug reports from the app waiting for review.', 'GET', '/reports/review', false, false, $none, Areas::ADMIN),
             self::tool('get_change_log', 'Get change log', 'Changes in the app with old and new values. Optional period (default: recent changes).', 'GET', '/admin/changes', false, false, self::object([
                 'from' => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$', 'description' => 'From YYYY-MM-DD.'],
                 'to' => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$', 'description' => 'To YYYY-MM-DD.'],
-            ])),
+            ]), Areas::ADMIN),
             self::tool('create_public_event', 'Create public event', 'Creates a public event (shown on the website and in the app). Members may get a notification.', 'POST', '/events', true, false, self::object($event, ['title', 'start_date'])),
             self::tool('update_public_event', 'Update public event', 'Changes fields of a public event; fields not given stay as they are.', 'PATCH', '/events/{id}', true, false, self::object($id('Id of the event (from list_public_events).') + $event, ['id'])),
             self::tool('create_calendar_entry', 'Create calendar entry', 'Creates an entry in the internal calendar of the app (only when the calendar is kept in the app). Members may get a notification.', 'POST', '/calendar/entries', true, false, self::object($calendar, ['title', 'start_date'])),
@@ -239,20 +245,21 @@ final class Tools
             ], ['id', 'year', 'amount_cents', 'paid_on', 'method'])),
             self::tool('approve_registration', 'Approve access request', 'Approves an open access request with the default role (never admin). With user_id the request is joined to an existing member without access.', 'POST', '/registrations/{id}/approve', true, false, self::object($id('Id of the request (from list_registrations).') + [
                 'user_id' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Existing member without access to connect.'],
-            ], ['id'])),
+            ], ['id']), Areas::ACCOUNTS),
             self::tool('reject_registration', 'Reject access request', 'Rejects an open access request.', 'POST', '/registrations/{id}/reject', true, false, self::object($id('Id of the request (from list_registrations).') + [
                 'reason' => ['type' => 'string', 'description' => 'Reason, shown to the person if mail is set up.'],
-            ], ['id'])),
+            ], ['id']), Areas::ACCOUNTS),
         ];
     }
 
     /**
      * @param array<string, mixed> $input
+     * @param string $area Bereich für die Häkchen (Mcp\Areas), nur bei Routen ohne eigenen Bereich (Route::$feature)
      * @return ToolDef
      */
-    private static function tool(string $name, string $title, string $description, string $method, string $path, bool $write, bool $list, array $input): array
+    private static function tool(string $name, string $title, string $description, string $method, string $path, bool $write, bool $list, array $input, string $area = ''): array
     {
-        return ['name' => $name, 'title' => $title, 'description' => $description, 'method' => $method, 'path' => $path, 'write' => $write, 'list' => $list, 'input' => $input];
+        return ['name' => $name, 'title' => $title, 'description' => $description, 'method' => $method, 'path' => $path, 'write' => $write, 'list' => $list, 'input' => $input, 'area' => $area];
     }
 
     /**

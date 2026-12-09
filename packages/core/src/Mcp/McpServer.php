@@ -21,6 +21,8 @@ use KompanieApp\Core\Http\Response;
  *
  * Methoden: server/discover, initialize, ping, tools/list, tools/call; Benachrichtigungen (ohne id) → 202 ohne Inhalt.
  * Werkzeuge (Mcp\Tools) rufen die Routen der API auf; die Liste zeigt nur, was die Person mit diesem Zugang darf.
+ *
+ * @phpstan-import-type ToolDef from Tools
  */
 final class McpServer
 {
@@ -153,14 +155,18 @@ final class McpServer
     }
 
     /**
-     * Darf die Person mit diesem Zugang das Werkzeug nutzen? Schreibende nur mit Umfang write; dazu Bereich und Recht der
-     * Route wie bei der Anfrage selbst.
+     * Darf die Person mit diesem Zugang das Werkzeug nutzen? Schreibende nur mit Umfang write, nur in angehakten Bereichen
+     * (Mcp\Areas); dazu Bereich und Recht der Route wie bei der Anfrage selbst.
      *
-     * @param array{method: string, path: string, write: bool} $tool
+     * @param ToolDef $tool
      */
     private function available(array $tool): bool
     {
         if ($tool['write'] && $this->app->tokenContext()->scope() !== AccessTokenService::WRITE) {
+            return false;
+        }
+        $areas = new Areas($this->app);
+        if (!$areas->granted($areas->of($tool))) {
             return false;
         }
         $route = $this->app->api()->routeFor($tool['method'], $tool['path']);

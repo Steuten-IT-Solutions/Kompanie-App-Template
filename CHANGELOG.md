@@ -103,7 +103,9 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   eigene Zu- oder Absage zu einem Termin und die eigene Stimme in einer Umfrage, und mit dem passenden Recht News
   schreiben, Punkte vergeben, Strafen eintragen und als bezahlt markieren, Listen ausfüllen, Inventar ausgeben und
   zurücknehmen, Beiträge der Passiven eintragen sowie Zugangsanfragen annehmen (immer mit der Standardrolle) oder
-  ablehnen.
+  ablehnen. Beim Verbinden hakt man an, auf welche Bereiche der KI-Assistent zugreifen darf (z. B. Kalender und Galerie,
+  aber nicht die Passiven); angeboten werden nur Bereiche, die in der App an sind und die man mit den eigenen Rechten
+  nutzen kann. Bereits verbundene KI-Assistenten behalten alle Bereiche, bis man sie neu verbindet.
 
 ### Behoben
 

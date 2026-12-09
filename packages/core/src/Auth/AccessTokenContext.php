@@ -63,6 +63,17 @@ final class AccessTokenContext implements AuthContext
         return $this->resolve()[1]['scope'] ?? null;
     }
 
+    /**
+     * Bereiche, die die Person beim Verbinden angehakt hat (Mcp\Areas); null = alle (oder kein gültiges Token).
+     *
+     * @return list<string>|null
+     */
+    public function areas(): ?array
+    {
+        $row = $this->resolve()[1] ?? null;
+        return $row !== null ? AccessTokenService::areaList($row['areas']) : null;
+    }
+
     /** ID des Zugangs der laufenden Anfrage; null ohne gültiges Token. */
     public function tokenId(): ?int
     {

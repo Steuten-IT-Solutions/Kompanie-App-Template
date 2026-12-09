@@ -2697,6 +2697,18 @@ WHERE title IS NULL",
                     'CREATE INDEX IF NOT EXISTS {penalties}_work_duty_id ON {penalties} (work_duty_id)',
                 ],
             ],
+            // Zugänge für KI-Assistenten: Bereiche, die die Person beim Verbinden angehakt hat (Mcp\Areas), mit Komma getrennt;
+            // leer = alle Bereiche (Zugänge von vorher und Anfragen, über die noch nicht entschieden ist).
+            88 => [
+                'mysql' => [
+                    'ALTER TABLE {access_tokens} ADD COLUMN areas varchar(1000) NOT NULL DEFAULT \'\'',
+                    'ALTER TABLE {oauth_grants} ADD COLUMN areas varchar(1000) NOT NULL DEFAULT \'\'',
+                ],
+                'sqlite' => [
+                    'ALTER TABLE {access_tokens} ADD COLUMN areas TEXT NOT NULL DEFAULT \'\'',
+                    'ALTER TABLE {oauth_grants} ADD COLUMN areas TEXT NOT NULL DEFAULT \'\'',
+                ],
+            ],
         ];
     }
 

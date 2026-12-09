@@ -7,11 +7,14 @@ import { ErrorBox, Loading, useAsync } from '../ui';
 /**
  * Anmeldung eines KI-Assistenten (Plan „MCP-Server“, #/ki-zugang/<Schlüssel>): Der Server leitet nach /oauth/authorize
  * hierher. Die angemeldete Person sieht Programm, Ziel der Antwort und Umfang, wählt „Nur lesen“ oder „Lesen und ändern“
- * (höchstens das Erbetene) und stimmt zu oder lehnt ab; danach geht es zurück zum Programm.
+ * (höchstens das Erbetene), hakt die Bereiche an, auf die der Assistent zugreifen darf (anfangs alle), und stimmt zu
+ * oder lehnt ab; danach geht es zurück zum Programm. Der Server prüft die Bereiche bei jeder Anfrage selbst.
  */
 export default function KiZugang({ requestKey }: { requestKey: string }) {
   const { data, error, loading } = useAsync<OAuthRequest>(() => api.oauthRequest(requestKey), [requestKey]);
   const [scope, setScope] = useState<'read' | 'write' | null>(null);
+  // Abgewählte Bereiche (so sind neu angebotene Bereiche von selbst angehakt)
+  const [off, setOff] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [decideError, setDecideError] = useState<string | null>(null);
 
@@ -19,12 +22,30 @@ export default function KiZugang({ requestKey }: { requestKey: string }) {
   if (error || !data) return <ErrorBox message={error ?? t('Diese Anfrage ist abgelaufen. Bitte im KI-Assistenten neu verbinden.')} />;
   const chosen = scope ?? data.scope;
   const scopes: ('read' | 'write')[] = data.scope === 'write' ? ['read', 'write'] : ['read'];
+  const areas = data.areas ?? [];
+  const chosenAreas = areas.filter((a) => !off.has(a.key)).map((a) => a.key);
+  // Ältere Server ohne Bereiche: keine Häkchen, keine Auswahl mitschicken
+  const noArea = data.areas !== undefined && areas.length > 0 && chosenAreas.length === 0;
+
+  function toggleArea(key: string, on: boolean) {
+    setOff((prev) => {
+      const next = new Set(prev);
+      if (on) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
 
   async function decide(approve: boolean) {
     setBusy(true);
     setDecideError(null);
     try {
-      const res = await api.decideOAuthRequest(requestKey, approve, approve ? chosen : undefined);
+      const res = await api.decideOAuthRequest(
+        requestKey,
+        approve,
+        approve ? chosen : undefined,
+        approve && data?.areas !== undefined ? chosenAreas : undefined,
+      );
       // Zurück zum Programm (eine andere Seite): Der Knopf bleibt gesperrt, bis sie lädt.
       window.location.assign(res.redirect);
     } catch (err) {
@@ -63,6 +84,26 @@ export default function KiZugang({ requestKey }: { requestKey: string }) {
       ) : (
         <p>{t('Der KI-Assistent darf nur lesen.')}</p>
       )}
+      {areas.length > 0 && (
+        <fieldset className="field ai-consent-areas">
+          <legend>{t('Worauf darf der KI-Assistent zugreifen?')}</legend>
+          <p className="muted small">{t('Nur, soweit du es mit deinen Rechten in der App auch darfst.')}</p>
+          <div className="ai-consent-area-actions">
+            <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setOff(new Set())}>
+              {t('Alle')}
+            </button>
+            <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setOff(new Set(areas.map((a) => a.key)))}>
+              {t('Keine')}
+            </button>
+          </div>
+          {areas.map((a) => (
+            <label key={a.key} className="toggle">
+              <input type="checkbox" checked={!off.has(a.key)} disabled={busy} onChange={(e) => toggleArea(a.key, e.target.checked)} />
+              <span>{a.label}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
       <p className="muted small">
         {t(
           'Nur verbinden, wenn du die Verbindung gerade selbst im KI-Assistenten gestartet hast. Entfernen kannst du den Zugang jederzeit unter Meins → Konto.',
@@ -73,7 +114,8 @@ export default function KiZugang({ requestKey }: { requestKey: string }) {
           {decideError}
         </p>
       )}
-      <button type="button" className="btn btn-block" disabled={busy} onClick={() => void decide(true)}>
+      {noArea && <p className="form-error">{t('Bitte mindestens einen Bereich anhaken.')}</p>}
+      <button type="button" className="btn btn-block" disabled={busy || noArea} onClick={() => void decide(true)}>
         {t('Erlauben')}
       </button>
       <button type="button" className="btn btn-secondary btn-block" disabled={busy} onClick={() => void decide(false)}>

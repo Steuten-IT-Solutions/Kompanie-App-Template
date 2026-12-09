@@ -39,7 +39,8 @@ info:
     aufrufen), alle anderen antworten 403 `token_not_allowed`. Ein ungültiges, abgelaufenes
     oder widerrufenes Token ergibt 401 `invalid_token` mit `WWW-Authenticate: Bearer error="invalid_token"`; ist der
     Zugang in der App ausgeschaltet (`/admin/ai-access`), gilt kein Token. Mit dem Umfang `read` lehnt der Server jede
-    Anfrage außer `GET`/`HEAD` (und `POST /mcp`) mit 403 `token_readonly` ab. Ein Zugriffstoken gilt 1 Stunde, das Erneuern 30 Tage ab dem
+    Anfrage außer `GET`/`HEAD` (und `POST /mcp`) mit 403 `token_readonly` ab. Routen eines Bereichs, den die Person beim
+    Verbinden nicht angehakt hat, antworten 403 `token_area`. Ein Zugriffstoken gilt 1 Stunde, das Erneuern 30 Tage ab dem
     letzten Erneuern; ein neues Passwort (eigenes oder Startpasswort) beendet alle Zugänge der Person.
 
     **Beträge** sind immer ganze Cent. **Datumsangaben** `YYYY-MM-DD`, Uhrzeiten `HH:MM`
@@ -884,13 +885,22 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [client, client_host, redirect_host, scope, installation]
+                required: [client, client_host, redirect_host, scope, installation, areas]
                 properties:
                   client: { type: string, description: Name des Programms (aus seinen Metadaten) }
                   client_host: { type: string }
                   redirect_host: { type: string, description: 'Wohin die Antwort geht' }
                   scope: { type: string, enum: [read, write], description: 'Höchster erbetener Umfang' }
                   installation: { type: string }
+                  areas:
+                    type: array
+                    description: 'Bereiche zum Anhaken: nur die, in denen die Person mit ihren Rechten ein Werkzeug nutzen könnte'
+                    items:
+                      type: object
+                      required: [key, label]
+                      properties:
+                        key: { type: string }
+                        label: { type: string }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
@@ -898,7 +908,8 @@ paths:
       tags: [Anmeldung]
       summary: Anfrage eines KI-Assistenten annehmen oder ablehnen
       description: |
-        Beim Annehmen wählt die Person den Umfang (höchstens den erbetenen). Antwort ist die Adresse, zu der die App
+        Beim Annehmen wählt die Person den Umfang (höchstens den erbetenen) und die Bereiche (`areas`, mindestens einer der
+        angebotenen; ohne Angabe alle angebotenen). Antwort ist die Adresse, zu der die App
         weiterleitet: mit einmaligem Code (60 Sekunden gültig), `state` und `iss`, oder mit `error=access_denied`.
       requestBody:
         required: true
@@ -910,6 +921,7 @@ paths:
               properties:
                 approve: { type: boolean }
                 scope: { type: string, enum: [read, write] }
+                areas: { type: array, items: { type: string }, description: 'Angehakte Bereiche (Kennungen aus GET)' }
       responses:
         '200':
           description: OK
@@ -10532,6 +10544,10 @@ components:
               last_used_at: { type: [integer, 'null'] }
               valid_until: { type: integer, description: 'Bis dahin lässt sich der Zugang ohne neue Freigabe erneuern' }
               expired: { type: boolean }
+              areas:
+                type: [array, 'null']
+                items: { type: string }
+                description: 'Beim Verbinden angehakte Bereiche (Kennungen wie calendar, accounts, admin); null = alle (Zugang von vor den Häkchen)'
               user_id: { type: integer, description: 'Nur in /admin/ai-access' }
               user_name: { type: string, description: 'Nur in /admin/ai-access' }
     NameTranslations:
