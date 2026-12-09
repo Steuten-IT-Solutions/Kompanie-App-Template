@@ -26,6 +26,7 @@ use KompanieApp\Core\Domain\SignatureService;
 use KompanieApp\Core\Domain\StatusService;
 use KompanieApp\Core\Domain\Text;
 use KompanieApp\Core\I18n\I18n;
+use KompanieApp\Core\Mcp\Areas as McpAreas;
 use KompanieApp\Core\Mcp\Tools as McpTools;
 use KompanieApp\Core\Push\PushService;
 use KompanieApp\Core\Storage\BackupCrypto;
@@ -692,6 +693,12 @@ final class Api
         if (!$route->token && !McpTools::covers($route->method, $route->path)) {
             throw new ApiError(403, 'token_not_allowed', I18n::t('Das geht mit einem Zugang für KI-Assistenten nicht.'));
         }
+        // Nur in Bereichen, die die Person beim Verbinden angehakt hat (Mcp\Areas)
+        $tool = $route->token ? null : McpTools::forRoute($route->method, $route->path);
+        $areas = new McpAreas($this->app);
+        if ($tool !== null && !$areas->granted($areas->of($tool))) {
+            throw new ApiError(403, 'token_area', I18n::t('Auf diesen Bereich darf dieser Zugang nicht zugreifen.'));
+        }
         // Der MCP-Endpunkt nimmt jede Anfrage per POST an; ob ein Werkzeug ändern darf, prüft die Route, die es aufruft.
         if ($route->path !== self::MCP_PATH && $tokens->scope() !== AccessTokenService::WRITE && !in_array($request->method, ['GET', 'HEAD'], true)) {
             throw new ApiError(403, 'token_readonly', I18n::t('Dieser Zugang darf nur lesen.'));
@@ -1122,7 +1129,7 @@ final class Api
             new Route('POST', '/oauth/token', $P, fn (Request $r) => $a->oauth()->token($r->body)),
             new Route('POST', '/oauth/register', $P, fn (Request $r) => $a->oauth()->register($r->body)),
             new Route('GET', '/oauth/requests/{key}', $L, fn (Request $r) => $a->oauth()->pending((string) $r->params['key'], $this->user())),
-            new Route('POST', '/oauth/requests/{key}', $L, fn (Request $r) => $a->oauth()->decide((string) $r->params['key'], $this->user(), $r->input('approve'), $r->input('scope'))),
+            new Route('POST', '/oauth/requests/{key}', $L, fn (Request $r) => $a->oauth()->decide((string) $r->params['key'], $this->user(), $r->input('approve'), $r->input('scope'), $r->input('areas'))),
             // Web Push (Issue #19): Konten über /me/push, Gäste über /push (Ändern und Löschen nur mit dem auth-Geheimnis).
             // Fehlermeldungen (Issue #64): auch ohne Anmeldung; Zeitfalle, Honeypot und Begrenzung im Dienst
             new Route('GET', '/reports/form', $P, fn () => $a->bugReports()->form($a->authContext->currentUser())),

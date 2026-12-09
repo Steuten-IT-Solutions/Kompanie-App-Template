@@ -172,6 +172,37 @@ final class OAuthTest extends TestCase
         $this->assertNotSame($tokens->data['refresh_token'], $renewed->data['refresh_token']);
     }
 
+    public function testAreasChosenAtConsent(): void
+    {
+        $verifier = str_repeat('a', 50);
+        $key = $this->requestKey($verifier);
+        $this->users->current = $this->admin;
+        $offered = array_column($this->get('/oauth/requests/' . $key)->data['areas'], 'key');
+        $this->assertContains('polls', $offered);
+        $this->assertContains('admin', $offered);
+        $this->assertNotContains('general', $offered, 'ohne Häkchen');
+        $this->assertSame(400, $this->post('/oauth/requests/' . $key, ['approve' => true, 'scope' => 'read', 'areas' => []])->status, 'mindestens einer');
+        $this->assertSame(400, $this->post('/oauth/requests/' . $key, ['approve' => true, 'scope' => 'read', 'areas' => ['unbekannt']])->status);
+        $res = $this->post('/oauth/requests/' . $key, ['approve' => true, 'scope' => 'read', 'areas' => ['polls', 'unbekannt', 'calendar']]);
+        $this->assertSame(200, $res->status, (string) json_encode($res->data));
+        parse_str((string) parse_url($res->data['redirect'], PHP_URL_QUERY), $params);
+        $this->users->current = null;
+        $tokens = $this->post('/oauth/token', ['grant_type' => 'authorization_code', 'code' => $params['code'], 'redirect_uri' => self::REDIRECT, 'client_id' => self::CIMD, 'code_verifier' => $verifier]);
+        $this->assertSame(200, $tokens->status, (string) json_encode($tokens->data));
+        // Reihenfolge wie angeboten, Unbekanntes fällt weg
+        $this->assertSame(['calendar', 'polls'], $this->app->accessTokens()->list($this->admin)[0]['areas']);
+        $this->assertSame(403, $this->get('/admin/status', [], $tokens->data['access_token'])->status);
+
+        // Ältere App ohne Häkchen: alle angebotenen Bereiche
+        $params = $this->approve($this->requestKey($verifier), $this->member);
+        $tokens = $this->post('/oauth/token', ['grant_type' => 'authorization_code', 'code' => $params['code'], 'redirect_uri' => self::REDIRECT, 'client_id' => self::CIMD, 'code_verifier' => $verifier]);
+        $this->assertSame(200, $tokens->status);
+        $areas = $this->app->accessTokens()->list($this->member)[0]['areas'];
+        $this->assertIsArray($areas);
+        $this->assertContains('polls', $areas);
+        $this->assertNotContains('admin', $areas, 'nur Angebotenes');
+    }
+
     public function testCodeChecks(): void
     {
         $verifier = str_repeat('a', 43);

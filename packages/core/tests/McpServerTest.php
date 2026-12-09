@@ -9,6 +9,7 @@ use KompanieApp\Core\Auth\Roles;
 use KompanieApp\Core\Domain\AccessTokenService;
 use KompanieApp\Core\Http\Request;
 use KompanieApp\Core\Http\Response;
+use KompanieApp\Core\Mcp\Areas;
 use KompanieApp\Core\Mcp\McpServer;
 use KompanieApp\Core\Mcp\Tools;
 use KompanieApp\Core\Tests\Support\FakeUsers;
@@ -296,6 +297,43 @@ final class McpServerTest extends TestCase
         $approve = Tools::find('approve_registration');
         $this->assertNotNull($approve);
         $this->assertNotNull(McpServer::check($approve['input'], ['id' => 1, 'level' => 'admin']), 'keine Rolle wählbar');
+    }
+
+    public function testAreasLimitToolsAndRoutes(): void
+    {
+        // Nur Umfragen angehakt: Werkzeuge anderer Bereiche fehlen, auch die Route selbst lehnt das Token ab
+        $polls = $this->app->accessTokens()->issue($this->admin, 'Claude', AccessTokenService::WRITE, '', 'polls')['access_token'];
+        $names = $this->toolNames($polls);
+        $this->assertContains('whoami', $names, 'gilt immer');
+        $this->assertContains('list_polls', $names);
+        $this->assertContains('create_poll', $names);
+        $this->assertNotContains('list_calendar', $names);
+        $this->assertNotContains('get_app_status', $names, 'Verwaltung nicht angehakt');
+        $this->assertSame(McpServer::INVALID_PARAMS, $this->rpc('tools/call', ['name' => 'list_calendar'], $polls)->data['error']['code']);
+        $route = $this->app->api()->handle(new Request('GET', '/calendar', [], [], [], '', null, null, $polls));
+        $this->assertSame([403, 'token_area'], [$route->status, $route->data['code'] ?? null]);
+        $this->assertSame(200, $this->app->api()->handle(new Request('GET', '/polls', [], [], [], '', null, null, $polls))->status);
+
+        // Zugang von vor den Häkchen (leer): alle Bereiche
+        $all = $this->toolNames($this->token($this->admin));
+        $this->assertContains('list_calendar', $all);
+        $this->assertContains('get_app_status', $all);
+        $this->assertNull($this->app->accessTokens()->list($this->admin)[0]['areas']);
+        $this->assertSame(['polls'], $this->app->accessTokens()->list($this->admin)[1]['areas']);
+    }
+
+    public function testEveryToolHasAKnownArea(): void
+    {
+        $areas = new Areas($this->app);
+        $known = array_merge(\KompanieApp\Core\Domain\Features::keys(), [Areas::GENERAL, Areas::ACCOUNTS, Areas::ADMIN]);
+        foreach (Tools::all() as $tool) {
+            $route = $this->app->api()->routeFor($tool['method'], $tool['path']);
+            $this->assertNotNull($route, $tool['name']);
+            // Ein eigener Bereich nur bei Routen ohne Bereich, sonst gälte er nicht
+            $this->assertTrue($route->feature === null || $tool['area'] === '', $tool['name'] . ': Bereich kommt von der Route');
+            $this->assertContains($areas->of($tool), $known, $tool['name']);
+        }
+        $this->assertSame(Areas::GENERAL, $areas->of(Tools::find('whoami') ?? []));
     }
 
     public function testEveryToolRouteExists(): void

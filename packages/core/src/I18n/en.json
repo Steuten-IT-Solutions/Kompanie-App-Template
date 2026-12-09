@@ -5324,5 +5324,16 @@
   "{points} Punkte buchen ({count} Personen)": {
     "one": "Book {points} points ({count} person)",
     "other": "Book {points} points ({count} people)"
-  }
+  },
+  "Konten und Zugangsanfragen": "Accounts and access requests",
+  "Verwaltung und Protokolle": "Administration and logs",
+  "Bitte mindestens einen Bereich anhaken.": "Please tick at least one area.",
+  "Auf diesen Bereich darf dieser Zugang nicht zugreifen.": "This access may not use this area.",
+  "Worauf darf der KI-Assistent zugreifen?": "What may the AI assistant access?",
+  "Nur, soweit du es mit deinen Rechten in der App auch darfst.": "Only as far as your permissions in the app allow.",
+  "{count} Bereiche": {
+    "one": "{count} area",
+    "other": "{count} areas"
+  },
+  "alle Bereiche": "all areas"
 }

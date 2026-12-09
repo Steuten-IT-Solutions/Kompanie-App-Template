@@ -23,6 +23,8 @@ use KompanieApp\Core\Storage\AccessTokenRepository;
  * - Kein Zugang für Konten ohne Zugang (Mitglied ohne Zugang) und für Ehemalige (sie können sich nicht anmelden).
  * - Ein neues Passwort (eigenes oder Startpasswort) beendet alle Zugänge der Person (revokeAllFor), wie ihre Sitzungen.
  * - Wer Zugänge bekommt (Entscheidung vom 22.11.2026): jede angemeldete Person, kein eigenes Recht.
+ * - Bereiche (Mcp\Areas, Wunsch vom 09.12.2026): Beim Verbinden hakt die Person an, worauf der Zugang zugreifen darf;
+ *   gespeichert mit Komma getrennt, leer = alle (Zugänge von vorher).
  *
  * Ausgestellt werden Zugänge erst mit der Anmeldung per OAuth (späterer Schritt); bis dahin nur über issue().
  *
@@ -71,7 +73,7 @@ final class AccessTokenService
      *
      * @return array{access_token: string, refresh_token: string, token_type: string, expires_in: int, scope: string, id: int}
      */
-    public function issue(int $userId, string $client, string $scope, string $clientId = ''): array
+    public function issue(int $userId, string $client, string $scope, string $clientId = '', string $areas = ''): array
     {
         if (!$this->enabled()) {
             throw new ApiError(403, 'ai_access_disabled', I18n::t('Der Zugang für KI-Assistenten ist in dieser App ausgeschaltet.'));
@@ -86,7 +88,7 @@ final class AccessTokenService
         $now = $this->now();
         $this->repo()->deleteExpired($now);
         [$access, $refresh] = [self::token(self::ACCESS_PREFIX), self::token(self::REFRESH_PREFIX)];
-        $id = $this->repo()->create($userId, Text::line($client, self::CLIENT_MAX), $scope, self::hash($access), self::hash($refresh), $now + self::ACCESS_TTL, $now + self::REFRESH_TTL, $now, $clientId);
+        $id = $this->repo()->create($userId, Text::line($client, self::CLIENT_MAX), $scope, self::hash($access), self::hash($refresh), $now + self::ACCESS_TTL, $now + self::REFRESH_TTL, $now, $clientId, $areas);
         return self::grant($access, $refresh, $scope, $id);
     }
 
@@ -153,12 +155,24 @@ final class AccessTokenService
             'id' => $r['id'],
             'client' => $r['client'],
             'scope' => $r['scope'],
+            // Angehakte Bereiche; null = alle (Zugang von vor den Häkchen)
+            'areas' => self::areaList($r['areas']),
             'created_at' => $r['created_at'],
             'last_used_at' => $r['last_used_at'],
             // Bis dahin lässt sich der Zugang ohne neue Freigabe erneuern
             'valid_until' => $r['refresh_expires_at'],
             'expired' => $r['refresh_expires_at'] < $now,
         ] + ($userId === null ? ['user_id' => $r['user_id'], 'user_name' => $names[$r['user_id']] ?? ''] : []), $rows);
+    }
+
+    /**
+     * Gespeicherte Bereiche als Liste; null = alle.
+     *
+     * @return list<string>|null
+     */
+    public static function areaList(string $areas): ?array
+    {
+        return $areas === '' ? null : array_values(array_filter(explode(',', $areas), static fn (string $a): bool => $a !== ''));
     }
 
     /** Zugang widerrufen; mit $ownerId nur einen eigenen. */

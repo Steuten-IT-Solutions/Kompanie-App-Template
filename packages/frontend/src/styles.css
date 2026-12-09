@@ -8466,3 +8466,21 @@ fieldset.block-source legend {
 .work-duty-person select {
   width: auto;
 }
+
+/* KI-Assistent verbinden: Bereiche anhaken */
+fieldset.ai-consent-areas {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+fieldset.ai-consent-areas legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.ai-consent-area-actions {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 4px;
+}

@@ -3296,6 +3296,8 @@ export interface AiToken {
   last_used_at: number | null;
   valid_until: number;
   expired: boolean;
+  /** Beim Verbinden angehakte Bereiche; null = alle (Zugang von vor den Häkchen; ältere Server: fehlt) */
+  areas?: string[] | null;
   /** Nur in der Liste aller Zugänge (Einstellungen) */
   user_id?: number;
   user_name?: string;
@@ -3349,6 +3351,8 @@ export interface OAuthRequest {
   redirect_host: string;
   scope: 'read' | 'write';
   installation: string;
+  /** Bereiche zum Anhaken: nur die, in denen die Person etwas lesen oder ändern könnte (ältere Server: fehlt) */
+  areas?: { key: string; label: string }[];
 }
 
 export const api = {
@@ -4062,8 +4066,8 @@ export const api = {
   revokeAiAccess: (id: number) => request<{ deleted: boolean }>('DELETE', `/admin/ai-access/${id}`),
   /** Anmeldung eines KI-Assistenten: Anfrage zeigen und zustimmen bzw. ablehnen; Antwort ist die Rücksprung-Adresse. */
   oauthRequest: (key: string) => request<OAuthRequest>('GET', `/oauth/requests/${encodeURIComponent(key)}`),
-  decideOAuthRequest: (key: string, approve: boolean, scope?: 'read' | 'write') =>
-    request<{ redirect: string }>('POST', `/oauth/requests/${encodeURIComponent(key)}`, approve ? { approve, scope } : { approve }),
+  decideOAuthRequest: (key: string, approve: boolean, scope?: 'read' | 'write', areas?: string[]) =>
+    request<{ redirect: string }>('POST', `/oauth/requests/${encodeURIComponent(key)}`, approve ? { approve, scope, areas } : { approve }),
   registrationForm: () => request<RegistrationForm>('GET', '/registration/form'),
   register: (data: RegistrationInput) => request<{ status: 'confirm_email' | 'pending' }>('POST', '/registration', data),
   confirmRegistration: (token: string) => request<{ status: 'pending' }>('POST', '/registration/confirm', { token }),

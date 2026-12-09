@@ -12,11 +12,11 @@ use KompanieApp\Core\Storage\Sql\Connection;
  * Zeiten als Unix-Zeit.
  *
  * @phpstan-type OAuthClientRow array{id: int, client_id: string, kind: string, name: string, redirect_uris: list<string>, created_at: int, fetched_at: int|null, last_used_at: int|null}
- * @phpstan-type OAuthGrantRow array{id: int, client_id: string, redirect_uri: string, code_challenge: string, state: string, scope: string, user_id: int|null, expires_at: int}
+ * @phpstan-type OAuthGrantRow array{id: int, client_id: string, redirect_uri: string, code_challenge: string, state: string, scope: string, areas: string, user_id: int|null, expires_at: int}
  */
 final class OAuthRepository
 {
-    private const GRANT_COLUMNS = 'id, client_id, redirect_uri, code_challenge, state, scope, user_id, expires_at';
+    private const GRANT_COLUMNS = 'id, client_id, redirect_uri, code_challenge, state, scope, areas, user_id, expires_at';
 
     public function __construct(private readonly Connection $db)
     {
@@ -77,9 +77,9 @@ final class OAuthRepository
         return $r !== null ? self::grantRow($r) : null;
     }
 
-    public function approve(int $id, string $codeHash, int $userId, string $scope, int $expiresAt): bool
+    public function approve(int $id, string $codeHash, int $userId, string $scope, string $areas, int $expiresAt): bool
     {
-        return $this->db->execute('UPDATE {oauth_grants} SET code_hash = ?, user_id = ?, scope = ?, expires_at = ? WHERE id = ? AND code_hash IS NULL', [$codeHash, $userId, $scope, $expiresAt, $id]) === 1;
+        return $this->db->execute('UPDATE {oauth_grants} SET code_hash = ?, user_id = ?, scope = ?, areas = ?, expires_at = ? WHERE id = ? AND code_hash IS NULL', [$codeHash, $userId, $scope, $areas, $expiresAt, $id]) === 1;
     }
 
     /** @return OAuthGrantRow|null */
@@ -132,6 +132,7 @@ final class OAuthRepository
             'code_challenge' => (string) $r['code_challenge'],
             'state' => (string) $r['state'],
             'scope' => (string) $r['scope'],
+            'areas' => (string) ($r['areas'] ?? ''),
             'user_id' => $r['user_id'] !== null ? (int) $r['user_id'] : null,
             'expires_at' => (int) $r['expires_at'],
         ];

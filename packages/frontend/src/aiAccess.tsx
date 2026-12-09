@@ -3,7 +3,7 @@ import type { AiAccess, AiToken } from './api';
 import { confirmAsk } from './ask';
 import { dateFormat } from './format';
 import { IconButton } from './icons';
-import { t } from './i18n';
+import { t, tn } from './i18n';
 
 /** Zugang für KI-Assistenten (Plan „MCP-Server“): Adresse zum Eintragen und Liste der Zugänge, unter Meins → Konto und in den Einstellungen. */
 
@@ -90,7 +90,7 @@ export function AiTokenList({
               {tok.user_name && ` · ${tok.user_name}`}
             </div>
             <div className="row-sub">
-              {SCOPE_LABELS[tok.scope]} ·{' '}
+              {SCOPE_LABELS[tok.scope]} · {tok.areas ? tn('{count} Bereich', '{count} Bereiche', tok.areas.length) : t('alle Bereiche')} ·{' '}
               {tok.expired
                 ? t('abgelaufen')
                 : tok.last_used_at
