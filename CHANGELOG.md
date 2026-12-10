@@ -110,6 +110,9 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Behoben
 
+- **Kachel zu breit am Computer**: Passte ein langes Wort wie „Fehlermeldungen“ nicht in eine Kachel, etwa in der
+  [Verwaltung](app:verwaltung) mit fünf Spalten, ragte die Kachel in die Nachbarkachel. Jetzt bleibt jede Kachel in ihrem
+  Feld; kann der Browser das Wort nicht trennen, wird nur in dieser Kachel die Schrift etwas kleiner.
 - **„Zuletzt verschickt“ zeigte „an kein Gerät“**: Ist neben Deutsch eine weitere Sprache an, geht eine Benachrichtigung
   an viele (z. B. Geburtstage, Passive, Brett, Umfragen, Termine) je Sprache getrennt raus. Unter
   [Einstellungen → Benachrichtigungen](app:einstellungen/benachrichtigungen) stand bisher nur die Zahl der Geräte der

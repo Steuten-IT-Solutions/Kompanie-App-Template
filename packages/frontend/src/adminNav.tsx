@@ -488,7 +488,7 @@ export function AdminMenu({ group }: { group?: string }) {
                   {...prefetchOnTap(...menuSources('verwaltung', t.id))}
                 >
                   <AdminIcon id={t.id} />
-                  <span>
+                  <span className="tile-label">
                     <Caps text={t.label} />
                   </span>
                   {(badge || soon) && (

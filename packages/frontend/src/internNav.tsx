@@ -28,7 +28,7 @@ export function InternMenu({ tabs, label = 'Intern', page = 'intern' }: { tabs: 
               node: (
                 <button type="button" className="card admin-tile" title={badge?.title} onClick={() => navigate(t.id)}>
                   <AdminIcon id={targetIcon(t.id)} />
-                  <span>
+                  <span className="tile-label">
                     <Caps text={t.label} />
                   </span>
                   {badge && (
