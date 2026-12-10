@@ -24,6 +24,8 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ## [Unveröffentlicht]
 
+## [0.15.0] – 2026-12-11
+
 ### Neu
 
 - **Link auf einen Eintrag in „Was ist neu“**: Neben jedem Eintrag unter
