@@ -21,6 +21,9 @@ use KompanieApp\Core\I18n\I18n;
  * - Zwischen Beginn und Ende steht running_text („läuft“), danach after_text oder (after hide) nichts mehr.
  * - Bei einem Termin kommen Beginn und Ende aus dem Termin; verschoben zählt der Countdown mit. Gelöscht oder für den
  *   Lesenden nicht sichtbar (Bereich events, view_events): wie nach dem Ende.
+ * - design bestimmt nur das Aussehen (card wie bisher, boxes, sheet, line). Ältere Blöcke ohne design zeigen card.
+ * - units: gewählte Angaben (day, hour, minute, second) in fester Reihenfolge; null (oder fehlt) = automatisch wie
+ *   bisher, immer zwei passende Angaben. Welche Angaben gerade null sind und ausgeblendet werden, rechnet die App.
  */
 final class CountdownBlock implements BlockType
 {
@@ -29,6 +32,8 @@ final class CountdownBlock implements BlockType
     public const TEXT_MAX = 200;
     public const SOURCES = ['date', 'event'];
     public const AFTER = ['text', 'hide'];
+    public const DESIGNS = ['card', 'boxes', 'sheet', 'line'];
+    public const UNITS = ['day', 'hour', 'minute', 'second'];
 
     public function __construct(private readonly App $app)
     {
@@ -49,9 +54,15 @@ final class CountdownBlock implements BlockType
         if (!in_array($after, self::AFTER, true)) {
             throw ApiError::invalid(I18n::t('Was soll nach dem Countdown passieren? Erlaubt sind text und hide.'));
         }
+        $design = $in['design'] ?? 'card';
+        if (!in_array($design, self::DESIGNS, true)) {
+            throw ApiError::invalid(I18n::t('Unbekanntes Design für den Countdown. Erlaubt sind {designs}.', ['designs' => implode(', ', self::DESIGNS)]));
+        }
         $out = [
             'title' => Field::line($in['title'] ?? '', self::TITLE_MAX, I18n::t('Die Überschrift des Countdowns')),
             'source' => $source,
+            'design' => $design,
+            'units' => self::units($in['units'] ?? null),
         ];
         if ($source === 'event') {
             $id = Input::integer($in['event_id'] ?? null);
@@ -87,6 +98,9 @@ final class CountdownBlock implements BlockType
     {
         [$start, $end, $eventTitle] = $this->range($data, $viewer);
         $out = $data + [
+            // Blöcke von vor den Designs: wie bisher
+            'design' => 'card',
+            'units' => null,
             'starts_at' => self::iso($start),
             'ends_at' => self::iso($end),
             'timezone' => $this->app->time()->timezone()->getName(),
@@ -176,6 +190,26 @@ final class CountdownBlock implements BlockType
         $local = $start->setTimezone($this->app->time()->timezone());
         $withTime = ($data['source'] ?? '') === 'event' ? $local->format('H:i') !== '00:00' : ($data['time'] ?? null) !== null;
         return $withTime ? I18n::t('{date}, {time} Uhr', ['date' => $local->format('d.m.Y'), 'time' => $local->format('H:i')]) : $local->format('d.m.Y');
+    }
+
+    /**
+     * Gewählte Angaben in fester Reihenfolge (Tage vor Stunden …); null oder leer: automatisch.
+     *
+     * @return list<string>|null
+     */
+    private static function units(mixed $value): ?array
+    {
+        if ($value === null) {
+            return null;
+        }
+        $known = is_array($value) && $value !== [];
+        foreach (is_array($value) ? $value : [] as $unit) {
+            $known = $known && in_array($unit, self::UNITS, true);
+        }
+        if (!$known) {
+            throw ApiError::invalid(I18n::t('Bitte mindestens eine Angabe wählen: day, hour, minute oder second (oder null für automatisch).'));
+        }
+        return array_values(array_intersect(self::UNITS, $value));
     }
 
     private function time(mixed $value): ?string

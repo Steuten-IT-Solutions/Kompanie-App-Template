@@ -2,6 +2,8 @@ import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import {
   api,
   type BlockAudience,
+  type CountdownDesign,
+  type CountdownUnit,
   type DocumentInfo,
   type GalleryAlbumSummary,
   type Office,
@@ -35,10 +37,10 @@ import {
 } from './blockDrafts';
 import { BlockIcon } from './blockIcons';
 import Countdown from './Countdown';
-import { previewRange } from './countdown';
+import { COUNTDOWN_UNITS, previewRange } from './countdown';
 import { confirmAsk } from '../ask';
 import brand from '../generated/brand';
-import { t } from '../i18n';
+import { t, tc } from '../i18n';
 import { officeTitle } from '../officeName';
 
 /** Name einer Blockart; „Sponsoren“ heißt wie der Bereich (eigener Name aus Einstellungen → Navigation, Issue #362). */
@@ -691,6 +693,95 @@ function upcomingEvents(): Promise<PublicEvent[]> {
   return events;
 }
 
+/** Aussehen zur Auswahl, in der Reihenfolge der Kacheln. */
+const COUNTDOWN_DESIGNS: { value: CountdownDesign; label: string }[] = [
+  { value: 'card', label: tc('Design', 'Karte') },
+  { value: 'boxes', label: tc('Design', 'Kästen') },
+  { value: 'sheet', label: tc('Design', 'Kalenderblatt') },
+  { value: 'line', label: tc('Design', 'Eine Zeile') },
+];
+const UNIT_LABELS: Record<CountdownUnit, string> = {
+  day: tc('Angabe', 'Tage'),
+  hour: tc('Angabe', 'Stunden'),
+  minute: tc('Angabe', 'Minuten'),
+  second: tc('Angabe', 'Sekunden'),
+};
+
+/**
+ * Design und Angaben eines Countdowns: Kacheln mit einer kleinen echten Vorschau je Design, darunter „Angaben“
+ * (automatisch oder Tage/Stunden/Minuten/Sekunden einzeln). Mindestens eine Angabe bleibt angehakt.
+ */
+function CountdownLook({
+  block,
+  set,
+  idPrefix,
+  range,
+  eventTitle,
+}: {
+  block: CountdownDraft;
+  set: (patch: Partial<CountdownDraft>) => void;
+  idPrefix: string;
+  range: { starts_at: string | null; ends_at: string | null };
+  eventTitle: string | null;
+}) {
+  const design = block.design ?? 'card';
+  const units = block.units ?? null;
+  const toggleUnit = (unit: CountdownUnit, on: boolean) => {
+    const next = COUNTDOWN_UNITS.filter((u) => (u === unit ? on : units?.includes(u)));
+    if (next.length > 0) set({ units: next });
+  };
+  return (
+    <>
+      <fieldset className="countdown-designs">
+        <legend>{t('Design')}</legend>
+        <div className="countdown-design-options">
+          {COUNTDOWN_DESIGNS.map((d) => (
+            <label key={d.value} className={`countdown-design-option${design === d.value ? ' is-selected' : ''}`}>
+              <input
+                type="radio"
+                className="visually-hidden"
+                name={`${idPrefix}-design`}
+                checked={design === d.value}
+                onChange={() => set({ design: d.value })}
+              />
+              <span className="countdown-design-sample" aria-hidden="true">
+                <Countdown block={{ ...block, design: d.value, event_title: eventTitle, ...range }} />
+              </span>
+              <span className="countdown-design-name">{d.label}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset className="countdown-units">
+        <legend>{t('Angaben')}</legend>
+        <label className="toggle">
+          <input type="radio" name={`${idPrefix}-units`} checked={units === null} onChange={() => set({ units: null })} />{' '}
+          {t('Automatisch: immer zwei passende Angaben')}
+        </label>
+        <label className="toggle">
+          <input
+            type="radio"
+            name={`${idPrefix}-units`}
+            checked={units !== null}
+            onChange={() => units === null && set({ units: ['day', 'hour'] })}
+          />{' '}
+          {t('Selbst wählen')}
+        </label>
+        {units !== null && (
+          <div className="countdown-unit-checks">
+            {COUNTDOWN_UNITS.map((u) => (
+              <label key={u} className="toggle">
+                <input type="checkbox" checked={units.includes(u)} onChange={(e) => toggleUnit(u, e.target.checked)} /> {UNIT_LABELS[u]}
+              </label>
+            ))}
+            <span className="muted small">{t('Angaben, die gerade bei null stehen, werden ausgeblendet.')}</span>
+          </div>
+        )}
+      </fieldset>
+    </>
+  );
+}
+
 function CountdownFields({
   block,
   onChange,
@@ -731,6 +822,7 @@ function CountdownFields({
           onChange={(e) => set({ title: e.target.value })}
         />
       </label>
+      <CountdownLook block={block} set={set} idPrefix={idPrefix} range={range} eventTitle={eventTitle} />
       <fieldset className="block-source">
         <legend>{t('Zählt bis')}</legend>
         <label className="toggle">

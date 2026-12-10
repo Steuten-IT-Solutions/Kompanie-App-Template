@@ -14495,6 +14495,21 @@ components:
                 description: 'Nach dem Ende (ohne Ende: nach dem Beginn): after_text zeigen oder Block ausblenden',
               }
             after_text: { type: string, maxLength: 200 }
+            design:
+              {
+                type: string,
+                enum: [card, boxes, sheet, line],
+                default: card,
+                description: 'Aussehen: card (Karte), boxes (Kästen), sheet (Kalenderblatt), line (eine Zeile). Ältere Blöcke ohne design: card',
+              }
+            units:
+              {
+                type: [array, 'null'],
+                items: { type: string, enum: [day, hour, minute, second] },
+                minItems: 1,
+                default: null,
+                description: 'Gewählte Angaben, in Antworten in fester Reihenfolge (day, hour, minute, second). null: automatisch immer zwei passende. Die größte gewählte nimmt den Rest auf; Angaben, die gerade null sind, blendet die App aus',
+              }
             starts_at:
               {
                 type: [string, 'null'],

@@ -1,9 +1,10 @@
 // Countdown-Block: Phase, angezeigte Angaben und nächster Zeitpunkt zum Neuzeichnen (ohne React, für Tests).
 
 import { tn } from '../i18n';
+import type { CountdownUnit } from '../api';
 
 export type CountdownPhase = 'before' | 'running' | 'after';
-export type CountdownUnit = 'day' | 'hour' | 'minute' | 'second';
+export type { CountdownUnit };
 export interface CountdownPart {
   value: number;
   unit: CountdownUnit;
@@ -43,6 +44,30 @@ export function countdownParts(ms: number): [CountdownPart, CountdownPart] {
     { value: Math.floor(total / 60), unit: 'minute' },
     { value: total % 60, unit: 'second' },
   ];
+}
+
+/** Alle Angaben in fester Reihenfolge, größte zuerst, mit ihrer Länge in Sekunden. */
+export const COUNTDOWN_UNITS: readonly CountdownUnit[] = ['day', 'hour', 'minute', 'second'];
+const SECONDS: Record<CountdownUnit, number> = { day: 86_400, hour: 3600, minute: 60, second: 1 };
+
+/**
+ * Angaben für einen Countdown mit selbst gewählten Einheiten ($units, null: automatisch wie countdownParts).
+ * - Die größte gewählte Einheit nimmt alles darüber auf (nur Stunden und Minuten: 195 Tage = 4.703 Stunden).
+ * - Kleinere, nicht gewählte Einheiten fallen weg (abgerundet).
+ * - Jede Angabe, die gerade null ist, wird ausgeblendet, auch in der Mitte („3 Tage 5 Minuten“).
+ * - Wären alle gewählten Angaben null, obwohl noch Zeit bleibt (z. B. nur Tage, noch 5 Stunden): automatisch.
+ */
+export function chosenParts(ms: number, units?: readonly CountdownUnit[] | null): CountdownPart[] {
+  const chosen = COUNTDOWN_UNITS.filter((u) => units?.includes(u));
+  if (chosen.length === 0) return countdownParts(ms);
+  let rest = Math.max(0, Math.ceil(ms / 1000));
+  const parts: CountdownPart[] = [];
+  for (const unit of chosen) {
+    const value = Math.floor(rest / SECONDS[unit]);
+    rest -= value * SECONDS[unit];
+    if (value > 0) parts.push({ value, unit });
+  }
+  return parts.length > 0 || ms <= 0 ? parts : countdownParts(ms);
 }
 
 const LABELS: Record<CountdownUnit, (value: number) => string> = {

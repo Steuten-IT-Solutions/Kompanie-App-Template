@@ -308,6 +308,8 @@ export interface TextBlock extends BlockBase {
   /** Formatierter Text (bereinigt), Bilder als Adressen */
   html: string;
 }
+export type CountdownDesign = 'card' | 'boxes' | 'sheet' | 'line';
+export type CountdownUnit = 'day' | 'hour' | 'minute' | 'second';
 export interface CountdownBlock extends BlockBase {
   type: 'countdown';
   title: string;
@@ -323,6 +325,10 @@ export interface CountdownBlock extends BlockBase {
   running_text: string;
   after: 'text' | 'hide';
   after_text: string;
+  /** Aussehen: card (Karte, Vorgabe), boxes (Kästen), sheet (Kalenderblatt), line (eine Zeile); fehlt bei älteren Servern */
+  design?: CountdownDesign;
+  /** Gewählte Angaben (Tage, Stunden, Minuten, Sekunden); null oder fehlt: automatisch immer zwei passende */
+  units?: CountdownUnit[] | null;
   /** Beginn und Ende in UTC (vom Server berechnet); starts_at null: wie nach dem Ende */
   starts_at: string | null;
   ends_at: string | null;

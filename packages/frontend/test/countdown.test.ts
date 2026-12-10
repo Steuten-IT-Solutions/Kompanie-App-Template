@@ -2,13 +2,57 @@
 // Neuzeichnen; Blöcke beim Bearbeiten (src/blocks/blockDrafts.ts).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { countdownParts, countdownPhase, nextChange, nextDay, nextTick, remaining, unitLabel, utcOffset } from '../src/blocks/countdown.ts';
+import {
+  chosenParts,
+  countdownParts,
+  countdownPhase,
+  nextChange,
+  nextDay,
+  nextTick,
+  remaining,
+  unitLabel,
+  utcOffset,
+} from '../src/blocks/countdown.ts';
 import { blocksInput, draftsFrom, hasContent, moveBlock, newBlock } from '../src/blocks/blockDrafts.ts';
 
 const S = 1000;
 const M = 60 * S;
 const H = 60 * M;
 const D = 24 * H;
+
+test('gewählte Angaben: größte nimmt den Rest auf, kleinere fallen weg, Nullen ausgeblendet', () => {
+  const left = 195 * D + 23 * H + 41 * M + 7 * S;
+  assert.deepEqual(chosenParts(left, ['day', 'hour', 'minute', 'second']), [
+    { value: 195, unit: 'day' },
+    { value: 23, unit: 'hour' },
+    { value: 41, unit: 'minute' },
+    { value: 7, unit: 'second' },
+  ]);
+  assert.deepEqual(chosenParts(left, ['hour', 'minute']), [
+    { value: 4703, unit: 'hour' },
+    { value: 41, unit: 'minute' },
+  ]);
+  assert.deepEqual(chosenParts(left, ['day']), [{ value: 195, unit: 'day' }], 'abgerundet');
+  assert.deepEqual(
+    chosenParts(3 * D + 5 * M, ['day', 'hour', 'minute']),
+    [
+      { value: 3, unit: 'day' },
+      { value: 5, unit: 'minute' },
+    ],
+    'null in der Mitte ausgeblendet',
+  );
+  assert.deepEqual(
+    chosenParts(5 * H + 12 * M, ['day', 'hour', 'minute']),
+    [
+      { value: 5, unit: 'hour' },
+      { value: 12, unit: 'minute' },
+    ],
+    'am letzten Tag ohne Tage',
+  );
+  assert.deepEqual(chosenParts(5 * H + 12 * M, ['day']), countdownParts(5 * H + 12 * M), 'alles null: automatisch');
+  assert.deepEqual(chosenParts(left, null), countdownParts(left), 'ohne Auswahl automatisch');
+  assert.deepEqual(chosenParts(left, []), countdownParts(left));
+});
 
 test('Phasen: vor dem Beginn, läuft bis zum Ende, danach; ohne Beginn wie danach', () => {
   const start = '2027-06-12T12:00:00Z';

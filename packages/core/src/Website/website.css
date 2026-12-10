@@ -140,6 +140,14 @@ hr {
   color: var(--site-primary);
   line-height: 1.1;
 }
+.block-countdown-boxes .block-countdown-part {
+  background: var(--site-primary);
+  border-color: var(--site-primary);
+  color: #fff;
+}
+.block-countdown-boxes .block-countdown-value {
+  color: #fff;
+}
 .block-events-list,
 .block-contacts-list,
 .block-facts-list,

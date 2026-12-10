@@ -115,6 +115,11 @@ final class PageBlocksTest extends TestCase
             'Termin fehlt' => [['type' => 'countdown', 'source' => 'event', 'event_id' => 999]],
             'danach' => [['type' => 'countdown', 'date' => '2027-06-12', 'after' => 'weg']],
             'Titel zu lang' => [['type' => 'countdown', 'date' => '2027-06-12', 'title' => str_repeat('x', 101)]],
+            'Design' => [['type' => 'countdown', 'date' => '2027-06-12', 'design' => 'neon']],
+            'Angaben leer' => [['type' => 'countdown', 'date' => '2027-06-12', 'units' => []]],
+            'Angabe unbekannt' => [['type' => 'countdown', 'date' => '2027-06-12', 'units' => ['day', 'week']]],
+            'Angaben kein Array' => [['type' => 'countdown', 'date' => '2027-06-12', 'units' => 'day']],
+            'Angabe verschachtelt' => [['type' => 'countdown', 'date' => '2027-06-12', 'units' => [['day']]]],
             'zu viele' => array_fill(0, Blocks::MAX + 1, ['type' => 'text', 'html' => '<p>x</p>']),
         ];
         foreach ($bad as $why => $blocks) {
@@ -123,7 +128,28 @@ final class PageBlocksTest extends TestCase
         $page = $this->ok('POST', '/pages', ['title' => 'X', 'blocks' => [['type' => 'countdown', 'date' => '2027-06-12', 'end_date' => '2027-06-14', 'unbekannt' => 1]]]);
         $this->assertArrayNotHasKey('unbekannt', $page['blocks'][0], 'nur bekannte Felder');
         $this->assertSame('2027-06-14T22:00:00Z', $page['blocks'][0]['ends_at'], 'nur Enddatum: bis Ende des Tages');
+        $this->assertSame('card', $page['blocks'][0]['design'], 'ohne Design: Karte');
+        $this->assertNull($page['blocks'][0]['units'], 'ohne Angaben: automatisch');
         $this->assertSame(403, $this->call('PATCH', "/pages/{$page['id']}", ['blocks' => []], $this->member)->status);
+    }
+
+    public function testCountdownDesignAndUnits(): void
+    {
+        $page = $this->ok('POST', '/pages', ['title' => 'X', 'blocks' => [
+            ['type' => 'countdown', 'date' => '2027-06-12', 'design' => 'sheet', 'units' => ['minute', 'day', 'minute']],
+        ]]);
+        $this->assertSame('sheet', $page['blocks'][0]['design']);
+        $this->assertSame(['day', 'minute'], $page['blocks'][0]['units'], 'feste Reihenfolge, doppelte nur einmal');
+
+        // Blöcke von vor den Designs (ohne design/units gespeichert) zeigen die Karte mit automatischen Angaben.
+        $id = $page['id'];
+        $stored = json_decode((string) $this->app->db->scalar('SELECT blocks FROM {app_pages} WHERE id = ?', [$id]), true);
+        $this->assertIsArray($stored);
+        unset($stored['blocks'][0]['design'], $stored['blocks'][0]['units']);
+        $this->app->db->update('app_pages', ['blocks' => json_encode($stored)], ['id' => $id]);
+        $block = $this->ok('GET', "/pages/$id")['blocks'][0];
+        $this->assertSame('card', $block['design']);
+        $this->assertNull($block['units']);
     }
 
     public function testCountdownTimeZoneAndPhases(): void

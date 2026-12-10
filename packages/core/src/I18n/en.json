@@ -5335,5 +5335,24 @@
     "other": "{count} areas"
   },
   "alle Bereiche": "all areas",
-  "Konten, Anfragen und persönliche Angaben": "Accounts, requests and personal details"
+  "Konten, Anfragen und persönliche Angaben": "Accounts, requests and personal details",
+  "Design": "Design",
+  "Design|Karte": "Card",
+  "Design|Kästen": "Boxes",
+  "Design|Kalenderblatt": "Calendar sheet",
+  "Design|Eine Zeile": "One line",
+  "Angabe|Tage": "Days",
+  "Angabe|Stunden": "Hours",
+  "Angabe|Minuten": "Minutes",
+  "Angabe|Sekunden": "Seconds",
+  "Automatisch: immer zwei passende Angaben": "Automatic: always two matching units",
+  "Selbst wählen": "Choose yourself",
+  "Angaben, die gerade bei null stehen, werden ausgeblendet.": "Units that are at zero right now are hidden.",
+  "Bitte mindestens eine Angabe wählen: day, hour, minute oder second (oder null für automatisch).": "Please choose at least one unit: day, hour, minute or second (or null for automatic).",
+  "Unbekanntes Design für den Countdown. Erlaubt sind {designs}.": "Unknown design for the countdown. Allowed are {designs}.",
+  "Noch {time}": "{time} to go",
+  "Noch {time} bis {title}": "{time} until {title}",
+  "noch": "only",
+  "und {time}": "and {time}",
+  "{first} und {last}": "{first} and {last}"
 }

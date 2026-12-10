@@ -104,6 +104,8 @@ export function newBlock(type: BlockKind, audience: BlockAudience = 'all'): Bloc
       audience,
       title: '',
       source: 'date',
+      design: 'card',
+      units: null,
       date: '',
       time: '',
       end_date: '',
