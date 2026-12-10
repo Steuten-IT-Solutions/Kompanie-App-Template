@@ -14,6 +14,7 @@ import { confirmAsk } from './ask';
 import { t } from './i18n';
 import { useBackClose } from './backClose';
 import { scrollSpeed } from './dragSort';
+import { fitTileLabels } from './tileFit';
 import { IconButton } from './icons';
 import {
   cellAt,
@@ -260,7 +261,28 @@ export function TileGrid({ page, tiles, className }: { page: string; tiles: Grid
   /** Neueste Fassung der Zeiger-Funktionen für die Fenster-Listener */
   const live = useRef<{ move: (e: Point) => void; end: (e: Point, cancelled: boolean) => void }>({ move: () => {}, end: () => {} });
   useEffect(() => () => drag.current?.stop(), []);
+  // Lange Wörter einpassen (tileFit.ts): bei neuer Breite des Rasters und wenn die Schrift geladen ist
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    void document.fonts?.ready.then(() => fitTileLabels(el));
+    if (typeof ResizeObserver === 'undefined') return;
+    // Nur bei neuer Breite: kleinere Schrift ändert die Höhe des Rasters, das soll nicht erneut auslösen
+    let width = el.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (el.clientWidth === width) return;
+      width = el.clientWidth;
+      fitTileLabels(el);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const placed = preview && preview.cols === cols ? preview.tiles : saved;
+  // … und wenn sich Spalten, Breiten oder Namen der Kacheln ändern (nicht bei jedem Zeichnen, z. B. beim Ziehen)
+  const fitKey = `${cols}|${placed.map((p) => `${p.id}:${p.span}`).join()}|${tiles.map((t) => t.label).join()}`;
+  useLayoutEffect(() => {
+    if (ref.current) fitTileLabels(ref.current);
+  }, [fitKey]);
   const current = useRef(() => ({ cols, tiles: placed }));
   current.current = () => ({ cols, tiles: placed });
   const register = arrange?.register;

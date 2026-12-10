@@ -2801,6 +2801,20 @@ code {
   flex-direction: row;
   gap: 14px;
 }
+/* Eine Kachel wird nie breiter als ihr Feld, auch wenn ein Wort nicht passt (sonst ragte z. B. „Fehlermeldungen“ am
+   Computer ohne Trenn-Wörterbuch in die Nachbarkachel). Passt ein Wort trotz Trennung nicht, macht tileFit.ts die Schrift
+   dieser Kachel kleiner und bricht erst zuletzt an beliebiger Stelle um (.tile-label-break). */
+.tile-grid .admin-tile {
+  min-width: 0;
+}
+.admin-tile > .tile-label {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: normal;
+}
+.admin-tile > .tile-label.tile-label-break {
+  overflow-wrap: anywhere;
+}
 /* Knopf „Kacheln anordnen“ unter dem Raster, rechts */
 .tile-arrange-bar {
   display: flex;
