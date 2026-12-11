@@ -351,7 +351,7 @@ final class FormerMembersTest extends TestCase
         $this->assertSame(['end_year' => 2026, 'terms' => [
             ['office' => 'Fahne', 'start_year' => 2006, 'end_year' => 2026, 'clamped' => false, 'shared' => false],
             ['office' => 'Ehrenspieß', 'start_year' => 2025, 'end_year' => 2026, 'clamped' => false, 'shared' => false],
-        ], 'equipment' => 0], $preview->data, 'Vorschau in der Reihenfolge der Ämter; laufende Ehrung endet ebenso');
+        ], 'equipment' => 0, 'reservations' => 0], $preview->data, 'Vorschau in der Reihenfolge der Ämter; laufende Ehrung endet ebenso');
         $this->assertNull($this->officeTermState($flag)['end_year'], 'Vorschau ändert nichts');
 
         $res = $this->call('PUT', "/members/{$this->m}/former", ['reason' => 'left', 'left_on' => '2026-03-15']);

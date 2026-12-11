@@ -82,6 +82,7 @@ export const sources = {
   inventoryLocations: source('inventory-locations', api.inventoryLocations),
   inventoryIssues: source('inventory-issues', api.inventoryIssues),
   inventoryMaterials: source('inventory-materials', api.inventoryMaterials),
+  inventoryReservations: source('inventory-reservations', api.inventoryReservations),
   lists: source('lists', api.lists),
   list: (id: number) => source('list', () => api.list(id), [id]),
   // Listen zum Ausfüllen (Issue #572)
@@ -143,7 +144,7 @@ export function menuSources(menu: 'meins' | 'verwaltung' | 'einstellungen', id: 
       kompanien: [s.companies],
       anwesenheit: [s.attendanceOverview],
       umfragen: [s.polls],
-      inventar: [s.inventory, s.inventoryLocations, s.inventoryIssues, s.inventoryMaterials],
+      inventar: [s.inventory, s.inventoryLocations, s.inventoryIssues, s.inventoryMaterials, s.inventoryReservations],
       listen: [s.lists],
       arbeitsdienste: [s.workDutiesManage],
       einstellungen: [s.settings],

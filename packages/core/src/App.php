@@ -64,6 +64,7 @@ use KompanieApp\Core\Domain\TranslationService;
 use KompanieApp\Core\Domain\MaintenanceService;
 use KompanieApp\Core\Domain\NavigationService;
 use KompanieApp\Core\Domain\MemberPhotoService;
+use KompanieApp\Core\Domain\InventoryReservationService;
 use KompanieApp\Core\Domain\InventoryService;
 use KompanieApp\Core\Domain\OfficeService;
 use KompanieApp\Core\Domain\CompanyService;
@@ -875,6 +876,12 @@ final class App
     public function inventory(): InventoryService
     {
         return $this->service(InventoryService::class, fn () => new InventoryService($this));
+    }
+
+    /** Inventar vormerken (Material für ein Mitglied an Tagen in der Zukunft) */
+    public function inventoryReservations(): InventoryReservationService
+    {
+        return $this->service(InventoryReservationService::class, fn () => new InventoryReservationService($this));
     }
 
     /** Nutzungsauswertung (Issue #175) */

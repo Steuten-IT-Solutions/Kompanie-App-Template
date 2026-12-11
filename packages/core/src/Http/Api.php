@@ -869,6 +869,9 @@ final class Api
             // myEquipment: wie viel Ausrüstung die angemeldete Person hat (Summe der Mengen, Issue #575; Karte „Meine
             // Ausrüstung“ unter Meins nur, wenn größer 0); null ohne Anmeldung oder ohne Bereich Inventar
             'myEquipment' => $user !== null && !$user->preview && ($features['inventory'] ?? false) ? $a->inventory()->issuedTo($user->id) : null,
+            // myReservations: wie viele Vormerkungen aus dem Inventar für die Person noch abzuholen sind (Menüpunkt „Meine
+            // Ausrüstung“ auch dann); null wie bei myEquipment
+            'myReservations' => $user !== null && !$user->preview && ($features['inventory'] ?? false) ? $a->inventoryReservations()->openCount($user->id) : null,
             // listsToFill: Listen zum Ausfüllen (Issue #572) für die Kachel Listen unter Intern: wie viele freigegebene Listen die
             // Person sieht (Kachel nur, wenn größer 0) und bei wie vielen noch etwas offen ist (Zahl im Kreis); null ohne Anmeldung
             // oder ohne Bereich Listen
@@ -1057,6 +1060,8 @@ final class Api
             new Route('GET', '/me/admission', $L, fn () => ['admission' => $a->features()->enabled('attendance') ? $a->admissions()->statusOf($this->user()->id) : null]),
             // Meine Ausrüstung (Issue #575): nur lesen, auch ohne Recht für das Inventar
             new Route('GET', '/me/equipment', $L, fn () => $a->inventory()->issues($this->user()->id), 'inventory'),
+            // Für mich vorgemerkt: nur, was noch abzuholen ist, nur lesen
+            new Route('GET', '/me/inventory-reservations', $L, fn () => $a->inventoryReservations()->list($this->user()->id, true), 'inventory'),
             new Route('GET', '/me/attendance', Cap::ViewOwnAttendance, fn () => $a->attendance()->mine($this->user()->id), 'attendance', $denyMember),
             new Route('GET', '/me/points', Cap::ViewOwnPoints, fn () => $a->scores()->pointsFor($this->user()->id), 'points', $denyMember),
             // Meins → Meine Passiven: die Passiven, die die Person betreut, mit allen Angaben (bewusst auch ohne view_personal,
@@ -1633,6 +1638,15 @@ final class Api
             new Route('POST', '/inventory/{id}/issue', Cap::ManageInventory, fn (Request $r) => $a->inventory()->issue($this->user(), $r->id(), $r->body), 'inventory', $denyRights),
             new Route('POST', '/inventory/issues/{id}/return', Cap::ManageInventory, fn (Request $r) => $a->inventory()->giveBack($this->user(), $r->id(), $r->body), 'inventory', $denyRights),
             new Route('GET', '/members/{id}/equipment', Cap::ViewInventory, fn (Request $r) => $a->inventory()->issues($r->id()), 'inventory', $denyRights),
+            // Inventar vormerken: Material über alle Orte für ein Mitglied an ganzen Tagen; vormerken, ändern, stornieren und
+            // ausgeben mit manage_inventory, sehen mit view_inventory (InventoryReservationService)
+            new Route('GET', '/inventory/reservations', Cap::ViewInventory, fn () => $a->inventoryReservations()->list(), 'inventory', $denyRights),
+            new Route('GET', '/inventory/availability', Cap::ViewInventory, fn (Request $r) => $a->inventoryReservations()->availability($r->query), 'inventory', $denyRights),
+            new Route('POST', '/inventory/reservations', Cap::ManageInventory, fn (Request $r) => Response::created($a->inventoryReservations()->create($this->user(), $r->body)), 'inventory', $denyRights),
+            new Route('PATCH', '/inventory/reservations/{id}', Cap::ManageInventory, fn (Request $r) => $a->inventoryReservations()->update($this->user(), $r->id(), $r->body), 'inventory', $denyRights),
+            new Route('POST', '/inventory/reservations/{id}/cancel', Cap::ManageInventory, fn (Request $r) => $a->inventoryReservations()->cancel($this->user(), $r->id()), 'inventory', $denyRights),
+            new Route('POST', '/inventory/reservations/{id}/issue', Cap::ManageInventory, fn (Request $r) => $a->inventoryReservations()->issue($this->user(), $r->id(), $r->body), 'inventory', $denyRights),
+            new Route('GET', '/members/{id}/inventory-reservations', Cap::ViewInventory, fn (Request $r) => $a->inventoryReservations()->list($r->id()), 'inventory', $denyRights),
 
             // Anwesenheit (Issue #21): Listen je Termin; Gruppen für den Zähler stellen Admins bei den Rollen ein
             new Route('GET', '/attendance', Cap::ViewAttendance, fn () => $a->attendance()->lists(), 'attendance', $denyRights),

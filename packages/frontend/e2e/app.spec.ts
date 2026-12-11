@@ -8646,6 +8646,40 @@ test('Inventar: anlegen, umlagern, Menge mit Grund ändern, Verlauf zeigt alle S
   await expect(group.locator('.inventory-group-places')).toHaveText('an 3 Orten');
   await expect(group.locator('.inventory-sum')).toHaveText('12 Stück');
 
+  // Vormerken für heute über alle Orte: mehr als frei geht nicht, dann „Jetzt ausgeben“ vom ersten Ort, zurücknehmen.
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  await group.getByRole('button', { name: 'Vormerken' }).click();
+  const reserve = group.locator('.inventory-reserve-form');
+  await reserve.getByLabel('Für').selectOption({ index: 1 });
+  await reserve.getByLabel('Von').fill(today);
+  await reserve.getByLabel('Bis').fill(today);
+  await expect(reserve.locator('.inventory-free')).toHaveText('Im Zeitraum frei: 12 Stück');
+  await reserve.getByLabel(/Menge/).fill('13');
+  await reserve.getByRole('button', { name: 'Vormerken' }).click();
+  await expect(reserve.locator('.form-error')).toHaveText('Im Zeitraum sind nur 12 Stück frei.');
+  await reserve.getByLabel(/Menge/).fill('3');
+  await reserve.getByRole('button', { name: 'Vormerken' }).click();
+  await expect(page.locator('.toast')).toHaveText('Vorgemerkt');
+  await expect(group.locator('.inventory-group-places')).toHaveText('an 3 Orten · 1 vorgemerkt');
+  const reservation = group.locator('.inventory-reservation');
+  await expect(reservation.locator('.badge')).toHaveText('heute abzuholen');
+  await reservation.getByRole('button', { name: 'Jetzt ausgeben' }).click();
+  const issueNow = reservation.locator('.inventory-reservation-issue');
+  await expect(issueNow.locator('.inventory-issue-place[data-location="Halle"] input')).toHaveValue('3');
+  await issueNow.getByRole('button', { name: 'Ausgeben' }).click();
+  await expect(page.locator('.toast')).toHaveText('Ausgegeben');
+  await expect(group.locator('.inventory-sum')).toHaveText('9 Stück im Lager · 3 Stück ausgegeben');
+  const issuedRow = group.locator('.inventory-issued-entry');
+  await expect(issuedRow.locator('.inventory-entry-meta')).toContainText('zurück bis');
+  await page.getByRole('button', { name: 'Vormerkungen' }).click();
+  await expect(page.locator('.inventory-reservation-issued .inventory-reservation', { hasText: title })).toContainText('Halle');
+  await page.goBack();
+  await issuedRow.getByRole('button', { name: 'Zurücknehmen' }).click();
+  await issuedRow.locator('.inventory-return-form').getByRole('button', { name: 'Zurücknehmen' }).click();
+  await expect(page.locator('.toast')).toHaveText('Zurückgenommen');
+  await expect(group.locator('.inventory-sum')).toHaveText('12 Stück');
+
   // Aufräumen: Einträge löschen; das Material bleibt ohne Bestand, bis es selbst gelöscht wird.
   for (const where of ['Halle', 'Keller', 'Lager']) {
     await group.locator(`.inventory-entry[data-location="${where}"]`).getByRole('button', { name: 'Löschen' }).click();

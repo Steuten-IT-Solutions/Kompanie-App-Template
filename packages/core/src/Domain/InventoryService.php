@@ -161,8 +161,8 @@ final class InventoryService
     }
 
     /**
-     * Ein Material löschen: nur, wenn an keinem Ort etwas liegt und nichts ausgegeben ist. Leere Einträge an Orten
-     * werden mit gelöscht (Verlaufseintrag „delete“ je Eintrag).
+     * Ein Material löschen: nur, wenn an keinem Ort etwas liegt, nichts ausgegeben und nichts vorgemerkt ist. Leere
+     * Einträge an Orten werden mit gelöscht (Verlaufseintrag „delete“ je Eintrag).
      */
     public function deleteMaterial(User $user, int $id, mixed $reason): void
     {
@@ -181,6 +181,9 @@ final class InventoryService
             }
             if ($repo->issueCount($id) > 0) {
                 throw ApiError::invalid(I18n::t('Löschen geht nur, wenn nichts davon ausgegeben ist.'));
+            }
+            if ($repo->openReservationCount($id, $this->app->time()->today()->format('Y-m-d')) > 0) {
+                throw ApiError::invalid(I18n::t('Löschen geht nur, wenn nichts davon vorgemerkt ist.'));
             }
             $now = $this->app->time()->nowUtc();
             foreach ($items as $item) {
@@ -564,10 +567,12 @@ final class InventoryService
      * Einen Teil (oder alles) eines Eintrags an ein Mitglied ausgeben. Die Menge geht vom Ort ab (der Eintrag bleibt, auch
      * mit 0); im Verlauf ein Eintrag „issue“ mit quantity {alt, neu} und issue {issue_id, user_id, name, quantity, note}.
      *
+     * Aus einer Vormerkung (InventoryReservationService::issue) kommen $reservationId und $dueOn (zurück fällig am) dazu.
+     *
      * @param array<string, mixed> $in user_id, quantity (> 0), date (JJJJ-MM-TT, Vorgabe heute), note, reason
      * @return array{item: array<string, mixed>, issue: array<string, mixed>}
      */
-    public function issue(User $actor, int $id, array $in): array
+    public function issue(User $actor, int $id, array $in, ?int $reservationId = null, ?string $dueOn = null): array
     {
         $recipient = $this->recipient($in['user_id'] ?? null);
         $amount = self::quantity($in['quantity'] ?? null, I18n::t('Die Menge zum Ausgeben'));
@@ -578,7 +583,7 @@ final class InventoryService
         $note = self::note($in['note'] ?? null);
         $reason = self::reason($in['reason'] ?? null);
         $repo = $this->repository();
-        $issueId = $repo->db()->transaction(function () use ($repo, $actor, $id, $recipient, $amount, $date, $note, $reason): int {
+        $issueId = $repo->db()->transaction(function () use ($repo, $actor, $id, $recipient, $amount, $date, $note, $reason, $reservationId, $dueOn): int {
             $item = $this->activeItem($id, true);
             if ($amount > $item['quantity']) {
                 throw ApiError::invalid(I18n::t('Es sind nur {quantity} vorhanden.', ['quantity' => self::display($item['quantity'], $item['unit'])]));
@@ -588,12 +593,14 @@ final class InventoryService
                 'item_id' => $id, 'user_id' => $recipient->id, 'name' => $recipient->name, 'title' => $item['title'], 'category' => $item['category'],
                 'unit' => $item['unit'], 'location' => $item['location'], 'quantity' => $amount, 'issued_on' => $date, 'note' => $note, 'material_id' => $item['material_id'],
                 'created_by' => $actor->id, 'created_at' => $now, 'updated_by' => $actor->id, 'updated_at' => $now,
-            ]);
+            ] + ($reservationId === null ? [] : ['reservation_id' => $reservationId, 'due_on' => $dueOn]));
             $left = $item['quantity'] - $amount;
             $repo->update($id, ['quantity' => $left, 'updated_by' => $actor->id, 'updated_at' => $now]);
             $repo->log($id, self::ACTION_ISSUE, [
                 'quantity' => self::change(self::number($item['quantity']), self::number($left)),
-                'issue' => ['issue_id' => $issueId, 'user_id' => $recipient->id, 'name' => $recipient->name, 'quantity' => self::number($amount), 'date' => $date] + ($note === '' ? [] : ['note' => $note]),
+                'issue' => ['issue_id' => $issueId, 'user_id' => $recipient->id, 'name' => $recipient->name, 'quantity' => self::number($amount), 'date' => $date]
+                    + ($note === '' ? [] : ['note' => $note])
+                    + ($reservationId === null ? [] : ['reservation_id' => $reservationId, 'due_on' => $dueOn]),
             ], $reason, $item['title'], $item['unit'], $item['location'], $actor->id, $now);
             return $issueId;
         });
@@ -703,7 +710,7 @@ final class InventoryService
     }
 
     /** Wem ausgegeben werden kann: ein Konto, kein Gast, nicht als ehemalig eingetragen. */
-    private function recipient(mixed $value): User
+    public function recipient(mixed $value): User
     {
         $id = Input::integer($value);
         $user = $id === null ? null : $this->app->users->find($id);
@@ -755,6 +762,10 @@ final class InventoryService
             'issued_on' => $r['issued_on'],
             'note' => $r['note'] === '' ? null : $r['note'],
             'issued_by_name' => $names->name($r['created_by']),
+            // Aus einer Vormerkung: zurück fällig am (letzter Tag); überfällig, wenn der Tag vorbei ist
+            'reservation_id' => $r['reservation_id'],
+            'due_on' => $r['due_on'],
+            'overdue' => $r['due_on'] !== null && $r['due_on'] < $this->app->time()->today()->format('Y-m-d'),
         ];
     }
 
@@ -831,7 +842,7 @@ final class InventoryService
     }
 
     /** Für Meldungen: „12,5 Stück“. */
-    private static function display(int $milli, string $unit = ''): string
+    public static function display(int $milli, string $unit = ''): string
     {
         $text = str_replace('.', ',', rtrim(rtrim(InventoryRepository::toDecimal($milli), '0'), '.'));
         return $unit === '' ? $text : $text . ' ' . $unit;
@@ -915,7 +926,7 @@ final class InventoryService
         return $text;
     }
 
-    private static function note(mixed $value): string
+    public static function note(mixed $value): string
     {
         if ($value === null) {
             return '';
@@ -930,7 +941,7 @@ final class InventoryService
         return $text;
     }
 
-    private static function reason(mixed $value): string
+    public static function reason(mixed $value): string
     {
         return self::optionalText($value, self::REASON_MAX, I18n::t('Der Grund'));
     }

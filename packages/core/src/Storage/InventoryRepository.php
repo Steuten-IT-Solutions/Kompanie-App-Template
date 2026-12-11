@@ -18,7 +18,10 @@ use KompanieApp\Core\Storage\Sql\Connection;
  *     updated_by: int, updated_at: string, deleted_at: string|null}
  * @phpstan-type InventoryIssue array{id: int, item_id: int, user_id: int|null, name: string, title: string, category: string,
  *     unit: string, location: string, quantity: int, issued_on: string, note: string, created_by: int, created_at: string,
- *     updated_by: int, updated_at: string, material_id: int|null}
+ *     updated_by: int, updated_at: string, material_id: int|null, reservation_id: int|null, due_on: string|null}
+ * @phpstan-type InventoryReservation array{id: int, material_id: int, user_id: int|null, name: string, title: string, category: string,
+ *     unit: string, quantity: int, starts_on: string, ends_on: string, note: string, status: string, created_by: int,
+ *     created_at: string, updated_by: int, updated_at: string, cancelled_by: int|null, cancelled_at: string|null}
  * @phpstan-type InventoryLogRow array{id: int, item_id: int, action: string, changes: array<string, mixed>, reason: string,
  *     title: string, unit: string, location: string, user_id: int, created_at: string}
  */
@@ -229,6 +232,78 @@ final class InventoryRepository
     {
         $this->db->update('inventory_items', $copy, ['material_id' => $materialId]);
         $this->db->update('inventory_issues', $copy, ['material_id' => $materialId]);
+        $this->db->update('inventory_reservations', $copy, ['material_id' => $materialId]);
+    }
+
+    /** Wie viele Vormerkungen eines Materials noch nicht vorbei sind (vorgemerkt, Ende ab $today). */
+    public function openReservationCount(int $materialId, string $today): int
+    {
+        return (int) ($this->db->selectOne(
+            'SELECT COUNT(*) AS n FROM {inventory_reservations} WHERE material_id = ? AND status = ? AND ends_on >= ?',
+            [$materialId, 'reserved', $today],
+        )['n'] ?? 0);
+    }
+
+    /**
+     * Vormerkungen (Inventar vormerken), nach Beginn, Name und ID; mit $userId nur die einer Person.
+     *
+     * @return list<InventoryReservation>
+     */
+    public function reservations(?int $userId = null): array
+    {
+        $sql = 'SELECT * FROM {inventory_reservations}' . ($userId === null ? '' : ' WHERE user_id = ?') . ' ORDER BY starts_on ASC, name ASC, id ASC';
+        return array_values(array_map(self::reservationRow(...), $this->db->select($sql, $userId === null ? [] : [$userId])));
+    }
+
+    /**
+     * Vormerkungen, die noch Material binden: vorgemerkt und nicht vor $today zu Ende.
+     *
+     * @return list<InventoryReservation>
+     */
+    public function openReservations(string $today): array
+    {
+        return array_values(array_map(self::reservationRow(...), $this->db->select(
+            'SELECT * FROM {inventory_reservations} WHERE status = ? AND ends_on >= ? ORDER BY starts_on ASC, id ASC',
+            ['reserved', $today],
+        )));
+    }
+
+    /** @return InventoryReservation|null */
+    public function findReservation(int $id, bool $lock = false): ?array
+    {
+        $sql = 'SELECT * FROM {inventory_reservations} WHERE id = ?' . ($lock && $this->db->driver() === 'mysql' ? ' FOR UPDATE' : '');
+        $row = $this->db->selectOne($sql, [$id]);
+        return $row === null ? null : self::reservationRow($row);
+    }
+
+    /** @param array<string, mixed> $row quantity in Tausendsteln */
+    public function insertReservation(array $row): int
+    {
+        $row['quantity'] = self::toDecimal((int) $row['quantity']);
+        return $this->db->insert('inventory_reservations', $row);
+    }
+
+    /** @param array<string, mixed> $data quantity in Tausendsteln */
+    public function updateReservation(int $id, array $data): void
+    {
+        if (array_key_exists('quantity', $data)) {
+            $data['quantity'] = self::toDecimal((int) $data['quantity']);
+        }
+        if ($data !== []) {
+            $this->db->update('inventory_reservations', $data, ['id' => $id]);
+        }
+    }
+
+    /**
+     * Ausgaben, die aus einer Vormerkung kamen (reservation_id gesetzt), noch nicht ganz zurück.
+     *
+     * @return list<InventoryIssue>
+     */
+    public function reservedIssues(): array
+    {
+        return array_values(array_map(self::issueRow(...), $this->db->select(
+            'SELECT * FROM {inventory_issues} WHERE reservation_id IS NOT NULL ORDER BY id ASC',
+        )));
     }
 
     /** Wie viele Ausgaben eines Materials noch offen sind. */
@@ -320,6 +395,36 @@ final class InventoryRepository
             'updated_by' => (int) $r['updated_by'],
             'updated_at' => (string) $r['updated_at'],
             'material_id' => ($r['material_id'] ?? null) === null ? null : (int) $r['material_id'],
+            'reservation_id' => ($r['reservation_id'] ?? null) === null ? null : (int) $r['reservation_id'],
+            'due_on' => ($r['due_on'] ?? null) === null || $r['due_on'] === '' ? null : (string) $r['due_on'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $r
+     * @return InventoryReservation
+     */
+    private static function reservationRow(array $r): array
+    {
+        return [
+            'id' => (int) $r['id'],
+            'material_id' => (int) $r['material_id'],
+            'user_id' => $r['user_id'] === null ? null : (int) $r['user_id'],
+            'name' => (string) $r['name'],
+            'title' => (string) $r['title'],
+            'category' => (string) $r['category'],
+            'unit' => (string) $r['unit'],
+            'quantity' => self::toMilli($r['quantity']),
+            'starts_on' => (string) $r['starts_on'],
+            'ends_on' => (string) $r['ends_on'],
+            'note' => (string) $r['note'],
+            'status' => (string) $r['status'],
+            'created_by' => (int) $r['created_by'],
+            'created_at' => (string) $r['created_at'],
+            'updated_by' => (int) $r['updated_by'],
+            'updated_at' => (string) $r['updated_at'],
+            'cancelled_by' => $r['cancelled_by'] === null ? null : (int) $r['cancelled_by'],
+            'cancelled_at' => $r['cancelled_at'] === null ? null : (string) $r['cancelled_at'],
         ];
     }
 

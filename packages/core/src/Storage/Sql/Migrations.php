@@ -2753,6 +2753,68 @@ WHERE title IS NULL",
                     'CREATE INDEX IF NOT EXISTS {inventory_issues}_material_id ON {inventory_issues} (material_id)',
                 ],
             ],
+            // Inventar vormerken (Domain\InventoryReservationService): ein Material der Materialliste (über alle Orte) für ein
+            // Konto an ganzen Tagen starts_on bis ends_on. Bezeichnung, Einheit, Kategorie und Name als Momentaufnahme; user_id
+            // NULL nach dem Löschen des Kontos (UserData::purge). status: reserved, issued (über „Jetzt ausgeben“ zur Ausgabe
+            // geworden), cancelled. Ausgaben aus einer Vormerkung tragen reservation_id und due_on (zurück fällig am).
+            90 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {inventory_reservations} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  material_id bigint(20) unsigned NOT NULL,
+  user_id bigint(20) unsigned DEFAULT NULL,
+  name varchar(190) NOT NULL DEFAULT \'\',
+  title varchar(100) NOT NULL,
+  category varchar(100) NOT NULL DEFAULT \'\',
+  unit varchar(20) NOT NULL DEFAULT \'\',
+  quantity decimal(15,3) NOT NULL DEFAULT 0,
+  starts_on varchar(10) NOT NULL,
+  ends_on varchar(10) NOT NULL,
+  note text NOT NULL,
+  status varchar(20) NOT NULL DEFAULT \'reserved\',
+  created_by bigint(20) unsigned NOT NULL,
+  created_at datetime NOT NULL,
+  updated_by bigint(20) unsigned NOT NULL,
+  updated_at datetime NOT NULL,
+  cancelled_by bigint(20) unsigned DEFAULT NULL,
+  cancelled_at datetime DEFAULT NULL,
+  PRIMARY KEY (id),
+  KEY material_id (material_id),
+  KEY user_id (user_id),
+  KEY ends_on (ends_on)
+) {options}',
+                    'ALTER TABLE {inventory_issues} ADD COLUMN reservation_id bigint(20) unsigned DEFAULT NULL, ADD KEY reservation_id (reservation_id)',
+                    'ALTER TABLE {inventory_issues} ADD COLUMN due_on varchar(10) DEFAULT NULL',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {inventory_reservations} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  material_id INTEGER NOT NULL,
+  user_id INTEGER DEFAULT NULL,
+  name TEXT NOT NULL DEFAULT \'\',
+  title TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT \'\',
+  unit TEXT NOT NULL DEFAULT \'\',
+  quantity NUMERIC NOT NULL DEFAULT 0,
+  starts_on TEXT NOT NULL,
+  ends_on TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT \'\',
+  status TEXT NOT NULL DEFAULT \'reserved\',
+  created_by INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_by INTEGER NOT NULL,
+  updated_at TEXT NOT NULL,
+  cancelled_by INTEGER DEFAULT NULL,
+  cancelled_at TEXT DEFAULT NULL
+)',
+                    'CREATE INDEX IF NOT EXISTS {inventory_reservations}_material_id ON {inventory_reservations} (material_id)',
+                    'CREATE INDEX IF NOT EXISTS {inventory_reservations}_user_id ON {inventory_reservations} (user_id)',
+                    'CREATE INDEX IF NOT EXISTS {inventory_reservations}_ends_on ON {inventory_reservations} (ends_on)',
+                    'ALTER TABLE {inventory_issues} ADD COLUMN reservation_id INTEGER DEFAULT NULL',
+                    'CREATE INDEX IF NOT EXISTS {inventory_issues}_reservation_id ON {inventory_issues} (reservation_id)',
+                    'ALTER TABLE {inventory_issues} ADD COLUMN due_on TEXT DEFAULT NULL',
+                ],
+            ],
         ];
     }
 

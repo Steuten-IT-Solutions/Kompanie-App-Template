@@ -108,7 +108,10 @@ final class PersonalDataExport
             'list_rows' => 'SELECT * FROM {list_rows} WHERE ? IN (user_id, owner_id)',
             'list_values' => 'SELECT v.* FROM {list_values} v JOIN {list_rows} r ON r.list_id = v.list_id AND r.uid = v.row_uid WHERE ? IN (r.user_id, r.owner_id)',
             // Ausrüstung (Issue #575): für sich selbst immer, über andere nur mit dem Recht, das Inventar zu sehen
-            ...($self || $actor->can(Capability::ViewInventory) ? ['inventory_issues' => 'SELECT * FROM {inventory_issues} WHERE user_id = ?'] : []),
+            ...($self || $actor->can(Capability::ViewInventory) ? [
+                'inventory_issues' => 'SELECT * FROM {inventory_issues} WHERE user_id = ?',
+                'inventory_reservations' => 'SELECT * FROM {inventory_reservations} WHERE user_id = ?',
+            ] : []),
             // Änderungen am Schwarzen Brett, die sie gemacht hat (bleiben beim Löschen als Verlauf der Nachricht)
             'board_message_revisions' => 'SELECT * FROM {board_message_revisions} WHERE user_id = ?',
             // Entwürfe (Bilder, Anhänge) sieht in der App nur die Person selbst (RichImageService, AttachmentService::canView):

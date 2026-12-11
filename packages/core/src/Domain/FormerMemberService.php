@@ -185,7 +185,7 @@ final class FormerMemberService
     /**
      * Vorschau für „Als ehemalig eintragen“: welche laufenden Ämter mit dem Ausscheiden enden, mit welchem Jahr.
      *
-     * @return array{end_year: int, terms: list<array{office: string, start_year: int, end_year: int, clamped: bool, shared: bool}>, equipment: int|float|null}
+     * @return array{end_year: int, terms: list<array{office: string, start_year: int, end_year: int, clamped: bool, shared: bool}>, equipment: int|float|null, reservations: int|null}
      */
     public function officesPreview(User $actor, int $id, mixed $leftOn): array
     {
@@ -194,8 +194,11 @@ final class FormerMemberService
         // Bezeichnung des Amts in der Sprache der Anfrage (eigener Name je Sprache, sonst der deutsche)
         $names = $this->app->translations();
         $terms = array_map(static fn (array $t): array => ['office' => $names->name('office', (string) $t['office_id'], $t['office'])] + array_intersect_key($t, array_flip(['start_year', 'end_year', 'clamped', 'shared'])), $this->app->offices()->endFor($target->id, $year, false));
-        // Ausrüstung, die die Person noch hat (Issue #575; null ohne Bereich Inventar): Hinweis vor dem Eintragen
-        return ['end_year' => $year, 'terms' => $terms, 'equipment' => $this->app->inventory()->issuedTo($target->id)];
+        // Ausrüstung, die die Person noch hat (Issue #575), und offene Vormerkungen; null ohne Bereich Inventar: Hinweis vor dem
+        // Eintragen (Vormerkungen werden nicht storniert, ausgeben geht danach aber nicht mehr)
+        $inventory = $this->app->features()->enabled('inventory');
+        return ['end_year' => $year, 'terms' => $terms, 'equipment' => $this->app->inventory()->issuedTo($target->id),
+            'reservations' => $inventory ? $this->app->inventoryReservations()->openCount($target->id) : null];
     }
 
     /** Prüft, ob $actor die Person als ehemalig eintragen darf. */
