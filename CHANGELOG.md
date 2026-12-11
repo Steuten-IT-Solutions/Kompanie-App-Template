@@ -24,6 +24,8 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ## [Unveröffentlicht]
 
+## [0.15.0] – 2026-12-11
+
 ### Neu
 
 - **Designs für den Countdown**: Ein Countdown-Block in [eigenen Seiten](app:verwaltung/seiten), News in der App und am
