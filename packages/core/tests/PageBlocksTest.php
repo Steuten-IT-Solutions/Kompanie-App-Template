@@ -120,6 +120,10 @@ final class PageBlocksTest extends TestCase
             'Angabe unbekannt' => [['type' => 'countdown', 'date' => '2027-06-12', 'units' => ['day', 'week']]],
             'Angaben kein Array' => [['type' => 'countdown', 'date' => '2027-06-12', 'units' => 'day']],
             'Angabe verschachtelt' => [['type' => 'countdown', 'date' => '2027-06-12', 'units' => [['day']]]],
+            'Kreise ohne Start' => [['type' => 'countdown', 'date' => '2027-06-12', 'design' => 'rings']],
+            'Kreise Start nach Ziel' => [['type' => 'countdown', 'date' => '2027-06-12', 'design' => 'rings', 'from_date' => '2027-06-12', 'from_time' => '00:00']],
+            'Kreise Art' => [['type' => 'countdown', 'date' => '2027-06-12', 'design' => 'rings', 'from_date' => '2026-12-01', 'ring' => 'drei']],
+            'Kreise Start falsch' => [['type' => 'countdown', 'date' => '2027-06-12', 'from_date' => '2026-13-01']],
             'zu viele' => array_fill(0, Blocks::MAX + 1, ['type' => 'text', 'html' => '<p>x</p>']),
         ];
         foreach ($bad as $why => $blocks) {
@@ -140,6 +144,13 @@ final class PageBlocksTest extends TestCase
         ]]);
         $this->assertSame('sheet', $page['blocks'][0]['design']);
         $this->assertSame(['day', 'minute'], $page['blocks'][0]['units'], 'feste Reihenfolge, doppelte nur einmal');
+
+        $rings = $this->ok('POST', '/pages', ['title' => 'K', 'blocks' => [
+            ['type' => 'countdown', 'date' => '2027-06-12', 'design' => 'rings', 'ring' => 'one', 'from_date' => '2026-12-11', 'from_time' => '00:47'],
+            ['type' => 'countdown', 'date' => '2027-06-12', 'design' => 'flip'],
+        ]])['blocks'];
+        $this->assertSame(['rings', 'one', '2026-12-10T23:47:00Z'], [$rings[0]['design'], $rings[0]['ring'], $rings[0]['from_at']], 'Startzeitpunkt in UTC');
+        $this->assertSame(['flip', 'each', null], [$rings[1]['design'], $rings[1]['ring'], $rings[1]['from_at']]);
 
         // Blöcke von vor den Designs (ohne design/units gespeichert) zeigen die Karte mit automatischen Angaben.
         $id = $page['id'];

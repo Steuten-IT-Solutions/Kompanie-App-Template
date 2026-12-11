@@ -70,6 +70,19 @@ export function chosenParts(ms: number, units?: readonly CountdownUnit[] | null)
   return parts.length > 0 || ms <= 0 ? parts : countdownParts(ms);
 }
 
+/**
+ * Füllung der Kreise (0 bis 1) zu den angezeigten Angaben $parts bei $ms Restzeit:
+ * - Die größte Angabe (und bei einem Kreis für alles der eine Kreis) leert sich vom Startzeitpunkt bis zum Ziel:
+ *   Restzeit geteilt durch die ganze Zeit von $fromMs bis $startMs. Ohne gültigen Startzeitpunkt: voll.
+ * - Jede kleinere Angabe füllt ihren Kreis anteilig zur nächstgrößeren Einheit (Stunden von 24, Minuten von 60, …).
+ */
+export function ringFill(parts: CountdownPart[], ms: number, fromMs: number, startMs: number): { total: number; parts: number[] } {
+  const span = startMs - fromMs;
+  const total = span > 0 && Number.isFinite(span) ? Math.min(1, Math.max(0, ms / span)) : 1;
+  const parent: Record<CountdownUnit, number> = { day: 1, hour: 24, minute: 60, second: 60 };
+  return { total, parts: parts.map((p, i) => (i === 0 ? total : Math.min(1, p.value / parent[p.unit]))) };
+}
+
 const LABELS: Record<CountdownUnit, (value: number) => string> = {
   day: (n) => tn('Tag', 'Tage', n),
   hour: (n) => tn('Stunde', 'Stunden', n),

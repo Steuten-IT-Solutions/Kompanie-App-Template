@@ -7691,6 +7691,152 @@ fieldset.block-source legend {
 .block-countdown-line .block-countdown-text {
   font-size: 1rem;
 }
+/* Klappzahlen: jede Ziffer auf einem dunklen Fallblatt mit Trennlinie in der Mitte */
+.block-countdown-flip {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.block-countdown-flip .block-countdown-parts {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.block-countdown-flip .block-countdown-part {
+  min-width: 0;
+}
+.block-countdown-digits {
+  display: flex;
+  gap: 3px;
+  perspective: 300px;
+}
+.block-countdown-digit {
+  position: relative;
+  display: inline-block;
+  width: 1.45em;
+  height: 2.2em;
+  border-radius: 5px;
+  background: linear-gradient(#2b2e33 50%, #202326 50%);
+  box-shadow: 0 2px 3px rgb(0 0 0 / 30%);
+  color: #f4f4f2;
+  font-family: var(--font-head);
+  /* Neun Ziffern (Tage bis Sekunden) passen auch auf ein schmales Handy */
+  font-size: clamp(1rem, 4.6vw, 1.6rem);
+  font-weight: 700;
+  line-height: 2.2em;
+  text-align: center;
+  transform-origin: 50% 50%;
+}
+.block-countdown-digit::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: rgb(0 0 0 / 55%);
+}
+.block-countdown-flip .block-countdown-unit {
+  margin-top: 5px;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+/* Kreise: je Angabe ein Ring, der sich bis zum Ziel leert (oder einer für alles) */
+.block-countdown-rings {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.block-countdown-rings .block-countdown-parts {
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.block-countdown-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  /* Bis zu vier Kreise nebeneinander, auch auf schmalen Handys */
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 108px;
+  aspect-ratio: 1;
+}
+.block-countdown-ring-one {
+  width: 180px;
+  max-width: none;
+  margin: 0 auto;
+}
+.block-countdown-ring-one .block-countdown-ring-center {
+  align-items: flex-start;
+}
+.block-countdown-ring-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.block-countdown-ring-track {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 7;
+}
+.block-countdown-ring-fill {
+  fill: none;
+  stroke: var(--primary-text);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+.block-countdown-ring-center {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.block-countdown-rings .block-countdown-value {
+  font-size: clamp(1.2rem, 5.5vw, 1.9rem);
+  line-height: 1;
+  color: var(--ink);
+}
+.block-countdown-ring-one .block-countdown-value {
+  font-size: 1.5rem;
+}
+.block-countdown-ring-line {
+  white-space: nowrap;
+}
+.block-countdown-rings .block-countdown-unit {
+  font-size: clamp(0.6rem, 2.6vw, 0.78rem);
+}
+/* Bewegung beim Umspringen: Die Zahl kommt neu (key mit Wert) und läuft herein; nicht bei „Bewegung reduzieren“ */
+@media (prefers-reduced-motion: no-preference) {
+  .block-countdown .block-countdown-value,
+  .block-countdown-sentence b {
+    animation: countdown-roll 0.35s ease-out;
+  }
+  .block-countdown-digit {
+    animation: countdown-flip 0.45s ease-out;
+  }
+  .block-countdown-ring-fill {
+    transition: stroke-dashoffset 0.6s ease-out;
+  }
+}
+@keyframes countdown-roll {
+  from {
+    opacity: 0.2;
+    transform: translateY(-30%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes countdown-flip {
+  from {
+    transform: rotateX(-90deg);
+  }
+  to {
+    transform: none;
+  }
+}
 /* Auswahl des Designs im Editor: Kacheln mit kleiner echter Vorschau */
 .countdown-designs,
 .countdown-units {

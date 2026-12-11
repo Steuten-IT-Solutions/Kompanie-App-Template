@@ -10,6 +10,7 @@ import {
   nextDay,
   nextTick,
   remaining,
+  ringFill,
   unitLabel,
   utcOffset,
 } from '../src/blocks/countdown.ts';
@@ -52,6 +53,19 @@ test('gewählte Angaben: größte nimmt den Rest auf, kleinere fallen weg, Nulle
   assert.deepEqual(chosenParts(5 * H + 12 * M, ['day']), countdownParts(5 * H + 12 * M), 'alles null: automatisch');
   assert.deepEqual(chosenParts(left, null), countdownParts(left), 'ohne Auswahl automatisch');
   assert.deepEqual(chosenParts(left, []), countdownParts(left));
+});
+
+test('Kreise: größte Angabe leert sich vom Startzeitpunkt bis zum Ziel, kleinere anteilig', () => {
+  const start = Date.parse('2027-06-25T16:00:00Z');
+  const from = start - 200 * D;
+  const ms = 50 * D + 6 * H;
+  const parts = chosenParts(ms, ['day', 'hour']);
+  const fill = ringFill(parts, ms, from, start);
+  assert.equal(fill.total, ms / (200 * D));
+  assert.deepEqual(fill.parts, [ms / (200 * D), 6 / 24]);
+  assert.equal(ringFill(parts, ms, start, start).total, 1, 'ohne Zeitspanne voll');
+  assert.equal(ringFill(parts, ms, NaN, start).total, 1, 'ohne Startzeitpunkt voll');
+  assert.equal(ringFill(parts, 300 * D, from, start).total, 1, 'vor dem Startzeitpunkt voll');
 });
 
 test('Phasen: vor dem Beginn, läuft bis zum Ende, danach; ohne Beginn wie danach', () => {
@@ -171,6 +185,7 @@ test('Blöcke bearbeiten: aus älteren Servern, zum Speichern, Verschieben', () 
     { time: null, end_date: null },
     'leere Uhrzeit und leeres Enddatum als null',
   );
+  assert.equal((input as { from_date: unknown }).from_date, null, 'leerer Startzeitpunkt der Kreise als null');
   const [ev] = blocksInput([{ ...c, source: 'event', event_id: 7, date: '2027-06-12' } as typeof c]);
   assert.equal('date' in ev, false, 'beim Termin kein eigenes Datum');
 

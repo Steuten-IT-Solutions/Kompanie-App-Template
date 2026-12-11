@@ -14498,10 +14498,19 @@ components:
             design:
               {
                 type: string,
-                enum: [card, boxes, sheet, line],
+                enum: [card, boxes, sheet, line, flip, rings],
                 default: card,
-                description: 'Aussehen: card (Karte), boxes (Kästen), sheet (Kalenderblatt), line (eine Zeile). Ältere Blöcke ohne design: card',
+                description: 'Aussehen: card (Karte), boxes (Kästen), sheet (Kalenderblatt), line (eine Zeile), flip (Klappzahlen), rings (Kreise). Ältere Blöcke ohne design: card',
               }
+            ring: { type: string, enum: [each, one], default: each, description: 'Nur bei rings: ein Kreis je Angabe (each) oder einer für alles (one)' }
+            from_date:
+              {
+                type: [string, 'null'],
+                format: date,
+                description: 'Startzeitpunkt der Kreise (Pflicht bei rings, vor dem Ziel): Ab hier leert sich der Kreis der größten Angabe bis zum Ziel',
+              }
+            from_time: { type: [string, 'null'], pattern: '^\d{2}:\d{2}$', description: 'Uhrzeit des Startzeitpunkts; ohne: 0:00 Uhr' }
+            from_at: { type: [string, 'null'], format: date-time, readOnly: true, description: 'Nur in Antworten: Startzeitpunkt der Kreise in UTC' }
             units:
               {
                 type: [array, 'null'],

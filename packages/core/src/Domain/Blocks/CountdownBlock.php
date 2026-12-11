@@ -21,7 +21,11 @@ use KompanieApp\Core\I18n\I18n;
  * - Zwischen Beginn und Ende steht running_text („läuft“), danach after_text oder (after hide) nichts mehr.
  * - Bei einem Termin kommen Beginn und Ende aus dem Termin; verschoben zählt der Countdown mit. Gelöscht oder für den
  *   Lesenden nicht sichtbar (Bereich events, view_events): wie nach dem Ende.
- * - design bestimmt nur das Aussehen (card wie bisher, boxes, sheet, line). Ältere Blöcke ohne design zeigen card.
+ * - design bestimmt nur das Aussehen (card wie bisher, boxes, sheet, line, flip, rings). Ältere Blöcke ohne design
+ *   zeigen card.
+ * - Bei rings leert sich der Ring der größten Angabe vom Startzeitpunkt (from_date, from_time; Pflicht bei rings, im
+ *   Editor mit dem Zeitpunkt des Anlegens vorbelegt) bis zum Beginn; ring each = ein Ring je Angabe, one = ein Ring
+ *   für alles. from_at wird wie starts_at in UTC ausgegeben.
  * - units: gewählte Angaben (day, hour, minute, second) in fester Reihenfolge; null (oder fehlt) = automatisch wie
  *   bisher, immer zwei passende Angaben. Welche Angaben gerade null sind und ausgeblendet werden, rechnet die App.
  */
@@ -32,7 +36,8 @@ final class CountdownBlock implements BlockType
     public const TEXT_MAX = 200;
     public const SOURCES = ['date', 'event'];
     public const AFTER = ['text', 'hide'];
-    public const DESIGNS = ['card', 'boxes', 'sheet', 'line'];
+    public const DESIGNS = ['card', 'boxes', 'sheet', 'line', 'flip', 'rings'];
+    public const RINGS = ['each', 'one'];
     public const UNITS = ['day', 'hour', 'minute', 'second'];
 
     public function __construct(private readonly App $app)
@@ -64,6 +69,22 @@ final class CountdownBlock implements BlockType
             'design' => $design,
             'units' => self::units($in['units'] ?? null),
         ];
+        $ring = $in['ring'] ?? 'each';
+        if (!in_array($ring, self::RINGS, true)) {
+            throw ApiError::invalid(I18n::t('Ungültige Art der Kreise: erlaubt sind each und one.'));
+        }
+        $fromDate = $in['from_date'] ?? null;
+        if ($fromDate === '' || $fromDate === null) {
+            $fromDate = null;
+        } elseif (!Input::isDate($fromDate)) {
+            throw ApiError::invalid(I18n::t('Ungültiger Startzeitpunkt der Kreise.'));
+        }
+        if ($design === 'rings' && $fromDate === null) {
+            throw ApiError::invalid(I18n::t('Bitte einen Startzeitpunkt für die Kreise angeben.'));
+        }
+        $out['ring'] = $ring;
+        $out['from_date'] = $fromDate === null ? null : (string) $fromDate;
+        $out['from_time'] = $this->time($in['from_time'] ?? null);
         if ($source === 'event') {
             $id = Input::integer($in['event_id'] ?? null);
             if ($id === null || $id <= 0 || $this->app->events()->get($id) === null) {
@@ -88,6 +109,12 @@ final class CountdownBlock implements BlockType
                 throw ApiError::invalid(I18n::t('Das Ende des Countdowns muss nach dem Beginn liegen.'));
             }
         }
+        if ($design === 'rings' && $source === 'date') {
+            $from = $this->from($out);
+            if ($from !== null && $from >= $this->dateRange($out)[0]) {
+                throw ApiError::invalid(I18n::t('Der Startzeitpunkt der Kreise muss vor dem Ziel des Countdowns liegen.'));
+            }
+        }
         $out['running_text'] = Field::line($in['running_text'] ?? '', self::TEXT_MAX, I18n::t('Der Text, solange es läuft,'));
         $out['after'] = $after;
         $out['after_text'] = Field::line($in['after_text'] ?? '', self::TEXT_MAX, I18n::t('Der Text nach dem Ende'));
@@ -101,6 +128,10 @@ final class CountdownBlock implements BlockType
             // Blöcke von vor den Designs: wie bisher
             'design' => 'card',
             'units' => null,
+            'ring' => 'each',
+            'from_date' => null,
+            'from_time' => null,
+            'from_at' => self::iso($this->from($data)),
             'starts_at' => self::iso($start),
             'ends_at' => self::iso($end),
             'timezone' => $this->app->time()->timezone()->getName(),
@@ -182,6 +213,21 @@ final class CountdownBlock implements BlockType
             return [$start, (new \DateTimeImmutable((string) $endDate, $tz))->modify('+1 day')];
         }
         return [$start, new \DateTimeImmutable(($endDate ?? $data['date']) . ' ' . $endTime, $tz)];
+    }
+
+    /**
+     * Startzeitpunkt der Kreise in der Zeitzone der Installation (ohne Uhrzeit: 0:00 Uhr); null ohne Datum.
+     *
+     * @param array<string, mixed> $data
+     */
+    private function from(array $data): ?\DateTimeImmutable
+    {
+        $date = $data['from_date'] ?? null;
+        if (!is_string($date) || !Input::isDate($date)) {
+            return null;
+        }
+        $time = is_string($data['from_time'] ?? null) ? $data['from_time'] : '00:00';
+        return new \DateTimeImmutable($date . ' ' . $time, $this->app->time()->timezone());
     }
 
     /** @param array<string, mixed> $data */

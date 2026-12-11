@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import type { CountdownBlock } from '../api';
-import { chosenParts, countdownPhase, nextChange, remaining, unitLabel, type CountdownPart } from './countdown';
+import { chosenParts, countdownPhase, nextChange, remaining, ringFill, unitLabel, type CountdownPart } from './countdown';
 import { BlockIcon } from './blockIcons';
 import { localeTag, t } from '../i18n';
 
@@ -43,10 +43,30 @@ function withSlots(text: string, slots: Record<string, ReactNode>): ReactNode[] 
 
 /** Angaben als Aufzählung („1 Tag, 2 Stunden und 5 Minuten“), jede Angabe fett. */
 function PartsList({ parts }: { parts: CountdownPart[] }) {
-  const items = parts.map((p, i) => <b key={i}>{`${p.value} ${unitLabel(p.value, p.unit)}`}</b>);
+  const items = parts.map((p) => <b key={`${p.unit}-${p.value}`}>{`${p.value} ${unitLabel(p.value, p.unit)}`}</b>);
   if (items.length < 2) return <>{items}</>;
   const first = items.slice(0, -1).flatMap((item, i) => (i === 0 ? [item] : [', ', item]));
   return <>{withSlots(t('{first} und {last}'), { first: <>{first}</>, last: items[items.length - 1] })}</>;
+}
+
+/** Kreis, der zu $fill (0 bis 1) gefüllt ist, von oben im Uhrzeigersinn. */
+function Ring({ fill }: { fill: number }) {
+  const r = 44;
+  const length = 2 * Math.PI * r;
+  return (
+    <svg className="block-countdown-ring-svg" viewBox="0 0 100 100" aria-hidden="true">
+      <circle className="block-countdown-ring-track" cx="50" cy="50" r={r} />
+      <circle
+        className="block-countdown-ring-fill"
+        cx="50"
+        cy="50"
+        r={r}
+        strokeDasharray={length}
+        strokeDashoffset={length * (1 - fill)}
+        transform="rotate(-90 50 50)"
+      />
+    </svg>
+  );
 }
 
 /**
@@ -55,7 +75,9 @@ function PartsList({ parts }: { parts: CountdownPart[] }) {
  *
  * Angaben: automatisch immer zwei passende oder die gewählten (units), Nullen ausgeblendet (chosenParts).
  * Aussehen (design): card und boxes zeigen große Zahlen nebeneinander (boxes je in einem Kasten), sheet ein
- * Kalenderblatt mit der größten Angabe und Titel daneben, line einen Satz („Noch 3 Tage und 5 Stunden bis …“).
+ * Kalenderblatt mit der größten Angabe und Titel daneben, line einen Satz („Noch 3 Tage und 5 Stunden bis …“), flip
+ * jede Ziffer auf einem Fallblatt, rings je Angabe einen Kreis (oder ring one einen Kreis für alles), der sich bis zum
+ * Ziel leert. Ändert sich eine Zahl, läuft sie mit einer kurzen Bewegung herein (CSS, nicht bei „Bewegung reduzieren“).
  */
 export default function Countdown({ block }: { block: CountdownBlock }) {
   const now = useNow(block.starts_at, block.ends_at, block.timezone);
@@ -95,6 +117,69 @@ export default function Countdown({ block }: { block: CountdownBlock }) {
       </section>
     );
   }
+  if (design === 'flip') {
+    return (
+      <section className={className} aria-label={title || t('Countdown')}>
+        {title && <h3 className="block-countdown-title">{title}</h3>}
+        <div className="block-countdown-parts" role="timer" aria-live="off">
+          {parts.map((p) => (
+            <span key={p.unit} className="block-countdown-part">
+              <span className="visually-hidden">{p.value}</span>
+              <span className="block-countdown-digits" aria-hidden="true">
+                {/* Je Ziffer ein Fallblatt; key mit Ziffer: Ändert sie sich, klappt das Blatt neu herunter */}
+                {[...String(p.value).padStart(2, '0')].map((digit, i, all) => (
+                  <span key={`${all.length - i}-${digit}`} className="block-countdown-digit">
+                    {digit}
+                  </span>
+                ))}
+              </span>
+              <span className="block-countdown-unit">{unitLabel(p.value, p.unit)}</span>
+            </span>
+          ))}
+        </div>
+        {when}
+      </section>
+    );
+  }
+  if (design === 'rings') {
+    const ms = remaining(now, block.starts_at, block.timezone);
+    const fill = ringFill(parts, ms, block.from_at ? Date.parse(block.from_at) : NaN, Date.parse(block.starts_at));
+    return (
+      <section className={className} aria-label={title || t('Countdown')}>
+        {title && <h3 className="block-countdown-title">{title}</h3>}
+        {block.ring === 'one' ? (
+          <div className="block-countdown-ring block-countdown-ring-one" role="timer" aria-live="off">
+            <Ring fill={fill.total} />
+            <span className="block-countdown-ring-center">
+              {parts.map((p) => (
+                <span key={p.unit} className="block-countdown-ring-line">
+                  <span key={p.value} className="block-countdown-value">
+                    {p.value}
+                  </span>{' '}
+                  <span className="block-countdown-unit">{unitLabel(p.value, p.unit)}</span>
+                </span>
+              ))}
+            </span>
+          </div>
+        ) : (
+          <div className="block-countdown-parts" role="timer" aria-live="off">
+            {parts.map((p, i) => (
+              <span key={p.unit} className="block-countdown-part block-countdown-ring">
+                <Ring fill={fill.parts[i]} />
+                <span className="block-countdown-ring-center">
+                  <span key={p.value} className="block-countdown-value">
+                    {p.value}
+                  </span>
+                  <span className="block-countdown-unit">{unitLabel(p.value, p.unit)}</span>
+                </span>
+              </span>
+            ))}
+          </div>
+        )}
+        {when}
+      </section>
+    );
+  }
   if (design === 'sheet') {
     const [first, ...others] = parts;
     return (
@@ -103,7 +188,9 @@ export default function Countdown({ block }: { block: CountdownBlock }) {
           <span className="block-countdown-sheet-head">{t('noch')}</span>
           {first && (
             <>
-              <span className="block-countdown-value">{first.value}</span>
+              <span key={first.value} className="block-countdown-value">
+                {first.value}
+              </span>
               <span className="block-countdown-unit">{unitLabel(first.value, first.unit)}</span>
             </>
           )}
@@ -126,7 +213,10 @@ export default function Countdown({ block }: { block: CountdownBlock }) {
       <div className="block-countdown-parts" role="timer" aria-live="off">
         {parts.map((p) => (
           <span key={p.unit} className="block-countdown-part">
-            <span className="block-countdown-value">{p.value}</span>
+            {/* key mit Wert: Ändert sich die Zahl, kommt sie neu und läuft mit der Bewegung herein */}
+            <span key={p.value} className="block-countdown-value">
+              {p.value}
+            </span>
             <span className="block-countdown-unit">{unitLabel(p.value, p.unit)}</span>
           </span>
         ))}

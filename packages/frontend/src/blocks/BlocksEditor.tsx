@@ -37,7 +37,7 @@ import {
 } from './blockDrafts';
 import { BlockIcon } from './blockIcons';
 import Countdown from './Countdown';
-import { COUNTDOWN_UNITS, previewRange } from './countdown';
+import { COUNTDOWN_UNITS, localIso, previewRange } from './countdown';
 import { confirmAsk } from '../ask';
 import brand from '../generated/brand';
 import { t, tc } from '../i18n';
@@ -699,6 +699,8 @@ const COUNTDOWN_DESIGNS: { value: CountdownDesign; label: string }[] = [
   { value: 'boxes', label: tc('Design', 'Kästen') },
   { value: 'sheet', label: tc('Design', 'Kalenderblatt') },
   { value: 'line', label: tc('Design', 'Eine Zeile') },
+  { value: 'flip', label: tc('Design', 'Klappzahlen') },
+  { value: 'rings', label: tc('Design', 'Kreise') },
 ];
 const UNIT_LABELS: Record<CountdownUnit, string> = {
   day: tc('Angabe', 'Tage'),
@@ -706,6 +708,16 @@ const UNIT_LABELS: Record<CountdownUnit, string> = {
   minute: tc('Angabe', 'Minuten'),
   second: tc('Angabe', 'Sekunden'),
 };
+
+/** Jetzt als Datum und Uhrzeit in Ortszeit, zum Vorbelegen des Startzeitpunkts der Kreise. */
+function nowFields(): { from_date: string; from_time: string } {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return {
+    from_date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+    from_time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+  };
+}
 
 /**
  * Design und Angaben eines Countdowns: Kacheln mit einer kleinen echten Vorschau je Design, darunter „Angaben“
@@ -721,7 +733,7 @@ function CountdownLook({
   block: CountdownDraft;
   set: (patch: Partial<CountdownDraft>) => void;
   idPrefix: string;
-  range: { starts_at: string | null; ends_at: string | null };
+  range: { starts_at: string | null; ends_at: string | null; from_at: string | null };
   eventTitle: string | null;
 }) {
   const design = block.design ?? 'card';
@@ -742,7 +754,7 @@ function CountdownLook({
                 className="visually-hidden"
                 name={`${idPrefix}-design`}
                 checked={design === d.value}
-                onChange={() => set({ design: d.value })}
+                onChange={() => set({ design: d.value, ...(d.value === 'rings' && !block.from_date ? nowFields() : {}) })}
               />
               <span className="countdown-design-sample" aria-hidden="true">
                 <Countdown block={{ ...block, design: d.value, event_title: eventTitle, ...range }} />
@@ -752,6 +764,34 @@ function CountdownLook({
           ))}
         </div>
       </fieldset>
+      {design === 'rings' && (
+        <>
+          <fieldset className="block-source">
+            <legend>{t('Kreise')}</legend>
+            <label className="toggle">
+              <input type="radio" name={`${idPrefix}-ring`} checked={block.ring !== 'one'} onChange={() => set({ ring: 'each' })} />{' '}
+              {t('Ein Kreis je Angabe')}
+            </label>
+            <label className="toggle">
+              <input type="radio" name={`${idPrefix}-ring`} checked={block.ring === 'one'} onChange={() => set({ ring: 'one' })} />{' '}
+              {t('Ein Kreis für alles')}
+            </label>
+          </fieldset>
+          <div className="field-row">
+            <label className="field">
+              <span>{t('Kreise voll am')}</span>
+              <input type="date" value={block.from_date ?? ''} onChange={(e) => set({ from_date: e.target.value })} required />
+            </label>
+            <label className="field">
+              <span>{t('Uhrzeit (optional)')}</span>
+              <input type="time" value={block.from_time ?? ''} onChange={(e) => set({ from_time: e.target.value })} />
+            </label>
+          </div>
+          <span className="muted small">
+            {t('Ab hier leert sich der Kreis bis zum Ziel. Vorbelegt ist der Zeitpunkt, an dem du das Design gewählt hast.')}
+          </span>
+        </>
+      )}
       <fieldset className="countdown-units">
         <legend>{t('Angaben')}</legend>
         <label className="toggle">
@@ -810,6 +850,7 @@ function CountdownFields({
         }
       : previewRange(block);
   const eventTitle = event?.title ?? block.event_title ?? null;
+  const preview = { ...range, from_at: block.from_date ? localIso(block.from_date, block.from_time) : null };
   return (
     <div className="block-countdown-fields">
       <label className="field">
@@ -822,7 +863,7 @@ function CountdownFields({
           onChange={(e) => set({ title: e.target.value })}
         />
       </label>
-      <CountdownLook block={block} set={set} idPrefix={idPrefix} range={range} eventTitle={eventTitle} />
+      <CountdownLook block={block} set={set} idPrefix={idPrefix} range={preview} eventTitle={eventTitle} />
       <fieldset className="block-source">
         <legend>{t('Zählt bis')}</legend>
         <label className="toggle">
@@ -915,7 +956,7 @@ function CountdownFields({
       )}
       <div className="block-preview">
         <span className="muted small">{t('Vorschau')}</span>
-        <Countdown block={{ ...block, event_title: eventTitle, ...range }} />
+        <Countdown block={{ ...block, event_title: eventTitle, ...preview }} />
       </div>
     </div>
   );

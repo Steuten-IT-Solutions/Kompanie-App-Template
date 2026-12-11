@@ -5354,5 +5354,16 @@
   "Noch {time} bis {title}": "{time} until {title}",
   "noch": "only",
   "und {time}": "and {time}",
-  "{first} und {last}": "{first} and {last}"
+  "{first} und {last}": "{first} and {last}",
+  "Design|Klappzahlen": "Flip numbers",
+  "Design|Kreise": "Circles",
+  "Kreise": "Circles",
+  "Ein Kreis je Angabe": "One circle per unit",
+  "Ein Kreis für alles": "One circle for everything",
+  "Kreise voll am": "Circles full on",
+  "Ab hier leert sich der Kreis bis zum Ziel. Vorbelegt ist der Zeitpunkt, an dem du das Design gewählt hast.": "From here the circle empties until the target. It is preset to the moment you chose the design.",
+  "Ungültige Art der Kreise: erlaubt sind each und one.": "Invalid kind of circles: allowed are each and one.",
+  "Ungültiger Startzeitpunkt der Kreise.": "Invalid start of the circles.",
+  "Bitte einen Startzeitpunkt für die Kreise angeben.": "Please enter a start for the circles.",
+  "Der Startzeitpunkt der Kreise muss vor dem Ziel des Countdowns liegen.": "The start of the circles must be before the countdown's target."
 }
