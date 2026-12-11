@@ -11,7 +11,8 @@ use KompanieApp\Core\Storage\Sql\Connection;
  * event_key ist die stabile Kennung des Termins in seiner Quelle (bei iCal response_key, sonst die Kennung des Termins).
  *
  * @phpstan-type EventResponse array{event_key: string, user_id: int, status: string, note: string, event_title: string,
- *     event_date: string, updated_by: int, created_at: string, updated_at: string, decided_at: string|null}
+ *     event_date: string, updated_by: int, created_at: string, updated_at: string, decided_at: string|null, guests: int,
+ *     waiting_since: string|null}
  */
 final class EventResponseRepository
 {
@@ -47,16 +48,27 @@ final class EventResponseRepository
 
     /**
      * Rückmeldung setzen (anlegen oder ändern). $decidedAt: nach der Frist angekommen, aber vorher getippt (UTC), sonst null.
+     * $guests: Zahl der Begleitpersonen; $waitingSince: seit wann auf der Warteliste (UTC, nur bei status 'wait').
      */
-    public function save(string $key, int $userId, string $status, string $note, string $title, string $date, int $by, string $now, ?string $decidedAt = null): void
+    public function save(string $key, int $userId, string $status, string $note, string $title, string $date, int $by, string $now, ?string $decidedAt = null, int $guests = 0, ?string $waitingSince = null): void
     {
-        $values = ['status' => $status, 'note' => $note, 'event_title' => $title, 'event_date' => $date, 'updated_by' => $by, 'updated_at' => $now, 'decided_at' => $decidedAt];
+        $values = ['status' => $status, 'note' => $note, 'event_title' => $title, 'event_date' => $date, 'updated_by' => $by, 'updated_at' => $now, 'decided_at' => $decidedAt,
+            'guests' => $guests, 'waiting_since' => $waitingSince];
         $this->db->transaction(function () use ($key, $userId, $values, $now): void {
             if ($this->db->update('event_responses', $values, ['event_key' => $key, 'user_id' => $userId]) === 0
                 && $this->find($key, $userId) === null) {
                 $this->db->insert('event_responses', $values + ['event_key' => $key, 'user_id' => $userId, 'created_at' => $now]);
             }
         });
+    }
+
+    /** Von der Warteliste nachrücken: nur, wenn die Person noch dort steht (sonst hat sie inzwischen selbst geantwortet). */
+    public function promote(string $key, int $userId, string $now): bool
+    {
+        return $this->db->execute(
+            'UPDATE {event_responses} SET status = ?, waiting_since = NULL, updated_at = ? WHERE event_key = ? AND user_id = ? AND status = ?',
+            ['yes', $now, $key, $userId, 'wait'],
+        ) > 0;
     }
 
     public function delete(string $key, int $userId): bool
@@ -97,6 +109,8 @@ final class EventResponseRepository
             'created_at' => (string) $r['created_at'],
             'updated_at' => (string) $r['updated_at'],
             'decided_at' => isset($r['decided_at']) && $r['decided_at'] !== '' ? (string) $r['decided_at'] : null,
+            'guests' => (int) ($r['guests'] ?? 0),
+            'waiting_since' => isset($r['waiting_since']) && $r['waiting_since'] !== '' ? (string) $r['waiting_since'] : null,
         ];
     }
 }

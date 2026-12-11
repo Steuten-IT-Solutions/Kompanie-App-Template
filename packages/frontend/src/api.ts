@@ -64,9 +64,14 @@ export type Capability =
   | 'manage_polls'
   | 'view_inventory'
   | 'manage_inventory'
+  | 'view_jubilees'
+  | 'manage_jubilees'
+  | 'view_work_duties'
+  | 'manage_work_duties'
   | 'manage_offices'
   | 'view_lists'
   | 'manage_lists'
+  | 'edit_list_rows'
   | 'view_mail'
   | 'send_mail'
   | 'manage_sponsors'
@@ -110,12 +115,14 @@ export type Feature =
   | 'directory'
   | 'offices'
   | 'lists'
+  | 'work_duties'
   | 'mail'
   | 'sponsors'
   | 'companies'
   | 'pages'
   | 'website'
-  | 'passive';
+  | 'passive'
+  | 'work_duties';
 
 export interface AppUser {
   id: number;
@@ -173,6 +180,20 @@ export interface AppConfig {
   admissionsDue?: number | null;
   /** Anwärter kurz vor der Aufnahme (noch nicht erfüllt): zweiter Kreis an der Kachel „Aufnahmen“; null ohne Recht */
   admissionsSoon?: number | null;
+  /**
+   * Jubiläen im laufenden Jahr, die noch nicht als geehrt abgehakt sind (Kachel „Jubiläen“, Issue #574); nur mit
+   * view_jubilees, sonst null (keine Kachel). Fehlt bei älteren Servern.
+   */
+  jubileesDue?: number | null;
+  /** Ausrüstung der angemeldeten Person (Summe der Mengen, Issue #575); null ohne Anmeldung oder ohne Bereich Inventar */
+  myEquipment?: number | null;
+  /**
+   * Listen zum Ausfüllen (Issue #572): wie viele freigegebene Listen die Person sieht (Kachel „Listen“ unter Intern nur,
+   * wenn größer 0) und bei wie vielen noch etwas offen ist (Zahl im Kreis); null ohne Anmeldung oder ohne Bereich Listen
+   */
+  listsToFill?: { lists: number; open: number } | null;
+  /** Arbeitsdienste: wie viele kommende Dienste die Person hat (Zahl im Kreis); null ohne Anmeldung oder ohne Bereich */
+  workDuties?: { mine: number } | null;
   /** Einreichen von Bildern und Videos erlaubt (Einstellungen → Galerie); fehlt bei älteren Servern (dann erlaubt) */
   gallerySubmissions?: boolean;
   /** Zu- und Absagen bei Terminen eingeschaltet (Einstellungen → Kalender); fehlt bei älteren Servern (dann an) */
@@ -230,6 +251,8 @@ export interface AppConfig {
   newsEditorUrl?: string | null;
   /** Interner Kalender wird in der App gepflegt (Quelle „In der App“); fehlt bei älteren Servern */
   calendarInApp?: boolean;
+  /** Kalender-Abo (Issue #571) für diese Person möglich: Knopf „Kalender abonnieren“ und Karte unter Meins → Konto */
+  calendarFeed?: boolean;
   /**
    * Vorschau „App als Rolle ansehen“ (Issue #63): vom Server bestätigt; role ist der Schlüssel, @public oder
    * @person:<ID>. Als Person: label ist ihr Name, person ihre ID, roles ihre Rollen (Grundrolle, Zusatzrollen).
@@ -675,6 +698,29 @@ export function applyAdmissionsDue(count: number, soon?: number): void {
   if (config.admissionsDue === count && config.admissionsSoon === nextSoon) return;
   config.admissionsDue = count;
   if (nextSoon != null) config.admissionsSoon = nextSoon;
+  window.dispatchEvent(new Event(CONFIG_CHANGED));
+}
+
+/** Listen zum Ausfüllen nach einem Eintrag neu zählen (Kachel „Listen“): offen ist, was die Übersicht so meldet. */
+export function applyListsToFill(lists: number, open: number): void {
+  const now = config?.listsToFill;
+  if (!config || now == null || (now.lists === lists && now.open === open)) return;
+  config.listsToFill = { lists, open };
+  window.dispatchEvent(new Event(CONFIG_CHANGED));
+}
+
+/** Eigene kommende Arbeitsdienste neu zählen (Kachel „Arbeitsdienste“ unter Intern), z. B. nach dem Melden. */
+export function applyWorkDuties(duties: WorkDuty[]): void {
+  const mine = duties.filter((d) => d.mine && !d.mine.cancelled && !d.past).length;
+  if (!config || config.workDuties == null || config.workDuties.mine === mine) return;
+  config.workDuties = { mine };
+  window.dispatchEvent(new Event(CONFIG_CHANGED));
+}
+
+/** Zahl der offenen Jubiläen im laufenden Jahr (Kachel „Jubiläen“) nach dem Abhaken oder Ändern der Stufen. */
+export function applyJubileesDue(count: number): void {
+  if (!config || config.jubileesDue == null || config.jubileesDue === count) return;
+  config.jubileesDue = count;
   window.dispatchEvent(new Event(CONFIG_CHANGED));
 }
 
@@ -1201,12 +1247,14 @@ export interface CalendarEvent {
 }
 
 export type ResponseStatus = 'yes' | 'no';
+/** Eigener Stand: wait = zugesagt, aber auf der Warteliste (Plätze begrenzt, Issue #573) */
+export type ResponseState = ResponseStatus | 'wait';
 
 /** Zu- und Absagen bei einem Termin des internen Kalenders */
 export interface EventResponses {
   /** Stabile Kennung des Termins für Zu- und Absagen (bleibt bei iCal beim Verschieben); fehlt bei älteren Servern */
   key?: string;
-  mine: ResponseStatus | null;
+  mine: ResponseState | null;
   note: string;
   yes: number;
   no: number;
@@ -1216,6 +1264,21 @@ export interface EventResponses {
   can_respond: boolean;
   /** Sieht die Namen (view_responses) */
   can_list: boolean;
+  // Begleitung und Plätze (Issue #573); fehlen bei älteren Servern
+  /** Eigene Begleitpersonen (bei Zusage oder auf der Warteliste) */
+  guests?: number;
+  /** Begleitpersonen aller Zusagen */
+  yes_guests?: number;
+  /** Begleitung bei diesem Termin erlaubt */
+  guests_allowed?: boolean;
+  /** Höchstzahl der Plätze; null = unbegrenzt */
+  capacity?: number | null;
+  /** Belegte Plätze: Zusagen plus Begleitung */
+  taken?: number;
+  /** Personen auf der Warteliste */
+  waiting?: number;
+  /** Eigener Platz auf der Warteliste (mine = wait) */
+  position?: number | null;
 }
 
 export interface EventResponsePerson {
@@ -1224,12 +1287,16 @@ export interface EventResponsePerson {
   note: string;
   /** Vor der Frist getippt, erst danach angekommen (offline vorgemerkt); fehlt bei älteren Servern */
   late?: boolean;
+  /** Begleitpersonen (Issue #573); fehlt bei älteren Servern */
+  guests?: number;
 }
 
 export interface EventResponseOverview {
   event: CalendarEvent;
   yes: EventResponsePerson[];
   no: EventResponsePerson[];
+  /** Warteliste in ihrer Reihenfolge (Issue #573); fehlt bei älteren Servern */
+  waiting?: EventResponsePerson[];
   none: { id: number; name: string }[];
 }
 
@@ -1530,6 +1597,8 @@ export interface FormerOfficesPreview {
     /** Gemeinsam mit anderen, die weiterlaufen */
     shared: boolean;
   }[];
+  /** Ausrüstung, die die Person noch hat (Summe der Mengen, Issue #575); null ohne Bereich Inventar */
+  equipment: number | null;
 }
 
 /** Eintrag der Liste „Ehemalige“ (manage_former). */
@@ -1707,11 +1776,44 @@ export interface InventoryMove {
   source_removed?: boolean;
 }
 
+/** Ausgegebene Ausrüstung (Issue #575): Material aus dem Inventar bei einer Person. */
+export interface InventoryIssue {
+  id: number;
+  item_id: number;
+  /** null: Konto gelöscht (name ist der gespeicherte Name) */
+  user_id: number | null;
+  name: string;
+  deleted: boolean;
+  title: string;
+  category: string | null;
+  unit: string | null;
+  /** Ort, von dem es ausgegeben wurde (Vorgabe beim Zurücknehmen) */
+  location: string;
+  quantity: number;
+  issued_on: string;
+  note: string | null;
+  issued_by_name: string | null;
+}
+
+/** Ausgeben bzw. Zurücknehmen im Verlauf (changes.issue / changes.return) */
+export interface InventoryIssueLog {
+  issue_id: number;
+  user_id: number | null;
+  name: string;
+  quantity: number;
+  date?: string;
+  note?: string;
+}
+
 export interface InventoryLogEntry {
   id: number;
   item_id: number;
-  action: 'create' | 'update' | 'move' | 'delete';
-  changes: Partial<Record<'title' | 'quantity' | 'unit' | 'location' | 'category' | 'note', InventoryChange>> & { move?: InventoryMove };
+  action: 'create' | 'update' | 'move' | 'delete' | 'issue' | 'return';
+  changes: Partial<Record<'title' | 'quantity' | 'unit' | 'location' | 'category' | 'note', InventoryChange>> & {
+    move?: InventoryMove;
+    issue?: InventoryIssueLog;
+    return?: InventoryIssueLog;
+  };
   reason: string | null;
   title: string;
   unit: string | null;
@@ -1817,6 +1919,26 @@ export interface BoardMessage {
   source?: { title: string; blocks: Block[] };
   /** nur mit post_board, wenn weitere Sprachen an sind: Fassungen je Sprache (Texte der Blöcke nach Kennung) */
   translations?: Record<string, { title: string; blocks: BlockTranslation }>;
+  /** Lesebestätigung (Issue #576): nur wer mitzählt (angemeldet, liest das Brett, nicht der Verfasser): schon gelesen? */
+  read?: boolean;
+  /** nur Verfasser und post_board: gelesen von read der total Personen, die sie lesen dürfen (fehlt bei älteren Nachrichten) */
+  reads?: { read: number; total: number };
+  /** nur Verfasser und post_board: Erinnerung an alle, die noch nicht gelesen haben (null: keine) */
+  reminder?: BoardReminder | null;
+}
+
+/** Erinnerung an eine Nachricht: hours nach dem Schreiben; at bis zum Versand, danach sent_at. */
+export interface BoardReminder {
+  hours: number;
+  at: string | null;
+  sent_at: string | null;
+}
+
+/** Wer eine Nachricht gelesen hat (GET /board/{id}/reads): gelesene nach Zeitpunkt, die übrigen nach Namen. */
+export interface BoardReaders {
+  read: { name: string | null; at: string }[];
+  unread: { name: string | null }[];
+  reminder: BoardReminder | null;
 }
 
 /** Abgelaufene oder gelöschte Nachricht im Verlauf (nur post_board). */
@@ -1860,7 +1982,9 @@ export type BoardRevisionAction =
   | 'attachments'
   | 'deleted'
   | 'mailed'
-  | 'translation';
+  | 'translation'
+  | 'reminder'
+  | 'reminded';
 
 /** Eintrag im Verlauf einer Nachricht. before/after: Titel, Inhalt (HTML), Enddatum oder eine Momentaufnahme. */
 export interface BoardRevision {
@@ -1906,6 +2030,8 @@ export interface BoardInput {
   attachments?: string[];
   /** Fassungen in weiteren Sprachen (leerer Titel: der deutsche) */
   translations?: Record<string, { title?: string; blocks?: BlockTranslation }>;
+  /** Erinnerung nach so vielen Stunden (1–23 oder ganze Tage bis 30 × 24), vor dem Enddatum; null: keine */
+  reminder_hours?: number | null;
 }
 
 /** Dateianhang (Schwarzes Brett, E-Mails): Download über url nach Anmeldung */
@@ -2540,15 +2666,24 @@ export type ListField =
 /** auto: so breit wie der längste Inhalt */
 export type ListColumnWidth = 'narrow' | 'normal' | 'wide' | 'auto';
 
+/** Art einer Spalte zum Eintragen in der App (Issue #572); leer: auf Papier ausfüllen */
+export type ListInput = '' | 'text' | 'check' | 'number' | 'choice';
+
 export interface ListColumn {
-  /** field: Wert aus der App, blank: leer zum Ausfüllen auf Papier */
+  /** Feste Kennung der Spalte (Issue #572); neue Spalten haben noch keine. Die eingetragenen Werte gehören zu ihr. */
+  key?: string;
+  /** field: Wert aus der App, blank: leer zum Ausfüllen auf Papier oder (mit input) in der App */
   kind: 'field' | 'blank';
   field: ListField | null;
   /** Überschrift; leer: Standardbezeichnung der Datenspalte */
   label: string;
   width: ListColumnWidth;
-  /** Kästchen zum Abhaken (nur leere Spalten) */
+  /** Kästchen zum Abhaken auf Papier (nur leere Spalten ohne input) */
   checkbox: boolean;
+  /** Eintragen in der App (nur leere Spalten): Text, Haken, Zahl oder Auswahl; '' = auf Papier */
+  input?: ListInput;
+  /** Möglichkeiten einer Auswahl (input choice) */
+  choices?: string[];
   /** Nur in Antworten: Die Person sieht die Werte (leere Spalten immer). */
   available?: boolean;
 }
@@ -2578,9 +2713,32 @@ export interface ListValues {
   penalties?: number;
 }
 
+/** Eingetragene Werte einer Zeile (Issue #572): Kennung der Spalte => Wert (Haken: '1', Zahl mit Komma) */
+export type ListCells = Record<string, string>;
+
+/** Gemeinsam für alle Zeilen: feste Kennung und eingetragene Werte (neue Zeilen im Editor haben noch keine Kennung). */
+interface ListRowBase {
+  key?: string;
+  cells?: ListCells;
+}
+
 export type ListRow =
-  | { kind: 'member'; user_id: number | null; name: string; first_name?: string; last_name?: string; deleted: boolean; values: ListValues }
-  | { kind: 'free'; name: string };
+  | (ListRowBase & {
+      kind: 'member';
+      user_id: number | null;
+      name: string;
+      first_name?: string;
+      last_name?: string;
+      deleted: boolean;
+      values: ListValues;
+    })
+  | (ListRowBase & {
+      kind: 'free';
+      name: string;
+      /** Übernommen von (Issue #572), null = frei */
+      owner_id?: number | null;
+      owner_name?: string | null;
+    });
 
 export interface PrintListSummary {
   id: number;
@@ -2588,9 +2746,14 @@ export interface PrintListSummary {
   subtitle: string | null;
   date: string | null;
   rows: number;
+  /** Zum Ausfüllen freigegeben (Issue #572) */
+  shared?: boolean;
   updated_by_name: string | null;
   updated_at: string;
 }
+
+/** Wer beim Ausfüllen was sieht: all = die ganze Liste, own = nur die eigene Zeile (und freie zum Übernehmen) */
+export type ListVisibility = 'all' | 'own';
 
 export interface PrintList {
   id: number;
@@ -2602,6 +2765,13 @@ export interface PrintList {
   groups: string[];
   /** Zur Auswahl: members, dann die Rollen ohne Mitgliederbereich (ohne Gast) */
   group_options: { key: string; label: string }[];
+  /** Zum Ausfüllen freigegeben für die Personen der Liste (Issue #572) */
+  shared: boolean;
+  visibility: ListVisibility;
+  /** Ausfüllschluss (ISO 8601) oder null */
+  fill_until: string | null;
+  /** Ausfüllschluss vorbei */
+  closed: boolean;
   created_by_name: string | null;
   created_at: string;
   updated_by_name: string | null;
@@ -2618,9 +2788,134 @@ export interface PrintListInput {
   orientation?: 'portrait' | 'landscape';
   groups?: string[];
   columns?: Omit<ListColumn, 'available'>[];
-  rows?: ({ kind: 'member'; user_id: number | null } | { kind: 'free'; name: string })[];
+  rows?: ({ kind: 'member'; user_id: number | null; key?: string } | { kind: 'free'; name: string; key?: string })[];
+  shared?: boolean;
+  visibility?: ListVisibility;
+  /** Ausfüllschluss „JJJJ-MM-TTTHH:MM“ (Ortszeit der Kompanie) oder null */
+  fill_until?: string | null;
   /** Beim Speichern: geladener Stand; hat jemand die Liste inzwischen geändert, antwortet der Server mit 409 conflict. */
   updated_at?: string;
+}
+
+/** Stand einer Person nach einem Arbeitsdienst */
+export type WorkDutyStatus = 'present' | 'excused' | 'absent';
+
+/** Eine Person auf einem Arbeitsdienst; status und Absage nur mit view_work_duties */
+export interface WorkDutyPerson {
+  user_id: number;
+  name: string;
+  /** assigned: eingeteilt, signup: selbst gemeldet */
+  source: 'assigned' | 'signup';
+  mine: boolean;
+  status?: WorkDutyStatus | null;
+  cancelled?: boolean;
+  cancel_note?: string | null;
+  cancelled_at?: string | null;
+  /** Nur mit view_work_duties: aus diesem Dienst schon Punkte bzw. eine Strafe gebucht (ohne stornierte) */
+  points_booked?: boolean;
+  penalty_booked?: boolean;
+}
+
+/** Ein Arbeitsdienst aus Sicht der angemeldeten Person (Zeiten in der Zeitzone der Kompanie) */
+export interface WorkDuty {
+  id: number;
+  title: string;
+  description: string;
+  /** JJJJ-MM-TT */
+  date: string;
+  /** HH:MM oder null */
+  start_time: string | null;
+  end_time: string | null;
+  location: string;
+  /** Benötigte Personen; null = beliebig viele */
+  needed: number | null;
+  self_signup: boolean;
+  /** Verknüpfter Termin des internen Kalenders (Titel als Momentaufnahme) */
+  event_key: string | null;
+  event_title: string | null;
+  past: boolean;
+  started: boolean;
+  /** Wie viele auf dem Dienst stehen, ohne Abgesagte */
+  count: number;
+  /** Freie Plätze; null = beliebig viele */
+  free: number | null;
+  people: WorkDutyPerson[];
+  /** Die eigene Teilnahme oder null */
+  mine: { source: 'assigned' | 'signup'; cancelled: boolean; cancel_note: string | null } | null;
+  can_signup: boolean;
+  can_withdraw: boolean;
+  can_cancel: boolean;
+  /** Bis wann sich selbst Gemeldete austragen können (ISO 8601) */
+  withdraw_until: string | null;
+  /** Nur mit view_work_duties: wie viele abgesagt haben und wessen Stand noch offen ist */
+  cancelled?: number;
+  open?: number;
+  /** Nur mit view_work_duties: Punkte fürs Erscheinen und Strafe fürs Fehlen (Cent); null = keine */
+  points?: number | null;
+  penalty_cents?: number | null;
+  /** Nur mit view_work_duties: wie viele noch Punkte („erschienen“) bzw. eine Strafe („fehlt“) bekämen */
+  to_book?: { points: number; penalties: number };
+  /** Nur mit manage_work_duties (einzelner Dienst): wer eingeteilt werden kann */
+  candidates?: { id: number; name: string }[];
+}
+
+/** Felder zum Anlegen und Ändern eines Arbeitsdienstes */
+export interface WorkDutyInput {
+  title: string;
+  description: string;
+  date: string;
+  start_time: string | null;
+  end_time: string | null;
+  location: string;
+  needed: number | null;
+  self_signup: boolean;
+  event_key: string | null;
+  /** Punkte fürs Erscheinen; null = keine */
+  points: number | null;
+  /** Strafe fürs Fehlen in Cent; null = keine */
+  penalty_cents: number | null;
+}
+
+/** Termin des internen Kalenders zum Verknüpfen mit einem Arbeitsdienst */
+export interface WorkDutyEvent {
+  key: string;
+  title: string;
+  date: string;
+  start_time: string | null;
+  end_time: string | null;
+  location: string;
+}
+
+/** Eine freigegebene Liste in der Übersicht „Listen“ unter Intern (Issue #572) */
+export interface FillListSummary {
+  id: number;
+  title: string;
+  subtitle: string | null;
+  date: string | null;
+  fill_until: string | null;
+  closed: boolean;
+  /** Für die Person noch etwas einzutragen */
+  open: boolean;
+  /** Die eigene Zeile ist ausgefüllt */
+  filled: boolean;
+}
+
+/** Eine Liste zum Ausfüllen: Zeilen nach Sichtbarkeit, je Zeile, ob sie die eigene ist und ob die Person sie ändern darf */
+export interface FillList {
+  id: number;
+  title: string;
+  subtitle: string | null;
+  date: string | null;
+  shared: boolean;
+  visibility: ListVisibility;
+  fill_until: string | null;
+  closed: boolean;
+  /** Keine eigene Zeile: Eintragen in eine leere freie Zeile übernimmt sie */
+  can_claim: boolean;
+  /** Recht edit_list_rows: alle Zeilen ändern */
+  edit_all: boolean;
+  columns: ListColumn[];
+  rows: (ListRow & { own: boolean; editable: boolean })[];
 }
 
 export interface ListSyncResult {
@@ -2930,7 +3225,8 @@ async function requestFull<T>(
   // Eigene Änderung (auch eine abgelehnte könnte etwas geändert haben): zwischengespeicherte Daten verwerfen.
   // Ausnahmen ohne Änderung an den angezeigten Daten: die Abfrage des Push-Status beim Start und Vorschauen ({preview: true},
   // z. B. die Frist für Ehemalige vor dem Speichern).
-  const readOnly = path.endsWith('/push/status') || (body as { preview?: unknown } | undefined)?.preview === true;
+  // Ebenso „gelesen“ am Brett (Issue #576): läuft beim Lesen im Hintergrund.
+  const readOnly = path.endsWith('/push/status') || path === '/board/read' || (body as { preview?: unknown } | undefined)?.preview === true;
   if (method !== 'GET' && !readOnly) dataCache.clear();
 
   const data = await res.json().catch(() => null);
@@ -3000,9 +3296,43 @@ export interface AiToken {
   last_used_at: number | null;
   valid_until: number;
   expired: boolean;
+  /** Beim Verbinden angehakte Bereiche; null = alle (Zugang von vor den Häkchen; ältere Server: fehlt) */
+  areas?: string[] | null;
   /** Nur in der Liste aller Zugänge (Einstellungen) */
   user_id?: number;
   user_name?: string;
+}
+
+/** Jubiläum eines aktiven Mitglieds (Kachel „Jubiläen“, Issue #574) */
+export interface Jubilee {
+  user_id: number;
+  name: string;
+  /** Eintritt: JJJJ-MM-TT oder nur JJJJ */
+  joined: string;
+  years: number;
+  /** Tag des Jubiläums (nur Jahr bekannt: 1. Januar) */
+  date: string;
+  /** Eintritt als ganzes Datum bekannt */
+  exact: boolean;
+  honor_id: number | null;
+  honored_on: string | null;
+}
+
+export interface JubileeList {
+  year: number;
+  /** Eingerichtete Stufen in Jahren; leer: noch nicht eingerichtet */
+  levels: number[];
+  entries: Jubilee[];
+}
+
+/** Persönliche Adresse des Kalender-Abos (Issue #571) */
+export interface CalendarFeed {
+  /** https-Adresse zum Kopieren (Outlook im Web, Google „Per URL“) */
+  url: string;
+  /** Dieselbe Adresse mit webcal:// (öffnet Apple Kalender bzw. Outlook mit der Frage nach dem Abo) */
+  webcal: string;
+  /** Google Kalender mit der Adresse vorausgefüllt */
+  google: string;
 }
 
 export interface AiAccess {
@@ -3021,6 +3351,8 @@ export interface OAuthRequest {
   redirect_host: string;
   scope: 'read' | 'write';
   installation: string;
+  /** Bereiche zum Anhaken: nur die, in denen die Person etwas lesen oder ändern könnte (ältere Server: fehlt) */
+  areas?: { key: string; label: string }[];
 }
 
 export const api = {
@@ -3029,12 +3361,17 @@ export const api = {
   myPenalties: () => request<Penalty[]>('GET', '/me/penalties'),
   calendar: () => request<CalendarEvent[]>('GET', '/calendar'),
   /** decidedAt: wann offline getippt (ISO 8601); dann gilt die Antwort auch nach dem Ende der Frist */
-  respondEvent: (id: string, status: ResponseStatus, note: string, decidedAt?: string) =>
+  /** guests: Zahl der Begleitpersonen; ohne bleibt die bisherige */
+  respondEvent: (id: string, status: ResponseStatus, note: string, decidedAt?: string, guests?: number) =>
     requestRepeatable<CalendarEvent>('PUT', `/calendar/${encodeURIComponent(id)}/response`, {
       status,
       note,
       ...(decidedAt ? { decided_at: decidedAt } : {}),
+      ...(guests !== undefined ? { guests } : {}),
     }),
+  /** Begleitung erlauben und Plätze begrenzen (null: unbegrenzt), Issue #573 */
+  setEventPlaces: (id: string, guests: boolean, capacity: number | null) =>
+    request<CalendarEvent>('PUT', `/calendar/${encodeURIComponent(id)}/places`, { guests: guests ? '1' : '0', capacity }),
   withdrawResponse: (id: string, decidedAt?: string) =>
     requestRepeatable<CalendarEvent>(
       'DELETE',
@@ -3235,7 +3572,10 @@ export const api = {
   updateBoard: (
     id: number,
     changes: Partial<
-      Pick<BoardInput, 'title' | 'blocks' | 'text' | 'expires_at' | 'audience' | 'audience_ids' | 'attachments' | 'translations'>
+      Pick<
+        BoardInput,
+        'title' | 'blocks' | 'text' | 'expires_at' | 'audience' | 'audience_ids' | 'attachments' | 'translations' | 'reminder_hours'
+      >
     >,
   ) => request<BoardMessage>('PATCH', `/board/${id}`, changes),
   /** mit Kompanien oder Personen: Zahl der Empfänger einer Nachricht nur für diese */
@@ -3248,6 +3588,10 @@ export const api = {
     ),
   boardAudiences: () => request<BoardAudiences>('GET', '/board/audiences'),
   boardHistory: (id: number) => request<BoardHistory>('GET', `/board/${id}/history`),
+  /** Lesebestätigung (Issue #576): ganz gesehene Nachrichten melden; wer gelesen hat (Verfasser und post_board) */
+  markBoardRead: async (ids: number[]) =>
+    (await requestFull<{ marked: number }>('POST', '/board/read', { ids }, undefined, true, true, true, WRITE_TIMEOUT_MS)).data,
+  boardReaders: (id: number) => request<BoardReaders>('GET', `/board/${id}/reads`),
   boardEnded: () => request<{ items: BoardEnded[]; keep_days: number }>('GET', '/board/history'),
   // E-Mails aus der Verwaltung (send_mail)
   mailOptions: () => request<MailOptions>('GET', '/mails/options'),
@@ -3345,6 +3689,15 @@ export const api = {
   deleteInventory: (id: number, reason: string) => request<{ deleted: boolean }>('DELETE', `/inventory/${id}`, { reason }),
   moveInventory: (id: number, data: { quantity: number | string; location: string; reason?: string }) =>
     request<{ source: InventoryItem | null; target: InventoryItem }>('POST', `/inventory/${id}/move`, data),
+  // Ausrüstung je Mitglied (Issue #575)
+  inventoryIssues: () => request<InventoryIssue[]>('GET', '/inventory/issues'),
+  inventoryRecipients: () => request<{ id: number; name: string }[]>('GET', '/inventory/recipients'),
+  issueInventory: (id: number, data: { user_id: number; quantity: number | string; date?: string; note?: string; reason?: string }) =>
+    request<{ item: InventoryItem; issue: InventoryIssue }>('POST', `/inventory/${id}/issue`, data),
+  returnInventoryIssue: (id: number, data: { quantity?: number | string; location?: string; reason?: string }) =>
+    request<{ item: InventoryItem; issue: InventoryIssue | null }>('POST', `/inventory/issues/${id}/return`, data),
+  memberEquipment: (id: number) => request<InventoryIssue[]>('GET', `/members/${id}/equipment`),
+  myEquipment: () => request<InventoryIssue[]>('GET', '/me/equipment'),
 
   // Anwesenheit (Issue #21)
   attendanceLists: () => request<AttendanceSummary[]>('GET', '/attendance'),
@@ -3440,6 +3793,29 @@ export const api = {
   copyList: (id: number) => request<PrintList>('POST', `/lists/${id}/copy`),
   deleteList: (id: number) => request<{ deleted: boolean }>('DELETE', `/lists/${id}`),
   syncListMembers: (id: number, apply: boolean) => request<ListSyncResult>('POST', `/lists/${id}/sync-members`, { apply }),
+  // Listen zum Ausfüllen (Issue #572): angemeldet; was die Person sieht und ändern darf, prüft der Server
+  fillLists: () => request<FillListSummary[]>('GET', '/fill-lists'),
+  fillList: (id: number) => request<FillList>('GET', `/fill-lists/${id}`),
+  setListCell: (id: number, row: string, column: string, value: string, claim = true) =>
+    request<FillList>('PUT', `/lists/${id}/cells`, { row, column, value, claim }),
+
+  // Arbeitsdienste: ansehen und melden (Mitglieder), pflegen (manage_work_duties)
+  workDuties: () => request<WorkDuty[]>('GET', '/work-duties'),
+  workDutiesManage: () => request<{ upcoming: WorkDuty[]; past: WorkDuty[] }>('GET', '/work-duties/manage'),
+  workDutyEvents: () => request<WorkDutyEvent[]>('GET', '/work-duties/events'),
+  workDuty: (id: number) => request<WorkDuty>('GET', `/work-duties/${id}`),
+  createWorkDuty: (data: WorkDutyInput) => request<WorkDuty>('POST', '/work-duties', data),
+  updateWorkDuty: (id: number, data: Partial<WorkDutyInput>) => request<WorkDuty>('PATCH', `/work-duties/${id}`, data),
+  deleteWorkDuty: (id: number) => request<{ deleted: boolean }>('DELETE', `/work-duties/${id}`),
+  setWorkDutyPeople: (id: number, userIds: number[]) => request<WorkDuty>('PUT', `/work-duties/${id}/people`, { user_ids: userIds }),
+  setWorkDutyStatus: (id: number, userId: number, status: WorkDutyStatus | null) =>
+    request<WorkDuty>('PUT', `/work-duties/${id}/status`, { user_id: userId, status }),
+  signUpWorkDuty: (id: number) => request<WorkDuty>('POST', `/work-duties/${id}/signup`),
+  withdrawWorkDuty: (id: number) => request<WorkDuty>('DELETE', `/work-duties/${id}/signup`),
+  cancelWorkDuty: (id: number, note: string) => request<WorkDuty>('PUT', `/work-duties/${id}/cancel`, { note }),
+  uncancelWorkDuty: (id: number) => request<WorkDuty>('DELETE', `/work-duties/${id}/cancel`),
+  bookWorkDutyPoints: (id: number) => request<WorkDuty>('POST', `/work-duties/${id}/points`),
+  bookWorkDutyPenalties: (id: number) => request<WorkDuty>('POST', `/work-duties/${id}/penalties`),
 
   roles: () => request<RoleAdmin[]>('GET', '/admin/roles'),
   createRole: (data: RoleInput) => request<RoleAdmin[]>('POST', '/admin/roles', data),
@@ -3670,6 +4046,18 @@ export const api = {
   reportForm: () => request<ReportForm>('GET', '/reports/form'),
   // Zugang beantragen (Issue #314)
   /** Eigene Zugänge für KI-Assistenten */
+  jubilees: (year?: number) => request<JubileeList>('GET', '/jubilees', undefined, year === undefined ? undefined : { year: String(year) }),
+  jubileeSettings: () => request<{ levels: number[] }>('GET', '/jubilees/settings'),
+  saveJubileeSettings: (levels: number[]) => request<{ levels: number[] }>('PATCH', '/jubilees/settings', { levels }),
+  honorJubilee: (userId: number, years: number, date: string) =>
+    request<{ id: number; user_id: number; years: number; honored_on: string }>('PUT', '/jubilees/honors', {
+      user_id: userId,
+      years,
+      date,
+    }),
+  unhonorJubilee: (id: number) => request<{ deleted: boolean }>('DELETE', `/jubilees/honors/${id}`),
+  myCalendarFeed: () => request<CalendarFeed>('GET', '/me/calendar-feed'),
+  renewCalendarFeed: () => request<CalendarFeed>('POST', '/me/calendar-feed'),
   myAiAccess: () => request<AiAccess>('GET', '/me/ai-access'),
   revokeMyAiAccess: (id: number) => request<{ deleted: boolean }>('DELETE', `/me/ai-access/${id}`),
   /** Alle Zugänge und der Schalter (manage_settings) */
@@ -3678,8 +4066,8 @@ export const api = {
   revokeAiAccess: (id: number) => request<{ deleted: boolean }>('DELETE', `/admin/ai-access/${id}`),
   /** Anmeldung eines KI-Assistenten: Anfrage zeigen und zustimmen bzw. ablehnen; Antwort ist die Rücksprung-Adresse. */
   oauthRequest: (key: string) => request<OAuthRequest>('GET', `/oauth/requests/${encodeURIComponent(key)}`),
-  decideOAuthRequest: (key: string, approve: boolean, scope?: 'read' | 'write') =>
-    request<{ redirect: string }>('POST', `/oauth/requests/${encodeURIComponent(key)}`, approve ? { approve, scope } : { approve }),
+  decideOAuthRequest: (key: string, approve: boolean, scope?: 'read' | 'write', areas?: string[]) =>
+    request<{ redirect: string }>('POST', `/oauth/requests/${encodeURIComponent(key)}`, approve ? { approve, scope, areas } : { approve }),
   registrationForm: () => request<RegistrationForm>('GET', '/registration/form'),
   register: (data: RegistrationInput) => request<{ status: 'confirm_email' | 'pending' }>('POST', '/registration', data),
   confirmRegistration: (token: string) => request<{ status: 'pending' }>('POST', '/registration/confirm', { token }),
@@ -3853,9 +4241,11 @@ export interface ReportInput {
 export type PushType =
   | 'board'
   | 'board_public'
+  | 'board_reminder'
   | 'polls'
   | 'birthdays'
   | 'passive_birthdays'
+  | 'jubilees'
   | 'gallery_review'
   | 'gallery_submissions'
   | 'registrations'
@@ -3868,6 +4258,9 @@ export type PushType =
   | 'events'
   | 'reminder'
   | 'responses'
+  | 'waitlist'
+  | 'lists'
+  | 'work_duties'
   | 'news';
 
 /** Angaben des Browsers zu seinem Push-Abo (PushSubscription.toJSON()). */
@@ -4179,6 +4572,8 @@ export interface AdminSettings {
     response_reminder?: boolean;
     /** Vorlauf der Erinnerung in Tagen vor Beginn (1 bis 30) */
     response_reminder_days?: number;
+    /** Kalender-Abo mit persönlicher Adresse (Issue #571, Vorgabe an); fehlt bei älteren Servern */
+    feed?: boolean;
   };
   gallery: {
     configured: boolean;
@@ -4300,6 +4695,7 @@ export interface AdminSettingsInput {
   calendar_responses?: '0' | '1';
   calendar_response_reminder?: '0' | '1';
   calendar_response_reminder_days?: number;
+  calendar_feed?: '0' | '1';
   drive_service_account?: string;
   drive_oauth?: '';
   gallery_root?: string;

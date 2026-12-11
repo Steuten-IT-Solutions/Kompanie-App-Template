@@ -1586,6 +1586,7 @@ test('Intern: Knöpfe für Mitglieder, Dokumente, Brett, Dienstgrade und Punktek
     'Schwarzes Brett',
     'Dienstgrade',
     'Punktekatalog',
+    'Arbeitsdienste',
   ]);
 
   await tiles.getByRole('button', { name: 'Dokumente', exact: true }).click();
@@ -3165,6 +3166,64 @@ test('Listen: anlegen, Mitglieder aktualisieren, Spalten und Zeilen, Vorschau, C
   await expect(page.locator('.row', { hasText: title })).toHaveCount(0);
 });
 
+test('Listen zum Ausfüllen: freigeben, Mitglied trägt sich ein, Einträge in Ausgabe und CSV (Issue #572)', async ({ page }) => {
+  const title = `Grillfest ${Date.now() % 1000000}`;
+  await login(page, 'admin', ADMIN_PASSWORD);
+  await adminMenu(page, 'Listen');
+  const create = page.locator('form', { hasText: 'Neue Liste' });
+  await create.getByLabel('Titel').fill(title);
+  await create.getByRole('button', { name: 'Anlegen' }).click();
+  await expect(page).toHaveURL(/#\/verwaltung\/listen\/\d+$/);
+  await page.getByRole('button', { name: 'Mitglieder aktualisieren' }).click();
+  await page.getByRole('dialog', { name: 'Mitglieder aktualisieren' }).getByRole('button', { name: 'Übernehmen' }).click();
+  await expect(page.locator('.list-row', { hasText: 'Mitglied1' })).toHaveCount(1);
+
+  // Ohne Spalte zum Eintragen lässt sich die Liste nicht freigeben
+  const share = page.getByLabel('Zum Ausfüllen freigeben');
+  await expect(share).toBeDisabled();
+  // Auswahl und Haken zum Eintragen in der App
+  await page.getByRole('button', { name: '+ Leere Spalte' }).click();
+  const food = page.locator('.list-column').last();
+  await food.getByLabel('Überschrift').fill('Essen');
+  await food.getByLabel('Ausfüllen').selectOption('choice');
+  await food.getByLabel(/^Möglichkeiten/).fill('Wurst\nVegetarisch');
+  await page.getByRole('button', { name: '+ Leere Spalte' }).click();
+  const salad = page.locator('.list-column').last();
+  await salad.getByLabel('Überschrift').fill('Salat');
+  await salad.getByLabel('Ausfüllen').selectOption('check');
+  await expect(salad.getByLabel('Kästchen zum Abhaken')).toHaveCount(0);
+  await share.check();
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.locator('.toast')).toHaveText('Gespeichert');
+  const listUrl = page.url();
+
+  // Mitglied: Kachel unter Intern, Liste offen, eigene Zeile ausfüllen
+  await login(page, 'mitglied1');
+  await internMenu(page, 'Listen');
+  const entry = page.locator('.card-list li', { hasText: title });
+  await expect(entry.locator('.badge')).toHaveText('offen');
+  await entry.click();
+  await expect(page.getByRole('heading', { name: title })).toBeVisible();
+  const own = page.locator('.fill-row-own');
+  await expect(own).toHaveCount(1);
+  await own.getByLabel('Essen').selectOption('Vegetarisch');
+  await expect(page.locator('.toast')).toHaveText('Gespeichert');
+  await own.getByLabel('Salat').check();
+  await expect(own.getByLabel('Salat')).toBeChecked();
+  // Zeilen anderer sind nur zu lesen
+  await expect(page.locator('.fill-row:not(.fill-row-own) select')).toHaveCount(0);
+  await page.getByRole('button', { name: /Alle Listen/ }).click();
+  await expect(page.locator('.card-list li', { hasText: title }).locator('.badge')).toHaveText('eingetragen');
+
+  // Verwaltung: Einträge in der Vorschau und in der CSV
+  await login(page, 'admin', ADMIN_PASSWORD);
+  await page.goto(listUrl);
+  await expect(page.locator('.list-preview tbody tr', { hasText: 'Mitglied1' })).toContainText('Vegetarisch');
+  await expect(page.locator('.list-preview tbody tr', { hasText: 'Mitglied1' })).toContainText('☒');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'CSV herunterladen' }).click()]);
+  expect(readFileSync((await download.path())!, 'utf8')).toContain(';Mitglied1;;Vegetarisch;x\r\n');
+});
+
 test('Verwalter ohne Admin-Rechte kann weder anlegen noch zurücksetzen', async ({ page }) => {
   await login(page, 'verwalter');
   await adminMenu(page, 'Mitglieder');
@@ -3566,7 +3625,22 @@ test.describe('Android', () => {
         return (await res.json()).subscription;
       }, device);
     await expect.poll(status).toEqual({
-      types: ['board', 'polls', 'birthdays', 'reports', 'penalties', 'points', 'ranks', 'titles', 'events', 'reminder', 'news'],
+      types: [
+        'board',
+        'board_reminder',
+        'polls',
+        'birthdays',
+        'reports',
+        'penalties',
+        'points',
+        'ranks',
+        'titles',
+        'events',
+        'reminder',
+        'lists',
+        'work_duties',
+        'news',
+      ],
       details: true,
     });
 
@@ -5465,8 +5539,8 @@ test('Sprachen: Handbuch auf Englisch, auch die Seiten für Admins', async ({ pa
 test('Was ist neu: Admin sieht das Changelog der gebauten Version, Mitglied nicht', async ({ page }) => {
   // So, wie scripts/changelog.php es beim Bauen in die App gelegt hat.
   const changelog = JSON.parse(readFileSync(new URL('../src/generated/changelog.json', import.meta.url), 'utf8')) as {
-    versionen: { version: string }[];
-    unveroeffentlicht: string | null;
+    versionen: { version: string; abschnitte: { eintraege: { id: string }[] }[] }[];
+    unveroeffentlicht: unknown[] | null;
   };
   await login(page, 'admin', ADMIN_PASSWORD);
   await page.goto('/app/#/einstellungen');
@@ -5499,6 +5573,22 @@ test('Was ist neu: Admin sieht das Changelog der gebauten Version, Mitglied nich
     await expect(last.locator('.changelog-text')).toBeVisible();
   }
   await shot(page, '19-was-ist-neu');
+
+  // Link auf einen Eintrag der ältesten Version: Sie klappt auf, der Eintrag ist hervorgehoben und hat den Knopf zum Teilen
+  const oldest = changelog.versionen.at(-1);
+  const entry = oldest?.abschnitte[0]?.eintraege[0]?.id;
+  if (oldest && entry) {
+    await page.goto(`/app/#/einstellungen/neuerungen/${entry}`);
+    const target = page.locator(`[data-focus-id="${entry}"]`);
+    await expect(target).toBeVisible();
+    await expect(target).toHaveClass(/focused/);
+    await expect(target.getByRole('button', { name: 'Link zu diesem Eintrag teilen' })).toBeVisible();
+    await expect(page.locator('details.changelog-version', { has: target })).toHaveAttribute('open', '');
+    // Einen Eintrag, den es nicht (mehr) gibt: Hinweis, die Seite bleibt benutzbar
+    await page.goto('/app/#/einstellungen/neuerungen/e00000000');
+    await expect(page.getByText('Den verlinkten Eintrag gibt es so nicht mehr.', { exact: false })).toBeVisible();
+    await expect(page.locator('.changelog-version').first()).toBeVisible();
+  }
 
   await login(page, 'mitglied1');
   await page.goto('/app/#/einstellungen/neuerungen');
@@ -6086,6 +6176,43 @@ test('Admin stellt den internen Kalender auf „In der App pflegen“ um, legt e
   await page.goto('/app/#/termine');
   await expect(page.locator('.events, .empty').first()).toBeVisible();
   await expect(page.locator('.event-title', { hasText: 'E2E Vorstandssitzung' })).toHaveCount(0);
+
+  // Begleitung und Plätze (Issue #573): 2 Plätze, der Admin kommt mit einer Begleitperson, das Mitglied kommt auf die
+  // Warteliste und rückt nach, sobald der Admin allein kommt.
+  await login(page, 'admin', ADMIN_PASSWORD);
+  await page.goto('/app/#/termine');
+  const adminCard = page.locator('.card.event', { hasText: 'E2E Vorstandssitzung' });
+  await adminCard.locator('.event-head').click();
+  await adminCard.getByRole('button', { name: 'Begleitung und Plätze' }).click();
+  await adminCard.getByRole('checkbox', { name: 'Begleitpersonen erlauben' }).check();
+  await adminCard.getByRole('checkbox', { name: 'Plätze begrenzen' }).check();
+  await adminCard.getByLabel('Anzahl der Plätze (Zusagen und Begleitung)').fill('2');
+  await adminCard.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(adminCard.getByRole('button', { name: 'Begleitung und Plätze: Begleitung erlaubt · 2 Plätze' })).toBeVisible();
+  await adminCard.getByRole('button', { name: 'Zusagen' }).click();
+  await adminCard.getByLabel('Begleitpersonen (Anzahl)').fill('1');
+  await adminCard.getByRole('button', { name: 'Begleitung speichern' }).click();
+  await expect(adminCard.locator('.event-response-counts')).toHaveText('1 Zusage (+1 Begleitung) · 2 von 2 Plätzen belegt');
+  await shot(page, 'termin-plaetze');
+  await login(page, 'mitglied1');
+  await page.goto('/app/#/termine');
+  await card.getByRole('button', { name: 'Zusagen' }).click();
+  await expect(card.getByRole('button', { name: 'Warteliste' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(card.locator('.event-response-waiting')).toContainText('Du stehst auf Platz 1 der Warteliste');
+  await expect(card.locator('.event-response-counts')).toHaveText(
+    '1 Zusage (+1 Begleitung) · 2 von 2 Plätzen belegt · 1 auf der Warteliste',
+  );
+  await login(page, 'admin', ADMIN_PASSWORD);
+  await page.goto('/app/#/termine');
+  await adminCard.locator('.event-head').click();
+  await adminCard.getByLabel('Begleitpersonen (Anzahl)').fill('0');
+  await adminCard.getByRole('button', { name: 'Begleitung speichern' }).click();
+  await expect(adminCard.locator('.event-response-counts')).toHaveText('2 Zusagen · 2 von 2 Plätzen belegt');
+  await adminCard.getByRole('button', { name: 'Rückmeldungen ansehen' }).click();
+  await expect(adminCard.locator('.event-response-group', { hasText: 'Zugesagt' }).locator('li')).toHaveCount(2);
+  await login(page, 'mitglied1');
+  await page.goto('/app/#/termine');
+  await expect(card.getByRole('button', { name: 'Zugesagt' })).toHaveAttribute('aria-pressed', 'true');
 
   // Zurück zur bisherigen Quelle (die anderen Tests erwarten den Kalender aus der iCal-Adresse bzw. ohne Kalender).
   await login(page, 'admin', ADMIN_PASSWORD);
@@ -7714,12 +7841,55 @@ test('Schwarzes Brett: Nachricht nur für ausgewählte Personen (Einzeln)', asyn
   const name = (await first.innerText()).trim();
   await first.getByRole('checkbox').check();
   await expect(picker.locator('legend')).toContainText('1 ausgewählt');
-  const posted = page.waitForResponse((r) => r.url().includes('/board') && r.request().method() === 'POST');
+  const posted = page.waitForResponse((r) => r.request().method() === 'POST' && /\/board(\b(?!\/)|$)/.test(decodeURIComponent(r.url())));
   await form.getByRole('button', { name: 'Veröffentlichen' }).click();
   expect((await posted).status()).toBe(201);
   expect(dialogs.at(-1)).toContain(`Sichtbar für: nur ${name}`);
   const card = page.locator('.board-card', { hasText: title });
   await expect(card.locator('.board-audience-person')).toHaveText(`nur für ${name}`);
+
+  // Aufräumen
+  await card.getByRole('button', { name: 'Löschen' }).click();
+  await expect(page.locator('.board-card', { hasText: title })).toHaveCount(0);
+});
+
+test('Schwarzes Brett: Lesebestätigung (gelesen beim Ansehen, Namen für den Verfasser) und Erinnerung nach Stunden', async ({
+  page,
+  browser,
+}) => {
+  const title = `Bitte lesen ${Date.now().toString(36)}`;
+  const dialogs: string[] = [];
+  autoAsk(page, dialogs);
+  await login(page, 'admin', ADMIN_PASSWORD);
+  await page.goto('/app/#/brett');
+  const form = page.locator('.board-form');
+  await form.getByLabel('Titel').fill(title);
+  await form.getByLabel('Text der Nachricht').fill('Heute Abend Treffen.');
+  // Standard: 24 Stunden sichtbar, also nur Stunden zur Auswahl
+  await expect(form.locator('.board-reminder option', { hasText: 'nach 1 Tag' })).toHaveCount(0);
+  await form.locator('.board-reminder').selectOption({ label: 'nach 2 Stunden' });
+  await form.getByRole('button', { name: 'Veröffentlichen' }).click();
+  const card = page.locator('.board-card', { hasText: title });
+  await expect(card).toBeVisible();
+  expect(dialogs.at(-1)).toContain('Erinnerung: nach 2 Stunden');
+  await expect(card.locator('.board-reminder-status')).toContainText('an alle, die noch nicht gelesen haben');
+  const toggle = card.locator('.board-reads-toggle');
+  await expect(toggle).toHaveText(/^Gelesen von 0 von \d+$/);
+
+  // Ein Mitglied sieht die Nachricht ganz: gelesen
+  const member = await quietPage(browser);
+  await login(member, 'mitglied1');
+  const read = member.waitForResponse((r) => decodeURIComponent(r.url()).includes('/board/read') && r.request().method() === 'POST');
+  await member.goto('/app/#/brett');
+  await expect(member.locator('.board-card', { hasText: title })).toBeVisible();
+  expect((await read).status()).toBe(200);
+  await expect(member.locator('.board-card', { hasText: title }).locator('.board-reads-toggle')).toHaveCount(0);
+  await member.close();
+
+  await page.reload();
+  await expect(toggle).toHaveText(/^Gelesen von 1 von \d+$/);
+  await toggle.click();
+  await expect(card.locator('.board-readers-read li')).toHaveCount(1);
 
   // Aufräumen
   await card.getByRole('button', { name: 'Löschen' }).click();
@@ -8067,7 +8237,7 @@ test('Schwarzes Brett: Enddatum in der Ortszeit eines Geräts in New York, gespe
   await form.getByLabel('Text der Nachricht').fill('Gilt bis Mitte Januar.');
   // 15. Januar 2031, 10:00 Uhr in New York (EST, UTC−5) = 15:00 UTC = 16:00 Uhr in Berlin (MEZ)
   await form.getByLabel('Sichtbar bis').fill('2031-01-15T10:00');
-  const posted = ny.waitForResponse((r) => r.request().method() === 'POST' && decodeURIComponent(r.url()).includes('/board'));
+  const posted = ny.waitForResponse((r) => r.request().method() === 'POST' && /\/board(\b(?!\/)|$)/.test(decodeURIComponent(r.url())));
   await form.getByRole('button', { name: 'Veröffentlichen' }).click();
   const body = (await (await posted).json()) as { expires_at: string; id: number };
   expect(body.expires_at).toBe('2031-01-15T15:00:00+00:00');

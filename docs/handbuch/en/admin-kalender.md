@@ -18,6 +18,7 @@ Tap **Admin** at the bottom, then **Settings** and, under **Events and calendar*
 - **Test calendar** and **Remove**: appear with Google Calendar and iCal address as soon as the calendar is set up.
 - **Save**: applies what you entered.
 - **Accept and decline**: a separate section below with its own **Save**. **Accept and decline for events** (off at first) switches on the **Accept** and **Decline** buttons on the events. Only then do the reminder settings appear: **Remind people to accept or decline** (on at first) sends a notification to everyone who hasn’t answered for an event yet. **Reminder … days before the event** sets how long before (1 to 30, 3 at first).
+- **Subscribe to calendar**: a separate section with its own **Save**. **Calendar subscription for everyone** (on at first) lets everyone who sees events subscribe to them in Google, Apple or Outlook with a personal address (see [Subscribe to the calendar](seite:kalender-abonnieren)). When switched off, no address delivers anything; if you switch it on again, the existing addresses work again. With Google Calendar and iCal address, the app keeps a copy of past events (title, time, location, description) so that they stay in the subscription even when the calendar no longer delivers them. The copy is included in the backup.
 - **Event types**: a separate section with its own **Save**, e.g. **Versammlung** (meeting) or **Arbeitsdienst** (work duty) (empty at first). **+ Event type** adds a line, **×** removes one. Under each type is the tick box **Show as a label on the event** (on at first).
 
 ## Step by step
@@ -91,4 +92,5 @@ If your app has English switched on besides German, you enter the English names 
 - With WordPress the fields for Google Calendar and the iCal address are also in the WordPress back end on the app’s page (there with **Save and test**), as is **Refresh every … minutes**, plus a field for your own Google API key for public calendars. If it is entered, it takes precedence for calendar IDs. You choose the source only here in the app.
 
 ## See also
+- [Subscribe to the calendar](seite:kalender-abonnieren)
 - [Google access](seite:admin-google)

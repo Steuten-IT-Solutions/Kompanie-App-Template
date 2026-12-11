@@ -105,7 +105,7 @@ durch das ausbleibende Lebenszeichen auf.
   - `active.d1`, `active.d7`, `active.d30`: Konten mit mindestens einer Nutzung in den letzten 24 Stunden bzw. 7 und 30
     Tagen (je ab dem Zeitpunkt der Meldung zurück). Immer `d1 ≤ d7 ≤ d30 ≤ users`.
   - `areas`: je Bereich die Zahl der **Personen**, die ihn in den letzten 30 Tagen genutzt haben (nicht die Aufrufe).
-    Schlüssel nach `^[a-z]{1,20}$`: die Bereiche aus `features` (auch neue), dazu `app` (Allgemeines wie Verwaltung,
+    Schlüssel nach `^[a-z][a-z0-9_]{0,31}$` (z. B. `work_duties`): die Bereiche aus `features` (auch neue), dazu `app` (Allgemeines wie Verwaltung,
     Konto, Einstellungen) und `login` (Anmeldung). Bereiche ohne Nutzung fehlen; ohne jede Nutzung ist es `{}`.
     Höchstens so viele Einträge wie Bereiche (heute 19).
   - Gezählt wird an den API-Routen für angemeldete Konten mit einer Rolle in der App, nicht in der Vorschau „App als
@@ -120,6 +120,16 @@ Die Fehlertexte stehen nur im **Fehlerprotokoll** der Installation (*Einstellung
 Einstellung `error_log`): die letzten 50 Fehler der letzten 14 Tage mit Code, Ursache und Text, auch ohne
 Zustimmung, nicht in Sicherungen. Adressen darin sind auf den Server gekürzt, Dateien ohne Verzeichnis.
 Admins können es kopieren und bei Bedarf an uns schicken.
+
+## Vertrag mit dem Cockpit
+
+`docs/status-heartbeat.example.json` ist ein echtes Lebenszeichen mit allen Bereichen und Nutzung in jedem Bereich (feste
+Werte für Installation, Nonce, Version und Umgebung, alle Ampeln `ok`). Der Test `StatusExampleTest` prüft, dass es zum
+Code passt und dass alle Schlüssel den Regeln oben folgen; neu schreiben mit
+`KOMPANIE_UPDATE_EXAMPLES=1 vendor/bin/phpunit --filter StatusExampleTest`. Das Cockpit lädt die Datei aus `develop` und
+`main` täglich und bei Änderungen am Empfänger und prüft, dass es sie vollständig übernimmt (project-cockpit, Workflow
+„Contract“). Lehnt das Cockpit Meldungen einer bekannten Installation ab, warnt es sofort („Meldung abgelehnt“), statt
+erst nach zwei Stunden ohne Lebenszeichen.
 
 ## Signatur und erste Meldung
 

@@ -115,7 +115,7 @@ final class ApiScenario
         $c->ok($s === 403 && ($d['code'] ?? '') === 'feature_disabled', 'Ausgeschalteter Bereich → 403 feature_disabled');
 
         $this->d->actAs($admin);
-        $all = ['events' => true, 'calendar' => true, 'news' => true, 'gallery' => true, 'points' => true, 'penalties' => true, 'ranks' => true, 'titles' => true, 'attendance' => true, 'documents' => true, 'board' => true, 'polls' => true, 'birthdays' => true, 'inventory' => true, 'directory' => true, 'offices' => true, 'lists' => true, 'mail' => true, 'companies' => true, 'sponsors' => true, 'pages' => true, 'website' => true, 'passive' => true];
+        $all = ['events' => true, 'calendar' => true, 'news' => true, 'gallery' => true, 'points' => true, 'penalties' => true, 'ranks' => true, 'titles' => true, 'attendance' => true, 'documents' => true, 'board' => true, 'polls' => true, 'birthdays' => true, 'inventory' => true, 'directory' => true, 'offices' => true, 'lists' => true, 'mail' => true, 'companies' => true, 'sponsors' => true, 'pages' => true, 'website' => true, 'passive' => true, 'work_duties' => true];
         [$s, $d] = $this->req('PUT', '/admin/features', $all);
         $c->ok($s === 200 && !in_array(false, array_column((array) $d, 'enabled', 'key'), true), 'Alle Bereiche einschalten');
 
@@ -1368,7 +1368,7 @@ final class ApiScenario
         $c->ok($s === 200 && ($d['applied'] ?? null) === false && in_array($m, $added, true) && in_array($gone, $added, true) && !in_array($guest, $added, true), 'Mitglieder aktualisieren: Übersicht ohne Gäste');
         [$s, $d] = $this->req('POST', "/lists/$id/sync-members", ['apply' => true]);
         $rows = $d['list']['rows'] ?? [];
-        $c->ok($s === 200 && ($d['applied'] ?? null) === true && in_array($m, array_column($rows, 'user_id'), true) && end($rows) === ['kind' => 'free', 'name' => 'Kptest Gast'], 'Mitglieder aktualisieren: Zeilen angelegt, freie Zeile bleibt');
+        $c->ok($s === 200 && ($d['applied'] ?? null) === true && in_array($m, array_column($rows, 'user_id'), true) && array_intersect_key((array) end($rows), ['kind' => 1, 'name' => 1]) === ['kind' => 'free', 'name' => 'Kptest Gast'], 'Mitglieder aktualisieren: Zeilen angelegt, freie Zeile bleibt');
 
         [$s] = $this->req('DELETE', "/members/$gone");
         [, $d] = $this->req('GET', "/lists/$id");

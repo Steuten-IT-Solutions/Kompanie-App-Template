@@ -17,6 +17,8 @@ Du siehst die Knöpfe der Bereiche, die die {kompanie.name} nutzt und die du seh
 - **{bereich.board}**: alle Nachrichten, die gerade am Brett stehen, auch die auf diesem Gerät ausgeblendeten. Wer dort schreiben darf, landet damit in der Verwaltung.
 - **{bereich.ranks}**: alle {bereich.ranks} der Reihe nach, mit Abzeichen und, wenn ihr {bereich.points} nutzt, ab wie vielen {bereich.points} sie erreichbar sind.
 - **{bereich.catalog}**: wofür es wie viele {bereich.points} gibt.
+- **{bereich.lists}**: Listen zum Ausfüllen, z. B. „Wer bringt was mit?“, sobald eine für dich freigegeben ist. Die Zahl im Kreis zeigt, wo dein Eintrag noch fehlt.
+- **Arbeitsdienste**: kommende Arbeitsdienste, zu denen du eingeteilt bist oder für die du dich melden kannst. Die Zahl im Kreis zeigt, wie viele Dienste du hast.
 
 ## So gehst du vor
 1. Tippe auf den Knopf des Bereichs, den du öffnen willst.

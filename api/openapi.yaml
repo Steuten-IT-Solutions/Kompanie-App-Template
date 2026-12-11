@@ -39,7 +39,8 @@ info:
     aufrufen), alle anderen antworten 403 `token_not_allowed`. Ein ungültiges, abgelaufenes
     oder widerrufenes Token ergibt 401 `invalid_token` mit `WWW-Authenticate: Bearer error="invalid_token"`; ist der
     Zugang in der App ausgeschaltet (`/admin/ai-access`), gilt kein Token. Mit dem Umfang `read` lehnt der Server jede
-    Anfrage außer `GET`/`HEAD` (und `POST /mcp`) mit 403 `token_readonly` ab. Ein Zugriffstoken gilt 1 Stunde, das Erneuern 30 Tage ab dem
+    Anfrage außer `GET`/`HEAD` (und `POST /mcp`) mit 403 `token_readonly` ab. Routen eines Bereichs, den die Person beim
+    Verbinden nicht angehakt hat, antworten 403 `token_area`. Ein Zugriffstoken gilt 1 Stunde, das Erneuern 30 Tage ab dem
     letzten Erneuern; ein neues Passwort (eigenes oder Startpasswort) beendet alle Zugänge der Person.
 
     **Beträge** sind immer ganze Cent. **Datumsangaben** `YYYY-MM-DD`, Uhrzeiten `HH:MM`
@@ -67,6 +68,8 @@ tags:
   - name: Umfragen
   - name: Geburtstage
   - name: Inventar
+  - name: Jubiläen
+  - name: Arbeitsdienste
   - name: Mitgliederliste
   - name: Ämter
   - name: Listen
@@ -212,6 +215,21 @@ paths:
                       - type: 'null'
         '401': { $ref: '#/components/responses/Error' }
 
+  /me/equipment:
+    get:
+      tags: [Eigene Daten]
+      summary: Meine Ausrüstung (Issue #575), nur lesen
+      description: Was die angemeldete Person aus dem Inventar bekommen hat; auch ohne Recht für das Inventar. Nur mit Bereich Inventar (sonst 403).
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/InventoryIssue' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
   /me/attendance:
     get:
       tags: [Eigene Daten]
@@ -641,6 +659,36 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
 
+  /me/calendar-feed:
+    get:
+      tags: [Eigene Daten]
+      summary: Eigene Adresse des Kalender-Abos
+      description: |
+        Persönliche Adresse `<App>/kalender/<Token>.ics` (Issue #571), die Google, Apple oder Outlook abonnieren. Der Abruf
+        dort braucht keine Anmeldung; das Token ist der Zugang. Liefert die Termine, die die Person in der App sieht, ohne
+        abgesagte, mit vergangenen, dazu die eigenen Arbeitsdienste (ohne abgesagte; mit einem Termin im Abo verknüpft nur
+        als Hinweis an diesem Termin). 403, wenn das Abo ausgeschaltet ist oder die Person weder Termine noch Arbeitsdienste sieht.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CalendarFeed' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Eigene Daten]
+      summary: Neue Adresse für das Kalender-Abo
+      description: Die bisherige Adresse gilt danach nicht mehr (ebenso nach einem neuen Passwort).
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CalendarFeed' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
   /me/ai-access:
     get:
       tags: [Eigene Daten]
@@ -837,13 +885,22 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [client, client_host, redirect_host, scope, installation]
+                required: [client, client_host, redirect_host, scope, installation, areas]
                 properties:
                   client: { type: string, description: Name des Programms (aus seinen Metadaten) }
                   client_host: { type: string }
                   redirect_host: { type: string, description: 'Wohin die Antwort geht' }
                   scope: { type: string, enum: [read, write], description: 'Höchster erbetener Umfang' }
                   installation: { type: string }
+                  areas:
+                    type: array
+                    description: 'Bereiche zum Anhaken: nur die, in denen die Person mit ihren Rechten ein Werkzeug nutzen könnte'
+                    items:
+                      type: object
+                      required: [key, label]
+                      properties:
+                        key: { type: string }
+                        label: { type: string }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
@@ -851,7 +908,8 @@ paths:
       tags: [Anmeldung]
       summary: Anfrage eines KI-Assistenten annehmen oder ablehnen
       description: |
-        Beim Annehmen wählt die Person den Umfang (höchstens den erbetenen). Antwort ist die Adresse, zu der die App
+        Beim Annehmen wählt die Person den Umfang (höchstens den erbetenen) und die Bereiche (`areas`, mindestens einer der
+        angebotenen; ohne Angabe alle angebotenen). Antwort ist die Adresse, zu der die App
         weiterleitet: mit einmaligem Code (60 Sekunden gültig), `state` und `iss`, oder mit `error=access_denied`.
       requestBody:
         required: true
@@ -863,6 +921,7 @@ paths:
               properties:
                 approve: { type: boolean }
                 scope: { type: string, enum: [read, write] }
+                areas: { type: array, items: { type: string }, description: 'Angehakte Bereiche (Kennungen aus GET)' }
       responses:
         '200':
           description: OK
@@ -1541,6 +1600,10 @@ paths:
         Frist (offline vorgemerkt; ohne zeitliche Grenze, höchstens 5 Minuten in der Zukunft): Dann gilt die Rückmeldung
         und ist in `GET /calendar/{key}/responses` und der Anwesenheitsliste als `late` gekennzeichnet. Bei iCal gilt die Rückmeldung auch, wenn
         der Termin verschoben wird (stabile Kennung aus UID und ursprünglichem Beginn). Kommt nicht ins Änderungsprotokoll.
+        Plätze begrenzt (`PUT /calendar/{key}/places`): Eine neue Zusage, die nicht mehr ganz passt oder hinter Wartenden
+        steht, kommt auf die Warteliste (`responses.mine` = `wait`). Wer schon zugesagt hat und mehr Begleitpersonen angibt,
+        als frei sind, bekommt 409 `no_places` und behält die Zusage. Eine Absage oder das Zurücknehmen verlässt die
+        Warteliste; frei gewordene Plätze rücken Wartende der Reihe nach auf (Push-Art `waitlist`).
         Sind Zu- und Absagen ausgeschaltet (Einstellungen → Kalender, `calendar_responses`), 403 – wie bei allen
         Rückmeldungen (`/calendar/{key}/response`, `/calendar/{key}/responses`, `/calendar/{key}/responses/{id}`).
       x-capability: respond_calendar
@@ -1554,6 +1617,13 @@ paths:
               properties:
                 status: { type: string, enum: ['yes', 'no'] }
                 note: { type: string, maxLength: 191 }
+                guests:
+                  {
+                    type: integer,
+                    minimum: 0,
+                    maximum: 999,
+                    description: 'Begleitpersonen (Issue #573), nur wenn erlaubt; ohne bleibt die bisherige Zahl, bei einer Absage 0',
+                  }
                 decided_at:
                   {
                     type: string,
@@ -1606,7 +1676,7 @@ paths:
       x-token: true
       tags: [Termine]
       summary: Wer zu- oder abgesagt hat und wer sich noch nicht gemeldet hat
-      description: Namen und Hinweise; gezählt werden alle, die zusagen dürfen (`respond_calendar`).
+      description: Namen und Hinweise; gezählt werden alle, die zusagen dürfen (`respond_calendar`). Bei begrenzten Plätzen steht die Warteliste in ihrer Reihenfolge in `waiting` (nicht in `yes` oder `none`).
       x-capability: view_responses
       responses:
         '200':
@@ -1620,6 +1690,7 @@ paths:
                   event: { $ref: '#/components/schemas/CalendarEvent' }
                   'yes': { type: array, items: { $ref: '#/components/schemas/EventResponsePerson' } }
                   'no': { type: array, items: { $ref: '#/components/schemas/EventResponsePerson' } }
+                  waiting: { type: array, items: { $ref: '#/components/schemas/EventResponsePerson' } }
                   none:
                     type: array
                     items:
@@ -2965,6 +3036,74 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
 
+  /lists/{id}/cells:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    put:
+      tags: [Listen]
+      summary: Einen Eintrag in einer Liste zum Ausfüllen speichern (Issue #572)
+      description: |
+        Für die Personen der Liste in ihrer eigenen Zeile, vor dem Ausfüllschluss (danach nur mit `manage_lists`); mit
+        `edit_list_rows` in allen Zeilen. Wer keine eigene Zeile hat, übernimmt mit dem ersten Eintrag eine leere freie
+        Zeile (mit `edit_list_rows` nur bei `claim`); wird sie ganz leer, ist sie wieder frei. Leerer Wert löscht den Eintrag.
+        Haken: "1" oder leer; Zahl: auch mit Komma; Auswahl: eine der Möglichkeiten; Text: eine Zeile, höchstens 200 Zeichen.
+        Im Änderungsprotokoll mit altem und neuem Wert. Unbekannte Zeile oder Spalte → 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [row, column, value]
+              properties:
+                row: { type: string, description: Schlüssel der Zeile }
+                column: { type: string, description: Schlüssel der Eingabespalte }
+                value: { type: string }
+                claim: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Gespeichert; die Liste wie GET /fill-lists/{id}
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FillList' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /fill-lists:
+    get:
+      tags: [Listen]
+      summary: Listen zum Ausfüllen, die die angemeldete Person sieht (Issue #572), neueste zuerst
+      description: Freigegebene Listen, zu deren Personen sie gehört; mit `view_lists` alle freigegebenen. Bereich aus → 403 `feature_disabled`.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/FillListSummary' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /fill-lists/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Listen]
+      summary: Eine Liste zum Ausfüllen
+      description: |
+        Freigegeben: für die Personen der Liste und alle mit `view_lists`. Nicht freigegeben: nur mit `edit_list_rows`. Sonst
+        404. Datenspalten wie bei GET /lists/{id} nur, soweit die Person sie sehen darf.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FillList' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
   /documents:
     get:
       tags: [Verwaltung]
@@ -3319,6 +3458,69 @@ paths:
                   items: { type: array, items: { $ref: '#/components/schemas/BoardEndedItem' } }
                   keep_days: { type: integer, description: 'Aufbewahrung des Verlaufs in Tagen (30)' }
         '403': { $ref: '#/components/responses/Error' }
+
+  /board/read:
+    post:
+      tags: [Schwarzes Brett]
+      summary: Nachrichten als gelesen melden (Lesebestätigung, Issue #576)
+      description: |
+        Die App meldet Nachrichten, die auf der Seite des Bretts ganz zu sehen waren, auch gesammelt nach einer Zeit ohne
+        Netz. Zählt nur für Angemeldete, die das Brett lesen und die Nachricht lesen dürfen, nicht für den Verfasser und
+        nur bei Nachrichten mit Lesedaten; nur das erste Mal zählt. Unbekannte, abgelaufene und nicht lesbare IDs werden
+        übergangen. Steht nicht im Änderungsprotokoll.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids]
+              properties:
+                ids: { type: array, minItems: 1, maxItems: 200, items: { type: integer } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [marked]
+                properties:
+                  marked: { type: integer, description: 'Zahl der neu als gelesen vermerkten Nachrichten' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /board/{id}/reads:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Schwarzes Brett]
+      summary: Wer eine Nachricht gelesen hat und wer noch nicht (Issue #576)
+      description: |
+        Nur für den Verfasser und alle mit post_board, sonst → 404; auch im Verlauf, solange aufbewahrt. Gezählt werden
+        alle mit Konto, die die Nachricht lesen dürfen, ohne den Verfasser. Nachrichten ohne Lesedaten (älter) → 404.
+      responses:
+        '200':
+          description: OK, gelesen nach Zeitpunkt, die übrigen nach Namen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [read, unread, reminder]
+                properties:
+                  read:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name: { type: [string, 'null'] }
+                        at: { type: string, format: date-time }
+                  unread:
+                    type: array
+                    items: { type: object, properties: { name: { type: [string, 'null'] } } }
+                  reminder: { oneOf: [{ $ref: '#/components/schemas/BoardReminder' }, { type: 'null' }] }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
 
   /board/{id}/history:
     parameters:
@@ -3958,6 +4160,435 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
 
+  /jubilees:
+    get:
+      tags: [Jubiläen]
+      summary: Jubiläen eines Jahres (Issue #574)
+      description: |
+        Aktive Mitglieder (ohne Gäste, Anwärter, Ehemalige) mit Eintritt, deren Mitgliedschaft im Jahr eine der eingestellten
+        Stufen erreicht, nach Datum und Name. Ist nur das Jahr des Eintritts bekannt, zählt der 1. Januar (`exact` false);
+        Eintritt am 29.02. → 28.02. in Jahren ohne Schalttag. Ohne Stufen ist `entries` leer.
+      x-capability: view_jubilees
+      parameters:
+        - { name: year, in: query, required: false, schema: { type: integer }, description: 'Jahr (Standard: laufendes Jahr der Kompanie)' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JubileeList' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /jubilees/settings:
+    get:
+      tags: [Jubiläen]
+      summary: Eingestellte Stufen der Jubiläen
+      x-capability: view_jubilees
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JubileeSettings' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [Jubiläen]
+      summary: Stufen der Jubiläen speichern
+      description: |
+        `levels` als Liste ganzer Zahlen oder als Text mit Kommas/Leerzeichen; je 1 bis 100, höchstens 20, doppelte fallen
+        weg, sortiert. Leer schaltet die Jubiläen ab. Beim ersten Einrichten bekommen bestehende Abos die
+        Benachrichtigungsart `jubilees`. Im Änderungsprotokoll.
+      x-capability: manage_jubilees
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [levels]
+              properties:
+                levels: { oneOf: [{ type: array, items: { type: integer } }, { type: string }] }
+      responses:
+        '200':
+          description: Gespeichert
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JubileeSettings' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /jubilees/honors:
+    put:
+      tags: [Jubiläen]
+      summary: Jubiläum als geehrt abhaken oder das Datum ändern
+      description: |
+        Eine Ehrung je Konto und Zahl der Jahre; gibt es sie schon, ändert sich nur das Datum. `date` fehlt → heute (Zeitzone
+        der Kompanie), nicht in der Zukunft. Nur für aktive Mitglieder, sonst 404. Im Änderungsprotokoll.
+      x-capability: manage_jubilees
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id, years]
+              properties:
+                user_id: { type: integer }
+                years: { type: integer, minimum: 1, maximum: 100 }
+                date: { type: string, format: date }
+      responses:
+        '200':
+          description: Gespeichert
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, user_id, years, honored_on]
+                properties:
+                  id: { type: integer }
+                  user_id: { type: integer }
+                  years: { type: integer }
+                  honored_on: { type: string, format: date }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /jubilees/honors/{id}:
+    delete:
+      tags: [Jubiläen]
+      summary: Haken „geehrt“ entfernen
+      x-capability: manage_jubilees
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Entfernt
+          content:
+            application/json:
+              schema: { type: object, required: [deleted], properties: { deleted: { type: boolean } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /work-duties:
+    get:
+      tags: [Arbeitsdienste]
+      summary: Kommende Arbeitsdienste
+      description: |
+        Alle Dienste ab heute (Zeitzone der Kompanie), aufsteigend. Abgesagte Einträge anderer, Stand nach dem Dienst und
+        Gründe sieht nur, wer view_work_duties hat. Bereich `work_duties`.
+      x-capability: member
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/WorkDuty' } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Arbeitsdienste]
+      summary: Arbeitsdienst anlegen
+      description: |
+        `title` und `date` sind Pflicht. `needed` leer = unbegrenzt. `self_signup` (Vorgabe true): Mitglieder können sich
+        selbst melden. `event_key` verknüpft den Dienst mit einem Termin des internen Kalenders (Titel wird übernommen).
+        Im Änderungsprotokoll.
+      x-capability: manage_work_duties
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WorkDutyInput' }
+      responses:
+        '201':
+          description: Angelegt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDuty' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /work-duties/manage:
+    get:
+      tags: [Arbeitsdienste]
+      summary: Übersicht für die Verwaltung
+      description: Kommende Dienste und die letzten 50 vergangenen (neueste zuerst), mit Stand, Gründen und Zahlen `cancelled`/`open`.
+      x-capability: view_work_duties
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [upcoming, past]
+                properties:
+                  upcoming: { type: array, items: { $ref: '#/components/schemas/WorkDuty' } }
+                  past: { type: array, items: { $ref: '#/components/schemas/WorkDuty' } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /work-duties/events:
+    get:
+      tags: [Arbeitsdienste]
+      summary: Termine zum Verknüpfen
+      description: Termine des internen Kalenders ab heute; leer, wenn der Bereich Kalender aus oder nicht eingerichtet ist.
+      x-capability: manage_work_duties
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [key, title, date, start_time, end_time, location]
+                  properties:
+                    key: { type: string }
+                    title: { type: string }
+                    date: { type: string, format: date }
+                    start_time: { type: [string, 'null'], description: 'HH:MM; null bei ganztägigen Terminen' }
+                    end_time: { type: [string, 'null'], description: 'HH:MM, nur wenn der Termin am selben Tag endet' }
+                    location: { type: string }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /work-duties/{id}:
+    get:
+      tags: [Arbeitsdienste]
+      summary: Ein Arbeitsdienst
+      description: Mit manage_work_duties zusätzlich `candidates` (alle Mitglieder) zum Einteilen.
+      x-capability: member
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDuty' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [Arbeitsdienste]
+      summary: Arbeitsdienst ändern
+      description: Nur die gesendeten Felder ändern sich. Im Änderungsprotokoll.
+      x-capability: manage_work_duties
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WorkDutyInput' }
+      responses:
+        '200':
+          description: Gespeichert
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDuty' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Arbeitsdienste]
+      summary: Arbeitsdienst löschen
+      description: Löscht den Dienst mit allen Eingetragenen. Im Änderungsprotokoll.
+      x-capability: manage_work_duties
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Gelöscht
+          content:
+            application/json:
+              schema: { type: object, required: [deleted], properties: { deleted: { type: boolean } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /work-duties/{id}/people:
+    put:
+      tags: [Arbeitsdienste]
+      summary: Personen einteilen
+      description: |
+        Die ganze Liste der Eingeteilten und Gemeldeten: Neue kommen als eingeteilt dazu, Fehlende werden ausgetragen. Nur
+        Mitglieder. Im Änderungsprotokoll.
+      x-capability: manage_work_duties
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_ids]
+              properties:
+                user_ids: { type: array, items: { type: integer } }
+      responses:
+        '200':
+          description: Gespeichert
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDuty' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /work-duties/{id}/status:
+    put:
+      tags: [Arbeitsdienste]
+      summary: Stand nach dem Dienst setzen
+      description: |
+        `present` und `absent` erst ab dem Tag des Dienstes, `excused` jederzeit (z. B. nach einer Absage); null nimmt den
+        Stand zurück. Im Änderungsprotokoll.
+      x-capability: manage_work_duties
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id, status]
+              properties:
+                user_id: { type: integer }
+                status: { type: [string, 'null'], enum: [present, excused, absent, null] }
+      responses:
+        '200':
+          description: Gespeichert
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDuty' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /work-duties/{id}/signup:
+    post:
+      tags: [Arbeitsdienste]
+      summary: Selbst melden
+      description: Nur Mitglieder, nur bei Diensten mit `self_signup`, vor Beginn und solange Plätze frei sind. Im Änderungsprotokoll.
+      x-capability: member
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Gemeldet
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDuty' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Arbeitsdienste]
+      summary: Selbst austragen
+      description: Nur wer sich selbst gemeldet hat, bis 24 Stunden vor Beginn. Im Änderungsprotokoll.
+      x-capability: member
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Ausgetragen
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDuty' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /work-duties/{id}/cancel:
+    put:
+      tags: [Arbeitsdienste]
+      summary: Mit Grund absagen
+      description: |
+        Für Eingeteilte (und Gemeldete nach Ablauf der Frist zum Austragen), vor Beginn. `note` ist Pflicht (höchstens 500
+        Zeichen); die Verwaltung entscheidet, ob entschuldigt. Im Änderungsprotokoll.
+      x-capability: member
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [note]
+              properties:
+                note: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: Abgesagt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDuty' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Arbeitsdienste]
+      summary: Absage zurücknehmen
+      x-capability: member
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Zurückgenommen
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDuty' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /work-duties/{id}/points:
+    post:
+      tags: [Arbeitsdienste]
+      summary: Punkte aus dem Dienst buchen
+      description: |
+        Die Punkte des Dienstes für alle mit dem Stand `present`, die aus diesem Dienst noch keine (nicht stornierten) Punkte
+        haben; Grund „Arbeitsdienst: <Titel>“, Datum des Dienstes, mit Punktefaktor. Braucht dazu view_work_duties und die
+        Bereiche Punkte und Arbeitsdienste. 400, wenn am Dienst keine Punkte stehen oder nichts zu buchen ist. Im Änderungsprotokoll.
+      x-capability: manage_points
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Gebucht; der Dienst danach
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDuty' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /work-duties/{id}/penalties:
+    post:
+      tags: [Arbeitsdienste]
+      summary: Strafen aus dem Dienst buchen
+      description: |
+        Der Strafbetrag des Dienstes für alle mit dem Stand `absent`, die aus diesem Dienst noch keine (nicht stornierte)
+        Strafe haben; Grund „Arbeitsdienst: <Titel>“, Datum des Dienstes. Braucht dazu view_work_duties und die Bereiche
+        Strafen und Arbeitsdienste. 400, wenn am Dienst kein Betrag steht oder nichts zu buchen ist. Im Änderungsprotokoll.
+      x-capability: manage_penalties
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Gebucht; der Dienst danach
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDuty' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
   /inventory:
     get:
       tags: [Inventar]
@@ -4112,6 +4743,144 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
 
+  /inventory/issues:
+    get:
+      tags: [Inventar]
+      summary: Ausgegebene Ausrüstung (Issue #575), nach Name und Bezeichnung
+      x-capability: view_inventory
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/InventoryIssue' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /inventory/recipients:
+    get:
+      tags: [Inventar]
+      summary: Wem Ausrüstung ausgegeben werden kann (Konten ohne Gäste und Ehemalige), nach Name
+      x-capability: manage_inventory
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, name]
+                  properties:
+                    id: { type: integer }
+                    name: { type: string }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /inventory/{id}/issue:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Inventar]
+      summary: Ausrüstung an ein Mitglied ausgeben (Issue #575)
+      description: |
+        Die Menge geht vom Eintrag ab (er bleibt, auch mit 0). Mehr als vorhanden, Menge 0 oder ein Datum in der Zukunft → 400;
+        Gast, ehemalige Person oder unbekanntes Konto → 404. Verlauf: ein Eintrag `issue` mit `quantity {old, new}` und
+        `issue` = {issue_id, user_id, name, quantity, date, note?}. Im Änderungsprotokoll.
+      x-capability: manage_inventory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id, quantity]
+              properties:
+                user_id: { type: integer }
+                quantity:
+                  oneOf:
+                    - { type: number, exclusiveMinimum: 0 }
+                    - { type: string, description: 'z. B. „2,5“' }
+                date: { type: string, format: date, description: 'Ausgegeben am; Standard heute' }
+                note: { type: string, maxLength: 1000, description: 'z. B. Größe oder Nummer' }
+                reason: { type: string, maxLength: 255 }
+      responses:
+        '200':
+          description: Ausgegeben
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [item, issue]
+                properties:
+                  item: { $ref: '#/components/schemas/InventoryItem' }
+                  issue: { $ref: '#/components/schemas/InventoryIssue' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /inventory/issues/{id}/return:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Inventar]
+      summary: Ausrüstung ganz oder teilweise zurücknehmen (Issue #575)
+      description: |
+        An `location` (Standard: der Ort, von dem sie kam). Gibt es dort einen Eintrag mit derselben Bezeichnung und Einheit,
+        kommt die Menge dazu (der Herkunftseintrag hat Vorrang), sonst entsteht ein neuer Eintrag. Ohne `quantity` alles;
+        mehr als ausgegeben → 400. Verlauf: ein Eintrag `return` am Ziel mit `quantity {old, new}` (bzw. `{old: null, new}`)
+        und `return` = {issue_id, user_id, name, quantity}. Im Änderungsprotokoll.
+      x-capability: manage_inventory
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                quantity:
+                  oneOf:
+                    - { type: number, exclusiveMinimum: 0 }
+                    - { type: string }
+                location: { type: string, maxLength: 100 }
+                reason: { type: string, maxLength: 255 }
+      responses:
+        '200':
+          description: Zurückgenommen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [item, issue]
+                properties:
+                  item: { $ref: '#/components/schemas/InventoryItem' }
+                  issue:
+                    description: Was die Person davon noch hat; null, wenn alles zurück ist
+                    oneOf:
+                      - $ref: '#/components/schemas/InventoryIssue'
+                      - type: 'null'
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /members/{id}/equipment:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Inventar]
+      summary: Ausrüstung einer Person (Issue #575)
+      x-capability: view_inventory
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/InventoryIssue' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
   /inventory/{id}/move:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -4158,6 +4927,45 @@ paths:
                       - $ref: '#/components/schemas/InventoryItem'
                       - type: 'null'
                   target: { $ref: '#/components/schemas/InventoryItem' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /calendar/{key}/places:
+    parameters:
+      - {
+          name: key,
+          in: path,
+          required: true,
+          schema: { type: string },
+          description: 'Kennung des Termins wie in `GET /calendar` (`id`) oder seine stabile Kennung (`responses.key`)',
+        }
+    put:
+      tags: [Termine]
+      summary: Begleitung und Plätze eines Termins einstellen
+      description: |
+        Issue #573: bei jeder Quelle des internen Kalenders, gespeichert unter der stabilen Kennung des Termins. Begleitung
+        erlauben (`guests`) und Plätze begrenzen (`capacity`, Zusagen plus Begleitung; null oder leer = unbegrenzt). Beides
+        aus entfernt die Einstellung. Weniger Plätze lassen bestehende Zusagen stehen; mehr oder unbegrenzte Plätze lassen
+        Wartende gleich nachrücken (solange man zu- und absagen kann). Sind Zu- und Absagen ausgeschaltet, 403.
+        Kommt ins Änderungsprotokoll.
+      x-capability: manage_calendar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [guests]
+              properties:
+                guests: { type: string, enum: ['0', '1'] }
+                capacity: { type: [integer, 'null'], minimum: 1, maximum: 100000 }
+      responses:
+        '200':
+          description: Der Termin mit den neuen Angaben in `responses`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CalendarEvent' }
         '400': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
@@ -6414,9 +7222,12 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [end_year, terms]
+                required: [end_year, terms, equipment]
                 properties:
                   end_year: { type: integer }
+                  equipment:
+                    type: [number, 'null']
+                    description: 'Ausrüstung, die die Person noch hat (Summe der Mengen, Issue #575); null ohne Bereich Inventar'
                   terms:
                     type: array
                     items:
@@ -7464,7 +8275,7 @@ paths:
       description: |
         Bericht als PDF (Verwaltung → Bericht). Je Bereich nur, wenn er an ist und die Person sein Recht hat: Mitglieder mit
         einem Recht der Mitgliederliste, Punkte mit `view_points`, Strafen mit `view_penalties`, Anwesenheit mit
-        `view_attendance`, Inventar mit `view_inventory`. `dated` false: ohne Zeitbezug (Stand heute). Reihenfolge wie im Bericht.
+        `view_attendance`, Inventar mit `view_inventory`, Jubiläen mit `view_jubilees`. `dated` false: ohne Zeitbezug (Stand heute). Reihenfolge wie im Bericht.
       x-capability: 'eines der Rechte der Bereiche (siehe Beschreibung)'
       responses:
         '200':
@@ -7480,7 +8291,7 @@ paths:
                     key:
                       {
                         type: string,
-                        enum: [members, passive, points, penalties, attendance, events, calendar, ranks, titles, offices, inventory],
+                        enum: [members, passive, points, penalties, attendance, events, calendar, ranks, titles, offices, inventory, jubilees],
                       }
                     title: { type: string, description: Name des Bereichs, wie die Kompanie ihn nennt }
                     dated: { type: boolean }
@@ -8119,6 +8930,8 @@ paths:
                   { type: string, enum: ['0', '1'], description: An Zu- und Absage erinnern (Push an alle ohne Rückmeldung) }
                 calendar_response_reminder_days:
                   { type: integer, minimum: 1, maximum: 30, description: Erinnerung so viele Tage vor Beginn }
+                calendar_feed:
+                  { type: string, enum: ['0', '1'], description: 'Kalender-Abo mit persönlicher Adresse für alle (Issue #571, Vorgabe an)' }
                 drive_service_account: { type: string, description: JSON-Schlüssel des Dienstkontos }
                 drive_oauth:
                   {
@@ -9703,6 +10516,14 @@ components:
         code_verifier: { type: string }
         resource: { type: string }
         refresh_token: { type: string }
+    CalendarFeed:
+      type: object
+      description: Adressen des eigenen Kalender-Abos (Issue #571)
+      required: [url, webcal, google]
+      properties:
+        url: { type: string, description: 'https-Adresse zum Kopieren' }
+        webcal: { type: string, description: 'Dieselbe Adresse mit webcal:// (Apple Kalender, Outlook)' }
+        google: { type: string, description: 'Google Kalender mit der Adresse vorausgefüllt' }
     AiAccess:
       type: object
       description: Zugang für KI-Assistenten (Plan „MCP-Server“); Zeiten als Unix-Zeit (Sekunden, UTC).
@@ -9723,6 +10544,10 @@ components:
               last_used_at: { type: [integer, 'null'] }
               valid_until: { type: integer, description: 'Bis dahin lässt sich der Zugang ohne neue Freigabe erneuern' }
               expired: { type: boolean }
+              areas:
+                type: [array, 'null']
+                items: { type: string }
+                description: 'Beim Verbinden angehakte Bereiche (Kennungen wie calendar, accounts, admin); null = alle (Zugang von vor den Häkchen)'
               user_id: { type: integer, description: 'Nur in /admin/ai-access' }
               user_name: { type: string, description: 'Nur in /admin/ai-access' }
     NameTranslations:
@@ -9782,17 +10607,37 @@ components:
         category: { type: [string, 'null'], maxLength: 100 }
         note: { type: [string, 'null'], maxLength: 1000 }
         reason: { type: [string, 'null'], maxLength: 255 }
+    InventoryIssue:
+      type: object
+      description: Ausgegebene Ausrüstung (Issue #575)
+      required: [id, item_id, user_id, name, deleted, title, category, unit, location, quantity, issued_on, note, issued_by_name]
+      properties:
+        id: { type: integer }
+        item_id: { type: integer, description: Eintrag, von dem es ausgegeben wurde }
+        user_id: { type: [integer, 'null'], description: 'null: Konto gelöscht' }
+        name: { type: string, description: Name des Kontos bzw. der gespeicherte Name nach dem Löschen }
+        deleted: { type: boolean }
+        title: { type: string }
+        category: { type: [string, 'null'] }
+        unit: { type: [string, 'null'] }
+        location: { type: string, description: Ort, von dem es kam (Vorgabe beim Zurücknehmen) }
+        quantity: { type: number }
+        issued_on: { type: string, format: date }
+        note: { type: [string, 'null'] }
+        issued_by_name: { type: [string, 'null'] }
     InventoryLogEntry:
       type: object
       properties:
         id: { type: integer }
         item_id: { type: integer }
-        action: { type: string, enum: [create, update, move, delete] }
+        action: { type: string, enum: [create, update, move, delete, issue, return] }
         changes:
           type: object
           description: |
             Feld => {old, new} für jedes geänderte Feld (title, quantity, unit, location, category, note; Mengen als Zahl,
-            leere Texte als ""). Beim Umlagern zusätzlich `move` = {from, to, quantity, source_id, target_id, source_removed?}.
+            leere Texte als ""). Beim Umlagern zusätzlich `move` = {from, to, quantity, source_id, target_id, source_removed?};
+            beim Ausgeben `issue` = {issue_id, user_id, name, quantity, date, note?}, beim Zurücknehmen `return` = {issue_id,
+            user_id, name, quantity}.
           additionalProperties: true
         reason: { type: [string, 'null'] }
         title: { type: string, description: Bezeichnung zum Zeitpunkt der Änderung }
@@ -9856,6 +10701,13 @@ components:
             löscht es. Wer die App in dieser Sprache nutzt, bekommt Nachricht, Benachrichtigung und Mail in dieser Fassung;
             was fehlt, steht auf Deutsch. Jede Änderung steht im Verlauf (`translation`).
           additionalProperties: { $ref: '#/components/schemas/ContentTranslation' }
+        reminder_hours:
+          type: [integer, 'null']
+          description: |
+            Erinnerung (Issue #576) an alle, die die Nachricht dann noch nicht gelesen haben: nach 1–23 Stunden oder nach
+            ganzen Tagen bis 30 (24, 48, … 720), gerechnet ab dem Schreiben; muss vor dem Enddatum liegen, sonst → 400.
+            Beim Ändern (PATCH) auch nach jetzt, nach dem Versand → 400, null entfernt sie; ein kürzeres Enddatum vor der
+            Erinnerung entfernt sie von selbst. Einmal verschickt als Art board_reminder (Push und Mail).
     BoardAudience:
       type: string
       enum: [members, public, company, person]
@@ -9928,6 +10780,26 @@ components:
           type: object
           description: 'Nur mit view_board_history, wenn weitere Sprachen an sind: Fassungen je Sprache'
           additionalProperties: { $ref: '#/components/schemas/ContentTranslation' }
+        read:
+          type: boolean
+          description: 'Lesebestätigung (Issue #576): nur für Angemeldete, die das Brett lesen und mitzählen (nicht der Verfasser), bei Nachrichten mit Lesedaten: schon gelesen?'
+        reads:
+          type: object
+          description: 'Nur für den Verfasser und post_board, bei Nachrichten mit Lesedaten (ab Version mit Issue #576): gelesen von read der total Personen, die sie lesen dürfen (ohne Verfasser)'
+          required: [read, total]
+          properties:
+            read: { type: integer }
+            total: { type: integer }
+        reminder:
+          oneOf: [{ $ref: '#/components/schemas/BoardReminder' }, { type: 'null' }]
+          description: 'Nur für den Verfasser und post_board: Erinnerung an alle, die noch nicht gelesen haben; null = keine'
+    BoardReminder:
+      type: object
+      required: [hours, at, sent_at]
+      properties:
+        hours: { type: integer, description: 'Stunden nach dem Schreiben (1–23 oder ganze Tage × 24)' }
+        at: { type: [string, 'null'], format: date-time, description: 'Zeitpunkt, solange nicht verschickt' }
+        sent_at: { type: [string, 'null'], format: date-time, description: 'Verschickt am' }
     BoardMailSummary:
       type: object
       properties:
@@ -10054,7 +10926,11 @@ components:
       type: object
       properties:
         id: { type: integer }
-        action: { type: string, enum: [created, title, content, expires, audience, attachments, deleted, mailed, translation] }
+        action:
+          {
+            type: string,
+            enum: [created, title, content, expires, audience, attachments, deleted, mailed, translation, reminder, reminded],
+          }
         user_name: { type: [string, 'null'], description: '„gelöschtes Konto“, wenn es das Konto nicht mehr gibt' }
         at: { type: string, format: date-time }
         before:
@@ -10063,7 +10939,7 @@ components:
           }
         after:
           {
-            description: 'Neuer Stand; bei created {title, text, expires_at, audience, audience_ids?, audience_names?, attachments?}, bei attachments die Dateinamen, bei mailed {recipients}, bei deleted null',
+            description: 'Neuer Stand; bei created {title, text, expires_at, audience, audience_ids?, audience_names?, attachments?, remind_at?}, bei attachments die Dateinamen, bei mailed und reminded {recipients}, bei reminder der Zeitpunkt der Erinnerung (null = keine), bei deleted null',
           }
     SignatureResponse:
       type: object
@@ -10269,12 +11145,113 @@ components:
           type: object
           description: 'Nur mit manage_polls, wenn eine weitere Sprache an ist: Fassungen je weiterer Sprache (leere Möglichkeit = deutsch)'
           additionalProperties: { $ref: '#/components/schemas/PollTranslation' }
+    WorkDutyPerson:
+      type: object
+      required: [user_id, name, source, mine]
+      properties:
+        user_id: { type: integer }
+        name: { type: string }
+        source: { type: string, enum: [assigned, signup], description: 'eingeteilt oder selbst gemeldet' }
+        mine: { type: boolean }
+        status: { type: [string, 'null'], enum: [present, excused, absent, null], description: 'Nur mit view_work_duties' }
+        cancelled: { type: boolean, description: 'Nur mit view_work_duties' }
+        cancel_note: { type: [string, 'null'], description: 'Nur mit view_work_duties' }
+        cancelled_at: { type: [string, 'null'], format: date-time, description: 'Nur mit view_work_duties' }
+        points_booked: { type: boolean, description: 'Nur mit view_work_duties: aus diesem Dienst schon Punkte gebucht (ohne stornierte)' }
+        penalty_booked: { type: boolean, description: 'Nur mit view_work_duties: aus diesem Dienst schon eine Strafe gebucht (ohne stornierte)' }
+    WorkDuty:
+      type: object
+      required:
+        [id, title, description, date, start_time, end_time, location, needed, self_signup, event_key, event_title, past, started, count, free, people, mine, can_signup, can_withdraw, can_cancel, withdraw_until]
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        description: { type: string }
+        date: { type: string, format: date }
+        start_time: { type: [string, 'null'], description: HH:MM }
+        end_time: { type: [string, 'null'], description: HH:MM }
+        location: { type: string }
+        needed: { type: [integer, 'null'], description: 'Plätze; null = unbegrenzt' }
+        self_signup: { type: boolean }
+        event_key: { type: [string, 'null'], description: 'Verknüpfter Termin des internen Kalenders' }
+        event_title: { type: [string, 'null'] }
+        past: { type: boolean }
+        started: { type: boolean, description: 'Beginn (Datum + Uhrzeit, Zeitzone der Kompanie) erreicht' }
+        count: { type: integer, description: 'Eingetragene ohne Abgesagte' }
+        free: { type: [integer, 'null'], description: 'Freie Plätze; null = unbegrenzt' }
+        people: { type: array, items: { $ref: '#/components/schemas/WorkDutyPerson' }, description: 'Abgesagte anderer nur mit view_work_duties' }
+        mine:
+          type: [object, 'null']
+          description: 'Eigener Eintrag; null, wenn nicht eingetragen'
+          properties:
+            source: { type: string, enum: [assigned, signup] }
+            cancelled: { type: boolean }
+            cancel_note: { type: [string, 'null'] }
+        can_signup: { type: boolean }
+        can_withdraw: { type: boolean }
+        can_cancel: { type: boolean }
+        withdraw_until: { type: [string, 'null'], format: date-time, description: 'Bis wann sich selbst Gemeldete austragen können (24 Stunden vor Beginn)' }
+        cancelled: { type: integer, description: 'Zahl der Absagen; nur mit view_work_duties' }
+        open: { type: integer, description: 'Eingetragene ohne Stand; nur mit view_work_duties' }
+        points: { type: [integer, 'null'], description: 'Punkte fürs Erscheinen; nur mit view_work_duties' }
+        penalty_cents: { type: [integer, 'null'], description: 'Strafe fürs Fehlen in Cent; nur mit view_work_duties' }
+        to_book:
+          type: object
+          description: 'Nur mit view_work_duties: wie viele noch Punkte (Stand present) bzw. eine Strafe (absent) bekämen; ohne Betrag am Dienst 0'
+          required: [points, penalties]
+          properties:
+            points: { type: integer }
+            penalties: { type: integer }
+        candidates:
+          type: array
+          description: 'Nur beim einzelnen Dienst mit manage_work_duties: alle Mitglieder zum Einteilen'
+          items: { type: object, required: [id, name], properties: { id: { type: integer }, name: { type: string } } }
+    WorkDutyInput:
+      type: object
+      properties:
+        title: { type: string, maxLength: 120 }
+        description: { type: string, maxLength: 2000 }
+        date: { type: string, format: date }
+        start_time: { type: [string, 'null'], description: HH:MM }
+        end_time: { type: [string, 'null'], description: 'HH:MM, nach dem Beginn' }
+        location: { type: string, maxLength: 191 }
+        needed: { type: [integer, 'null'], minimum: 1, maximum: 999 }
+        self_signup: { type: boolean }
+        event_key: { type: [string, 'null'] }
+        points: { type: [integer, 'null'], minimum: 1, maximum: 10000, description: 'Punkte fürs Erscheinen; leer = keine' }
+        penalty_cents: { type: [integer, 'null'], minimum: 1, maximum: 100000, description: 'Strafe fürs Fehlen in Cent; leer = keine' }
+    JubileeSettings:
+      type: object
+      required: [levels]
+      properties:
+        levels: { type: array, items: { type: integer }, description: 'Eingestellte Stufen in Jahren, aufsteigend; leer = keine Jubiläen' }
+    JubileeList:
+      type: object
+      required: [year, levels, entries]
+      properties:
+        year: { type: integer }
+        levels: { type: array, items: { type: integer } }
+        entries:
+          type: array
+          items:
+            type: object
+            required: [user_id, name, joined, years, date, exact, honor_id, honored_on]
+            properties:
+              user_id: { type: integer }
+              name: { type: string }
+              joined: { type: string, description: 'Eintritt: JJJJ-MM-TT oder nur JJJJ' }
+              years: { type: integer }
+              date: { type: string, format: date, description: 'Tag des Jubiläums; nur Jahr bekannt → 1. Januar' }
+              exact: { type: boolean, description: 'false, wenn nur das Jahr des Eintritts bekannt ist' }
+              honor_id: { type: [integer, 'null'] }
+              honored_on: { type: [string, 'null'], format: date, description: 'Geehrt am; null = noch offen' }
     PushType:
       type: string
       enum:
         [
           board,
           board_public,
+          board_reminder,
           polls,
           birthdays,
           passive_birthdays,
@@ -10290,9 +11267,13 @@ components:
           events,
           reminder,
           responses,
+          waitlist,
           news,
+          jubilees,
+          lists,
+          work_duties,
         ]
-      description: '`board` (Schwarzes Brett, Issue #5) nur für Mitglieder und Anwärter (view_board); dringend (Urgency high), TTL höchstens bis zum Ablauf der Nachricht. `board_public`: öffentliche Nachrichten am Brett für alle anderen (Gäste ohne Konto, Konten ohne view_board), sonst wie `board`. `polls` (Umfragen, Issue #4) nur für Mitglieder: neue Umfrage und Erinnerung 24 Stunden vor dem Ende an alle ohne Antwort. `birthdays` (Geburtstage, Issue #1) nur für Mitglieder: am Tag selbst ab 7 Uhr (Zeitzone der Kompanie), nicht an das Geburtstagskind, nur für sichtbare Geburtstage; TTL bis Mitternacht. `passive_birthdays` (Geburtstage der Passiven) nur mit manage_passive und view_personal und nur mit eingestellten Altern: einmal je Geburtstag die eingestellten Tage vorher ab derselben Stunde. `responses` (Zu- und Absagen) nur mit respond_calendar: einmal am Tag zur Uhrzeit der Erinnerung an alle ohne Rückmeldung zu Terminen, die in den eingestellten Tagen beginnen bzw. deren Anmeldeschluss morgen ist. `reminder` (Erinnerung am Vortag) nennt keine Termine, bei denen die Person abgesagt hat.'
+      description: '`board` (Schwarzes Brett, Issue #5) nur für Mitglieder und Anwärter (view_board); dringend (Urgency high), TTL höchstens bis zum Ablauf der Nachricht. `board_public`: öffentliche Nachrichten am Brett für alle anderen (Gäste ohne Konto, Konten ohne view_board), sonst wie `board`. `polls` (Umfragen, Issue #4) nur für Mitglieder: neue Umfrage und Erinnerung 24 Stunden vor dem Ende an alle ohne Antwort. `birthdays` (Geburtstage, Issue #1) nur für Mitglieder: am Tag selbst ab 7 Uhr (Zeitzone der Kompanie), nicht an das Geburtstagskind, nur für sichtbare Geburtstage; TTL bis Mitternacht. `passive_birthdays` (Geburtstage der Passiven) nur mit manage_passive und view_personal und nur mit eingestellten Altern: einmal je Geburtstag die eingestellten Tage vorher ab derselben Stunde. `responses` (Zu- und Absagen) nur mit respond_calendar: einmal am Tag zur Uhrzeit der Erinnerung an alle ohne Rückmeldung zu Terminen, die in den eingestellten Tagen beginnen bzw. deren Anmeldeschluss morgen ist. `reminder` (Erinnerung am Vortag) nennt keine Termine, bei denen die Person abgesagt hat. `jubilees` (Issue #574) nur mit view_jubilees und eingestellten Stufen: einmal im Jahr in der ersten Januarwoche die Zahl der Jubiläen. `board_reminder` (Issue #576) nur mit view_board: einmal zur eingestellten Erinnerung an alle, die die Nachricht noch nicht gelesen haben; bei der ersten Nachricht mit Erinnerung bestehenden Abos angeboten. `waitlist` (Issue #573) nur mit respond_calendar: an die Person, die bei einem Termin mit begrenzten Plätzen von der Warteliste nachgerückt ist; beim ersten Begrenzen der Plätze bestehenden Abos angeboten. `lists` (Issue #572) für alle außer Gäste: beim ersten Freigeben einer Liste zum Ausfüllen und 24 Stunden vor ihrem Ausfüllschluss an die Personen der Liste, deren Eintrag fehlt; beim ersten Freigeben bestehenden Abos angeboten. `work_duties` (Arbeitsdienste) nur für Mitglieder: eingeteilt, ausgetragen, Datum/Uhrzeit/Ort geändert, Dienst gelöscht (nicht an die Person, die es auslöst, nicht an Abgesagte, nur für Dienste ab heute), Erinnerung am Vortag zur Uhrzeit der Erinnerung; an alle mit manage_work_duties jede Absage mit Grund; beim ersten Dienst bestehenden Abos angeboten.'
     PushSubscribe:
       type: object
       required: [endpoint, keys]
@@ -10342,6 +11323,7 @@ components:
               companies,
               sponsors,
               pages,
+              work_duties,
             ]
         label: { type: string, description: Bezeichnung (aus kompanie.json oder Standard) }
         description: { type: string, description: Ein Satz, wofür der Bereich da ist }
@@ -10864,6 +11846,7 @@ components:
             responses: { type: boolean, description: 'Zu- und Absagen bei Terminen eingeschaltet (calendar_responses, Vorgabe aus)' }
             response_reminder: { type: boolean, description: An Zu- und Absage erinnern (Standard an) }
             response_reminder_days: { type: integer, minimum: 1, maximum: 30, description: Vorlauf in Tagen vor Beginn (Standard 3) }
+            feed: { type: boolean, description: 'Kalender-Abo eingeschaltet (calendar_feed, Vorgabe an)' }
         gallery:
           type: object
           properties:
@@ -11019,9 +12002,14 @@ components:
                       manage_polls,
                       view_inventory,
                       manage_inventory,
+                      view_jubilees,
+                      manage_jubilees,
+                      view_work_duties,
+                      manage_work_duties,
                       manage_offices,
                       view_lists,
                       manage_lists,
+                      edit_list_rows,
                       view_mail,
                       send_mail,
                       manage_sponsors,
@@ -11123,9 +12111,14 @@ components:
                   manage_polls,
                   view_inventory,
                   manage_inventory,
+                  view_jubilees,
+                  manage_jubilees,
+                  view_work_duties,
+                  manage_work_duties,
                   manage_offices,
                   view_lists,
                   manage_lists,
+                  edit_list_rows,
                   view_mail,
                   send_mail,
                   manage_sponsors,
@@ -11295,9 +12288,14 @@ components:
                 manage_polls,
                 view_inventory,
                 manage_inventory,
+                view_jubilees,
+                manage_jubilees,
+                view_work_duties,
+                manage_work_duties,
                 manage_offices,
                 view_lists,
                 manage_lists,
+                edit_list_rows,
                 view_mail,
                 send_mail,
                 manage_sponsors,
@@ -11537,6 +12535,23 @@ components:
         registration: { type: boolean, description: 'Zugang beantragen eingeschaltet (Issue #314): Link „Zugang beantragen“ für Gäste' }
         pendingRegistrations:
           { type: [integer, 'null'], description: 'Offene Anfragen auf einen Zugang; nur für Angemeldete mit view_accounts, sonst null' }
+        listsToFill:
+          type: [object, 'null']
+          description: 'Listen zum Ausfüllen (Issue #572) für die Kachel Listen unter Intern: lists = freigegebene Listen, die die Person sieht (Kachel nur bei > 0), open = davon noch offen (Zahl im Kreis); null ohne Anmeldung oder ohne Bereich Listen'
+          properties:
+            lists: { type: integer }
+            open: { type: integer }
+        workDuties:
+          type: [object, 'null']
+          description: 'Arbeitsdienste für die Kachel unter Intern: mine = eigene kommende Dienste ohne Abgesagte (Zahl im Kreis); null ohne Anmeldung oder ohne Bereich Arbeitsdienste'
+          properties:
+            mine: { type: integer }
+        myEquipment:
+          type: [number, 'null']
+          description: 'Ausrüstung der angemeldeten Person (Summe der Mengen, Issue #575; „Meine Ausrüstung“ nur bei > 0); null ohne Anmeldung, in der Vorschau oder ohne Bereich Inventar'
+        jubileesDue:
+          type: [integer, 'null']
+          description: 'Jubiläen im laufenden Jahr, noch nicht als geehrt abgehakt (Kachel „Jubiläen“, Issue #574); nur mit view_jubilees, sonst null'
         admissionsDue:
           type: [integer, 'null']
           description: 'Anwärter, die die Voraussetzung für die Aufnahme erfüllen (Kachel „Aufnahmen“); nur für view_accounts mit Bereich Anwesenheit (auch ohne Anwärter-Rolle, dann 0), sonst null'
@@ -11619,6 +12634,9 @@ components:
         calendarInApp:
           type: boolean
           description: 'Der interne Kalender wird in der App gepflegt (Quelle app, Bereich calendar an); wer manage_calendar hat, sieht den Knopf dazu'
+        calendarFeed:
+          type: boolean
+          description: 'Kalender-Abo (Issue #571) für die angemeldete Person möglich: eingeschaltet, Konto mit Zugang, kein(e) Ehemalige(r), Termine sichtbar oder eigene Arbeitsdienste möglich (Bereich work_duties, member); in der Vorschau false'
         pages:
           type: array
           description: 'Eigene Seiten (Issue #287), die die Person lesen darf, in ihrer Reihenfolge (Kacheln unter Seiten); leer mit Bereich pages aus'
@@ -11807,7 +12825,12 @@ components:
                 type: string,
                 description: 'Stabile Kennung für Zu- und Absagen: bleibt bei iCal gleich, wenn der Termin verschoben wird (die `id` ändert sich dann); gilt überall, wo `{key}` steht',
               }
-            mine: { type: [string, 'null'], enum: ['yes', 'no', null], description: Eigene Rückmeldung }
+            mine:
+              {
+                type: [string, 'null'],
+                enum: ['yes', 'no', 'wait', null],
+                description: 'Eigene Rückmeldung; wait = zugesagt, aber auf der Warteliste (Plätze begrenzt, zählt nicht als Zusage)',
+              }
             note: { type: string, description: Eigener Hinweis }
             'yes': { type: integer, description: 'Zusagen (von allen, die zusagen dürfen)' }
             'no': { type: integer, description: Absagen }
@@ -11815,6 +12838,13 @@ components:
             open: { type: boolean, description: Noch änderbar }
             can_respond: { type: boolean, description: 'Hat respond_calendar' }
             can_list: { type: boolean, description: 'Hat view_responses: sieht die Namen (`GET /calendar/{key}/responses`)' }
+            guests: { type: integer, description: 'Eigene Begleitpersonen (bei Zusage oder auf der Warteliste, Issue #573)' }
+            yes_guests: { type: integer, description: Begleitpersonen aller Zusagen }
+            guests_allowed: { type: boolean, description: 'Begleitung erlaubt (`PUT /calendar/{key}/places`)' }
+            capacity: { type: [integer, 'null'], description: 'Höchstzahl der Plätze (Zusagen plus Begleitung); null = unbegrenzt' }
+            taken: { type: integer, description: 'Belegte Plätze: Zusagen plus ihre Begleitung' }
+            waiting: { type: integer, description: Personen auf der Warteliste }
+            position: { type: [integer, 'null'], description: 'Eigener Platz auf der Warteliste (ab 1), sonst null' }
         kind: { type: [string, 'null'], description: 'Erste Terminart (nur in `GET /calendar`), z. B. Versammlung' }
         kinds:
           type: array
@@ -11835,6 +12865,7 @@ components:
         name: { type: string }
         note: { type: string }
         late: { type: boolean, description: 'Vor dem Ende der Frist getippt, erst danach angekommen (nachträglich übertragen)' }
+        guests: { type: integer, description: 'Begleitpersonen (Issue #573); 0 bei einer Absage' }
 
     PublicEvent:
       type: object
@@ -12422,9 +13453,14 @@ components:
           manage_polls,
           view_inventory,
           manage_inventory,
+          view_jubilees,
+          manage_jubilees,
+          view_work_duties,
+          manage_work_duties,
           manage_offices,
           view_lists,
           manage_lists,
+          edit_list_rows,
           view_mail,
           send_mail,
           manage_sponsors,
@@ -12780,6 +13816,7 @@ components:
         subtitle: { type: [string, 'null'], maxLength: 200 }
         date: { type: [string, 'null'], format: date }
         rows: { type: integer, description: Zahl der Zeilen }
+        shared: { type: boolean, description: 'Zum Ausfüllen freigegeben (Issue #572)' }
         updated_by_name: { type: [string, 'null'] }
         updated_at: { type: string, format: date-time }
 
@@ -12820,7 +13857,19 @@ components:
             default: normal,
             description: 'auto: so breit wie der längste Inhalt (misst die App)',
           }
-        checkbox: { type: boolean, description: Kästchen zum Abhaken (nur bei blank) }
+        checkbox: { type: boolean, description: Kästchen zum Abhaken auf Papier (nur bei blank ohne input) }
+        key:
+          type: string
+          description: 'Fester Schlüssel der Spalte (Issue #572), an dem die Einträge hängen. In Antworten immer; beim Speichern mitschicken, damit Einträge beim Umsortieren bei ihrer Spalte bleiben (ohne: neue Spalte)'
+        input:
+          type: string
+          enum: ['', text, check, number, choice]
+          description: 'Nur bei blank: in der App ausfüllen als Text (eine Zeile, höchstens 200 Zeichen), Haken, Zahl oder Auswahl; leer = auf Papier. Fehlt es beim Speichern einer vorhandenen Spalte, bleibt die bisherige Art'
+        choices:
+          type: array
+          maxItems: 20
+          items: { type: string, maxLength: 60 }
+          description: Möglichkeiten bei input choice
         available: { type: boolean, description: 'Nur in Antworten: ob die anfragende Person die Werte sieht (blank immer)' }
 
     PrintListRow:
@@ -12835,6 +13884,8 @@ components:
             first_name: { type: string }
             last_name: { type: string }
             deleted: { type: boolean }
+            key: { type: string, description: 'Fester Schlüssel der Zeile (Issue #572)' }
+            cells: { $ref: '#/components/schemas/ListCells' }
             values:
               type: object
               description: 'Werte der sichtbaren Datenspalten der Liste: name, first_name, last_name, role (Bezeichnung), rank (oder null), titles (Liste), birthday (Objekt mit day, month und year – year nur mit view_personal, sonst null – oder null), mit view_personal address (ganze Adresse in einer Zeile, das Land nur außerhalb Deutschlands), street (Straße und Nr.), postal_code, city, country (Name des Landes), phone, email (je null ohne Eintrag), points (Zahl), penalties (offene Cent)'
@@ -12845,6 +13896,15 @@ components:
           properties:
             kind: { type: string, enum: [free] }
             name: { type: string, maxLength: 100, description: Freier Name oder leer }
+            key: { type: string, description: 'Fester Schlüssel der Zeile (Issue #572)' }
+            cells: { $ref: '#/components/schemas/ListCells' }
+            owner_id: { type: [integer, 'null'], description: 'Wer die freie Zeile beim Ausfüllen übernommen hat' }
+            owner_name: { type: [string, 'null'] }
+
+    ListCells:
+      type: object
+      description: 'Einträge der Zeile je Schlüssel der Eingabespalte (Issue #572): Haken "1", Zahl mit Komma, sonst der Text bzw. die gewählte Möglichkeit; fehlt = leer'
+      additionalProperties: { type: string }
 
     PrintList:
       type: object
@@ -12883,6 +13943,10 @@ components:
             properties:
               key: { type: string }
               label: { type: string }
+        shared: { type: boolean, description: 'Zum Ausfüllen freigegeben (Issue #572)' }
+        visibility: { $ref: '#/components/schemas/ListVisibility' }
+        fill_until: { type: [string, 'null'], format: date-time, description: Ausfüllschluss }
+        closed: { type: boolean, description: Ausfüllschluss vorbei }
         created_by_name: { type: [string, 'null'] }
         created_at: { type: string, format: date-time }
         updated_by_name: { type: [string, 'null'] }
@@ -12931,7 +13995,58 @@ components:
               kind: { type: string, enum: [member, free] }
               user_id: { type: [integer, 'null'], description: Nur bei member }
               name: { type: string, maxLength: 100, description: Nur bei free }
+              key: { type: string, description: 'Schlüssel der Zeile aus der Antwort; hält Einträge und Übernahme bei der Zeile' }
+        shared: { type: boolean, description: 'Zum Ausfüllen freigeben; nur mit mindestens einer Eingabespalte. Fehlt: bleibt wie bisher' }
+        visibility: { $ref: '#/components/schemas/ListVisibility' }
+        fill_until: { type: [string, 'null'], description: 'Ausfüllschluss in Ortszeit der Kompanie (JJJJ-MM-TTThh:mm) oder null. Fehlt: bleibt wie bisher' }
         updated_at: { type: string, format: date-time, description: 'Nur beim Ersetzen (PUT): der geladene Stand' }
+
+    ListVisibility:
+      type: string
+      enum: [all, own]
+      description: 'Beim Ausfüllen: all = alle sehen die ganze Liste, own = nur die eigene Zeile (wer Listen sieht, immer alle)'
+
+    FillListSummary:
+      type: object
+      required: [id, title, subtitle, date, fill_until, closed, open, filled]
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        subtitle: { type: [string, 'null'] }
+        date: { type: [string, 'null'], format: date }
+        fill_until: { type: [string, 'null'], format: date-time }
+        closed: { type: boolean, description: Ausfüllschluss vorbei }
+        open: { type: boolean, description: 'Eigene Zeile noch leer oder keine eigene Zeile und eine freie zum Übernehmen, vor dem Ausfüllschluss' }
+        filled: { type: boolean, description: In der eigenen Zeile steht etwas }
+
+    FillList:
+      type: object
+      required: [id, title, subtitle, date, shared, visibility, fill_until, closed, can_claim, edit_all, columns, rows]
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        subtitle: { type: [string, 'null'] }
+        date: { type: [string, 'null'], format: date }
+        shared: { type: boolean }
+        visibility: { $ref: '#/components/schemas/ListVisibility' }
+        fill_until: { type: [string, 'null'], format: date-time }
+        closed: { type: boolean }
+        can_claim: { type: boolean, description: 'Keine eigene Zeile, darf aber eine freie Zeile übernehmen' }
+        edit_all: { type: boolean, description: 'Recht edit_list_rows' }
+        columns:
+          type: array
+          items: { $ref: '#/components/schemas/PrintListColumn' }
+        rows:
+          type: array
+          description: 'Bei visibility own nur die eigenen Zeilen und freie zum Übernehmen (wer Listen sieht: alle)'
+          items:
+            allOf:
+              - $ref: '#/components/schemas/PrintListRow'
+              - type: object
+                required: [own, editable]
+                properties:
+                  own: { type: boolean, description: 'Eigene Zeile (Mitgliedszeile der Person oder von ihr übernommene freie Zeile)' }
+                  editable: { type: boolean, description: Ob die anfragende Person die Zeile ändern darf }
 
     OfficeGroup:
       type: object

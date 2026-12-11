@@ -24,6 +24,103 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ## [Unveröffentlicht]
 
+## [0.15.0] – 2026-12-11
+
+### Neu
+
+- **Link auf einen Eintrag in „Was ist neu“**: Neben jedem Eintrag unter
+  [Einstellungen → Was ist neu](app:einstellungen/neuerungen) steht ein Kettensymbol, das einen Link auf genau diesen
+  Eintrag teilt oder kopiert. Der Link öffnet die Seite mit der passenden Version aufgeklappt und hebt den Eintrag kurz
+  hervor. Wird der Eintrag später umformuliert, zeigt die Seite einen Hinweis statt ins Leere zu führen.
+- **Kalender abonnieren**: Jede Person kann die Termine, die sie in der App sieht, mit einer persönlichen Adresse in
+  Google Kalender, Apple Kalender oder Outlook abonnieren. Der Knopf steht bei den [Terminen](app:termine) und unter
+  [Meins → Konto](app:meins/konto). Termine, bei denen man abgesagt hat, fehlen; die eigene Rückmeldung und ein Link zum
+  Termin stehen in der Beschreibung. Vergangene Termine bleiben dauerhaft drin, bei Google Kalender und iCal-Adresse über
+  eine Kopie, die die App aufhebt (in der Datensicherung enthalten). Wer sein Passwort ändert oder eine neue Adresse
+  erzeugt, macht die alte ungültig. Ein Admin kann das Abo unter
+  [Einstellungen → Kalender](app:einstellungen/kalender) für alle ausschalten (anfangs an).
+- **Jubiläen**: Unter [Verwaltung → Jubiläen](app:verwaltung/jubilaeen) steht, wer im laufenden oder nächsten Jahr
+  wie lange Mitglied ist. Welche Jubiläen ihr ehrt (z. B. 25, 40, 50), tragt ihr dort selbst ein; vorher bleibt die Liste
+  leer. Gezählt wird ab dem Eintritt der aktiven Mitglieder, bei nur bekanntem Jahr ab dem 1. Januar. Ein Jubiläum lässt
+  sich mit Datum als geehrt abhaken; die Zahl an der Kachel zeigt die noch offenen des laufenden Jahres. In der ersten
+  Januarwoche kommt eine Übersicht als Benachrichtigung, und der Bericht hat einen Abschnitt Jubiläen. Dafür gibt es zwei
+  neue Rechte, **Jubiläen der Mitglieder sehen** und **Jubiläen: Stufen einstellen und als geehrt abhaken**; anfangs
+  haben sie nur Admins, vergeben lassen sie sich unter [Einstellungen → Rollen](app:einstellungen/rollen).
+- **Ausrüstung je Mitglied**: Im [Inventar](app:inventar) lässt sich Material mit Menge, Datum und Notiz (z. B. Größe
+  oder Nummer) an ein Mitglied ausgeben und ganz oder teilweise zurücknehmen. Beim Material steht, wie viel im Lager und
+  wie viel ausgegeben ist und wer was hat; auf der Seite eines Mitglieds in der Verwaltung steht seine Ausrüstung, und
+  jede Person sieht ihre eigene unter Meins → Meine Ausrüstung. Wird jemand als ehemalig eingetragen, der noch etwas hat,
+  weist die App darauf hin. Ausgeben und zurücknehmen darf, wer das Inventar pflegt; ein neues Recht gibt es nicht.
+- **Lesebestätigung am Brett**: Bei jeder neuen Nachricht am [Schwarzen Brett](app:brett) steht für die Person, die sie
+  geschrieben hat, und für alle, die ans Brett schreiben dürfen, „Gelesen von 23 von 40“; ein Tipp zeigt, wer gelesen
+  hat (mit Zeitpunkt) und wer noch nicht. Gelesen ist eine Nachricht, sobald sie auf der Seite des Bretts ganz zu sehen
+  war; ein Tipp auf das Banner führt dorthin. Alle anderen sehen davon nichts. Beim Schreiben lässt sich eine Erinnerung
+  nach 1 bis 23 Stunden oder 1 bis 30 Tagen einstellen (nur vor dem Ende der Nachricht): Wer dann noch nicht gelesen hat,
+  bekommt einmal eine Benachrichtigung der neuen Art „Erinnerung an ungelesene Nachrichten“ (anfangs an, auch per Mail).
+  Nachrichten von vor dem Update haben keine Lesedaten. Für die Datenschutzerklärung: Gespeichert wird je Nachricht, wer
+  sie wann gelesen hat; das wird mit der Nachricht und beim Löschen eines Kontos gelöscht.
+- **Begleitung und Plätze bei Terminen**: Wer Termine pflegt, kann bei jedem Termin des internen Kalenders unter
+  [Termine](app:termine) (Termin aufklappen, **Begleitung und Plätze**) Begleitpersonen erlauben und die Zahl der Plätze
+  begrenzen, auch bei Terminen aus Google Kalender oder einer iCal-Adresse. Wer zusagt, trägt die Zahl seiner
+  Begleitpersonen ein (ohne Obergrenze je Zusage); jede Zusage und jede Begleitperson belegt einen Platz. Sind alle Plätze
+  belegt, kommt eine Zusage auf die Warteliste. Wird etwas frei, rücken die Wartenden der Reihe nach auf (wer mit
+  Begleitung nicht ganz passt, bleibt vorn stehen) und bekommen eine Benachrichtigung der neuen Art „von der Warteliste
+  nachgerückt“ (anfangs an, auch per Mail). Nachgerückt wird bis zum Ende der Frist für Zu- und Absagen. Weniger Plätze
+  lassen bestehende Zusagen stehen. Wartende zählen nicht als Zusage und sehen ihren Platz auf der Warteliste.
+- **Listen zum Ausfüllen**: Eine Liste unter [Verwaltung → Listen](app:verwaltung/listen) lässt sich zum Ausfüllen in
+  der App freigeben, z. B. „Wer bringt was mit?“ oder eine Fahrgemeinschaft. Leere Spalten bekommen dafür eine Art: Text,
+  Haken, Zahl oder Auswahl (bis zu 20 Möglichkeiten); „auf Papier“ bleibt wie bisher. Freigegeben ist die Liste für die
+  Personen, die in die Liste kommen. Jede trägt sich unter [Intern → Listen](app:listen) in ihre eigene Zeile ein, wer
+  keine hat, in eine freie Zeile. Einstellbar sind, ob alle die ganze Liste oder nur die eigene Zeile sehen, und ein
+  Ausfüllschluss. Beim ersten Freigeben und 24 Stunden vor dem Ausfüllschluss kommt eine Benachrichtigung der neuen Art
+  „Listen: zum Ausfüllen freigegeben und Erinnerung“ (anfangs an, auch per Mail) an alle, deren Eintrag fehlt; die Zahl
+  an der Kachel zeigt die offenen Listen. Die Zeilen anderer ändert nur, wer das neue Recht „Listen: Zeilen anderer
+  ändern“ hat (anfangs nur Admins). Die Einträge stehen im Ausdruck, im PDF, in der CSV und im Änderungsprotokoll.
+- **Arbeitsdienste**: Neuer Bereich, den ein Admin unter [Einstellungen → Bereiche](app:einstellungen/bereiche)
+  einschaltet. Unter [Verwaltung → Arbeitsdienste](app:verwaltung/arbeitsdienste) legt ihr Dienste mit Datum, Uhrzeit,
+  Ort, Beschreibung und benötigten Personen an, auf Wunsch verknüpft mit einem Termin im Kalender, und teilt Mitglieder
+  ein. Mitglieder sehen alle kommenden Dienste unter [Intern → Arbeitsdienste](app:arbeitsdienste), mit der Zahl ihrer
+  Dienste an der Kachel, und melden sich selbst, solange Plätze frei sind (je Dienst abschaltbar). Wer sich selbst
+  gemeldet hat, trägt sich bis 24 Stunden vor Beginn wieder aus; Eingeteilte sagen mit Grund ab. Die Verwaltung sieht
+  Absagen mit Grund und trägt je Person ein, ob sie erschienen, entschuldigt oder nicht erschienen ist. Alle Mitglieder
+  sehen, wer auf einem Dienst steht; Gründe und Stand sieht nur die Verwaltung. Dafür gibt es die Rechte „Arbeitsdienste
+  sehen“ und „Arbeitsdienste: anlegen, Personen einteilen und Erscheinen eintragen“ (beim Einschalten in der neuen Rolle
+  „Arbeitsdienste verwalten“). Alle Änderungen stehen im Änderungsprotokoll. Über die neue Benachrichtigung
+  „Arbeitsdienste: Einteilung, Änderung und Erinnerung“ (anfangs an, auch per Mail) erfahren Mitglieder, wenn sie
+  eingeteilt oder ausgetragen werden, wenn sich Datum, Uhrzeit oder Ort ändern oder ein Dienst ausfällt, und am Vortag;
+  die Verwaltung bekommt jede Absage mit Grund. Im [Kalender-Abo](app:meins/konto) stehen die eigenen Dienste mit drin,
+  bei einem verknüpften Termin als Hinweis an diesem Termin. Am Dienst lassen sich Punkte fürs Erscheinen und eine Strafe
+  fürs Fehlen eintragen; nach dem Dienst bucht je ein Knopf sie für alle mit „erschienen“ bzw. „fehlt“ (mit den Rechten
+  „Punkte vergeben“ bzw. „Strafen vergeben“). Niemand bekommt sie aus einem Dienst doppelt.
+
+### Geändert
+
+- Der Abgleich der Galerie mit Google Drive ist deutlich schneller: Die App fragt die Ordner einer Ebene (Jahre, Alben,
+  „intern“) gesammelt bei Google ab, statt jeden Ordner einzeln. Bei rund 100 Alben sind das etwa 5 statt über 110
+  Anfragen je Abgleich; das entlastet auch den Server.
+- Ein verbundener KI-Assistent kann jetzt alles lesen, was die Person in der App sieht: neben Terminen, Mitgliedern,
+  Anwesenheit, Brett und Umfragen auch Geburtstage, Jubiläen, Beförderungen, Passive, News, eigene Seiten, Dokumente,
+  Galerie, Listen, Punkte, Strafen, Dienstgrade, Titel, Ämter, Inventar, Arbeitsdienste, Sponsoren, Zugangsanfragen,
+  Aufnahmen, Fehlermeldungen, das Änderungsprotokoll, die Nutzung und den Bericht, dazu Konten mit Mailadresse,
+  persönliche Angaben und versendete E-Mails, jeweils nur mit den Rechten der Person. Ändern kann er zusätzlich die
+  eigene Zu- oder Absage zu einem Termin und die eigene Stimme in einer Umfrage, und mit dem passenden Recht News
+  schreiben, Punkte vergeben, Strafen eintragen und als bezahlt markieren, Listen ausfüllen, Inventar ausgeben und
+  zurücknehmen, Beiträge der Passiven eintragen sowie Zugangsanfragen annehmen (immer mit der Standardrolle) oder
+  ablehnen. Beim Verbinden hakt man an, auf welche Bereiche der KI-Assistent zugreifen darf (z. B. Kalender und Galerie,
+  aber nicht die Passiven); angeboten werden nur Bereiche, die in der App an sind und die man mit den eigenen Rechten
+  nutzen kann. Bereits verbundene KI-Assistenten behalten alle Bereiche, bis man sie neu verbindet.
+
+### Behoben
+
+- **Kachel zu breit am Computer**: Passte ein langes Wort wie „Fehlermeldungen“ nicht in eine Kachel, etwa in der
+  [Verwaltung](app:verwaltung) mit fünf Spalten, ragte die Kachel in die Nachbarkachel. Jetzt bleibt jede Kachel in ihrem
+  Feld; kann der Browser das Wort nicht trennen, wird nur in dieser Kachel die Schrift etwas kleiner.
+- **„Zuletzt verschickt“ zeigte „an kein Gerät“**: Ist neben Deutsch eine weitere Sprache an, geht eine Benachrichtigung
+  an viele (z. B. Geburtstage, Passive, Brett, Umfragen, Termine) je Sprache getrennt raus. Unter
+  [Einstellungen → Benachrichtigungen](app:einstellungen/benachrichtigungen) stand bisher nur die Zahl der Geräte der
+  letzten Sprache, oft „an kein Gerät“, obwohl die Nachricht an die Geräte der anderen Sprachen verschickt worden war.
+  Jetzt steht dort die Zahl aller Geräte. Am Versand selbst ändert sich nichts.
+
 ## [0.14.0] – 2026-11-30
 
 ### Neu

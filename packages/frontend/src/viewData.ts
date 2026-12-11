@@ -74,13 +74,22 @@ export const sources = {
   ranksAll: source('ranks-all', () => api.ranks(true)),
   promotions: source('promotions', api.promotions),
   admissions: source('admissions', api.admissions),
+  jubilees: source('jubilees', () => api.jubilees()),
   titles: source('titles', api.titles),
   attendanceOverview: source('attendance-overview', loadAttendanceOverview),
   polls: source('polls', () => api.polls()),
   inventory: source('inventory', api.inventory),
   inventoryLocations: source('inventory-locations', api.inventoryLocations),
+  inventoryIssues: source('inventory-issues', api.inventoryIssues),
   lists: source('lists', api.lists),
   list: (id: number) => source('list', () => api.list(id), [id]),
+  // Listen zum Ausfüllen (Issue #572)
+  fillLists: source('fill-lists', api.fillLists),
+  fillList: (id: number) => source('fill-list', () => api.fillList(id), [id]),
+  // Arbeitsdienste: kommende unter Intern, alle in der Verwaltung, ein einzelner Dienst
+  workDuties: source('work-duties', api.workDuties),
+  workDutiesManage: source('work-duties-manage', api.workDutiesManage),
+  workDuty: (id: number) => source('work-duty', () => api.workDuty(id), [id]),
   events: source('events', api.events),
   eventsSource: source('events-source', api.eventsSource),
   calendarEntries: source('calendar-entries', api.calendarEntries),
@@ -125,6 +134,7 @@ export function menuSources(menu: 'meins' | 'verwaltung' | 'einstellungen', id: 
       dienstgrade: [s.ranksAll],
       befoerderungen: [s.promotions],
       aufnahmen: [s.admissions],
+      jubilaeen: [s.jubilees],
       titel: [s.titles],
       aemter: [s.offices],
       sponsoren: [s.sponsors],
@@ -132,8 +142,9 @@ export function menuSources(menu: 'meins' | 'verwaltung' | 'einstellungen', id: 
       kompanien: [s.companies],
       anwesenheit: [s.attendanceOverview],
       umfragen: [s.polls],
-      inventar: [s.inventory, s.inventoryLocations],
+      inventar: [s.inventory, s.inventoryLocations, s.inventoryIssues],
       listen: [s.lists],
+      arbeitsdienste: [s.workDutiesManage],
       einstellungen: [s.settings],
     },
     einstellungen: {
@@ -208,6 +219,8 @@ export type TabId =
   | 'brett'
   | 'dienstgrade'
   | 'punktekatalog'
+  | 'listen'
+  | 'arbeitsdienste'
   | 'meins'
   | 'verwaltung';
 
@@ -253,6 +266,10 @@ export function tabSources(tab: TabId | `seiten/${number}`): Source[] {
       return [sources.ranks, ...(config?.user ? [sources.me] : [])];
     case 'punktekatalog':
       return [sources.catalog];
+    case 'listen':
+      return [sources.fillLists];
+    case 'arbeitsdienste':
+      return [sources.workDuties];
     case 'meins': {
       // wie Meins.tsx: Mitglieder sehen zuerst die Übersicht, alle anderen Angemeldeten ihr Konto (lädt nichts vorab)
       if (!isMember()) return [];

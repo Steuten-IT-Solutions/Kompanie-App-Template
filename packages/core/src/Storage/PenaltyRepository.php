@@ -69,9 +69,9 @@ final class PenaltyRepository
      * @param int[] $userIds
      * @return int[]
      */
-    public function add(array $userIds, int $cents, string $reason, string $date, int $by, string $now, ?string $requestId = null): array
+    public function add(array $userIds, int $cents, string $reason, string $date, int $by, string $now, ?string $requestId = null, ?int $workDutyId = null): array
     {
-        return $this->db->transaction(function () use ($userIds, $cents, $reason, $date, $by, $now, $requestId): array {
+        return $this->db->transaction(function () use ($userIds, $cents, $reason, $date, $by, $now, $requestId, $workDutyId): array {
             $ids = [];
             foreach ($userIds as $userId) {
                 $ids[] = $this->db->insert('penalties', [
@@ -83,6 +83,7 @@ final class PenaltyRepository
                     'created_by' => $by,
                     'created_at' => $now,
                     'request_id' => $requestId,
+                    'work_duty_id' => $workDutyId,
                 ]);
             }
             return $ids;

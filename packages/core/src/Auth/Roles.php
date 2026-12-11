@@ -124,6 +124,7 @@ final class Roles
         Capability::ManagePolls,
         Capability::ViewLists,
         Capability::ManageLists,
+        Capability::EditListRows,
         Capability::ViewMail,
         Capability::SendMail,
         Capability::ManageSponsors,
@@ -149,6 +150,10 @@ final class Roles
         Capability::ManageOffices,
         Capability::ViewInventory,
         Capability::ManageInventory,
+        Capability::ViewJubilees,
+        Capability::ManageJubilees,
+        Capability::ViewWorkDuties,
+        Capability::ManageWorkDuties,
         // Mitglieder und Rollen
         Capability::ViewPersonal,
         Capability::ManagePersonal,

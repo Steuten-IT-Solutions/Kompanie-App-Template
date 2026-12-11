@@ -16,6 +16,8 @@ Tippe unten auf **Verwaltung**, dann auf **Einstellungen** und auf **Was ist neu
 
 ## Gut zu wissen
 - Steht bei einer Änderung ein Weg wie **Einstellungen → Rollen**, ist er ein Verweis: Antippen öffnet gleich die Seite, auf der du das Neue einstellst.
+- Neben jedem Eintrag steht ein kleines Kettensymbol (**Link zu diesem Eintrag teilen**). Es öffnet das Teilen-Menü deines Geräts oder kopiert den Link. Wer den Link öffnet, landet auf dieser Seite: Die Version mit dem Eintrag ist aufgeklappt, und der Eintrag ist kurz hervorgehoben. Der Link funktioniert nur für Admins eurer App.
+- Wird ein Eintrag später umformuliert oder mit anderen zusammengefasst (das passiert vor allem bei der Vorabversion), passt ein älterer Link auf ihn nicht mehr. Dann steht oben ein Hinweis, und die Seite öffnet sich wie gewohnt.
 - Die Liste gehört zur installierten Version und ist auch ohne Internetverbindung da. Nach einem Update kommen die neuen Einträge dazu.
 
 ## Siehe auch

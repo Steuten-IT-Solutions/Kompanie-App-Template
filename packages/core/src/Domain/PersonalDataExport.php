@@ -50,7 +50,7 @@ final class PersonalDataExport
     public const OTHERS_REQUIRE = [
         Capability::ViewAccounts, Capability::ManageFormer, Capability::ViewPersonal, Capability::ViewPoints, Capability::ViewPenalties,
         Capability::ViewPromotions, Capability::ViewTitles, Capability::ViewAttendance, Capability::ViewPollResults, Capability::ViewMail,
-        Capability::ViewLists, Capability::ViewBoardHistory, Capability::ViewOffices, Capability::ViewResponses,
+        Capability::ViewLists, Capability::ViewBoardHistory, Capability::ViewOffices, Capability::ViewResponses, Capability::ViewWorkDuties,
     ];
 
     public function __construct(private readonly App $app)
@@ -104,7 +104,11 @@ final class PersonalDataExport
             'office_terms' => 'SELECT * FROM {office_terms} WHERE ended_for = ?',
             // Noch nicht zugestellte Benachrichtigungen an ihre Geräte: nur in der eigenen Auskunft (wie die Push-Adresse)
             ...($self ? ['push_queue' => 'SELECT q.* FROM {push_queue} q JOIN {push_subscriptions} s ON s.id = q.subscription_id WHERE s.user_id = ?'] : []),
-            'list_rows' => 'SELECT * FROM {list_rows} WHERE user_id = ?',
+            // Zeilen in Listen: die eigene und übernommene freie (Issue #572) mit den Einträgen darin
+            'list_rows' => 'SELECT * FROM {list_rows} WHERE ? IN (user_id, owner_id)',
+            'list_values' => 'SELECT v.* FROM {list_values} v JOIN {list_rows} r ON r.list_id = v.list_id AND r.uid = v.row_uid WHERE ? IN (r.user_id, r.owner_id)',
+            // Ausrüstung (Issue #575): für sich selbst immer, über andere nur mit dem Recht, das Inventar zu sehen
+            ...($self || $actor->can(Capability::ViewInventory) ? ['inventory_issues' => 'SELECT * FROM {inventory_issues} WHERE user_id = ?'] : []),
             // Änderungen am Schwarzen Brett, die sie gemacht hat (bleiben beim Löschen als Verlauf der Nachricht)
             'board_message_revisions' => 'SELECT * FROM {board_message_revisions} WHERE user_id = ?',
             // Entwürfe (Bilder, Anhänge) sieht in der App nur die Person selbst (RichImageService, AttachmentService::canView):

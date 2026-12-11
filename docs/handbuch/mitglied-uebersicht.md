@@ -25,6 +25,7 @@ Du siehst nur, wofür du das Recht hast und was die Kompanie nutzt.
 - **Persönliche Angaben**: E-Mail-Adresse, Handynummer und Adresse der Person, nur mit dem Recht **Persönliche Angaben sehen**. Ein Tipp auf die E-Mail-Adresse oder Handynummer schreibt bzw. ruft an.
 - **{bereich.attendance}** (mit dem Recht **{bereich.attendance} sehen**): wie oft die Person **anwesend** war, wie oft sie **entschuldigt** und wie oft sie **unentschuldigt** gefehlt hat. Rechts daneben wählst du das Jahr oder **Gesamt**; vorgegeben ist das laufende Jahr. Ein Tipp auf die Zahlen öffnet die Termine dazu.
 - **{bereich.offices}**: die Ämter der Person als Zeitstrahl, nur zum Ansehen.
+- **Ausrüstung** (mit dem Recht, das {bereich.inventory} zu sehen): was die Person aus dem {bereich.inventory} bekommen hat, mit Menge, Datum und Notiz. Ausgeben und zurücknehmen geht im {bereich.inventory}.
 - **Konto und Rolle** ganz unten: klappt beim Antippen auf (siehe [Konto und Rolle](seite:rollen-vergeben)).
 
 ## So gehst du vor

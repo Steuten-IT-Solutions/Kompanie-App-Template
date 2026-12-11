@@ -114,6 +114,9 @@ final class GalleryTest extends TestCase
         $this->assertSame(1, $this->drive->tokens);
         $this->assertTrue($this->drive->paged, 'Paging von files.list wird verfolgt');
         $this->assertSame(['albums' => 3, 'photos' => 5, 'new' => 5, 'pending' => 5], $stats, 'Lose Datei ignoriert');
+        // Ordner einer Ebene gesammelt abfragen: Wurzel, Jahre, Alben, intern (+ zweite Seite) statt einer Anfrage je Ordner
+        $this->assertLessThanOrEqual(5, count($this->drive->listQueries), json_encode($this->drive->listQueries));
+        $this->assertGreaterThan(1, max(array_map('count', $this->drive->listQueries)), 'mehrere Ordner in einer Abfrage');
 
         $guest = $this->titles(false);
         $member = $this->titles(true);
@@ -246,6 +249,19 @@ final class GalleryTest extends TestCase
     }
 
     /** „Abgleichen“ (POST /admin/gallery/sync): Aufbereiten nur im Rest des Zeitbudgets, Übriges als geplante Aufgabe. */
+    public function testListChildrenOfManySplitsLongQueriesAndKeepsEmptyFolders(): void
+    {
+        $this->app->drive()->saveServiceAccount($this->drive->serviceAccountJson());
+        $ids = array_merge(['A1', "it's"], array_map(static fn (int $i): string => 'LEER' . $i, range(1, 43)));
+        $map = $this->app->drive()->listChildrenOfMany($ids);
+        $this->assertSame($ids, array_keys($map), 'jeder Ordner als Schlüssel, auch leere');
+        $this->assertSame(['IMG1', 'IMG2', 'I1'], array_column($map['A1'], 'id'));
+        $this->assertArrayNotHasKey('parents', $map['A1'][0]);
+        $this->assertSame([], $map['LEER1']);
+        // 45 Ordner = zwei Abfragen; die erste hat zwei Seiten (A1 im Mock)
+        $this->assertSame([40, 40, 5], array_map('count', $this->drive->listQueries), 'höchstens 40 Ordner je Abfrage');
+    }
+
     public function testManualSyncLeavesTheRestToTheTask(): void
     {
         $gallery = $this->app->gallery();

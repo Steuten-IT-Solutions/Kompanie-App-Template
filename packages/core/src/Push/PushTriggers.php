@@ -25,6 +25,8 @@ use KompanieApp\Core\I18n\I18n;
  * - neue Nachricht am Schwarzen Brett (Issue #5): an alle Mitglieder und Anwärter samt Verfasser, bei öffentlichen
  *   Nachrichten auch an Gäste und Konten ohne Brett (Art board_public), dringend und höchstens bis zum Ablauf der
  *   Nachricht zustellbar; Ändern löst nichts aus (auch nicht, wenn eine Nachricht öffentlich wird);
+ * - Erinnerung an eine Nachricht am Brett (Issue #576): einmal zum eingestellten Zeitpunkt an alle, die sie noch nicht
+ *   gelesen haben (Aufgabe board_reminders);
  * - neue Umfrage (Issue #4): an alle Mitglieder außer dem, der sie angelegt hat; Erinnerung 24 Stunden vor dem Ende an
  *   alle Mitglieder ohne Antwort (einmal je Umfrage, Aufgabe poll_reminders);
  * - Geburtstag (Issue #1): am Tag selbst ab der eingestellten Stunde (Standard 7 Uhr) an alle Mitglieder außer dem Geburtstagskind, nur für Geburtstage,
@@ -69,11 +71,14 @@ final class PushTriggers
         if (count($languages) === 1) {
             return I18n::in($languages[0], static fn (): int => $send(null));
         }
-        $count = 0;
-        foreach ($languages as $lang) {
-            $count += I18n::in($lang, fn (): int => $send(fn (int $uid): bool => $this->localeOf($uid) === $lang));
-        }
-        return $count;
+        // Alle Sprachen zusammen sind ein Versand: im Protokoll („Zuletzt verschickt“) die Geräte aller Sprachen.
+        return $this->push->batch(function () use ($languages, $send): int {
+            $count = 0;
+            foreach ($languages as $lang) {
+                $count += I18n::in($lang, fn (): int => $send(fn (int $uid): bool => $this->localeOf($uid) === $lang));
+            }
+            return $count;
+        });
     }
 
     /**
@@ -185,6 +190,33 @@ final class PushTriggers
     }
 
     /**
+     * Erinnerung an eine Nachricht am Brett (Issue #576, BoardService::sendReminders): an alle, die sie noch nicht gelesen
+     * haben; zustellbar höchstens bis zum Ende der Nachricht.
+     *
+     * @param array{id: int, title: string, expires_at: string} $message gespeicherte Nachricht (UTC)
+     * @param list<int> $userIds
+     */
+    public function boardReminder(array $message, array $userIds): int
+    {
+        $ttl = min((int) strtotime($message['expires_at'] . ' UTC') - $this->app->time()->timestamp(), PushService::MAX_TTL);
+        $unread = array_flip($userIds);
+        $board = $this->app->board();
+        return $this->perLanguage(fn (?\Closure $only): int => $this->push->notifyAudience(
+            PushService::TYPE_BOARD_REMINDER,
+            PushService::message(
+                I18n::t('{board}: noch nicht gelesen', ['board' => $this->app->config->sectionLabel('board', I18n::t('Schwarzes Brett'))]),
+                $board->titleIn($message['id'], $message['title'], I18n::locale()),
+                'brett/' . $message['id'],
+                'brett-' . $message['id'],
+            ),
+            self::both(static fn (int $uid): bool => isset($unread[$uid]), $only) ?? static fn (int $uid): bool => true,
+            'high',
+            $ttl,
+            PushService::MAX_TTL,
+        ));
+    }
+
+    /**
      * Neue Umfrage (Issue #4): an alle Mitglieder außer dem, der sie angelegt hat; zustellbar höchstens bis zum Ende.
      *
      * @param array{id: int, title: string, ends_at: string|null} $poll
@@ -277,6 +309,27 @@ final class PushTriggers
         ));
     }
 
+    /**
+     * Jubiläen (JubileeService::sendOverview): zum Jahresbeginn an alle, die Jubiläen sehen, wie viele es dieses Jahr
+     * gibt; zustellbar bis zum Ende der ersten Januarwoche.
+     */
+    public function jubileeOverview(int $year, int $count, int $ttl): int
+    {
+        return $this->perLanguage(fn (?\Closure $only): int => $this->push->notifyAudience(
+            PushService::TYPE_JUBILEES,
+            PushService::message(
+                I18n::t('Jubiläen {year}', ['year' => $year]),
+                I18n::tn('Dieses Jahr gibt es {count} Jubiläum.', 'Dieses Jahr gibt es {count} Jubiläen.', $count),
+                'verwaltung/jubilaeen',
+                'jubilaeen-' . $year,
+            ),
+            $only ?? static fn (int $uid): bool => true,
+            PushService::URGENCY,
+            $ttl,
+            PushService::MAX_TTL,
+        ));
+    }
+
     private function ttlUntil(?string $iso): int
     {
         return $iso === null ? PushService::TTL : (int) strtotime($iso) - $this->app->time()->timestamp();
@@ -342,6 +395,7 @@ final class PushTriggers
         }
         $count += $this->sendReminders($now);
         $count += $this->sendResponseReminders($now);
+        $count += $this->sendWorkDutyReminders($now);
         $this->push->expireGuests();
         return $count;
     }
@@ -574,6 +628,160 @@ final class PushTriggers
             $messages[] = [$uid, $this->forUser($uid, fn (): array => $this->responseMessage($events))];
         }
         return $this->push->notifyUsers(PushService::TYPE_RESPONSES, $messages);
+    }
+
+    /**
+     * Von der Warteliste nachgerückt (Issue #573): an jede nachgerückte Person in ihrer Sprache, zum Termin.
+     *
+     * @param array<string, mixed> $event
+     * @param list<int> $userIds
+     */
+    public function waitlistPromoted(array $event, array $userIds): int
+    {
+        $messages = [];
+        foreach ($userIds as $uid) {
+            $messages[] = [$uid, $this->forUser($uid, fn (): array => PushService::message(
+                I18n::t('Nachgerückt: {title}', ['title' => (string) $event['title']]),
+                I18n::t('{when}. Ein Platz ist frei geworden, deine Zusage gilt jetzt.', ['when' => $this->when($event)]),
+                self::eventRoute((string) $event['id']),
+                'warteliste-' . substr(md5((string) $event['id']), 0, 12),
+            ))];
+        }
+        return $this->push->notifyUsers(PushService::TYPE_WAITLIST, $messages);
+    }
+
+    /**
+     * Liste zum Ausfüllen freigegeben (Issue #572): an jede Person, bei der sie offen ist, in ihrer Sprache.
+     *
+     * @param array{id: int, title: string, fill_until: string|null} $list
+     * @param list<int> $userIds
+     */
+    public function listShared(array $list, array $userIds): int
+    {
+        return $this->listMessage($list, $userIds, false);
+    }
+
+    /**
+     * Erinnerung 24 Stunden vor dem Ausfüllschluss einer Liste (ListService::sendReminders).
+     *
+     * @param array{id: int, title: string, fill_until: string|null} $list
+     * @param list<int> $userIds
+     */
+    public function listReminder(array $list, array $userIds): int
+    {
+        return $this->listMessage($list, $userIds, true);
+    }
+
+    /**
+     * @param array{id: int, title: string, fill_until: string|null} $list
+     * @param list<int> $userIds
+     */
+    private function listMessage(array $list, array $userIds, bool $reminder): int
+    {
+        $until = $list['fill_until'] !== null ? $list['fill_until'] . ' UTC' : null;
+        $messages = [];
+        foreach ($userIds as $uid) {
+            $messages[] = [$uid, $this->forUser($uid, fn (): array => PushService::message(
+                $reminder ? I18n::t('Bitte noch ausfüllen: {title}', ['title' => $list['title']]) : I18n::t('Zum Ausfüllen: {title}', ['title' => $list['title']]),
+                $until !== null
+                    ? I18n::t('Bitte trag dich bis {end} ein.', ['end' => $this->pollEnd($until)])
+                    : I18n::t('Bitte trag dich in die Liste ein.'),
+                'listen/' . $list['id'],
+                'liste-' . $list['id'],
+            ))];
+        }
+        return $this->push->notifyUsers(PushService::TYPE_LISTS, $messages);
+    }
+
+    /**
+     * Arbeitsdienste (WorkDutyService), an jede Person in ihrer Sprache: eingeteilt (assigned), ausgetragen (removed),
+     * Datum, Uhrzeit oder Ort geändert (changed), Dienst gelöscht (deleted) oder Erinnerung am Vortag (reminder).
+     *
+     * @param array{id: int, title: string, duty_date: string, start_time: string|null, end_time: string|null, location: string} $duty
+     * @param list<int> $userIds
+     */
+    public function workDuty(array $duty, array $userIds, string $kind): int
+    {
+        $messages = [];
+        foreach (array_values(array_unique($userIds)) as $uid) {
+            $messages[] = [$uid, $this->forUser($uid, fn (): array => PushService::message(
+                match ($kind) {
+                    'assigned' => I18n::t('Eingeteilt: {title}', ['title' => $duty['title']]),
+                    'removed' => I18n::t('Ausgetragen: {title}', ['title' => $duty['title']]),
+                    'changed' => I18n::t('Geändert: {title}', ['title' => $duty['title']]),
+                    'deleted' => I18n::t('Fällt aus: {title}', ['title' => $duty['title']]),
+                    default => I18n::t('Morgen Arbeitsdienst: {title}', ['title' => $duty['title']]),
+                },
+                $this->dutyBody($duty),
+                in_array($kind, ['removed', 'deleted'], true) ? 'arbeitsdienste' : 'arbeitsdienste/' . $duty['id'],
+                'arbeitsdienst-' . $duty['id'],
+            ))];
+        }
+        return $this->push->notifyUsers(PushService::TYPE_WORK_DUTIES, $messages);
+    }
+
+    /**
+     * Absage mit Grund auf einem Arbeitsdienst: an die Verwaltung (manage_work_duties), die über „entschuldigt“ entscheidet.
+     *
+     * @param array{id: int, title: string, duty_date: string, start_time: string|null, end_time: string|null, location: string} $duty
+     * @param list<int> $managerIds
+     */
+    public function workDutyCancelled(array $duty, string $name, string $note, array $managerIds): int
+    {
+        $messages = [];
+        foreach (array_values(array_unique($managerIds)) as $uid) {
+            $messages[] = [$uid, $this->forUser($uid, fn (): array => PushService::message(
+                I18n::t('Absage: {name}', ['name' => $name]),
+                I18n::t('{title} am {when}. Grund: {note}', ['title' => $duty['title'], 'when' => $this->dutyWhen($duty), 'note' => $note]),
+                'verwaltung/arbeitsdienste/' . $duty['id'],
+                'arbeitsdienst-absage-' . $duty['id'],
+            ))];
+        }
+        return $this->push->notifyUsers(PushService::TYPE_WORK_DUTIES, $messages);
+    }
+
+    /**
+     * Erinnerung an die Arbeitsdienste von morgen: einmal am Tag im selben Zeitfenster wie die Erinnerung an die Termine,
+     * an alle, die auf dem Dienst stehen und nicht abgesagt haben.
+     */
+    public function sendWorkDutyReminders(?\DateTimeImmutable $now = null): int
+    {
+        if (!$this->app->features()->enabled('work_duties')) {
+            return 0;
+        }
+        $now ??= $this->app->time()->today()->setTimestamp($this->app->time()->timestamp());
+        $now = $now->setTimezone($this->app->time()->timezone());
+        $hour = (int) $now->format('G');
+        $from = $this->push->reminderHour();
+        $today = $now->format('Y-m-d');
+        if ($hour < $from || $hour >= $from + 4 || $this->app->settings->get(PushService::WORK_DUTIES_DATE_SETTING) === $today) {
+            return 0;
+        }
+        $this->app->settings->set(PushService::WORK_DUTIES_DATE_SETTING, $today);
+        $count = 0;
+        foreach ($this->app->workDuties()->dueTomorrow($now->modify('+1 day')->format('Y-m-d')) as [$duty, $userIds]) {
+            $count += $this->workDuty($duty, $userIds, 'reminder');
+        }
+        return $count;
+    }
+
+    /** @param array{duty_date: string, start_time: string|null, end_time: string|null, location: string} $duty */
+    private function dutyBody(array $duty): string
+    {
+        $location = trim($duty['location']);
+        return $this->dutyWhen($duty) . ($location !== '' ? ' – ' . $location : '');
+    }
+
+    /** „Sa 07.03.2027, 09:00–13:00 Uhr“ (ohne Uhrzeit nur der Tag) @param array{duty_date: string, start_time: string|null, end_time: string|null} $duty */
+    private function dutyWhen(array $duty): string
+    {
+        $d = new \DateTimeImmutable($duty['duty_date'], $this->app->time()->timezone());
+        $day = self::weekday($d) . ' ' . $d->format('d.m.Y');
+        if ($duty['start_time'] === null) {
+            return $day;
+        }
+        $time = $duty['end_time'] !== null ? $duty['start_time'] . '–' . $duty['end_time'] : $duty['start_time'];
+        return $day . ', ' . I18n::t('{time} Uhr', ['time' => $time]);
     }
 
     /**

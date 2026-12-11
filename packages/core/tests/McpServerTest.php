@@ -9,6 +9,7 @@ use KompanieApp\Core\Auth\Roles;
 use KompanieApp\Core\Domain\AccessTokenService;
 use KompanieApp\Core\Http\Request;
 use KompanieApp\Core\Http\Response;
+use KompanieApp\Core\Mcp\Areas;
 use KompanieApp\Core\Mcp\McpServer;
 use KompanieApp\Core\Mcp\Tools;
 use KompanieApp\Core\Tests\Support\FakeUsers;
@@ -216,7 +217,7 @@ final class McpServerTest extends TestCase
         $this->assertSame(403, $this->app->api()->handle(new Request('POST', '/polls', [], ['title' => 'X', 'type' => 'text'], [], '', null, null, $read))->status);
         // Routen der Werkzeuge nehmen Tokens auch direkt an, andere weiter nicht
         $this->assertSame(200, $this->app->api()->handle(new Request('GET', '/polls', [], [], [], '', null, null, $read))->status);
-        $this->assertSame(403, $this->app->api()->handle(new Request('GET', '/admin/changes', [], [], [], '', null, null, $read))->status);
+        $this->assertSame(403, $this->app->api()->handle(new Request('GET', '/admin/settings', [], [], [], '', null, null, $read))->status);
 
         $this->users->current = $this->admin;
         $entries = $this->app->api()->handle(new Request('GET', '/admin/changes'))->data['entries'];
@@ -239,6 +240,124 @@ final class McpServerTest extends TestCase
         $this->assertSame(['POST', '/board', false], [$method, $path, $body['mail']]);
         $this->assertNull(McpServer::check($tool['input'], ['title' => 'Hallo', 'text' => 'Text']));
         $this->assertNotNull(McpServer::check($tool['input'], ['title' => 'Hallo', 'text' => 'Text', 'mail' => true]), 'mail gibt es nicht');
+    }
+
+    public function testReadToolsAnswerForAnAdmin(): void
+    {
+        $admin = $this->token($this->admin, AccessTokenService::READ);
+        $names = $this->toolNames($admin);
+        $shapes = [];
+        foreach (Tools::all() as $tool) {
+            if ($tool['write'] || (array) ($tool['input']['required'] ?? []) !== []) {
+                continue;
+            }
+            $this->assertContains($tool['name'], $names, 'Admin sieht ' . $tool['name']);
+            $res = $this->callTool($admin, $tool['name']);
+            if ($res['isError'] && (str_contains($res['content'][0]['text'], '(not_configured)') || str_contains($res['content'][0]['text'], '(not_in_app)'))) {
+                continue; // z. B. Kalender ohne Quelle: Antwort der Route, kein Fehler des Werkzeugs
+            }
+            $this->assertFalse($res['isError'], $tool['name'] . ': ' . $res['content'][0]['text']);
+            $shapes[$tool['name']] = $tool['list'] ? array_key_exists('truncated', $res['structuredContent']) : true;
+        }
+        $this->assertSame([], array_keys(array_filter($shapes, static fn (bool $listed): bool => !$listed)), 'Werkzeuge mit limit, deren Route keine Liste liefert');
+        $this->assertSame(['GET', '/news', ['page' => '2'], []], array_slice(Tools::request(Tools::find('list_news') ?? [], ['page' => 2, 'limit' => 5]), 0, 4));
+    }
+
+    public function testVoteInAPollAsMember(): void
+    {
+        $admin = $this->token($this->admin);
+        $poll = $this->callTool($admin, 'create_poll', ['title' => 'Grillfest?', 'type' => 'single', 'options' => ['Ja', 'Nein']])['structuredContent'];
+        $member = $this->token($this->member);
+        $this->assertContains('vote_poll', $this->toolNames($member));
+        $this->assertNotContains('vote_poll', $this->toolNames($this->token($this->member, AccessTokenService::READ)), 'nur mit Lesen und ändern');
+        $option = (int) $poll['options'][0]['id'];
+        $res = $this->callTool($member, 'vote_poll', ['id' => (int) $poll['id'], 'option_ids' => [$option]]);
+        $this->assertFalse($res['isError'], $res['content'][0]['text']);
+        $this->assertTrue($this->callTool($member, 'vote_poll', ['id' => (int) $poll['id'], 'option_ids' => [999999]])['isError']);
+    }
+
+    public function testManagementWritesGoThroughTheirRoutes(): void
+    {
+        $admin = $this->token($this->admin);
+        $points = $this->callTool($admin, 'give_points', ['user_ids' => [$this->member], 'points' => 2, 'reason' => 'Arbeitsdienst']);
+        $this->assertFalse($points['isError'], $points['content'][0]['text']);
+        $penalty = $this->callTool($admin, 'give_penalty', ['user_ids' => [$this->member], 'amount_cents' => 500, 'reason' => 'Zu spät']);
+        $this->assertFalse($penalty['isError'], $penalty['content'][0]['text']);
+        $penaltyId = (int) $penalty['structuredContent']['items'][0]['id'];
+        $paid = $this->callTool($admin, 'set_penalty_status', ['id' => $penaltyId, 'status' => 'paid']);
+        $this->assertFalse($paid['isError'], $paid['content'][0]['text']);
+        $this->assertSame('paid', $paid['structuredContent']['status']);
+        $this->assertTrue($this->callTool($admin, 'reject_registration', ['id' => 999])['isError'], 'unbekannte Anfrage');
+
+        // Ein Mitglied ohne Recht bekommt die Werkzeuge gar nicht angeboten
+        $member = $this->toolNames($this->token($this->member));
+        foreach (['give_points', 'give_penalty', 'set_penalty_status', 'approve_registration', 'issue_inventory', 'add_passive_payment'] as $name) {
+            $this->assertNotContains($name, $member, $name);
+        }
+        $approve = Tools::find('approve_registration');
+        $this->assertNotNull($approve);
+        $this->assertNotNull(McpServer::check($approve['input'], ['id' => 1, 'level' => 'admin']), 'keine Rolle wählbar');
+    }
+
+    public function testAreasLimitToolsAndRoutes(): void
+    {
+        // Nur Umfragen angehakt: Werkzeuge anderer Bereiche fehlen, auch die Route selbst lehnt das Token ab
+        $polls = $this->app->accessTokens()->issue($this->admin, 'Claude', AccessTokenService::WRITE, '', 'polls')['access_token'];
+        $names = $this->toolNames($polls);
+        $this->assertContains('whoami', $names, 'gilt immer');
+        $this->assertContains('list_polls', $names);
+        $this->assertContains('create_poll', $names);
+        $this->assertNotContains('list_calendar', $names);
+        $this->assertNotContains('get_app_status', $names, 'Verwaltung nicht angehakt');
+        $this->assertSame(McpServer::INVALID_PARAMS, $this->rpc('tools/call', ['name' => 'list_calendar'], $polls)->data['error']['code']);
+        $route = $this->app->api()->handle(new Request('GET', '/calendar', [], [], [], '', null, null, $polls));
+        $this->assertSame([403, 'token_area'], [$route->status, $route->data['code'] ?? null]);
+        $this->assertSame(200, $this->app->api()->handle(new Request('GET', '/polls', [], [], [], '', null, null, $polls))->status);
+
+        // Zugang von vor den Häkchen (leer): alle Bereiche
+        $all = $this->toolNames($this->token($this->admin));
+        $this->assertContains('list_calendar', $all);
+        $this->assertContains('get_app_status', $all);
+        $this->assertNull($this->app->accessTokens()->list($this->admin)[0]['areas']);
+        $this->assertSame(['polls'], $this->app->accessTokens()->list($this->admin)[1]['areas']);
+    }
+
+    public function testAccountsAndMailsNeedTheirArea(): void
+    {
+        $other = $this->users->create('Erika', 'Muster', 'erika', 'erika@example.org', 'geheim123');
+        // Zugang von vor den Häkchen (alle Bereiche): Admin liest Konto samt Mailadresse und Mitgliedsdetails
+        $all = $this->token($this->admin, AccessTokenService::READ);
+        $account = $this->callTool($all, 'get_account', ['id' => $other]);
+        $this->assertFalse($account['isError'], $account['content'][0]['text']);
+        $this->assertSame('erika@example.org', $account['structuredContent']['email']);
+        $this->assertContains('list_mails', $this->toolNames($all));
+        $members = $this->callTool($all, 'get_members', ['ids' => $this->member . ',' . $other]);
+        $this->assertCount(2, $members['structuredContent']['items']);
+
+        // Ohne Häkchen bei Konten: weder Werkzeug noch Route
+        $calendar = $this->app->accessTokens()->issue($this->admin, 'Claude', AccessTokenService::READ, '', 'calendar')['access_token'];
+        $this->assertNotContains('get_account', $this->toolNames($calendar));
+        $this->assertNotContains('list_mails', $this->toolNames($calendar));
+        $this->assertSame(403, $this->app->api()->handle(new Request('GET', '/members/' . $other . '/account', [], [], [], '', null, null, $calendar))->status);
+        // Eigenes Konto gilt immer
+        $this->assertContains('get_my_account', $this->toolNames($calendar));
+
+        // Ein Mitglied ohne das Recht, Konten zu sehen, bekommt das Werkzeug gar nicht
+        $this->assertNotContains('get_account', $this->toolNames($this->token($this->member, AccessTokenService::READ)));
+    }
+
+    public function testEveryToolHasAKnownArea(): void
+    {
+        $areas = new Areas($this->app);
+        $known = array_merge(\KompanieApp\Core\Domain\Features::keys(), [Areas::GENERAL, Areas::ACCOUNTS, Areas::ADMIN]);
+        foreach (Tools::all() as $tool) {
+            $route = $this->app->api()->routeFor($tool['method'], $tool['path']);
+            $this->assertNotNull($route, $tool['name']);
+            // Ein eigener Bereich nur bei Routen ohne Bereich, sonst gälte er nicht
+            $this->assertTrue($route->feature === null || $tool['area'] === '', $tool['name'] . ': Bereich kommt von der Route');
+            $this->assertContains($areas->of($tool), $known, $tool['name']);
+        }
+        $this->assertSame(Areas::GENERAL, $areas->of(Tools::find('whoami') ?? []));
     }
 
     public function testEveryToolRouteExists(): void

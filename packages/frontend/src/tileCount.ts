@@ -18,6 +18,12 @@ export type TileCounts = {
   admissions?: number | null;
   /** Anwärter kurz vor der Aufnahme (noch nicht erfüllt) */
   admissionsSoon?: number | null;
+  /** Jubiläen im laufenden Jahr, noch nicht als geehrt abgehakt */
+  jubilees?: number | null;
+  /** Listen zum Ausfüllen (Issue #572), in denen für die Person noch etwas offen ist (Kachel „Listen“ unter Intern) */
+  listsOpen?: number | null;
+  /** Eigene kommende Arbeitsdienste (Kachel „Arbeitsdienste“ unter Intern) */
+  workDutiesMine?: number | null;
 };
 
 export type TileCount = { count: number; text: string; title: string };
@@ -68,8 +74,19 @@ export function tileCount(id: string, counts: TileCounts): TileCount | null {
       return make(counts.registrations, (n) =>
         tn('{count} offene Anfrage auf einen Zugang', '{count} offene Anfragen auf einen Zugang', n),
       );
+    case 'jubilaeen':
+      return make(counts.jubilees, (n) =>
+        tn('{count} Jubiläum in diesem Jahr noch nicht geehrt', '{count} Jubiläen in diesem Jahr noch nicht geehrt', n),
+      );
     case 'meldungen':
       return make(counts.reports, (n) => tn('{count} offene Fehlermeldung', '{count} offene Fehlermeldungen', n));
+    // Unter Intern (Kennung wie der Bereich der Navigation)
+    case 'listen':
+      return make(counts.listsOpen, (n) => tn('{count} Liste wartet auf deinen Eintrag', '{count} Listen warten auf deinen Eintrag', n));
+    case 'arbeitsdienste':
+      return make(counts.workDutiesMine, (n) =>
+        tn('Du hast {count} kommenden Arbeitsdienst', 'Du hast {count} kommende Arbeitsdienste', n),
+      );
     default:
       return null;
   }

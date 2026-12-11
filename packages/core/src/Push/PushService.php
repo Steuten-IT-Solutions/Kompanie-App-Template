@@ -6,6 +6,7 @@ namespace KompanieApp\Core\Push;
 
 use KompanieApp\Core\App;
 use KompanieApp\Core\Auth\Capability;
+use KompanieApp\Core\Auth\Roles;
 use KompanieApp\Core\Auth\User;
 use KompanieApp\Core\ChangeLog\Item;
 use KompanieApp\Core\Domain\BoardService;
@@ -97,14 +98,29 @@ final class PushService
     public const TYPE_REMINDER = 'reminder';
     /** Erinnerung an die eigene Zu- oder Absage (EventResponseService), nur an alle ohne Rückmeldung */
     public const TYPE_RESPONSES = 'responses';
+    /** Von der Warteliste eines Termins nachgerückt (Issue #573, EventResponseService), an die Person selbst */
+    public const TYPE_WAITLIST = 'waitlist';
+    /** Listen zum Ausfüllen (Issue #572, ListService): beim ersten Freigeben und 24 Stunden vor dem Ausfüllschluss */
+    public const TYPE_LISTS = 'lists';
+    /**
+     * Arbeitsdienste (WorkDutyService): eingeteilt, ausgetragen, Datum/Uhrzeit/Ort geändert, Erinnerung am Vortag; an die
+     * Verwaltung (manage_work_duties) die Absagen mit Grund
+     */
+    public const TYPE_WORK_DUTIES = 'work_duties';
+    /** Tag (JJJJ-MM-TT), an dem die Erinnerung an die Arbeitsdienste von morgen zuletzt verschickt wurde */
+    public const WORK_DUTIES_DATE_SETTING = 'push_work_duties_date';
     public const TYPE_NEWS = 'news';
     public const TYPE_BOARD = 'board';
     /** Öffentliche Nachrichten am Brett für alle, die das Brett sonst nicht lesen (Gäste, Konten ohne view_board). */
     public const TYPE_BOARD_PUBLIC = 'board_public';
+    /** Erinnerung an eine noch nicht gelesene Nachricht am Brett (Issue #576, BoardService::sendReminders). */
+    public const TYPE_BOARD_REMINDER = 'board_reminder';
     public const TYPE_POLLS = 'polls';
     public const TYPE_BIRTHDAYS = 'birthdays';
     /** Geburtstage der Passiven (PassiveMemberService::remindBirthdays): an die Verwalter mit view_personal. */
     public const TYPE_PASSIVE_BIRTHDAYS = 'passive_birthdays';
+    /** Jubiläen (Issue #574): Übersicht zum Jahresbeginn an alle mit view_jubilees (JubileeService::sendOverview). */
+    public const TYPE_JUBILEES = 'jubilees';
     /** Galerie (Issue #286): neue Einreichungen an alle mit review_gallery, das Ergebnis an die einreichende Person. */
     public const TYPE_GALLERY_REVIEW = 'gallery_review';
     public const TYPE_GALLERY_SUBMISSIONS = 'gallery_submissions';
@@ -141,6 +157,9 @@ final class PushService
     private const NEW_EVENT_HORIZON = 300 * 86400;
 
     private ?PushRepository $repo = null;
+
+    /** @var array<string, true>|null Arten, die der laufende Sammelversand (batch) schon protokolliert hat; null außerhalb */
+    private ?array $batchLogged = null;
 
     public function __construct(private readonly App $app)
     {
@@ -194,7 +213,7 @@ final class PushService
     /**
      * Typen mit Bezeichnung, Bereichen (einer davon muss eingeschaltet sein) und wer sie bekommt: Konten mit diesem
      * Recht (Wert einer Capability, z. B. view_board wie BoardService::isRecipient), all = alle einschließlich Gästen,
-     * account = alle Angemeldeten.
+     * account = alle Angemeldeten, not_guest = alle Angemeldeten außer der Grundrolle Gast.
      * Ohne Bereiche (features leer) gilt stattdessen active, z. B. „Zugang beantragen“ eingeschaltet.
      *
      * @return array<string, array{label: string, features: list<string>, audience: string, active?: bool}>
@@ -205,10 +224,13 @@ final class PushService
         return [
             self::TYPE_BOARD => ['label' => I18n::t('{section}: dringende Nachrichten', ['section' => $c->sectionLabel('board', I18n::t('Schwarzes Brett'))]), 'features' => ['board'], 'audience' => 'view_board'],
             self::TYPE_BOARD_PUBLIC => ['label' => I18n::t('{section}: öffentliche Nachrichten', ['section' => $c->sectionLabel('board', I18n::t('Schwarzes Brett'))]), 'features' => ['board'], 'audience' => 'all'],
+            self::TYPE_BOARD_REMINDER => ['label' => I18n::t('{section}: Erinnerung an ungelesene Nachrichten', ['section' => $c->sectionLabel('board', I18n::t('Schwarzes Brett'))]), 'features' => ['board'], 'audience' => 'view_board'],
             self::TYPE_POLLS => ['label' => I18n::t('{section}: neue Umfrage und Erinnerung', ['section' => $c->sectionLabel('polls', I18n::t('Umfragen'))]), 'features' => ['polls'], 'audience' => 'vote_polls'],
             self::TYPE_BIRTHDAYS => ['label' => I18n::t('{section}: am Tag selbst', ['section' => $c->sectionLabel('birthdays', I18n::t('Geburtstage'))]), 'features' => ['birthdays'], 'audience' => 'view_birthdays'],
             self::TYPE_PASSIVE_BIRTHDAYS => ['label' => I18n::t('Passive: Geburtstage der eingestellten Alter'), 'features' => [], 'audience' => 'manage_passive',
                 'active' => $this->app->features()->enabled('passive') && $this->app->passives()->birthdayAges() !== []],
+            self::TYPE_JUBILEES => ['label' => I18n::t('Jubiläen: Übersicht zum Jahresbeginn'), 'features' => [], 'audience' => 'view_jubilees',
+                'active' => $this->app->jubilees()->levels() !== []],
             self::TYPE_GALLERY_REVIEW => ['label' => I18n::t('{section}: neue Bilder und Videos zum Prüfen', ['section' => $c->sectionLabel('gallery', I18n::t('Galerie'))]), 'features' => ['gallery'], 'audience' => 'review_gallery'],
             self::TYPE_GALLERY_SUBMISSIONS => ['label' => I18n::t('{section}: deine Bilder und Videos freigegeben oder abgelehnt', ['section' => $c->sectionLabel('gallery', I18n::t('Galerie'))]), 'features' => ['gallery'], 'audience' => 'submit_gallery'],
             self::TYPE_REGISTRATIONS => ['label' => I18n::t('Zugang beantragt: neue Anfragen'), 'features' => [], 'audience' => 'create_users', 'active' => $this->app->registrations()->enabled()],
@@ -222,6 +244,10 @@ final class PushService
             self::TYPE_REMINDER => ['label' => I18n::t('Erinnerung am Vortag'), 'features' => ['events', 'calendar'], 'audience' => 'all'],
             self::TYPE_RESPONSES => ['label' => I18n::t('{section}: Erinnerung an deine Zu- oder Absage', ['section' => $c->sectionLabel('events', I18n::t('Termine'))]), 'features' => [], 'audience' => 'respond_calendar',
                 'active' => $this->app->features()->enabled('calendar') && $this->app->eventResponses()->enabled()],
+            self::TYPE_WAITLIST => ['label' => I18n::t('{section}: von der Warteliste nachgerückt', ['section' => $c->sectionLabel('events', I18n::t('Termine'))]), 'features' => [], 'audience' => 'respond_calendar',
+                'active' => $this->app->features()->enabled('calendar') && $this->app->eventResponses()->enabled()],
+            self::TYPE_LISTS => ['label' => I18n::t('{section}: zum Ausfüllen freigegeben und Erinnerung', ['section' => $c->sectionLabel('lists', I18n::t('Listen'))]), 'features' => ['lists'], 'audience' => 'not_guest'],
+            self::TYPE_WORK_DUTIES => ['label' => I18n::t('Arbeitsdienste: Einteilung, Änderung und Erinnerung'), 'features' => ['work_duties'], 'audience' => 'member'],
             self::TYPE_NEWS => ['label' => I18n::t('{section}: neue Beiträge', ['section' => $c->sectionLabel('news', I18n::t('News'))]), 'features' => ['news'], 'audience' => 'all'],
         ];
     }
@@ -723,6 +749,10 @@ final class PushService
         if ($audience === 'all') {
             return true;
         }
+        if ($audience === 'not_guest') {
+            // Alle Angemeldeten außer der Grundrolle Gast (Listen zum Ausfüllen: Gäste gehören nie zu den Personen einer Liste)
+            return $user !== null && $user->id > 0 && $user->role !== Roles::GUEST;
+        }
         return $user !== null && $user->id > 0 && ($audience === 'account' || $user->can(Capability::from($audience)));
     }
 
@@ -863,12 +893,39 @@ final class PushService
         return $t !== null && $this->active($t);
     }
 
+    /**
+     * Mehrere Teile als einen Versand protokollieren: Ist mehr als eine Sprache an, schickt PushTriggers::perLanguage
+     * je Sprache eine eigene Nachricht. Ohne diese Klammer überschrieb jeder Teil den vorigen im Protokoll, und
+     * „Zuletzt verschickt“ zeigte nur die Geräte der letzten Sprache (oft „an kein Gerät“, obwohl die deutschen
+     * Geräte die Nachricht bekommen hatten). Innerhalb der Klammer zählen die Geräte je Art zusammen.
+     *
+     * @param \Closure(): int $send
+     */
+    public function batch(\Closure $send): int
+    {
+        if ($this->batchLogged !== null) {
+            return $send();
+        }
+        $this->batchLogged = [];
+        try {
+            return $send();
+        } finally {
+            $this->batchLogged = null;
+        }
+    }
+
     /** @param list<array{subscription_id: int, payload: string}> $items */
     private function enqueue(string $type, array $items, string $urgency = self::URGENCY, int $ttl = self::TTL): int
     {
         $now = $this->app->time()->timestamp();
-        $this->log(static function (array $log) use ($type, $items, $now): array {
-            $log['types'][$type] = ['at' => $now, 'devices' => count($items)];
+        // Im Sammelversand (batch) zählen spätere Teile derselben Art zum ersten dazu, statt ihn zu ersetzen.
+        $add = $this->batchLogged !== null && isset($this->batchLogged[$type]);
+        if ($this->batchLogged !== null) {
+            $this->batchLogged[$type] = true;
+        }
+        $this->log(static function (array $log) use ($type, $items, $now, $add): array {
+            $before = $add && is_array($log['types'][$type] ?? null) ? (int) ($log['types'][$type]['devices'] ?? 0) : 0;
+            $log['types'][$type] = ['at' => $now, 'devices' => $before + count($items)];
             return $log;
         });
         if ($items === []) {

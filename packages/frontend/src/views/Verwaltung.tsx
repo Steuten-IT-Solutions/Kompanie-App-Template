@@ -85,6 +85,7 @@ import { CompanyAdmin, MemberCompanies } from './KompanienVerwalten';
 import { ListAdmin } from './ListenVerwalten';
 import { MailAdmin } from './EmailsVerwalten';
 import { PersonOffices } from './Aemter';
+import { MemberEquipment } from './Ausruestung';
 import {
   browseOrder,
   defaultDir,
@@ -124,6 +125,8 @@ import { newlyDue } from '../promotionCheck';
 import { promotionsAllowed, refreshPromotions, setReached, useReached } from '../promotionsDue';
 import { confirmAsk, promptAsk } from '../ask';
 import { AdmissionNotice, Admissions, MemberAdmission } from './Aufnahmen';
+import { Jubilees } from './Jubilaeen';
+import { WorkDutyAdmin } from './ArbeitsdiensteVerwalten';
 import { localeTag, t, tn } from '../i18n';
 
 type Sub =
@@ -140,6 +143,7 @@ type Sub =
   | 'dienstgrade'
   | 'befoerderungen'
   | 'aufnahmen'
+  | 'jubilaeen'
   | 'titel'
   | 'aemter'
   | 'kompanien'
@@ -148,6 +152,7 @@ type Sub =
   | 'webseite'
   | 'anwesenheit'
   | 'listen'
+  | 'arbeitsdienste'
   | 'mail';
 
 const sec = brand.labels.sections;
@@ -272,6 +277,8 @@ export default function Verwaltung({ path, onToast }: { path: string[]; onToast:
         <Promotions />
       ) : active === 'aufnahmen' ? (
         <Admissions />
+      ) : active === 'jubilaeen' ? (
+        <Jubilees onToast={onToast} />
       ) : active === 'titel' ? (
         <TitleList onToast={onToast} />
       ) : active === 'aemter' ? (
@@ -288,6 +295,8 @@ export default function Verwaltung({ path, onToast }: { path: string[]; onToast:
         <Anwesenheit key={arg ?? ''} id={arg && /^\d+$/.test(arg) ? Number(arg) : undefined} onToast={onToast} />
       ) : active === 'listen' ? (
         <ListAdmin path={path.slice(1)} onToast={onToast} />
+      ) : active === 'arbeitsdienste' ? (
+        <WorkDutyAdmin path={path.slice(1)} onToast={onToast} />
       ) : active === 'mail' ? (
         <MailAdmin path={path.slice(1)} onToast={onToast} />
       ) : active === 'mitglieder' ? (
@@ -1195,6 +1204,9 @@ function MemberDetailView({
               />
             </section>
           )}
+
+          {/* Ausrüstung aus dem Inventar (Issue #575), nur lesen; ausgeben und zurücknehmen im Inventar */}
+          {config?.features.inventory && can('view_inventory') && <MemberEquipment key={m.id} userId={m.id} />}
 
           {m.personal && (
             <PersonalPanel

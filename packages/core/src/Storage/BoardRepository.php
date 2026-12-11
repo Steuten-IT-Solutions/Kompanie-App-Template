@@ -14,8 +14,10 @@ use KompanieApp\Core\Storage\Sql\Connection;
  * public (alle, auch ohne Anmeldung), members (wer das Brett liest), company (wer davon einer der Kompanien in
  * audience_ids angehört) oder person (die Personen in audience_ids); fehlt die Spalte noch, gilt members.
  * audience_ids: IDs durch Komma getrennt, nur bei company und person.
+ * Lesebestätigung (Issue #576): reads_tracked (Nachrichten ab dieser Version; ältere haben keine Lesedaten), wer wann
+ * gelesen hat in board_reads, remind_at (Erinnerung an alle, die noch nicht gelesen haben) und reminded_at (verschickt).
  *
- * @phpstan-type BoardMessage array{id: int, title: string, body: string, blocks: string|null, author_id: int, created_at: string, updated_at: string, expires_at: string, deleted_at: string|null, deleted_by: int|null, audience: string, audience_ids: list<int>}
+ * @phpstan-type BoardMessage array{id: int, title: string, body: string, blocks: string|null, author_id: int, created_at: string, updated_at: string, expires_at: string, deleted_at: string|null, deleted_by: int|null, audience: string, audience_ids: list<int>, reads_tracked: bool, remind_at: string|null, reminded_at: string|null}
  * @phpstan-type BoardRevision array{id: int, message_id: int, user_id: int, created_at: string, action: string, before_value: string|null, after_value: string|null}
  */
 final class BoardRepository
@@ -57,9 +59,9 @@ final class BoardRepository
     }
 
     /** @param list<int> $audienceIds Kompanien oder Personen (nur bei audience company und person) */
-    public function insert(string $title, string $body, int $authorId, string $now, string $expires, string $audience = 'members', array $audienceIds = [], ?string $blocks = null): int
+    public function insert(string $title, string $body, int $authorId, string $now, string $expires, string $audience = 'members', array $audienceIds = [], ?string $blocks = null, ?string $remindAt = null): int
     {
-        return $this->db->insert('board_messages', ['title' => $title, 'body' => $body, 'blocks' => $blocks, 'author_id' => $authorId, 'created_at' => $now, 'updated_at' => $now, 'expires_at' => $expires, 'audience' => $audience, 'audience_ids' => self::ids($audienceIds)]);
+        return $this->db->insert('board_messages', ['title' => $title, 'body' => $body, 'blocks' => $blocks, 'author_id' => $authorId, 'created_at' => $now, 'updated_at' => $now, 'expires_at' => $expires, 'audience' => $audience, 'audience_ids' => self::ids($audienceIds), 'reads_tracked' => 1, 'remind_at' => $remindAt]);
     }
 
     /** IDs für die Spalte audience_ids (null ohne). @param list<int> $ids */
@@ -68,7 +70,7 @@ final class BoardRepository
         return $ids === [] ? null : implode(',', $ids);
     }
 
-    /** @param array<string, string|null> $values title, body, blocks, updated_at, expires_at, audience, audience_ids (ids()) */
+    /** @param array<string, string|null> $values title, body, blocks, updated_at, expires_at, audience, audience_ids (ids()), remind_at, reminded_at */
     public function update(int $id, array $values): void
     {
         if ($values !== []) {
@@ -97,6 +99,7 @@ final class BoardRepository
         $in = implode(',', array_fill(0, count($ids), '?'));
         $this->db->execute('DELETE FROM {board_message_revisions} WHERE message_id IN (' . $in . ')', $ids);
         $this->db->execute('DELETE FROM {board_mails} WHERE message_id IN (' . $in . ')', $ids);
+        $this->db->execute('DELETE FROM {board_reads} WHERE message_id IN (' . $in . ')', $ids);
         return $this->db->execute('DELETE FROM {board_messages} WHERE id IN (' . $in . ')', $ids);
     }
 
@@ -117,6 +120,7 @@ final class BoardRepository
             $in = implode(',', array_fill(0, count($ids), '?'));
             $this->db->execute('DELETE FROM {board_message_revisions} WHERE message_id IN (' . $in . ')', $ids);
             $this->db->execute('DELETE FROM {board_mails} WHERE message_id IN (' . $in . ')', $ids);
+            $this->db->execute('DELETE FROM {board_reads} WHERE message_id IN (' . $in . ')', $ids);
         }
         return $ids;
     }
@@ -168,7 +172,7 @@ final class BoardRepository
         $out = [];
         $rows = $this->db->select(
             "SELECT message_id, user_id, created_at FROM {board_message_revisions}
-             WHERE action IN ('title', 'content', 'expires', 'audience') AND message_id IN (" . implode(',', array_fill(0, count($messageIds), '?')) . ')
+             WHERE action IN ('title', 'content', 'expires', 'audience', 'reminder') AND message_id IN (" . implode(',', array_fill(0, count($messageIds), '?')) . ')
              ORDER BY created_at, id',
             $messageIds,
         );
@@ -176,6 +180,93 @@ final class BoardRepository
             $out[(int) $r['message_id']] = ['user_id' => (int) $r['user_id'], 'created_at' => (string) $r['created_at']];
         }
         return $out;
+    }
+
+    /* Lesebestätigung (Issue #576) */
+
+    /**
+     * Gelesen vermerken (nur das erste Mal zählt).
+     *
+     * @param list<int> $messageIds
+     */
+    public function markRead(array $messageIds, int $userId, string $now): int
+    {
+        if ($messageIds === []) {
+            return 0;
+        }
+        $known = $this->readBy($messageIds, $userId);
+        $count = 0;
+        foreach ($messageIds as $id) {
+            if (isset($known[$id])) {
+                continue;
+            }
+            try {
+                $this->db->insert('board_reads', ['message_id' => $id, 'user_id' => $userId, 'read_at' => $now]);
+                $count++;
+            } catch (\RuntimeException) {
+                // Gleichzeitig von einem anderen Gerät vermerkt (Primärschlüssel): bleibt beim ersten Zeitpunkt.
+            }
+        }
+        return $count;
+    }
+
+    /**
+     * Welche der Nachrichten hat $userId gelesen?
+     *
+     * @param list<int> $messageIds
+     * @return array<int, string> Nachricht => Zeitpunkt (UTC)
+     */
+    public function readBy(array $messageIds, int $userId): array
+    {
+        if ($messageIds === []) {
+            return [];
+        }
+        $rows = $this->db->select(
+            'SELECT message_id, read_at FROM {board_reads} WHERE user_id = ? AND message_id IN (' . implode(',', array_fill(0, count($messageIds), '?')) . ')',
+            [$userId, ...$messageIds],
+        );
+        $out = [];
+        foreach ($rows as $r) {
+            $out[(int) $r['message_id']] = (string) $r['read_at'];
+        }
+        return $out;
+    }
+
+    /**
+     * Wer die Nachrichten gelesen hat.
+     *
+     * @param list<int> $messageIds
+     * @return array<int, array<int, string>> Nachricht => Konto => Zeitpunkt (UTC)
+     */
+    public function reads(array $messageIds): array
+    {
+        if ($messageIds === []) {
+            return [];
+        }
+        $rows = $this->db->select(
+            'SELECT message_id, user_id, read_at FROM {board_reads} WHERE message_id IN (' . implode(',', array_fill(0, count($messageIds), '?')) . ')',
+            $messageIds,
+        );
+        $out = [];
+        foreach ($rows as $r) {
+            $out[(int) $r['message_id']][(int) $r['user_id']] = (string) $r['read_at'];
+        }
+        return $out;
+    }
+
+    /** @return list<BoardMessage> gültige Nachrichten, deren Erinnerung fällig und noch nicht verschickt ist */
+    public function dueReminders(string $now): array
+    {
+        return array_values(array_map(self::message(...), $this->db->select(
+            'SELECT * FROM {board_messages} WHERE remind_at IS NOT NULL AND remind_at <= ? AND reminded_at IS NULL AND deleted_at IS NULL AND expires_at > ? ORDER BY remind_at, id',
+            [$now, $now],
+        )));
+    }
+
+    /** Erinnerung als verschickt vermerken; false, wenn ein anderer Lauf schneller war. */
+    public function claimReminder(int $id, string $now): bool
+    {
+        return $this->db->execute('UPDATE {board_messages} SET reminded_at = ? WHERE id = ? AND reminded_at IS NULL', [$now, $id]) > 0;
     }
 
     /**
@@ -197,6 +288,9 @@ final class BoardRepository
             'deleted_by' => isset($r['deleted_by']) ? (int) $r['deleted_by'] : null,
             'audience' => in_array($r['audience'] ?? null, ['public', 'company', 'person'], true) ? (string) $r['audience'] : 'members',
             'audience_ids' => array_values(array_map('intval', array_filter(explode(',', (string) ($r['audience_ids'] ?? '')), static fn (string $v): bool => ctype_digit($v)))),
+            'reads_tracked' => (int) ($r['reads_tracked'] ?? 0) === 1,
+            'remind_at' => isset($r['remind_at']) && $r['remind_at'] !== '' ? (string) $r['remind_at'] : null,
+            'reminded_at' => isset($r['reminded_at']) && $r['reminded_at'] !== '' ? (string) $r['reminded_at'] : null,
         ];
     }
 }

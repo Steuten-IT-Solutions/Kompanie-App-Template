@@ -14,7 +14,7 @@ use KompanieApp\Core\Storage\Sql\Connection;
  * (namentliche über user_id, anonyme über das Pseudonym, wenn das Geheimnis der Umfragen mitkommt), Geburtstag,
  * Eintrittsjahr, Foto, Handynummer, Eintrag als ehemaliges Mitglied, wartende Fehlermeldungen mit ihrem Namen (Issue #64), Einträge der
  * Nutzungsauswertung (Issue #175), Protokollzeilen der E-Mails aus der Verwaltung an sie. Was sie für andere eingetragen
- * hat (created_by, updated_by), bleibt; ebenso Inventar und Inventar-Verlauf (Issue #6: user_id dort ist nur „geändert von“). Amtszeiten (Issue #112) bleiben als Chronik
+ * hat (created_by, updated_by), bleibt; ebenso Inventar und Inventar-Verlauf (Issue #6: user_id dort ist nur „geändert von“) und ausgegebene Ausrüstung (Issue #575, mit dem gespeicherten Namen, ohne Verknüpfung). Amtszeiten (Issue #112) bleiben als Chronik
  * mit dem gespeicherten Namen stehen; nur die Verknüpfung mit dem Konto wird gelöst. Zeilen in Listen (Issue #121) bleiben
  * ohne Verknüpfung und ohne Namen stehen, bis die Liste aktualisiert wird. Ohne App: WordPress-Multisite löscht
  * damit auch in den Tabellen anderer Seiten des Netzwerks.
@@ -36,6 +36,9 @@ final class UserData
         'attendance_entries' => 'user_id',
         // Zu- und Absagen bei Terminen des internen Kalenders
         'event_responses' => 'user_id',
+        'jubilee_honors' => 'user_id',
+        // Arbeitsdienste: wer auf einem Dienst steht (mit Absage und Stand)
+        'work_duty_people' => 'user_id',
         // „Anwärter seit“ je Anwärter-Rolle (Aufnahmen)
         'candidate_since' => 'user_id',
         'poll_votes' => 'user_id',
@@ -54,6 +57,8 @@ final class UserData
         'user_signatures' => 'user_id',
         'user_settings' => 'user_id',
         'board_mails' => 'user_id',
+        // Wer eine Nachricht am Brett wann gelesen hat (Issue #576)
+        'board_reads' => 'user_id',
         // Benachrichtigungen per E-Mail: Warteschlange und Protokoll (mit Adresse)
         'notification_mails' => 'user_id',
         // E-Mails aus der Verwaltung: Protokoll der Mails an sie (mit Adresse); die Mails selbst bleiben.
@@ -181,6 +186,11 @@ final class UserData
             $ok = false;
         }
         try {
+            // Ausrüstung (Issue #575): Die Ausgabe bleibt mit dem gespeicherten Namen stehen, damit kein Material aus dem
+            // Bestand verschwindet; nur die Verknüpfung mit dem Konto wird gelöst.
+            if (!$keepChronicle) {
+                $db->execute('UPDATE {inventory_issues} SET user_id = NULL WHERE user_id = ?', [$userId]);
+            }
             // Betreuer von Passiven: Die Passiven bleiben, nur ohne Betreuer.
             $db->execute('UPDATE {passive_members} SET caretaker_id = NULL WHERE caretaker_id = ?', [$userId]);
         } catch (\RuntimeException) {
@@ -194,6 +204,9 @@ final class UserData
         }
         try {
             if (!$keepChronicle) {
+                // Listen zum Ausfüllen (Issue #572): ihre Einträge in der eigenen und in übernommenen Zeilen gehören zur Person
+                $db->execute('DELETE FROM {list_values} WHERE EXISTS (SELECT 1 FROM {list_rows} r WHERE r.list_id = {list_values}.list_id AND r.uid = {list_values}.row_uid AND (r.user_id = ? OR r.owner_id = ?))', [$userId, $userId]);
+                $db->execute('UPDATE {list_rows} SET owner_id = NULL WHERE owner_id = ?', [$userId]);
                 $db->execute('UPDATE {list_rows} SET user_id = NULL WHERE user_id = ?', [$userId]);
             }
         } catch (\RuntimeException) {

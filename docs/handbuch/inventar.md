@@ -19,7 +19,8 @@ Tippe unten auf **Verwaltung** und dann auf den Knopf **{bereich.inventory}**. G
 - **Die Liste**: Jede Zeile ist ein Material mit der Summe über alle Orte, z. B. „18 Stück“. Darunter steht der Ort oder „an 2 Orten“. Gleiche Bezeichnungen gehören zusammen, auch in anderer Groß- und Kleinschreibung. Verschiedene Einheiten zählt die App nicht zusammen, sondern zeigt sie nebeneinander, z. B. „12 Stück · 3 kg“.
 - **Ein Material antippen**: klappt es auf. Du siehst je Ort die Menge, die Kategorie und die Notiz.
 - **−** und **+**: ändern die Menge an diesem Ort um 1.
-- **Umlagern**, **Bearbeiten** (Stift), **Verlauf** (Uhr), **Löschen** (Mülleimer): Knöpfe für den Eintrag an diesem Ort.
+- **Umlagern**, **Ausgeben**, **Bearbeiten** (Stift), **Verlauf** (Uhr), **Löschen** (Mülleimer): Knöpfe für den Eintrag an diesem Ort.
+- **Ausgegeben an**: steht unter den Orten, wenn Mitglieder etwas von diesem Material haben, je Person mit Menge, Datum und Notiz. In der Zeile des Materials steht dann z. B. „3 Stück im Lager · 12 Stück ausgegeben“.
 
 ## So gehst du vor
 ### Material anlegen
@@ -49,6 +50,23 @@ Für größere Änderungen tippst du auf **Bearbeiten**, trägst die neue **Meng
 
 ![Das Formular zum Umlagern, ausgefüllt](bild:inventar-umlagern)
 
+### Ausrüstung an ein Mitglied ausgeben
+1. Klappe das Material auf und tippe beim Ort, von dem es kommt, auf **Ausgeben**.
+2. Wähle unter **An** die Person.
+3. Trage die **Menge** ein und, wenn es nicht heute war, das Datum unter **Ausgegeben am**.
+4. Trage bei Bedarf eine Notiz ein, z. B. „Größe 52“ oder „Säbel Nr. 12“.
+5. Tippe auf **Ausgeben**.
+
+Die Menge geht von diesem Ort ab. Die Person sieht ihre Ausrüstung unter **Meins → Meine Ausrüstung**.
+
+### Ausrüstung zurücknehmen
+1. Klappe das Material auf und tippe unter **Ausgegeben an** bei der Person auf **Zurücknehmen**.
+2. Vorgegeben ist alles, was sie hat; für einen Teil änderst du die **Menge**.
+3. Unter **Zurück nach** steht der Ort, von dem es kam. Ändere ihn, wenn es woanders hinkommt.
+4. Tippe auf **Zurücknehmen**.
+
+Gibt es am Ort schon dasselbe Material mit derselben Einheit, kommt die Menge dort dazu, sonst entsteht ein neuer Eintrag.
+
 ### Einen Eintrag löschen
 1. Klappe das Material auf und tippe beim Ort auf **Löschen**.
 2. Die App fragt nach einem Grund. Du kannst ihn leer lassen.
@@ -62,7 +80,9 @@ Für größere Änderungen tippst du auf **Bearbeiten**, trägst die neue **Meng
 - Lagerst du alles um, verschwindet der Eintrag am alten Ort. Gibt es am Ziel noch nichts davon, ändert sich nur sein Ort.
 - Mehr umlagern, als da ist, geht nicht. Der Zielort muss ein anderer sein. Die App meldet das, und nichts ändert sich.
 - Änderst du unter **Bearbeiten** den Ort, berichtigst du nur die Angabe. Mit gleichem Material am neuen Ort wird dabei nichts zusammengelegt; dafür nimmst du **Umlagern**.
-- Jede Änderung steht im Verlauf, auch bei gelöschten Einträgen.
+- Jede Änderung steht im Verlauf, auch bei gelöschten Einträgen. Ausgeben steht beim Eintrag, von dem es kam, Zurücknehmen beim Eintrag, an den es zurückging. Beides steht auch im Änderungsprotokoll.
+- Ausgeben kannst du an alle Konten außer Gästen und Ehemaligen. Wird jemand als ehemalig eingetragen, der noch Ausrüstung hat, weist die App darauf hin. Wird ein Konto gelöscht, bleibt die Ausgabe mit dem Namen und „Konto gelöscht“ stehen, damit nichts aus dem Bestand verschwindet.
+- Es gibt keine Größen, Stücknummern oder Pfand; schreibe so etwas in die Notiz.
 - Das {bereich.inventory} sehen nur Personen mit einem der beiden Rechte zum {bereich.inventory}. Andere {rolle.member} sehen es nicht.
 
 ## Siehe auch

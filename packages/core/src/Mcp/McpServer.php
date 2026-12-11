@@ -21,6 +21,8 @@ use KompanieApp\Core\Http\Response;
  *
  * Methoden: server/discover, initialize, ping, tools/list, tools/call; Benachrichtigungen (ohne id) → 202 ohne Inhalt.
  * Werkzeuge (Mcp\Tools) rufen die Routen der API auf; die Liste zeigt nur, was die Person mit diesem Zugang darf.
+ *
+ * @phpstan-import-type ToolDef from Tools
  */
 final class McpServer
 {
@@ -153,14 +155,18 @@ final class McpServer
     }
 
     /**
-     * Darf die Person mit diesem Zugang das Werkzeug nutzen? Schreibende nur mit Umfang write; dazu Bereich und Recht der
-     * Route wie bei der Anfrage selbst.
+     * Darf die Person mit diesem Zugang das Werkzeug nutzen? Schreibende nur mit Umfang write, nur in angehakten Bereichen
+     * (Mcp\Areas); dazu Bereich und Recht der Route wie bei der Anfrage selbst.
      *
-     * @param array{method: string, path: string, write: bool} $tool
+     * @param ToolDef $tool
      */
     private function available(array $tool): bool
     {
         if ($tool['write'] && $this->app->tokenContext()->scope() !== AccessTokenService::WRITE) {
+            return false;
+        }
+        $areas = new Areas($this->app);
+        if (!$areas->granted($areas->of($tool))) {
             return false;
         }
         $route = $this->app->api()->routeFor($tool['method'], $tool['path']);
@@ -199,10 +205,15 @@ final class McpServer
             $data = ['installation' => ['name' => $this->app->config->name(), 'short_name' => $this->app->config->shortName()], 'scope' => $this->app->tokenContext()->scope(), 'person' => $data];
         }
         $truncated = false;
+        $limit = is_int($args['limit'] ?? null) ? $args['limit'] : Tools::LIMIT;
         if ($tool['list'] && is_array($data) && array_is_list($data)) {
-            $limit = is_int($args['limit'] ?? null) ? $args['limit'] : Tools::LIMIT;
             $truncated = count($data) > $limit;
             $data = ['items' => array_slice($data, 0, $limit), 'total' => count($data), 'truncated' => $truncated];
+        } elseif ($tool['list'] && is_array($data) && is_array($data['items'] ?? null) && array_is_list($data['items'])) {
+            // Route liefert schon {items: [...]} (z. B. das Brett): dieselbe Begrenzung auf die Einträge
+            $truncated = count($data['items']) > $limit;
+            $data = ['total' => count($data['items']), 'truncated' => $truncated] + $data;
+            $data['items'] = array_slice($data['items'], 0, $limit);
         } elseif (is_array($data) && array_is_list($data)) {
             $data = ['items' => $data];
         }

@@ -218,6 +218,12 @@ export const CAPABILITY_GROUPS: CapabilityGroup[] = [
         features: ['lists'],
       },
       {
+        key: 'edit_list_rows',
+        label: t('{lists} zum Ausfüllen: auch die Zeilen anderer ändern', { lists: sec.lists }),
+        short: t('{lists}: Zeilen anderer ändern', { lists: sec.lists }),
+        features: ['lists'],
+      },
+      {
         key: 'view_mail',
         label: t('{mail}: Verlauf der versendeten E-Mails mit Versandprotokoll sehen', { mail: sec.mail }),
         short: t('{mail} sehen', { mail: sec.mail }),
@@ -377,6 +383,30 @@ export const CAPABILITY_GROUPS: CapabilityGroup[] = [
         label: t('{inventory}: anlegen, ändern, umlagern und löschen', { inventory: sec.inventory }),
         short: sec.inventory,
         features: ['inventory'],
+      },
+      {
+        key: 'view_jubilees',
+        label: t('Jubiläen der Mitglieder sehen'),
+        short: t('Jubiläen sehen'),
+        area: t('Jubiläen'),
+      },
+      {
+        key: 'manage_jubilees',
+        label: t('Jubiläen: Stufen einstellen und als geehrt abhaken'),
+        short: t('Jubiläen'),
+      },
+      {
+        key: 'view_work_duties',
+        label: t('Arbeitsdienste mit Absagen, Gründen und Stand nach dem Dienst sehen'),
+        short: t('Arbeitsdienste sehen'),
+        area: t('Arbeitsdienste'),
+        features: ['work_duties'],
+      },
+      {
+        key: 'manage_work_duties',
+        label: t('Arbeitsdienste: anlegen, Personen einteilen und Erscheinen eintragen'),
+        short: t('Arbeitsdienste'),
+        features: ['work_duties'],
       },
     ],
   },

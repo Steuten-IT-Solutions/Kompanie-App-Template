@@ -2,7 +2,7 @@
 titel: Verwaltung
 reihenfolge: 50
 rechte: []
-einrecht: [view_points, manage_points, view_penalties, manage_penalties, view_promotions, manage_ranks, view_titles, manage_titles, view_attendance, manage_attendance, manage_offices, view_lists, manage_lists, view_mail, send_mail, view_personal, manage_personal, view_accounts, create_users, manage_former, view_passive, manage_passive, promote_users, post_board, manage_polls, view_inventory, manage_inventory, manage_settings]
+einrecht: [view_points, manage_points, view_penalties, manage_penalties, view_promotions, manage_ranks, view_titles, manage_titles, view_attendance, manage_attendance, manage_offices, view_lists, manage_lists, view_mail, send_mail, view_personal, manage_personal, view_accounts, create_users, manage_former, view_passive, manage_passive, promote_users, post_board, manage_polls, view_inventory, manage_inventory, view_jubilees, manage_jubilees, manage_settings]
 ---
 Die Verwaltung ist dein Einstieg in alle Aufgaben, die du in der Kompanie übernimmst: Mitglieder pflegen, {bereich.points} vergeben, {bereich.offices} eintragen und mehr. Jede Aufgabe hat hier einen eigenen Knopf.
 
@@ -23,6 +23,7 @@ Du siehst nur die Knöpfe, für die du das Recht hast und deren Bereich die Komp
 - **{bereich.attendance}**: Anwesenheitslisten je Termin (wer sie nur sehen darf, sieht die vorhandenen Listen).
 - **{bereich.board}**, **{bereich.polls}** und **{bereich.inventory}**: führen zu den eigenen Seiten dieser Bereiche.
 - **{bereich.lists}**: Listen zum Drucken.
+- **Arbeitsdienste**: Dienste anlegen, Mitglieder einteilen, Absagen sehen und eintragen, wer erschienen ist.
 - **{bereich.mail}**: E-Mails an Rollen, Mitglieder und beliebige Adressen schreiben.
 - **Einrichtungen**: was ihr einmal anlegt und selten ändert. Dahinter liegen die Knöpfe
   - **{bereich.catalog}**: Vorlagen zum Vergeben von {bereich.points} pflegen,

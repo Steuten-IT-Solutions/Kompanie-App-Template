@@ -26,6 +26,7 @@ use KompanieApp\Core\Domain\SignatureService;
 use KompanieApp\Core\Domain\StatusService;
 use KompanieApp\Core\Domain\Text;
 use KompanieApp\Core\I18n\I18n;
+use KompanieApp\Core\Mcp\Areas as McpAreas;
 use KompanieApp\Core\Mcp\Tools as McpTools;
 use KompanieApp\Core\Push\PushService;
 use KompanieApp\Core\Storage\BackupCrypto;
@@ -692,6 +693,12 @@ final class Api
         if (!$route->token && !McpTools::covers($route->method, $route->path)) {
             throw new ApiError(403, 'token_not_allowed', I18n::t('Das geht mit einem Zugang für KI-Assistenten nicht.'));
         }
+        // Nur in Bereichen, die die Person beim Verbinden angehakt hat (Mcp\Areas)
+        $tool = $route->token ? null : McpTools::forRoute($route->method, $route->path);
+        $areas = new McpAreas($this->app);
+        if ($tool !== null && !$areas->granted($areas->of($tool))) {
+            throw new ApiError(403, 'token_area', I18n::t('Auf diesen Bereich darf dieser Zugang nicht zugreifen.'));
+        }
         // Der MCP-Endpunkt nimmt jede Anfrage per POST an; ob ein Werkzeug ändern darf, prüft die Route, die es aufruft.
         if ($route->path !== self::MCP_PATH && $tokens->scope() !== AccessTokenService::WRITE && !in_array($request->method, ['GET', 'HEAD'], true)) {
             throw new ApiError(403, 'token_readonly', I18n::t('Dieser Zugang darf nur lesen.'));
@@ -856,6 +863,19 @@ final class Api
             'admissionsDue' => $admissionCounts['due'] ?? null,
             // admissionsSoon: Anwärter kurz vor der Aufnahme (noch nicht erfüllt; zweiter Kreis an der Kachel), sonst wie oben null
             'admissionsSoon' => $admissionCounts['soon'] ?? null,
+            // jubileesDue: Jubiläen im laufenden Jahr, die noch nicht als geehrt abgehakt sind (Kachel „Jubiläen“), mit
+            // view_jubilees; sonst null (keine Kachel)
+            'jubileesDue' => $this->can(Cap::ViewJubilees) ? $a->jubilees()->due() : null,
+            // myEquipment: wie viel Ausrüstung die angemeldete Person hat (Summe der Mengen, Issue #575; Karte „Meine
+            // Ausrüstung“ unter Meins nur, wenn größer 0); null ohne Anmeldung oder ohne Bereich Inventar
+            'myEquipment' => $user !== null && !$user->preview && ($features['inventory'] ?? false) ? $a->inventory()->issuedTo($user->id) : null,
+            // listsToFill: Listen zum Ausfüllen (Issue #572) für die Kachel Listen unter Intern: wie viele freigegebene Listen die
+            // Person sieht (Kachel nur, wenn größer 0) und bei wie vielen noch etwas offen ist (Zahl im Kreis); null ohne Anmeldung
+            // oder ohne Bereich Listen
+            'listsToFill' => $user !== null && ($features['lists'] ?? false) ? $a->lists()->counts($user) : null,
+            // workDuties: Arbeitsdienste für die Kachel unter Intern: wie viele kommende Dienste die Person hat (Zahl im Kreis);
+            // null ohne Anmeldung oder ohne Bereich Arbeitsdienste
+            'workDuties' => $user !== null && ($features['work_duties'] ?? false) ? $a->workDuties()->counts($user) : null,
             // Impressum und Datenschutzerklärung der Kompanie (Einstellungen → Impressum und Datenschutz): für alle, auch Gäste
             'legal' => self::legalLinks($a->settingsService()->legal()),
             // Handbuch auf GitHub Pages der Kompanie: neben updates.json (Issue #12)
@@ -904,6 +924,9 @@ final class Api
             'newsEditorUrl' => ($features['news'] ?? false) ? $a->newsService()->editorUrl($user) : null,
             // Interner Kalender in der App gepflegt (Quelle „app“): Wer manage_calendar hat, sieht bei den Terminen den Knopf dafür
             'calendarInApp' => ($features['calendar'] ?? false) && $a->calendar()->inApp(),
+            // Kalender-Abo (Issue #571): Knopf „Kalender abonnieren“ bei den Terminen und Karte unter Meins → Konto; nicht in
+            // der Vorschau (die Identität bleibt die des Admins, die Adresse wäre seine)
+            'calendarFeed' => !$a->preview()->active() && $a->calendarFeed()->available($user),
             // Eigene Seiten (Issue #287), die die Person lesen darf: für die Kacheln unter „Seiten“ (ohne Text)
             'pages' => array_map(static fn (array $p): array => ['id' => $p['id'], 'title' => $p['title']] + (isset($p['title_i18n']) ? ['title_i18n' => $p['title_i18n']] : []), $a->pages()->list($user)),
             'setupPending' => $this->can(Cap::ManageSettings) && !(bool) $a->settings->get(self::SETUP_SETTING, false),
@@ -1032,6 +1055,8 @@ final class Api
                 + ['ranks' => $a->ranks()->list(false), 'history' => $a->ranks()->history($this->user()->id)], 'ranks', $denyMember),
             // Aufnahme: eigener Stand als Anwärter (Regel und was fehlt), null für alle anderen; nie der Stand anderer
             new Route('GET', '/me/admission', $L, fn () => ['admission' => $a->features()->enabled('attendance') ? $a->admissions()->statusOf($this->user()->id) : null]),
+            // Meine Ausrüstung (Issue #575): nur lesen, auch ohne Recht für das Inventar
+            new Route('GET', '/me/equipment', $L, fn () => $a->inventory()->issues($this->user()->id), 'inventory'),
             new Route('GET', '/me/attendance', Cap::ViewOwnAttendance, fn () => $a->attendance()->mine($this->user()->id), 'attendance', $denyMember),
             new Route('GET', '/me/points', Cap::ViewOwnPoints, fn () => $a->scores()->pointsFor($this->user()->id), 'points', $denyMember),
             // Meins → Meine Passiven: die Passiven, die die Person betreut, mit allen Angaben (bewusst auch ohne view_personal,
@@ -1066,10 +1091,15 @@ final class Api
             }),
             new Route('POST', '/me/password', $L, function (Request $r) use ($a) {
                 $a->members()->changeOwnPassword($this->user(), $r->input('current_password'), $r->input('new_password'));
-                // Ein neues Passwort beendet auch die Zugänge für KI-Assistenten (wie die anderen Sitzungen).
+                // Ein neues Passwort beendet auch die Zugänge für KI-Assistenten (wie die anderen Sitzungen) und die Adresse des
+                // Kalender-Abos.
                 $a->accessTokens()->revokeAllFor($this->user()->id);
+                $a->calendarFeed()->revokeAll($this->user()->id);
                 return ['changed' => true];
             }),
+            // Kalender-Abo (Issue #571): eigene Adresse ansehen und durch eine neue ersetzen (die alte gilt danach nicht mehr)
+            new Route('GET', '/me/calendar-feed', $L, fn () => $a->calendarFeed()->mine($this->user())),
+            new Route('POST', '/me/calendar-feed', $L, fn () => $a->calendarFeed()->renew($this->user())),
             // Zugänge für KI-Assistenten (Plan „MCP-Server“): eigene ansehen und widerrufen
             new Route('GET', '/me/ai-access', $L, fn () => $this->aiAccess($this->user()->id)),
             new Route('DELETE', '/me/ai-access/{id}', $L, function (Request $r) use ($a) {
@@ -1099,7 +1129,7 @@ final class Api
             new Route('POST', '/oauth/token', $P, fn (Request $r) => $a->oauth()->token($r->body)),
             new Route('POST', '/oauth/register', $P, fn (Request $r) => $a->oauth()->register($r->body)),
             new Route('GET', '/oauth/requests/{key}', $L, fn (Request $r) => $a->oauth()->pending((string) $r->params['key'], $this->user())),
-            new Route('POST', '/oauth/requests/{key}', $L, fn (Request $r) => $a->oauth()->decide((string) $r->params['key'], $this->user(), $r->input('approve'), $r->input('scope'))),
+            new Route('POST', '/oauth/requests/{key}', $L, fn (Request $r) => $a->oauth()->decide((string) $r->params['key'], $this->user(), $r->input('approve'), $r->input('scope'), $r->input('areas'))),
             // Web Push (Issue #19): Konten über /me/push, Gäste über /push (Ändern und Löschen nur mit dem auth-Geheimnis).
             // Fehlermeldungen (Issue #64): auch ohne Anmeldung; Zeitfalle, Honeypot und Begrenzung im Dienst
             new Route('GET', '/reports/form', $P, fn () => $a->bugReports()->form($a->authContext->currentUser())),
@@ -1140,7 +1170,9 @@ final class Api
             // Terminart (kind) vor den Rückmeldungen: annotate() der Rückmeldungen entfernt die stabile Kennung.
             new Route('GET', '/calendar', Cap::Calendar, fn () => $a->eventResponses()->annotate($a->authContext->currentUser(), $a->eventKinds()->annotate($a->authContext->currentUser(), $a->calendar()->upcoming())), 'calendar', $denyCalendar),
             new Route('PUT', '/calendar/{key}/kind', Cap::ManageCalendar, fn (Request $r) => $a->eventKinds()->set($this->user(), (string) $r->params['key'], $r->input('kinds') ?? $r->input('kind')), 'calendar', $denyRights),
-            new Route('PUT', '/calendar/{key}/response', Cap::RespondCalendar, fn (Request $r) => $a->eventResponses()->respond($this->user(), (string) $r->params['key'], $r->input('status'), $r->input('note'), $r->input('decided_at')), 'calendar', $denyRespond),
+            new Route('PUT', '/calendar/{key}/response', Cap::RespondCalendar, fn (Request $r) => $a->eventResponses()->respond($this->user(), (string) $r->params['key'], $r->input('status'), $r->input('note'), $r->input('decided_at'), $r->input('guests')), 'calendar', $denyRespond),
+            // Begleitung und Plätze je Termin (Issue #573), wer Termine pflegt, bei jeder Quelle des Kalenders
+            new Route('PUT', '/calendar/{key}/places', Cap::ManageCalendar, fn (Request $r) => $a->eventResponses()->setPlaces($this->user(), (string) $r->params['key'], $r->input('guests'), $r->input('capacity')), 'calendar', $denyRights),
             new Route('DELETE', '/calendar/{key}/response', Cap::RespondCalendar, fn (Request $r) => $a->eventResponses()->withdraw($this->user(), (string) $r->params['key'], $r->input('decided_at')), 'calendar', $denyRespond),
             new Route('PUT', '/calendar/{key}/responses/{id}', Cap::ManageAttendance, fn (Request $r) => $a->eventResponses()->respondFor($this->user(), (string) $r->params['key'], $r->id(), $r->input('status')), 'calendar', $denyRights),
             new Route('GET', '/calendar/{key}/responses', Cap::ViewResponses, fn (Request $r) => $a->eventResponses()->overview($this->user(), (string) $r->params['key']), 'calendar', $denyRights),
@@ -1370,7 +1402,34 @@ final class Api
             }, 'lists', $denyRights),
             new Route('POST', '/lists/{id}/copy', Cap::ManageLists, fn (Request $r) => Response::created($a->lists()->copy($this->user(), $r->id())), 'lists', $denyRights),
             // „Mitglieder aktualisieren“: ohne apply nur die Übersicht, was sich ändert
+            // Listen zum Ausfüllen (Issue #572): angemeldet; wer welche Liste sieht und welche Zeile ändern darf, prüft ListService
+            new Route('GET', '/fill-lists', $L, fn () => $a->lists()->fillOverview($this->user()), 'lists'),
+            new Route('GET', '/fill-lists/{id}', $L, fn (Request $r) => $a->lists()->fillDetail($this->user(), $r->id()), 'lists'),
+            new Route('PUT', '/lists/{id}/cells', $L, fn (Request $r) => $a->lists()->setCell($this->user(), $r->id(), $r->input('row'), $r->input('column'), $r->input('value'), Input::bool($r->input('claim'))), 'lists'),
             new Route('POST', '/lists/{id}/sync-members', Cap::ManageLists, fn (Request $r) => $a->lists()->syncMembers($this->user(), $r->id(), Input::bool($r->input('apply'))), 'lists', $denyRights),
+
+            // Arbeitsdienste: ansehen, melden, austragen und absagen für Mitglieder (was jemand sieht, entscheidet
+            // WorkDutyService nach view_work_duties); pflegen mit manage_work_duties
+            new Route('GET', '/work-duties', Cap::Member, fn () => $a->workDuties()->upcoming($this->user()), 'work_duties'),
+            new Route('GET', '/work-duties/manage', Cap::ViewWorkDuties, fn () => $a->workDuties()->overview($this->user()), 'work_duties', $denyRights),
+            new Route('GET', '/work-duties/events', Cap::ManageWorkDuties, fn () => $a->workDuties()->events(), 'work_duties', $denyRights),
+            new Route('GET', '/work-duties/{id}', Cap::Member, fn (Request $r) => $a->workDuties()->detail($this->user(), $r->id()), 'work_duties'),
+            new Route('POST', '/work-duties', Cap::ManageWorkDuties, fn (Request $r) => Response::created($a->workDuties()->create($this->user(), $r->body)), 'work_duties', $denyRights),
+            new Route('PATCH', '/work-duties/{id}', Cap::ManageWorkDuties, fn (Request $r) => $a->workDuties()->update($this->user(), $r->id(), $r->body), 'work_duties', $denyRights),
+            new Route('DELETE', '/work-duties/{id}', Cap::ManageWorkDuties, function (Request $r) use ($a) {
+                $a->workDuties()->delete($this->user(), $r->id());
+                return ['deleted' => true];
+            }, 'work_duties', $denyRights),
+            new Route('PUT', '/work-duties/{id}/people', Cap::ManageWorkDuties, fn (Request $r) => $a->workDuties()->setPeople($this->user(), $r->id(), $r->input('user_ids')), 'work_duties', $denyRights),
+            new Route('PUT', '/work-duties/{id}/status', Cap::ManageWorkDuties, fn (Request $r) => $a->workDuties()->setStatus($this->user(), $r->id(), $r->input('user_id'), $r->input('status')), 'work_duties', $denyRights),
+            new Route('POST', '/work-duties/{id}/signup', Cap::Member, fn (Request $r) => $a->workDuties()->signup($this->user(), $r->id()), 'work_duties'),
+            new Route('DELETE', '/work-duties/{id}/signup', Cap::Member, fn (Request $r) => $a->workDuties()->withdraw($this->user(), $r->id()), 'work_duties'),
+            new Route('PUT', '/work-duties/{id}/cancel', Cap::Member, fn (Request $r) => $a->workDuties()->cancel($this->user(), $r->id(), $r->input('note')), 'work_duties'),
+            new Route('DELETE', '/work-duties/{id}/cancel', Cap::Member, fn (Request $r) => $a->workDuties()->uncancel($this->user(), $r->id()), 'work_duties'),
+            // Punkte bzw. Strafen aus dem Dienst buchen: Recht und Bereich wie beim Buchen sonst; WorkDutyService::book prüft
+            // dazu den Bereich Arbeitsdienste und view_work_duties
+            new Route('POST', '/work-duties/{id}/points', Cap::ManagePoints, fn (Request $r) => $a->workDuties()->book($this->user(), $r->id(), 'points'), 'points', $denyManage),
+            new Route('POST', '/work-duties/{id}/penalties', Cap::ManagePenalties, fn (Request $r) => $a->workDuties()->book($this->user(), $r->id(), 'penalties'), 'penalties', $denyManage),
 
             // Dokumente (Issue #2): sichtbare für Mitglieder, Pflege mit manage_documents; Dateien Base64 im JSON
             new Route('GET', '/documents', [Cap::ViewDocuments, Cap::ViewRestrictedDocuments], fn (Request $r) => $a->documents()->list($a->viewer(), $r->queryFlag('source')), 'documents', $denyView),
@@ -1437,6 +1496,10 @@ final class Api
                 return $a->boardMail()->info($a->board()->readerIds(['audience' => $audience, 'audience_ids' => $ids]), $this->user()->id);
             }, 'board', $denyRights),
             // Verlauf (Issue #172): abgelaufene und gelöschte Nachrichten der letzten 30 Tage, Verlauf einer Nachricht
+            // Lesebestätigung (Issue #576): gelesen melden alle, die mitzählen; wer gelesen hat, sehen Verfasser und post_board
+            // (BoardService::canSeeReads, sonst 404).
+            new Route('POST', '/board/read', $L, fn (Request $r) => $a->board()->markRead($this->user(), $r->input('ids')), 'board'),
+            new Route('GET', '/board/{id}/reads', $L, fn (Request $r) => $a->board()->readers($this->user(), $r->id()), 'board'),
             new Route('GET', '/board/history', Cap::ViewBoardHistory, fn () => $a->board()->ended($this->user()), 'board', $denyRights),
             new Route('GET', '/board/{id}/history', Cap::ViewBoardHistory, fn (Request $r) => $a->board()->history($r->id(), $this->user()), 'board', $denyRights),
             new Route('PATCH', '/board/{id}', Cap::PostBoard, fn (Request $r) => $a->board()->update($this->user(), $r->id(), $r->body), 'board', $denyRights),
@@ -1557,6 +1620,12 @@ final class Api
             }, 'inventory', $denyRights),
             new Route('GET', '/inventory/{id}/log', Cap::ViewInventory, fn (Request $r) => $a->inventory()->itemLog($r->id(), $r->query['limit'] ?? null, $r->query['before'] ?? null), 'inventory', $denyRights),
             new Route('POST', '/inventory/{id}/move', Cap::ManageInventory, fn (Request $r) => $a->inventory()->move($this->user(), $r->id(), $r->body), 'inventory', $denyRights),
+            // Ausrüstung je Mitglied (Issue #575): ausgeben und zurücknehmen mit manage_inventory, sehen mit view_inventory
+            new Route('GET', '/inventory/issues', Cap::ViewInventory, fn () => $a->inventory()->issues(), 'inventory', $denyRights),
+            new Route('GET', '/inventory/recipients', Cap::ManageInventory, fn () => $a->inventory()->recipients(), 'inventory', $denyRights),
+            new Route('POST', '/inventory/{id}/issue', Cap::ManageInventory, fn (Request $r) => $a->inventory()->issue($this->user(), $r->id(), $r->body), 'inventory', $denyRights),
+            new Route('POST', '/inventory/issues/{id}/return', Cap::ManageInventory, fn (Request $r) => $a->inventory()->giveBack($this->user(), $r->id(), $r->body), 'inventory', $denyRights),
+            new Route('GET', '/members/{id}/equipment', Cap::ViewInventory, fn (Request $r) => $a->inventory()->issues($r->id()), 'inventory', $denyRights),
 
             // Anwesenheit (Issue #21): Listen je Termin; Gruppen für den Zähler stellen Admins bei den Rollen ein
             new Route('GET', '/attendance', Cap::ViewAttendance, fn () => $a->attendance()->lists(), 'attendance', $denyRights),
@@ -1707,6 +1776,15 @@ final class Api
             new Route('POST', '/members/{id}/promote', Cap::CreateUsers, fn (Request $r) => $a->members()->promote($this->user(), $r->id()), null, $denyUsers),
             // Aufnahmen: Anwärter mit Stand der Voraussetzung; aufnehmen (Grundrolle → Mitglied bzw. Anwärter-Zusatzrolle
             // entfernen, Eintritt setzen, wenn leer) und „Anwärter seit“ ändern
+            // Jubiläen (Kachel „Jubiläen“, Issue #574): Liste je Jahr, Stufen, als geehrt abhaken
+            new Route('GET', '/jubilees', Cap::ViewJubilees, fn (Request $r) => $a->jubilees()->list($r->query['year'] ?? null)),
+            new Route('GET', '/jubilees/settings', Cap::ViewJubilees, fn () => $a->jubilees()->settings()),
+            new Route('PATCH', '/jubilees/settings', Cap::ManageJubilees, fn (Request $r) => $a->jubilees()->saveSettings($r->body)),
+            new Route('PUT', '/jubilees/honors', Cap::ManageJubilees, fn (Request $r) => $a->jubilees()->honor($this->user(), $r->body)),
+            new Route('DELETE', '/jubilees/honors/{id}', Cap::ManageJubilees, function (Request $r) use ($a) {
+                $a->jubilees()->unhonor($r->id());
+                return ['deleted' => true];
+            }),
             new Route('GET', '/admissions', Cap::ViewAccounts, fn () => $a->admissions()->list(), 'attendance', $denyUsers),
             new Route('POST', '/members/{id}/admit', Cap::CreateUsers, fn (Request $r) => $a->admissions()->admit($this->user(), $r->id()), null, $denyUsers),
             new Route('PUT', '/members/{id}/candidate-since', Cap::CreateUsers, fn (Request $r) => $a->admissions()->setSince($this->user(), $r->id(), $r->input('since')), null, $denyUsers),
@@ -1728,8 +1806,9 @@ final class Api
             new Route('DELETE', '/members/{id}/photo', [Cap::CreateUsers, Cap::ManageFormer], fn (Request $r) => $a->memberPhotos()->remove($this->user(), $r->id()), null, $denyUsers),
             new Route('POST', '/members/{id}/password', Cap::CreateUsers, function (Request $r) use ($a) {
                 $result = $a->members()->resetPassword($this->user(), $r->id());
-                // Startpasswort: Zugänge für KI-Assistenten der Person enden wie ihre Sitzungen.
+                // Startpasswort: Zugänge für KI-Assistenten der Person enden wie ihre Sitzungen, ebenso die Adresse ihres Kalender-Abos.
                 $a->accessTokens()->revokeAllFor($r->id());
+                $a->calendarFeed()->revokeAll($r->id());
                 return $result;
             }, null, $denyUsers),
             new Route('POST', '/users', Cap::CreateUsers, function (Request $r) use ($a) {

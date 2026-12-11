@@ -56,6 +56,8 @@ export const READ_OF: Partial<Record<Capability, Capability>> = {
   manage_polls: 'view_poll_results',
   post_board: 'view_board_history',
   manage_companies: 'view_company_members',
+  manage_jubilees: 'view_jubilees',
+  manage_work_duties: 'view_work_duties',
 };
 
 /**
@@ -66,6 +68,7 @@ export const READ_OF: Partial<Record<Capability, Capability>> = {
 export function requires(c: Capability): Capability | null {
   if (OWN_DATA.includes(c)) return 'member';
   if (c === 'respond_calendar') return 'calendar';
+  if (c === 'edit_list_rows') return 'manage_lists';
   const read = READ_OF[c];
   if (read) return read;
   return isView(c) || c === 'member' ? null : 'member';
@@ -166,6 +169,7 @@ const ORDER: Capability[] = [
   'manage_polls',
   'view_lists',
   'manage_lists',
+  'edit_list_rows',
   'view_mail',
   'send_mail',
   'manage_sponsors',
@@ -190,6 +194,10 @@ const ORDER: Capability[] = [
   'manage_offices',
   'view_inventory',
   'manage_inventory',
+  'view_jubilees',
+  'manage_jubilees',
+  'view_work_duties',
+  'manage_work_duties',
   'view_personal',
   'manage_personal',
   'view_accounts',

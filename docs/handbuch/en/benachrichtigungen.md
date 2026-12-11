@@ -67,11 +67,17 @@ You get these messages for the events you see under **{bereich.events}**: withou
 For everyone who doesn’t otherwise see the {bereich.board} (e.g. without an account):
 - **{bereich.board}: public messages**: as soon as someone writes a public message on the {bereich.board} (unless they switch off the notification when doing so).
 
+For everyone with an account except {rolle.guest}, if {kompanie.name} uses {bereich.lists}:
+- **{bereich.lists}: shared for filling in and reminder**: when a list to fill in is shared with you and 24 hours before its deadline, as long as your entry is missing.
+
 For {rolle.member} accounts and people with the internal calendar (e.g. candidates):
 - **{bereich.board}: urgent messages**: as soon as someone writes a message on the {bereich.board}, internal or public (unless they switch off the notification when doing so). You only get messages meant for particular {bereich.companies} or people if they are meant for you.
+- **{bereich.board}: reminder about unread messages**: if the person who wrote a message set a reminder and you haven’t read the message by then (once per message).
 
 Only for {rolle.member} accounts:
 - **{bereich.events}: reminder to accept or decline**: if you haven’t yet accepted or declined an event in the internal calendar, at the reminder time a few days before (usually 3), or the day before a registration deadline. Only if you are allowed to accept and decline and an {rolle.admin} has switched on accepting and declining including the reminder.
+- **{bereich.events}: moved up from the waiting list**: when a place has become free at an event with limited places and your acceptance from the waiting list now counts. Only if you may accept and decline and an {rolle.admin} has switched on accepting and declining.
+- **Work duties: assignment, changes and reminder**: when someone assigns you to a work duty or removes you, when the date, time or place of one of your duties changes or it is cancelled, and the day before at the reminder time. People who may manage work duties also get every cancellation with a reason this way. Only if {kompanie.name} uses work duties.
 - **{bereich.polls}: new poll and reminder**: for every new poll and 24 hours before it ends, if you haven’t answered yet.
 - **{bereich.birthdays}: on the day itself**: on the birthday of another member who shows their birthday to others, from the time an {rolle.admin} sets (usually 7 am).
 - **Passive members: birthdays at the chosen ages**: when a passive member will soon reach one of the ages set under **Admin → Passive members**, the number of days before set there (usually 7), from the same time as the birthdays. Only if you are allowed to manage passive members and see personal details.

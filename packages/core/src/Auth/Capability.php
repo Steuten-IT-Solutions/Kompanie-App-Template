@@ -106,12 +106,28 @@ enum Capability: string
     case ViewInventory = 'view_inventory';
     /** Inventar pflegen: Einträge anlegen, ändern, umlagern, löschen, Verlauf sehen (Bereich Inventar, Issue #6; setzt view_inventory voraus). */
     case ManageInventory = 'manage_inventory';
+    /** Jubiläen der aktiven Mitglieder sehen (Kachel Jubiläen, Issue #574), mit „geehrt am“, ohne zu ändern. */
+    case ViewJubilees = 'view_jubilees';
+    /** Jubiläumsstufen einstellen und Jubiläen als geehrt abhaken (Kachel Jubiläen; setzt view_jubilees voraus). */
+    case ManageJubilees = 'manage_jubilees';
+    /** Arbeitsdienste mit Einteilung, Absagen samt Grund und Stand nach dem Dienst sehen (Bereich Arbeitsdienste). */
+    case ViewWorkDuties = 'view_work_duties';
+    /**
+     * Arbeitsdienste anlegen, ändern und löschen, Personen einteilen und austragen, Erscheinen eintragen (Bereich
+     * Arbeitsdienste; setzt view_work_duties voraus). Punkte und Strafen bucht nur, wer sie auch sonst vergeben darf.
+     */
+    case ManageWorkDuties = 'manage_work_duties';
     /** Ämter, ihre Gruppen und Amtszeiten pflegen, auch frühere (Bereich Ämter, Issue #112). */
     case ManageOffices = 'manage_offices';
     /** Listen ansehen, drucken und als CSV laden (ohne sie zu ändern). */
     case ViewLists = 'view_lists';
     /** Listen zum Drucken und als CSV anlegen, bearbeiten und löschen (Bereich Listen, Issue #121; setzt view_lists voraus). */
     case ManageLists = 'manage_lists';
+    /**
+     * In Listen zum Ausfüllen (Issue #572) auch die Zeilen anderer ändern, nicht nur die eigene (setzt manage_lists
+     * voraus).
+     */
+    case EditListRows = 'edit_list_rows';
     /** Verlauf der E-Mails aus der Verwaltung mit Versandprotokoll sehen (ohne zu schreiben). */
     case ViewMail = 'view_mail';
     /** E-Mails aus der Verwaltung schreiben und versenden, Verlauf mit Versandprotokoll sehen (Bereich E-Mails; setzt view_mail voraus). */
@@ -212,6 +228,9 @@ enum Capability: string
         if ($this === self::RespondCalendar) {
             return self::Calendar;
         }
+        if ($this === self::EditListRows) {
+            return self::ManageLists;
+        }
         $read = self::READ_OF[$this->value] ?? null;
         if ($read !== null) {
             return self::from($read);
@@ -244,6 +263,8 @@ enum Capability: string
         'manage_polls' => 'view_poll_results',
         'post_board' => 'view_board_history',
         'manage_companies' => 'view_company_members',
+        'manage_jubilees' => 'view_jubilees',
+        'manage_work_duties' => 'view_work_duties',
     ];
 
     /**

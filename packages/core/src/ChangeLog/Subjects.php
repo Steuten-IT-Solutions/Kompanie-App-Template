@@ -41,6 +41,8 @@ final class Subjects
         'PUT /me/tiles', 'DELETE /me/tiles', 'PUT /me/locale',
         // Eigenen Zugang für KI-Assistenten widerrufen (wie ein Gerät abmelden); das Widerrufen durch Admins wird erfasst
         'DELETE /me/ai-access/{id}',
+        // Neue Adresse für das eigene Kalender-Abo (wie ein Gerät abmelden; der Inhalt der Adresse ist geheim)
+        'POST /me/calendar-feed',
         // MCP-Endpunkt: erfasst wird die Route, die ein Werkzeug aufruft (mit via = Programm des Zugangs)
         'POST /mcp',
         // Anmeldung per OAuth (Programm eintragen, Tokens holen, eigenen Zugang freigeben: wie ein Gerät anmelden)
@@ -49,6 +51,8 @@ final class Subjects
         'PUT /polls/{id}/vote', 'DELETE /polls/{id}/vote',
         // Eigene Zu- und Absage bei einem Termin (wie Abstimmen; was die Verwaltung für andere einträgt, wird erfasst)
         'PUT /calendar/{key}/response', 'DELETE /calendar/{key}/response',
+        // Nachricht am Brett gelesen (Issue #576): hält BoardService in board_reads fest, wie Abstimmen keine Änderung
+        'POST /board/read',
         // Teile eines Uploads; erfasst wird der Eintrag, der daraus entsteht (Video, Update, Bild in einem Text)
         'POST /gallery/video-uploads', 'POST /gallery/video-uploads/chunk', 'POST /gallery/video-uploads/cancel', 'POST /attachments', 'POST /rich-images',
         'POST /admin/update/upload', 'POST /admin/update/upload/chunk', 'POST /admin/update/upload/check', 'POST /admin/update/upload/cancel',
@@ -62,8 +66,11 @@ final class Subjects
     /** Stand eines Eintrags der Anwesenheit (AttendanceService) */
     private const ATTENDANCE = ['present' => 'anwesend', 'excused' => 'entschuldigt', 'absent' => 'fehlt'];
 
+    /** Stand einer Person nach einem Arbeitsdienst (WorkDutyService) */
+    private const WORK_DUTY = ['present' => 'erschienen', 'excused' => 'entschuldigt', 'absent' => 'fehlt'];
+
     /** Zu- oder Absage bei einem Termin (EventResponseService) */
-    private const RESPONSE = ['yes' => 'zugesagt', 'no' => 'abgesagt'];
+    private const RESPONSE = ['yes' => 'zugesagt', 'no' => 'abgesagt', 'wait' => 'Warteliste'];
 
     /** Persönliche Angaben eines Mitglieds (nur mit view_personal sichtbar) */
     private const PERSONAL = ['E-Mail', 'Handynummer', 'Adresse', 'Geburtsdatum'];
@@ -77,7 +84,7 @@ final class Subjects
             'google.client_id' => 'Google-Client-ID', 'google.connected' => 'Mit Google verbunden', 'google.email' => 'Google-Konto',
             'google.service_account_email' => 'Dienstkonto (Adresse)', 'calendar.choice' => 'Quelle des Kalenders', 'calendar.source' => 'Kalender wirksam aus',
             'calendar.calendar_ids' => 'Kalender-IDs', 'calendar.cache_minutes' => 'Kalender zwischenspeichern (Minuten)',
-            'calendar.responses' => 'Zu- und Absagen bei Terminen', 'calendar.response_reminder' => 'An Zu- und Absage erinnern', 'calendar.response_reminder_days' => 'Erinnerung … Tage vorher', 'gallery.root' => 'Galerie-Ordner',
+            'calendar.responses' => 'Zu- und Absagen bei Terminen', 'calendar.response_reminder' => 'An Zu- und Absage erinnern', 'calendar.response_reminder_days' => 'Erinnerung … Tage vorher', 'calendar.feed' => 'Kalender-Abo für alle', 'gallery.root' => 'Galerie-Ordner',
             'gallery.source' => 'Quelle der Galerie', 'gallery.store' => 'Ablage hochgeladener Bilder', 'gallery.downloads' => 'Bilder herunterladen erlaubt', 'gallery.submissions' => 'Einreichen durch Mitglieder erlaubt',
             'news.source' => 'Quelle der News', 'news.url' => 'Adresse der News', 'legal.imprint_url' => 'Impressum', 'legal.privacy_url' => 'Datenschutzerklärung',
             'languages.enabled' => 'Sprachen der App',
@@ -97,6 +104,7 @@ final class Subjects
         '/admin/backup/drive' => ['enabled' => 'Automatisch sichern'],
         '/admin/backup/server' => ['enabled' => 'Automatisch sichern'],
         '/admin/former/retention' => ['years' => 'Frist (Jahre)'],
+        '/jubilees/settings' => ['levels' => 'Jubiläen (Jahre)'],
         '/passive-members/settings' => ['fee_cents' => 'Jahresbeitrag (Vorschlag, Cent)', 'methods' => 'Zahlungsarten', 'birthday_ages' => 'Geburtstage: Alter', 'birthday_days' => 'Geburtstage: Tage vorher'],
         '/admin/website' => ['home_page_title' => 'Startseite der Webseite', 'entry.state' => 'Einstiegsdatei'],
     ];
@@ -262,6 +270,7 @@ final class Subjects
             'PUT /admin/ai-access' => $this->value('Einstellungen', 'Zugang für KI-Assistenten', fn (): bool => $this->app->accessTokens()->enabled()),
             'DELETE /admin/ai-access/{id}' => $this->event('Einstellungen', static fn (Request $r): string => 'Zugang für KI-Assistenten ' . $r->id() . ' widerrufen', 'delete'),
             'PATCH /passive-members/settings' => $this->settings('Einstellungen der Passiven', '/passive-members/settings'),
+            'PATCH /jubilees/settings' => $this->settings('Jubiläen', '/jubilees/settings'),
             'PUT /admin/activity/settings' => $this->value('Nutzung', 'Erfassung je Person', fn (): bool => $this->app->activity()->personal()),
             'PUT /admin/changes/settings' => $this->values('Änderungsprotokoll', fn (): array => [
                 'Änderungen protokollieren' => $this->app->changeLog()->enabled(),
@@ -348,15 +357,18 @@ final class Subjects
             'name' => 'Name', 'short_name' => 'Kurzname', 'founded_year' => 'Gegründet', 'description' => 'Beschreibung', 'website_url' => 'Webseite',
             'app_url' => 'App', 'office_group_id' => ['Ämtergruppe', 'lookup:office_groups.title'], 'active' => ['Aktiv', 'bool'], 'logo_version' => ['Logo', 'secret'],
         ], extra: fn (array $r): array => ['Mitglieder' => $this->names('SELECT user_id FROM {member_companies} WHERE company_id = ?', $r['id'])]);
-        $lists = $this->spec('Liste', 'lists', 'title', ['title' => 'Titel', 'subtitle' => 'Untertitel', 'list_date' => 'Datum', 'orientation' => 'Format'], extra: fn (array $r): array => [
-            'Spalten' => array_map(static fn (array $c): string => (string) ($c['label'] !== null && $c['label'] !== '' ? $c['label'] : $c['field']), $this->app->db->select('SELECT label, field FROM {list_columns} WHERE list_id = ? ORDER BY sort, id', [$r['id']])),
+        $lists = $this->spec('Liste', 'lists', 'title', [
+            'title' => 'Titel', 'subtitle' => 'Untertitel', 'list_date' => 'Datum', 'orientation' => 'Format',
+            'shared' => ['Zum Ausfüllen freigegeben', 'bool'], 'visibility' => 'Sichtbar beim Ausfüllen', 'fill_until' => 'Ausfüllschluss',
+        ], extra: fn (array $r): array => [
+            'Spalten' => array_map(static fn (array $c): string => (string) ($c['label'] !== null && $c['label'] !== '' ? $c['label'] : $c['field']) . ($c['input'] !== '' ? ' (' . $c['input'] . ($c['choices'] !== '' ? ': ' . str_replace("\n", ', ', (string) $c['choices']) : '') . ')' : ''), $this->app->db->select('SELECT label, field, input, choices FROM {list_columns} WHERE list_id = ? ORDER BY sort, id', [$r['id']])),
             'Zeilen' => $this->people($this->app->db->select('SELECT user_id, name FROM {list_rows} WHERE list_id = ? ORDER BY sort, id', [$r['id']])),
         ]);
         $documents = $this->spec('Dokument', 'documents', 'title', ['title' => 'Titel', 'category_id' => ['Kategorie', 'lookup:doc_categories.title'], 'doc_date' => 'Datum', 'visibility' => 'Sichtbarkeit', 'ext' => 'Dateityp', 'version' => ['Datei', 'secret']],
             extra: fn (array $r): array => $this->app->contentTranslations()->fieldsLog(DocumentService::KIND, (int) $r['id'], ['title' => 'Titel']));
         $docCategories = $this->spec('Kategorie der Dokumente', 'doc_categories', 'title', ['title' => 'Bezeichnung'],
             extra: fn (array $r): array => $this->app->contentTranslations()->fieldsLog(DocumentService::KIND_CATEGORY, (int) $r['id'], ['title' => 'Bezeichnung']));
-        $board = $this->spec('Nachricht am Brett', 'board_messages', 'title', ['title' => 'Titel', 'blocks' => ['Inhalt', 'blocks'], 'expires_at' => 'Sichtbar bis', 'audience' => 'Für', 'audience_ids' => ['Für (Auswahl)', 'json']],
+        $board = $this->spec('Nachricht am Brett', 'board_messages', 'title', ['title' => 'Titel', 'blocks' => ['Inhalt', 'blocks'], 'expires_at' => 'Sichtbar bis', 'audience' => 'Für', 'audience_ids' => ['Für (Auswahl)', 'json'], 'remind_at' => 'Erinnerung'],
             extra: fn (array $r): array => $this->app->contentTranslations()->blocksLog('board', (int) $r['id'], Blocks::decode($r['blocks'] ?? null, (string) ($r['body'] ?? ''))));
         $polls = $this->spec('Umfrage', 'polls', 'title', [
             'title' => 'Titel', 'description' => 'Beschreibung', 'type' => 'Art', 'anonymous' => ['Anonym', 'bool'], 'results' => 'Ergebnisse sichtbar', 'ends_at' => 'Ende', 'closed_at' => 'Beendet',
@@ -442,6 +454,46 @@ final class Subjects
         ] as $key => $spec) {
             $map[$key] = $this->table($spec);
         }
+        // Jubiläen (Issue #574): als geehrt abhaken (die Zeile ergibt sich aus Person und Jahren) und Haken entfernen
+        $jubilees = $this->spec('Jubiläum', 'jubilee_honors', fn (array $r): string => $this->name((int) $r['user_id']) . ': ' . (int) $r['years'] . ' Jahre', [
+            'user_id' => ['Mitglied', 'user'], 'years' => 'Jahre', 'honored_on' => 'Geehrt am',
+        ], subject: 'user_id');
+        $map['PUT /jubilees/honors'] = $this->table($jubilees, function (Request $r): array {
+            $id = $this->app->db->scalar('SELECT id FROM {jubilee_honors} WHERE user_id = ? AND years = ?', [(int) ($r->body['user_id'] ?? 0), (int) ($r->body['years'] ?? 0)]);
+            return is_scalar($id) ? [(string) $id] : [];
+        }, true);
+        $map['DELETE /jubilees/honors/{id}'] = $this->table($jubilees);
+        // Arbeitsdienste: der Dienst mit allen Personen darauf (Herkunft, Absage, Stand); auch Melden, Austragen und Absagen
+        // der Mitglieder selbst, weil die Verwaltung danach über „entschuldigt“ oder „fehlt“ entscheidet
+        $duties = $this->spec('Arbeitsdienst', 'work_duties', 'title', [
+            'title' => 'Titel', 'description' => 'Beschreibung', 'duty_date' => 'Datum', 'start_time' => 'Beginn', 'end_time' => 'Ende', 'location' => 'Ort',
+            'needed' => 'Benötigte Personen', 'self_signup' => ['Selbst melden erlaubt', 'bool'], 'event_title' => 'Termin',
+            'points' => 'Punkte fürs Erscheinen', 'penalty_cents' => ['Strafe fürs Fehlen', 'cents'],
+        ], extra: function (array $r): array {
+            $rows = $this->app->db->select('SELECT user_id, source, status, cancel_note, cancelled_at FROM {work_duty_people} WHERE duty_id = ? ORDER BY user_id', [$r['id']]);
+            $names = $this->people($rows);
+            return ['Personen' => array_map(static fn (array $p, string $name): string => $name
+                . ' (' . ($p['source'] === 'signup' ? 'gemeldet' : 'eingeteilt') . ')'
+                . ($p['cancelled_at'] !== null ? ', abgesagt: ' . (string) $p['cancel_note'] : '')
+                . ($p['status'] !== null && $p['status'] !== '' ? ': ' . (self::WORK_DUTY[$p['status']] ?? $p['status']) : ''), $rows, $names)];
+        });
+        foreach (['POST /work-duties'] as $key) {
+            $map[$key] = $this->table($duties, static fn (): array => [], true);
+        }
+        foreach (['PATCH /work-duties/{id}', 'DELETE /work-duties/{id}', 'PUT /work-duties/{id}/people', 'PUT /work-duties/{id}/status',
+            'POST /work-duties/{id}/signup', 'DELETE /work-duties/{id}/signup', 'PUT /work-duties/{id}/cancel', 'DELETE /work-duties/{id}/cancel'] as $key) {
+            $map[$key] = $this->table($duties);
+        }
+        // Aus dem Dienst gebuchte Punkte und Strafen: wie POST /points und POST /penalties die neuen Einträge
+        $map['POST /work-duties/{id}/points'] = $this->table($points, static fn (): array => [], true);
+        $map['POST /work-duties/{id}/penalties'] = $this->table($penalties, static fn (): array => [], true);
+        // Ausrüstung je Mitglied (Issue #575): die Ausgabe mit Person, Material und Menge; Ausgeben legt eine an, Zurücknehmen
+        // ändert die Menge oder entfernt sie
+        $issues = $this->spec('Ausrüstung', 'inventory_issues', static fn (array $r): string => $r['name'] . ': ' . $r['title'], [
+            'user_id' => ['Mitglied', 'user'], 'title' => 'Bezeichnung', 'quantity' => 'Menge', 'unit' => 'Einheit', 'location' => 'Lagerort', 'issued_on' => 'Ausgegeben am', 'note' => 'Notiz',
+        ], subject: 'user_id');
+        $map['POST /inventory/{id}/issue'] = $this->table($issues, static fn (): array => [], true);
+        $map['POST /inventory/issues/{id}/return'] = $this->table($issues);
         // Mehrere Bilder auf einmal; Kopie einer Liste (die Adresse trägt die ID der Vorlage)
         $map['POST /gallery/photos/move'] = $this->table($photos, Subject::fromBody('ids'));
         $map['POST /gallery/photos/delete'] = $this->table($photos, Subject::fromBody('ids'));
@@ -466,12 +518,32 @@ final class Subjects
         $map['DELETE /attendance/{id}'] = $this->table($attendance);
         // Zu- oder Absage für eine andere Person (wer die Anwesenheit erfasst); die eigene steht in NOT_RECORDED
         $responses = $this->spec('Rückmeldung zu einem Termin', 'event_responses', fn (array $r): string => $r['event_title'] . ': ' . $this->name((int) $r['user_id']), [
-            'user_id' => ['Person', 'user'], 'event_date' => 'Datum', 'note' => 'Hinweis',
+            'user_id' => ['Person', 'user'], 'event_date' => 'Datum', 'note' => 'Hinweis', 'guests' => 'Begleitung',
         ], subject: 'user_id', extra: static fn (array $r): array => ['Rückmeldung' => self::RESPONSE[$r['status']] ?? $r['status']]);
         $map['PUT /calendar/{key}/responses/{id}'] = $this->table($responses, function (Request $r): array {
             $key = $this->app->eventResponses()->keyOf((string) ($r->params['key'] ?? ''));
             $id = $key === null ? null : $this->app->db->scalar('SELECT id FROM {event_responses} WHERE event_key = ? AND user_id = ?', [$key, $r->id()]);
             return is_scalar($id) ? [(string) $id] : [];
+        }, true);
+        // Eintrag in einer Liste zum Ausfüllen (Issue #572, ListService::setCell): Liste, Zeile (Person bzw. Name der freien
+        // Zeile) und Spalte, mit altem und neuem Wert
+        $cells = $this->spec('Eintrag in einer Liste', 'list_values', function (array $r): string {
+            $row = $this->app->db->selectOne('SELECT kind, user_id, name, owner_id FROM {list_rows} WHERE list_id = ? AND uid = ?', [$r['list_id'], $r['row_uid']]);
+            $who = $row === null ? '' : ($row['user_id'] !== null ? $this->name((int) $row['user_id']) : ((string) $row['name'] !== '' ? (string) $row['name'] : ($row['owner_id'] !== null ? $this->name((int) $row['owner_id']) : 'freie Zeile')));
+            $col = $this->app->db->scalar('SELECT label FROM {list_columns} WHERE list_id = ? AND uid = ?', [$r['list_id'], $r['col_uid']]);
+            return $this->lookup('lists', 'title', $r['list_id']) . ': ' . $who . ' – ' . (is_scalar($col) ? (string) $col : '');
+        }, ['value' => 'Wert']);
+        $map['PUT /lists/{id}/cells'] = $this->table($cells, function (Request $r): array {
+            $row = $r->body['row'] ?? null;
+            $col = $r->body['column'] ?? null;
+            $id = is_string($row) && is_string($col) ? $this->app->lists()->repository()->valueId($r->id(), $row, $col) : null;
+            return $id === null ? [] : [(string) $id];
+        }, true);
+        // Begleitung und Plätze eines Termins (Issue #573, EventResponseService::setPlaces)
+        $places = $this->spec('Plätze eines Termins', 'event_places', 'event_title', ['event_title' => 'Termin', 'event_date' => 'Datum', 'guests' => ['Begleitung erlaubt', 'bool'], 'capacity' => 'Plätze']);
+        $map['PUT /calendar/{key}/places'] = $this->table($places, function (Request $r): array {
+            $id = $this->app->eventResponses()->placesRowIdOf((string) ($r->params['key'] ?? ''));
+            return $id === null ? [] : [(string) $id];
         }, true);
         // Terminart eines Termins im Kalender (EventKindService)
         $kinds = $this->spec('Terminart eines Termins', 'event_kinds', 'event_title', ['event_title' => 'Termin', 'event_date' => 'Datum', 'kinds' => ['Terminarten', 'kinds']]);

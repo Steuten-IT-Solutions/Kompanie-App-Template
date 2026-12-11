@@ -28,6 +28,7 @@ final class PersonalDataExportTest extends TestCase
         'inventory_log' => 'user_id ist nur „geändert von“ (Issue #6)',
         'office_holders' => 'Chronik; Auskunft fragt sie eigens ab, beim Löschen wird nur die Verknüpfung gelöst',
         'list_rows' => 'Auskunft fragt sie eigens ab, beim Löschen wird nur die Verknüpfung gelöst',
+        'inventory_issues' => 'Ausrüstung (Issue #575): Auskunft fragt sie eigens ab, beim Löschen wird nur die Verknüpfung gelöst (Material bleibt im Bestand)',
         'push_subscriptions' => 'Auskunft und Löschen fragen sie eigens ab (ohne Schlüssel bzw. mit Warteschlange)',
         'board_message_revisions' => 'Verlauf der Nachricht, bleibt beim Löschen; Auskunft fragt ihn eigens ab',
         'rich_images' => 'user_id ist „hochgeladen von“, das Bild gehört der Nachricht; Signatur und Entwürfe fragt die Auskunft eigens ab',
@@ -163,7 +164,8 @@ final class PersonalDataExportTest extends TestCase
             'poll_votes' => 'view_poll_results', 'poll_answers' => 'view_poll_results', 'birthdays' => 'view_personal', 'join_years' => 'view_personal',
             'member_photos' => 'view_personal', 'former_members' => 'manage_former', 'member_contacts' => 'view_personal',
             'bug_reports' => 'view_personal', 'report_inbox' => 'view_personal', 'user_signatures' => 'view_personal', 'user_settings' => 'view_personal',
-            'board_mails' => 'view_mail', 'notification_mails' => 'view_mail', 'mailing_recipients' => 'view_mail', 'activity' => 'view_activity', 'activity_last' => 'view_activity',
+            'board_mails' => 'view_mail', 'notification_mails' => 'view_mail', 'mailing_recipients' => 'view_mail', 'activity' => 'view_activity', 'activity_last' => 'view_activity', 'jubilee_honors' => 'view_personal',
+            'board_reads' => 'view_board_history', 'work_duty_people' => 'view_work_duties',
         ];
         $required = [...array_map(static fn ($c) => $c->value, \KompanieApp\Core\Domain\PersonalDataExport::OTHERS_REQUIRE), 'view_activity'];
         foreach (array_keys(UserData::tables()) as $table) {

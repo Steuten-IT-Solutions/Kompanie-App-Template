@@ -39,7 +39,7 @@ const canPassive = (): boolean => !!config?.features.passive && can('view_passiv
  * genau, sagt der Server.
  */
 export function reportAllowed(): boolean {
-  return memberListAllowed() || canPassive() || canOffices() || seeInventory();
+  return memberListAllowed() || canPassive() || canOffices() || seeInventory() || can('view_jubilees');
 }
 
 /** Mitgliederliste: für alle, die Punkte, Strafen, Dienstgrade, Titel oder Anwesenheit der Mitglieder sehen, Mitglieder
@@ -87,6 +87,8 @@ export function adminTabs(): AdminTab[] {
       { id: 'befoerderungen', label: t('Beförderungen'), on: seeRanks() && !!config?.features.points },
       // Aufnahmen: Anwärter, die die Voraussetzung erfüllen (Zahl im Kreis); der Server schickt die Zahl nur, wenn es passt
       { id: 'aufnahmen', label: t('Aufnahmen'), on: can('view_accounts') && config?.admissionsDue != null },
+      // Jubiläen (Issue #574): offene Jubiläen im laufenden Jahr im Kreis
+      { id: 'jubilaeen', label: t('Jubiläen'), on: can('view_jubilees') },
       { id: 'titel', label: sec.titles, on: seeTitles(), group: SETUP },
       { id: 'aemter', label: sec.offices, on: canOffices(), group: SETUP },
       { id: 'kompanien', label: sec.companies, on: canCompanies(), group: SETUP },
@@ -98,6 +100,8 @@ export function adminTabs(): AdminTab[] {
       { id: 'umfragen', label: sec.polls, on: canManagePolls(), route: 'umfragen/verwalten' },
       { id: 'inventar', label: sec.inventory, on: seeInventory(), route: 'inventar' },
       { id: 'listen', label: sec.lists, on: seeLists() },
+      // Arbeitsdienste: anlegen, einteilen, Absagen und Erscheinen (sehen mit view_work_duties)
+      { id: 'arbeitsdienste', label: t('Arbeitsdienste'), on: !!config?.features.work_duties && can('view_work_duties') },
       { id: 'mail', label: sec.mail, on: seeMail() },
       { id: 'einstellungen', label: t('Einstellungen'), on: can('manage_settings'), route: 'einstellungen' },
     ] as AdminTab[]
@@ -125,11 +129,13 @@ export function adminTileCatalog(): Record<string, { label: string; on: boolean 
     strafe: { label: `${sec.penalties} +`, on: on('penalties') },
     befoerderungen: { label: t('Beförderungen'), on: on('ranks', 'points') },
     aufnahmen: { label: t('Aufnahmen'), on: on('attendance') },
+    jubilaeen: { label: t('Jubiläen'), on: true },
     anwesenheit: { label: sec.attendance, on: on('attendance') },
     brett: { label: sec.board, on: on('board') },
     umfragen: { label: sec.polls, on: on('polls') },
     inventar: { label: sec.inventory, on: on('inventory') },
     listen: { label: sec.lists, on: on('lists') },
+    arbeitsdienste: { label: t('Arbeitsdienste'), on: on('work_duties') },
     mail: { label: sec.mail, on: on('mail') },
     [SETUP]: { label: t('Einrichtungen'), on: true },
     einstellungen: { label: t('Einstellungen'), on: true },
@@ -356,6 +362,13 @@ const ADMIN_ICONS: Record<string, ReactNode> = {
       <path d="M3 20c0-3.9 3.1-7 7-7 1.4 0 2.7.4 3.8 1.1M15 18l2 2 4-4.5" />
     </>
   ),
+  // Jubiläen: Medaille am Band
+  jubilaeen: (
+    <>
+      <circle cx="12" cy="9" r="6" />
+      <path d="M8.5 13.5 7 21l5-2.5 5 2.5-1.5-7.5" />
+    </>
+  ),
   titel: (
     <>
       <circle cx="12" cy="15" r="5" />
@@ -384,6 +397,13 @@ const ADMIN_ICONS: Record<string, ReactNode> = {
     <>
       <rect x="4" y="3" width="16" height="18" rx="2" />
       <path d="M8 8h8M8 12h8M8 16h5" />
+    </>
+  ),
+  // Arbeitsdienste: Schaufel (auch die Kachel unter Intern)
+  arbeitsdienste: (
+    <>
+      <path d="M14.5 3.5l6 6M17.5 6.5L9 15" />
+      <path d="M9 15l-3.5-.5L3 17l4 4 2.5-2.5L9 15z" />
     </>
   ),
   brett: (
@@ -440,6 +460,7 @@ export function AdminMenu({ group }: { group?: string }) {
     reports: config?.openReports,
     admissions: config?.admissionsDue,
     admissionsSoon: config?.admissionsSoon,
+    jubilees: config?.jubileesDue,
   };
   // Daten der Bereiche hinter den Knöpfen im Leerlauf vorab laden (auch die unter „Einrichtungen“), beim Antippen sofort.
   usePrefetchMenu(
@@ -467,7 +488,7 @@ export function AdminMenu({ group }: { group?: string }) {
                   {...prefetchOnTap(...menuSources('verwaltung', t.id))}
                 >
                   <AdminIcon id={t.id} />
-                  <span>
+                  <span className="tile-label">
                     <Caps text={t.label} />
                   </span>
                   {(badge || soon) && (

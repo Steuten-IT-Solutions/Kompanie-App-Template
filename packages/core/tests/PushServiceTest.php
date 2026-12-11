@@ -7,6 +7,7 @@ namespace KompanieApp\Core\Tests;
 use KompanieApp\Core\App;
 use KompanieApp\Core\Auth\Roles;
 use KompanieApp\Core\Domain\EventResponseService;
+use KompanieApp\Core\Domain\LanguageService;
 use KompanieApp\Core\Http\ApiError;
 use KompanieApp\Core\Http\Request;
 use KompanieApp\Core\Port\NewsSource;
@@ -114,14 +115,14 @@ final class PushServiceTest extends TestCase
         $member = $this->users->find($this->users->add('m', Roles::MEMBER));
         $guest = $this->users->find($this->users->add('g', Roles::GUEST));
         $p = $app->push();
-        $this->assertSame(['board', 'polls', 'birthdays', 'reports', 'penalties', 'points', 'ranks', 'titles', 'events', 'reminder', 'news'], $p->availableTypes($member), 'Zu- und Absagen erst nach dem Einschalten');
+        $this->assertSame(['board', 'board_reminder', 'polls', 'birthdays', 'reports', 'penalties', 'points', 'ranks', 'titles', 'events', 'reminder', 'lists', 'work_duties', 'news'], $p->availableTypes($member), 'Zu- und Absagen erst nach dem Einschalten');
         $app->settings->set(EventResponseService::ENABLED_SETTING, true);
-        $this->assertSame(['board', 'polls', 'birthdays', 'reports', 'penalties', 'points', 'ranks', 'titles', 'events', 'reminder', 'responses', 'news'], $p->availableTypes($member));
+        $this->assertSame(['board', 'board_reminder', 'polls', 'birthdays', 'reports', 'penalties', 'points', 'ranks', 'titles', 'events', 'reminder', 'responses', 'waitlist', 'lists', 'work_duties', 'news'], $p->availableTypes($member));
         $this->assertSame(['board_public', 'events', 'reminder', 'news'], $p->availableTypes(null), 'Gäste ohne Konto: nur Öffentliches');
         $this->assertSame(['board_public', 'reports', 'events', 'reminder', 'news'], $p->availableTypes($guest), 'Konto ohne Mitgliederbereich; Antworten auf Fehlermeldungen für alle Konten');
 
         $app->features()->update(['penalties' => false, 'news' => false, 'events' => false, 'ranks' => false, 'titles' => false, 'board' => false, 'polls' => false, 'birthdays' => false]);
-        $this->assertSame(['reports', 'points', 'events', 'reminder', 'responses'], $p->availableTypes($member), 'Termine aus dem Kalender');
+        $this->assertSame(['reports', 'points', 'events', 'reminder', 'responses', 'waitlist', 'lists', 'work_duties'], $p->availableTypes($member), 'Termine aus dem Kalender');
         $this->assertSame([], $p->availableTypes(null), 'ohne öffentliche Termine und News nichts für Gäste');
         $this->assertSame(0, $p->notifyAll('news', PushService::message('x', 'y', 'news')), 'ausgeschalteter Bereich: kein Versand');
     }
@@ -185,7 +186,7 @@ final class PushServiceTest extends TestCase
         $this->assertNotContains($p->types()['news']['label'], array_column($changes, 'f'), 'selbst abgeschaltete News bleibt aus');
         $sub = $p->repository()->byEndpoint($d['endpoint']);
         $this->assertNotNull($sub);
-        $this->assertSame(['board', 'board_public', 'polls', 'birthdays', 'penalties', 'points', 'ranks', 'titles', 'events', 'reminder'], $sub['types'], 'neue Arten der Rolle an, News bleibt aus');
+        $this->assertSame(['board', 'board_public', 'board_reminder', 'polls', 'birthdays', 'penalties', 'points', 'ranks', 'titles', 'events', 'reminder', 'lists', 'work_duties'], $sub['types'], 'neue Arten der Rolle an, News bleibt aus');
         $this->assertSame(0, $p->addNewTypes(), 'nur einmal');
 
         // Bereich aus und wieder an: Die Art kennt das Gerät schon, abgeschaltet bleibt abgeschaltet.
@@ -598,6 +599,31 @@ final class PushServiceTest extends TestCase
         // Ausgeschalteter Bereich: seine Art erscheint nicht mehr.
         $app->features()->update(['penalties' => false]);
         $this->assertSame(['points'], array_column($p->logStatus()['types'], 'type'));
+    }
+
+    public function testLogCountsDevicesOfAllLanguagesAsOneSend(): void
+    {
+        // Mit Deutsch und Englisch schickt perLanguage je Sprache eine Nachricht. Das Protokoll zeigte früher nur den
+        // letzten Teil (Englisch, oft ohne Gerät) und meldete „an kein Gerät“, obwohl die deutschen Geräte sie bekamen.
+        $app = $this->app();
+        $app->settings->set(LanguageService::SETTING, 'en');
+        $this->assertSame(['de', 'en'], $app->languages()->enabled());
+        $p = $app->push();
+        $m = $this->users->find($this->users->add('m', Roles::MEMBER));
+        $child = $this->users->add('geburtstag', Roles::MEMBER);
+        $a = self::device('a');
+        $b = self::device('b');
+        $p->subscribe($m, $a['endpoint'], $a['keys'], ['birthdays'], null, '');
+        $p->subscribe($m, $b['endpoint'], $b['keys'], ['birthdays'], null, '');
+
+        $this->assertSame(2, $app->pushTriggers()->birthday($child, 'Geburtstagskind', null));
+        $log = $p->logStatus()['types'];
+        $this->assertSame([['birthdays', 2]], array_map(static fn (array $t): array => [$t['type'], $t['devices']], $log), 'beide deutschen Geräte, nicht 0 aus dem englischen Teil');
+
+        // Der nächste Versand ersetzt den vorigen (zuletzt verschickt), statt dazuzuzählen.
+        $this->clock->at = $this->clock->now()->modify('+1 day');
+        $this->assertSame(2, $app->pushTriggers()->birthday($child, 'Geburtstagskind', null));
+        $this->assertSame(2, $p->logStatus()['types'][0]['devices']);
     }
 
     public function testClaimedMessagesAreNotSentTwiceAndOldOnesExpire(): void

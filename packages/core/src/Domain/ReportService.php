@@ -57,6 +57,7 @@ final class ReportService
         'titles' => ['feature' => 'titles', 'caps' => [Capability::ViewTitles], 'dated' => true],
         'offices' => ['feature' => 'offices', 'caps' => [Capability::ManageOffices], 'dated' => true],
         'inventory' => ['feature' => 'inventory', 'caps' => [Capability::ViewInventory], 'dated' => true],
+        'jubilees' => ['feature' => null, 'caps' => [Capability::ViewJubilees], 'dated' => true],
     ];
 
     private const STATUSES = [AttendanceService::PRESENT, AttendanceService::EXCUSED, AttendanceService::ABSENT];
@@ -131,6 +132,7 @@ final class ReportService
                 'titles' => $this->titles($fromDay, $toDay),
                 'offices' => $this->offices($fromDay, $toDay),
                 'inventory' => $this->inventory($fromDay, $toDay),
+                'jubilees' => $this->jubilees($fromDay, $toDay),
                 default => throw new \LogicException('Abschnitt ohne Inhalt: ' . $key),
             };
         }
@@ -191,6 +193,7 @@ final class ReportService
             'titles' => I18n::tc('Bereich', 'Titel'),
             'offices' => I18n::t('Ämter'),
             'inventory' => I18n::t('Inventar'),
+            'jubilees' => I18n::t('Jubiläen'),
             default => $key,
         };
     }
@@ -468,6 +471,9 @@ final class ReportService
             $events = [];
             $people = [];
             foreach ($rows as $r) {
+                if (!in_array($r['status'], EventResponseService::STATUSES, true)) {
+                    continue; // auf der Warteliste (Issue #573): weder Zu- noch Absage
+                }
                 $yes = $r['status'] === EventResponseService::YES;
                 $events[$r['event_key']] ??= ['date' => self::day($r['event_date']), 'title' => $r['event_title'], 'yes' => 0, 'no' => 0];
                 $events[$r['event_key']][$yes ? 'yes' : 'no']++;
@@ -512,6 +518,27 @@ final class ReportService
      *
      * @return Section
      */
+    /**
+     * Jubiläen (Issue #574): Jubiläen der aktiven Mitglieder, deren Tag im Zeitraum liegt (nur Jahr bekannt: 1. Januar),
+     * mit „geehrt am“.
+     *
+     * @return Section
+     */
+    private function jubilees(string $from, string $to): array
+    {
+        $rows = array_map(static fn (array $e): array => [
+            $e['exact'] ? self::day($e['date']) : (string) substr($e['date'], 0, 4),
+            $e['name'],
+            strlen($e['joined']) === 10 ? self::day($e['joined']) : $e['joined'],
+            (string) $e['years'],
+            $e['honored_on'] !== null ? self::day($e['honored_on']) : '',
+        ], $this->app->jubilees()->between($from, $to));
+        $empty = $this->app->jubilees()->levels() === [] ? I18n::t('Noch keine Jubiläen eingerichtet.') : I18n::t('Im Zeitraum gibt es keine Jubiläen.');
+        return self::section('jubilees', $this->title('jubilees'), true, [self::table(I18n::t('Jubiläen im Zeitraum'), [
+            self::col(I18n::t('Datum')), self::col(I18n::t('Name')), self::col(I18n::t('Eintritt')), self::col(I18n::t('Jahre'), true), self::col(I18n::t('Geehrt am')),
+        ], $rows, $empty)]);
+    }
+
     private function titles(string $from, string $to): array
     {
         [$start, $end] = $this->utcBounds($from, $to);

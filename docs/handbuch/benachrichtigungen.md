@@ -69,11 +69,17 @@ Diese Nachrichten bekommst du zu den Terminen, die du unter **{bereich.events}**
 Für alle, die das {bereich.board} sonst nicht sehen (z. B. ohne Konto):
 - **{bereich.board}: öffentliche Nachrichten**: sobald jemand eine öffentliche Nachricht ans {bereich.board} schreibt (außer er schaltet die Benachrichtigung dabei ab).
 
+Für alle mit Konto außer {rolle.guest}, wenn die {kompanie.name} {bereich.lists} nutzt:
+- **{bereich.lists}: zum Ausfüllen freigegeben und Erinnerung**: wenn eine Liste zum Ausfüllen für dich freigegeben wird und 24 Stunden vor ihrem Ausfüllschluss, solange dein Eintrag fehlt.
+
 Für {rolle.member} und Personen mit dem internen Kalender (z. B. Anwärter):
 - **{bereich.board}: dringende Nachrichten**: sobald jemand eine Nachricht ans {bereich.board} schreibt, interne wie öffentliche (außer er schaltet die Benachrichtigung dabei ab). Nachrichten nur für bestimmte {bereich.companies} oder Personen bekommst du nur, wenn sie für dich bestimmt sind.
+- **{bereich.board}: Erinnerung an ungelesene Nachrichten**: wenn die Person, die eine Nachricht geschrieben hat, eine Erinnerung eingestellt hat und du die Nachricht bis dahin noch nicht gelesen hast (einmal je Nachricht).
 
 Nur für {rolle.member}:
 - **{bereich.events}: Erinnerung an deine Zu- oder Absage**: wenn du bei einem Termin des internen Kalenders noch nicht zu- oder abgesagt hast, zur Uhrzeit der Erinnerung einige Tage vorher (üblich 3), bei einem Anmeldeschluss am Tag davor. Nur, wenn du zu- und absagen darfst und ein {rolle.admin} Zu- und Absagen samt Erinnerung eingeschaltet hat.
+- **{bereich.events}: von der Warteliste nachgerückt**: wenn bei einem Termin mit begrenzten Plätzen ein Platz frei geworden ist und deine Zusage von der Warteliste jetzt gilt. Nur, wenn du zu- und absagen darfst und ein {rolle.admin} Zu- und Absagen eingeschaltet hat.
+- **Arbeitsdienste: Einteilung, Änderung und Erinnerung**: wenn dich jemand auf einen Arbeitsdienst einteilt oder austrägt, wenn sich Datum, Uhrzeit oder Ort eines deiner Dienste ändern oder er ausfällt, und am Vortag zur Uhrzeit der Erinnerung. Wer Arbeitsdienste verwalten darf, bekommt hierüber auch jede Absage mit Grund. Nur, wenn die {kompanie.name} Arbeitsdienste nutzt.
 - **{bereich.polls}: neue Umfrage und Erinnerung**: bei jeder neuen Umfrage und 24 Stunden vor ihrem Ende, wenn du noch nicht geantwortet hast.
 - **{bereich.birthdays}: am Tag selbst**: am Geburtstag eines anderen Mitglieds, das seinen Geburtstag anderen zeigt, ab der Uhrzeit, die ein {rolle.admin} festlegt (üblich 7 Uhr).
 - **Passive: Geburtstage der eingestellten Alter**: wenn ein Passiver bald eines der Alter erreicht, die unter **Verwaltung → Passive** eingestellt sind, die dort eingestellten Tage vorher (üblich 7), ab derselben Uhrzeit wie die Geburtstage. Nur, wenn du Passive verwalten und persönliche Angaben sehen darfst.

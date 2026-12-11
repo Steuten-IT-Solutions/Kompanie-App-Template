@@ -1,5 +1,5 @@
 import { config } from './api';
-import { locale } from './i18n';
+import { locale, t } from './i18n';
 import brand from './generated/brand';
 import { nameIn } from './names';
 import { pageTarget, type FixedTarget, type NavNames, type NavTarget } from './navigation';
@@ -37,6 +37,9 @@ export function targetLabels(
     brett: sec.board,
     dienstgrade: sec.ranks,
     punktekatalog: sec.catalog,
+    listen: sec.lists,
+    // Arbeitsdienste stehen nicht in kompanie.json: ein eigener Name aus Einstellungen → Navigation, sonst der Standard
+    arbeitsdienste: names.arbeitsdienste?.label || t('Arbeitsdienste'),
   };
 }
 

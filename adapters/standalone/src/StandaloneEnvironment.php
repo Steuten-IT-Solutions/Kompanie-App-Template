@@ -124,6 +124,11 @@ final class StandaloneEnvironment implements Environment
         return $this->route('sicherung');
     }
 
+    public function calendarFeedUrl(string $token): string
+    {
+        return $this->route('kalender/' . $token . '.ics');
+    }
+
     public function resetUrl(): string
     {
         return $this->route('zuruecksetzen');

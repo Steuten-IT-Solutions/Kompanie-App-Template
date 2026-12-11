@@ -44,6 +44,9 @@ export function validResponse(raw: unknown): PendingResponse | null {
 /** Stand vom Server mit der vorgemerkten Antwort: eigene Antwort, Hinweis und Zähler wie nach dem Senden. */
 export function applyPendingResponse(r: EventResponses, p: PendingResponse | null): EventResponses {
   if (!p) return r;
+  // Wer auf der Warteliste steht (wait), zählt nicht als Zusage; eine vorgemerkte Zusage zeigt die App als Zusage, der
+  // Server entscheidet beim Senden, ob ein Platz frei ist.
+  if (p.status === 'yes' && r.mine === 'wait') return { ...r, note: p.note };
   const next = { ...r, mine: p.status, note: p.status === null ? '' : p.note };
   if (r.mine === 'yes') next.yes = Math.max(0, next.yes - 1);
   if (r.mine === 'no') next.no = Math.max(0, next.no - 1);
@@ -63,6 +66,8 @@ export function pendingFor(
   label: string,
   now: number,
 ): PendingResponse | null {
-  const same = server.mine === status && (status === null || server.note === note);
+  // Auf der Warteliste gilt eine Zusage als derselbe Stand
+  const mine = server.mine === 'wait' ? 'yes' : server.mine;
+  const same = mine === status && (status === null || server.note === note);
   return same ? null : { status, note: status === null ? '' : note, label, at: now };
 }

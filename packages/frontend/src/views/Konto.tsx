@@ -22,6 +22,7 @@ import { saveTheme, THEME_LABELS, useTheme, type ThemeChoice } from '../theme';
 import { sources } from '../viewData';
 import { confirmAsk } from '../ask';
 import { AiTokenList, McpUrl } from '../aiAccess';
+import { CalendarFeedCard } from '../calendarFeed';
 
 const MIN_LENGTH = 8;
 
@@ -244,6 +245,8 @@ export default function Konto({ onToast, onLogout }: { onToast: (msg: string) =>
       </div>
 
       <LanguageCard />
+
+      <CalendarFeedCard onToast={onToast} />
 
       {!previewRole() && <AiAccessCard onToast={onToast} />}
 

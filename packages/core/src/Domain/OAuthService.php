@@ -10,6 +10,7 @@ use KompanieApp\Core\Http\ApiError;
 use KompanieApp\Core\Http\Response;
 use KompanieApp\Core\I18n\I18n;
 use KompanieApp\Core\Storage\OAuthRepository;
+use KompanieApp\Core\Mcp\Areas;
 
 /**
  * Anmeldung per OAuth 2.1 für KI-Assistenten (Plan „MCP-Server für die Kompanie-Apps“, Schritt 3). Die App ist zugleich
@@ -189,7 +190,7 @@ final class OAuthService
     /**
      * Anfrage zur Zustimmung (die App zeigt sie an): Programm, Rücksprung-Adresse, gewünschter Umfang.
      *
-     * @return array{client: string, client_host: string, redirect_host: string, scope: string, installation: string}
+     * @return array{client: string, client_host: string, redirect_host: string, scope: string, installation: string, areas: list<array{key: string, label: string}>}
      */
     public function pending(string $key, User $user): array
     {
@@ -203,6 +204,8 @@ final class OAuthService
             'redirect_host' => self::host($grant['redirect_uri']),
             'scope' => $grant['scope'] !== '' ? $grant['scope'] : AccessTokenService::WRITE,
             'installation' => $this->app->config->name(),
+            // Bereiche zum Anhaken (Mcp\Areas), nur die, in denen die Person etwas lesen oder ändern könnte
+            'areas' => (new Areas($this->app))->offered(),
         ];
     }
 
@@ -211,7 +214,7 @@ final class OAuthService
      *
      * @return array{redirect: string}
      */
-    public function decide(string $key, User $user, mixed $approve, mixed $scope): array
+    public function decide(string $key, User $user, mixed $approve, mixed $scope, mixed $areas = null): array
     {
         $this->requireAvailable();
         if (!is_bool($approve)) {
@@ -226,8 +229,16 @@ final class OAuthService
         if (!is_string($scope) || !in_array($scope, self::SCOPES, true)) {
             throw ApiError::invalid(I18n::t('Bitte wählen, ob der Zugang nur lesen oder auch ändern darf.'));
         }
+        // Ohne Angabe (ältere App): alle angebotenen Bereiche, wie vor den Häkchen
+        $offered = (new Areas($this->app))->offered();
+        $chosen = $areas === null ? array_column($offered, 'key') : $areas;
+        $list = Areas::normalize($chosen, $offered);
+        if ($list === null && $offered !== []) {
+            throw ApiError::invalid(I18n::t('Bitte mindestens einen Bereich anhaken.'));
+        }
         $code = self::random('kac_');
-        if (!$this->repo()->approve($grant['id'], hash('sha256', $code), $user->id, $scope, $this->now() + self::CODE_TTL)) {
+        // Nichts angeboten (z. B. ohne Rechte): nur „wer bin ich“ (GENERAL), nie leer, denn leer hieße alle Bereiche
+        if (!$this->repo()->approve($grant['id'], hash('sha256', $code), $user->id, $scope, $list ?? Areas::GENERAL, $this->now() + self::CODE_TTL)) {
             throw ApiError::notFound(I18n::t('Diese Anfrage ist abgelaufen. Bitte im KI-Assistenten neu verbinden.'));
         }
         return ['redirect' => $this->url($grant['redirect_uri'], ['code' => $code, 'state' => $grant['state']])];
@@ -310,7 +321,7 @@ final class OAuthService
         }
         $client = $this->repo()->client($clientId);
         try {
-            $issued = $this->app->accessTokens()->issue($grant['user_id'], $client !== null ? $client['name'] : self::host($clientId), $grant['scope'], $clientId);
+            $issued = $this->app->accessTokens()->issue($grant['user_id'], $client !== null ? $client['name'] : self::host($clientId), $grant['scope'], $clientId, $grant['areas']);
         } catch (ApiError $e) {
             return self::oauthError('invalid_grant', $e->getMessage());
         }
@@ -448,7 +459,7 @@ final class OAuthService
         return $resource === '' || rtrim($resource, '/') === rtrim($this->resource(), '/');
     }
 
-    /** @return array{id: int, client_id: string, redirect_uri: string, code_challenge: string, state: string, scope: string, user_id: int|null, expires_at: int} */
+    /** @return array{id: int, client_id: string, redirect_uri: string, code_challenge: string, state: string, scope: string, areas: string, user_id: int|null, expires_at: int} */
     private function openRequest(string $key): array
     {
         $grant = preg_match('/^kaq_[A-Za-z0-9_-]{43}$/', $key) === 1 ? $this->repo()->request(hash('sha256', $key)) : null;

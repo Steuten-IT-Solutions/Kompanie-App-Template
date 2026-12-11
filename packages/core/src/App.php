@@ -23,6 +23,9 @@ use KompanieApp\Core\Domain\BoardMailService;
 use KompanieApp\Core\Domain\NotificationMailService;
 use KompanieApp\Core\Domain\BoardService;
 use KompanieApp\Core\Domain\BugReportService;
+use KompanieApp\Core\Domain\CalendarFeedService;
+use KompanieApp\Core\Domain\JubileeService;
+use KompanieApp\Core\Domain\WorkDutyService;
 use KompanieApp\Core\Domain\CalendarService;
 use KompanieApp\Core\Domain\DocumentService;
 use KompanieApp\Core\Domain\DriveClient;
@@ -135,11 +138,14 @@ final class App
         PushService::TASK_SEND => 3600,
         PushService::TASK_WATCH => PushService::WATCH_INTERVAL,
         BoardService::TASK => 3600,
+        BoardService::REMIND_TASK => BoardService::REMIND_INTERVAL,
+        ListService::REMIND_TASK => ListService::REMIND_INTERVAL,
         BoardMailService::TASK => BoardMailService::INTERVAL,
         MailingService::CLEANUP_TASK => 86400,
         PollService::TASK => 3600,
         BirthdayService::TASK => 3600,
         PassiveMemberService::TASK => 3600,
+        JubileeService::TASK => 3600,
         BugReportService::TASK => BugReportService::INTERVAL,
         BackupUploadService::TASK => BackupUploadService::INTERVAL,
         ServerBackupService::TASK => ServerBackupService::INTERVAL,
@@ -333,6 +339,10 @@ final class App
                 && ($this->features()->enabled('calendar') || $this->features()->enabled('news') || $this->features()->enabled('events')),
             // Schwarzes Brett: abgelaufene Nachrichten stündlich löschen (die API liefert sie ohnehin nicht mehr).
             BoardService::TASK => $this->features()->enabled('board'),
+            // Erinnerungen an ungelesene Nachrichten (Issue #576): alle 15 Minuten prüfen.
+            BoardService::REMIND_TASK => $this->features()->enabled('board'),
+            // Listen zum Ausfüllen (Issue #572): alle 15 Minuten prüfen, ob eine Erinnerung vor dem Ausfüllschluss fällig ist.
+            ListService::REMIND_TASK => $this->features()->enabled('lists'),
             // Mails vom Brett (Issue #172): alle 15 Minuten als Rückfall, nach dem Einreihen vorgezogen; nur eingerichtet.
             // Dieselbe Aufgabe versendet die E-Mails aus der Verwaltung und die Benachrichtigungen per Mail (MailService::runQueue).
             BoardMailService::TASK => $this->mail()->configured(),
@@ -344,6 +354,8 @@ final class App
             BirthdayService::TASK => $this->features()->enabled('birthdays'),
             // Geburtstage der Passiven: stündlich, erinnert ab derselben Stunde, nur mit eingestellten Altern.
             PassiveMemberService::TASK => $this->features()->enabled(PassiveMemberService::FEATURE) && $this->passives()->birthdayAges() !== [],
+            // Jubiläen: stündlich, schickt die Übersicht in der ersten Januarwoche einmal ab der Stunde der Geburtstage.
+            JubileeService::TASK => $this->jubilees()->levels() !== [],
             // Fehlermeldungen (Issue #64): stündlich als Rückfall, nach dem Weiterleiten vorgezogen; räumt auch ohne
             // Empfänger den Eingang auf (erledigte Meldungen nach 30 Tagen).
             BugReportService::TASK => true,
@@ -431,6 +443,7 @@ final class App
                     $this->telemetry()->record(Code::CalendarFetch, Detail::of($this->calendar()->source(), Detail::fromMessage($error)), $error);
                 }
                 $this->eventResponses()->cleanup();
+                $this->calendarFeed()->archive();
             } elseif ($task === UpdateService::TASK) {
                 $this->updateUploads()->prune();
                 $last = $this->updates()->status()['last'] ?? null;
@@ -451,6 +464,14 @@ final class App
                 }
             } elseif ($task === BoardService::TASK) {
                 $this->board()->cleanup();
+            } elseif ($task === BoardService::REMIND_TASK && $this->features()->enabled('board')) {
+                if ($this->board()->sendReminders() > 0) {
+                    $this->push()->processQueue();
+                }
+            } elseif ($task === ListService::REMIND_TASK && $this->features()->enabled('lists')) {
+                if ($this->lists()->sendReminders() > 0) {
+                    $this->push()->processQueue();
+                }
             } elseif ($task === BoardMailService::TASK) {
                 $this->mail()->runQueue();
             } elseif ($task === MailingService::CLEANUP_TASK) {
@@ -462,6 +483,8 @@ final class App
                 $this->birthdays()->notifyToday();
             } elseif ($task === PassiveMemberService::TASK) {
                 $this->passives()->remindBirthdays();
+            } elseif ($task === JubileeService::TASK) {
+                $this->jubilees()->sendOverview();
             } elseif ($task === BugReportService::TASK) {
                 $this->bugReports()->runTask();
             } elseif ($task === BackupUploadService::TASK) {
@@ -695,6 +718,12 @@ final class App
         return $this->service(EventResponseService::class, fn () => new EventResponseService($this));
     }
 
+    /** Kalender-Abo: persönliche Adresse für Google/Apple/Outlook (Issue #571). */
+    public function calendarFeed(): CalendarFeedService
+    {
+        return $this->service(CalendarFeedService::class, fn () => new CalendarFeedService($this));
+    }
+
     public function eventKinds(): EventKindService
     {
         return $this->service(EventKindService::class, fn () => new EventKindService($this));
@@ -784,6 +813,12 @@ final class App
     public function birthdays(): BirthdayService
     {
         return $this->service(BirthdayService::class, fn () => new BirthdayService($this));
+    }
+
+    /** Jubiläen der Mitgliedschaft (Kachel „Jubiläen“, Issue #574). */
+    public function jubilees(): JubileeService
+    {
+        return $this->service(JubileeService::class, fn () => new JubileeService($this));
     }
 
     public function joinYears(): JoinYearService
@@ -902,6 +937,12 @@ final class App
     public function lists(): ListService
     {
         return $this->service(ListService::class, fn () => new ListService($this));
+    }
+
+    /** Arbeitsdienste: einteilen, selbst melden, absagen, Stand nach dem Dienst. */
+    public function workDuties(): WorkDutyService
+    {
+        return $this->service(WorkDutyService::class, fn () => new WorkDutyService($this));
     }
 
     public function members(): MemberService

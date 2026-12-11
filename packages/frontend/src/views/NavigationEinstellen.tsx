@@ -69,7 +69,7 @@ const ICON_LABELS: Record<string, string> = {
 const CROWDED = 8;
 
 /** Standardname eines Bereichs (kompanie.json bzw. Standard), ohne eigenen Namen der Installation. */
-function defaultLabel(t: string, pages: PageSummary[]): string {
+function defaultLabel(target: string, pages: PageSummary[]): string {
   const sec = defaultSections;
   const f = config?.features;
   const fixed: Record<string, string> = {
@@ -83,9 +83,11 @@ function defaultLabel(t: string, pages: PageSummary[]): string {
     brett: sec.board,
     dienstgrade: sec.ranks,
     punktekatalog: sec.catalog,
+    listen: sec.lists,
+    arbeitsdienste: t('Arbeitsdienste'),
     intern: sec.intern,
   };
-  return fixed[t] ?? pages.find((p) => pageTarget(p.id) === t)?.title ?? t;
+  return fixed[target] ?? pages.find((p) => pageTarget(p.id) === target)?.title ?? target;
 }
 
 const featureOn = (f: Feature): boolean => !!config?.features[f];

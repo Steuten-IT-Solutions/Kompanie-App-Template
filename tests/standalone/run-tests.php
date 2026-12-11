@@ -155,7 +155,7 @@ try {
     $bearer = ['Authorization' => 'Bearer ' . $grant['access_token']];
     $me = $as(null, 'GET', 'me', null, $bearer);
     $c->ok($me[0] === 200 && $me[1]['name'] === 'Anna Admin', 'Token im Header Authorization gilt für /me ohne Cookie');
-    $c->ok($as(null, 'GET', 'members', null, $bearer)[1]['code'] === 'token_not_allowed', 'Routen ohne Freigabe für Tokens → 403');
+    $c->ok($as(null, 'GET', 'admin/settings', null, $bearer)[1]['code'] === 'token_not_allowed', 'Routen ohne Freigabe für Tokens → 403');
     $bad = $as(null, 'GET', 'me', null, ['Authorization' => 'Bearer kat_falsch']);
     $c->ok($bad[0] === 401 && $bad[1]['code'] === 'invalid_token' && str_contains($bad[2]['www-authenticate'] ?? '', 'invalid_token'), 'Falsches Token → 401 mit WWW-Authenticate');
 
@@ -545,6 +545,15 @@ try {
     $c->ok($d->send('GET', $imgUrl, $ottoCookie, null)[0] === 403, 'Nachricht gelöscht: Mitglied sieht das Bild nicht mehr → 403');
     $c->ok($d->send('GET', $imgUrl, $cookie, null)[0] === 200, 'Mit post_board im Verlauf weiter sichtbar');
     $c->ok($d->send('GET', $base . 'index.php?r=/bild/' . str_repeat('0', 32), $cookie, null)[0] === 404, 'Unbekanntes Bild → 404');
+
+    $c->section('Kalender-Abo (Issue #571)');
+    [$s, $feed] = $d->request('GET', '/me/calendar-feed');
+    $feedUrl = (string) ($feed['url'] ?? '');
+    $c->ok($s === 200 && str_starts_with($feedUrl, $base . 'index.php?r=/kalender/kcf_') && str_ends_with($feedUrl, '.ics'), 'Persönliche Adresse im Bereich der App');
+    $res = $d->send('GET', $feedUrl, [], null);
+    $c->ok($res[0] === 200 && str_starts_with((string) ($res[2]['content-type'] ?? ''), 'text/calendar') && str_starts_with((string) ($res[2]['content-disposition'] ?? ''), 'inline'), 'Abruf ohne Anmeldung: iCalendar');
+    $c->ok($d->send('GET', $feedUrl, ['If-None-Match' => (string) ($res[2]['etag'] ?? '-')], null)[0] === 304, 'Kalender-Abo: passender ETag → 304');
+    $c->ok($d->send('GET', str_replace('/kalender/kcf_', '/kalender/kcf_9', $feedUrl), [], null)[0] === 404, 'Falsches Token → 404');
 
     $c->section('Dateianhänge (Schwarzes Brett, E-Mails)');
     [$s, $att] = $d->request('POST', '/attachments', ['file' => ['name' => 'Seite <1>.html', 'data' => base64_encode('<script>alert(1)</script>')]]);
