@@ -24,8 +24,6 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ## [Unveröffentlicht]
 
-## [0.15.0] – 2026-12-11
-
 ### Neu
 
 - **Designs für den Countdown**: Ein Countdown-Block in [eigenen Seiten](app:verwaltung/seiten), News in der App und am
@@ -35,6 +33,11 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Im Editor zeigt jede Kachel eine kleine Vorschau; Zahlen springen mit einer kurzen Bewegung um. Unter **Angaben** wählst du außerdem, ob der Countdown wie bisher
   automatisch zwei passende Angaben zeigt oder Tage, Stunden, Minuten und Sekunden, die du einzeln anhakst; Angaben, die
   gerade bei null stehen, blendet er aus. Bestehende Countdowns sehen aus wie bisher.
+
+## [0.15.0] – 2026-12-11
+
+### Neu
+
 - **Link auf einen Eintrag in „Was ist neu“**: Neben jedem Eintrag unter
   [Einstellungen → Was ist neu](app:einstellungen/neuerungen) steht ein Kettensymbol, das einen Link auf genau diesen
   Eintrag teilt oder kopiert. Der Link öffnet die Seite mit der passenden Version aufgeklappt und hebt den Eintrag kurz
