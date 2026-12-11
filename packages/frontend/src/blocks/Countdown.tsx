@@ -77,7 +77,8 @@ function Ring({ fill }: { fill: number }) {
  * Aussehen (design): card und boxes zeigen große Zahlen nebeneinander (boxes je in einem Kasten), sheet ein
  * Kalenderblatt mit der größten Angabe und Titel daneben, line einen Satz („Noch 3 Tage und 5 Stunden bis …“), flip
  * jede Ziffer auf einem Fallblatt, rings je Angabe einen Kreis (oder ring one einen Kreis für alles), der sich bis zum
- * Ziel leert. Ändert sich eine Zahl, läuft sie mit einer kurzen Bewegung herein (CSS, nicht bei „Bewegung reduzieren“).
+ * Ziel leert, banner die Zahlen in Weiß auf einem Foto (image_url, ohne Foto oder ohne Recht darauf auf der
+ * Hauptfarbe). Ändert sich eine Zahl, läuft sie mit einer kurzen Bewegung herein (CSS, nicht bei „Bewegung reduzieren“).
  */
 export default function Countdown({ block }: { block: CountdownBlock }) {
   const now = useNow(block.starts_at, block.ends_at, block.timezone);
@@ -88,10 +89,14 @@ export default function Countdown({ block }: { block: CountdownBlock }) {
   if (phase !== 'before' && !text) return null;
   const start = block.starts_at ? new Date(block.starts_at) : null;
   const withTime = block.source === 'event' ? !!start && (start.getHours() !== 0 || start.getMinutes() !== 0) : !!block.time;
-  const className = `block-countdown block-countdown-${design}`;
+  // Banner: Foto als Bild hinter dem Inhalt (dekorativ, alt leer); der Schleier darüber kommt aus dem CSS
+  const photo = design === 'banner' && block.image_url ? block.image_url : null;
+  const className = `block-countdown block-countdown-${design}${photo ? ' has-photo' : ''}`;
+  const backdrop = photo && <img className="block-countdown-photo" src={photo} alt="" loading="lazy" decoding="async" />;
   if (phase !== 'before' || !block.starts_at) {
     return (
       <section className={className} aria-label={title || t('Countdown')}>
+        {backdrop}
         {title && design !== 'line' && <h3 className="block-countdown-title">{title}</h3>}
         <p className="block-countdown-text">{text}</p>
       </section>
@@ -209,6 +214,7 @@ export default function Countdown({ block }: { block: CountdownBlock }) {
   }
   return (
     <section className={className} aria-label={title || t('Countdown')}>
+      {backdrop}
       {title && <h3 className="block-countdown-title">{title}</h3>}
       <div className="block-countdown-parts" role="timer" aria-live="off">
         {parts.map((p) => (

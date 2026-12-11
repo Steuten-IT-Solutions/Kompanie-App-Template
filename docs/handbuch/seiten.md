@@ -11,7 +11,7 @@ Jede Seite ist ein eigener Punkt der Navigation mit ihrem Titel: Tippe unten auf
 
 ## Was du hier siehst
 - Oben steht der Titel der Seite, darunter ihr Inhalt.
-- Ein **Countdown** zählt bis zu einem Fest oder Termin herunter, meist mit zwei Angaben (z. B. Tage und Stunden) und dem Datum darunter. Je nach Design steht er in einer Karte, in Kästen, auf einem Kalenderblatt, als ein Satz, in Klappzahlen oder in Kreisen, die sich bis zum Ziel leeren. Läuft das Ereignis, steht dort ein Text, danach ein Abschlusstext oder nichts mehr.
+- Ein **Countdown** zählt bis zu einem Fest oder Termin herunter, meist mit zwei Angaben (z. B. Tage und Stunden) und dem Datum darunter. Je nach Design steht er in einer Karte, in Kästen, auf einem Kalenderblatt, als ein Satz, in Klappzahlen, in Kreisen, die sich bis zum Ziel leeren, oder als Banner auf einem Foto. Läuft das Ereignis, steht dort ein Text, danach ein Abschlusstext oder nichts mehr.
 - Wer die Seiten pflegt, sieht bei Seiten nur für Mitglieder den Hinweis **nur Mitglieder** und oben den Knopf **{bereich.pages} verwalten**.
 
 ## Gut zu wissen

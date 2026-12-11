@@ -73,8 +73,16 @@ final class BlockHtml
             $withTime = $start->format('H:i') !== '00:00';
             // Design wie in der App als Klasse: Die Webseite zeigt die Angaben in jedem Design als Zahlen, boxes in der Hauptfarbe.
             $design = self::e((string) ($b['design'] ?? 'card'));
-            return $head . '<div class="block-countdown-parts block-countdown-' . $design . '">' . $parts . '</div>'
+            $html = $head . '<div class="block-countdown-parts block-countdown-' . $design . '">' . $parts . '</div>'
                 . '<p class="muted">' . self::e(self::date($start) . ($withTime ? ', ' . I18n::t('{time} Uhr', ['time' => $start->format('H:i')]) : '')) . '</p>';
+            if ($design !== 'banner') {
+                return $html;
+            }
+            // Banner: Foto (nur öffentliches, sonst Hauptfarbe) als Bild hinter den Zahlen; die CSP verbietet style-Attribute.
+            $url = is_string($b['image_url'] ?? null) ? $b['image_url'] : '';
+            return '<div class="block-countdown-banner' . ($url !== '' ? ' has-photo' : '') . '">'
+                . ($url !== '' ? '<img class="block-countdown-photo" src="' . self::e($url) . '" alt="" loading="lazy">' : '')
+                . '<div class="block-countdown-over">' . $html . '</div></div>';
         }
         $text = $phase === 'running' ? (string) (($b['running_text'] ?? '') !== '' ? $b['running_text'] : $title) : (($b['after'] ?? 'text') === 'hide' ? '' : (string) ($b['after_text'] ?? ''));
         return $text === '' ? '' : $head . '<p>' . self::e($text) . '</p>';

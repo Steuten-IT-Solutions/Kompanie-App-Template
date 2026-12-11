@@ -202,7 +202,7 @@ final class Blocks
     }
 
     /**
-     * Bilder der Textblöcke und Bild-Blöcke gehören danach $ownerType/$ownerId (RichImageService::claim je Block); Bilder
+     * Bilder der Textblöcke, Bild-Blöcke und Countdown-Banner gehören danach $ownerType/$ownerId (RichImageService::claim je Block); Bilder
      * des Besitzers, die in keinem Block mehr stehen, werden gelöscht (außer ohne $prune; $keep: Bilder, die woanders
      * stehen, z. B. in der Fassung einer weiteren Sprache).
      *
@@ -213,6 +213,16 @@ final class Blocks
     public function claim(array $blocks, User $actor, string $ownerType, int $ownerId, bool $prune = true, array $keep = []): array
     {
         foreach ($blocks as $i => $b) {
+            if (($b['type'] ?? '') === CountdownBlock::TYPE && is_string($b['image'] ?? null) && $b['image'] !== '') {
+                // Foto des Banners: wie ein Bild-Block
+                $claimed = RichText::imageUids($this->app->richImages()->claim($actor, '<img data-image="' . $b['image'] . '">', $ownerType, $ownerId));
+                if ($claimed === []) {
+                    throw ApiError::invalid(I18n::t('Das Foto für das Banner wurde nicht gefunden. Bitte noch einmal hochladen.'));
+                }
+                $blocks[$i]['image'] = $claimed[0];
+                $keep[] = $claimed[0];
+                continue;
+            }
             if (($b['type'] ?? '') === ImageBlock::TYPE) {
                 // Eigene Entwürfe umhängen, Bilder anderer Inhalte kopieren (wie im Text); fremde, nicht sichtbare fallen weg.
                 $claimed = RichText::imageUids($this->app->richImages()->claim($actor, '<img data-image="' . (string) ($b['image'] ?? '') . '">', $ownerType, $ownerId));
@@ -360,7 +370,7 @@ final class Blocks
     {
         return match ($b['type'] ?? '') {
             TextBlock::TYPE => RichText::imageUids((string) ($b['html'] ?? '')),
-            ImageBlock::TYPE => is_string($b['image'] ?? null) && preg_match(RichText::IMAGE_UID, $b['image']) === 1 ? [$b['image']] : [],
+            ImageBlock::TYPE, CountdownBlock::TYPE => is_string($b['image'] ?? null) && preg_match(RichText::IMAGE_UID, $b['image']) === 1 ? [$b['image']] : [],
             default => [],
         };
     }

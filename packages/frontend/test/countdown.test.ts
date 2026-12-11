@@ -186,6 +186,11 @@ test('Blöcke bearbeiten: aus älteren Servern, zum Speichern, Verschieben', () 
     'leere Uhrzeit und leeres Enddatum als null',
   );
   assert.equal((input as { from_date: unknown }).from_date, null, 'leerer Startzeitpunkt der Kreise als null');
+  const [banner] = blocksInput([
+    { ...c, type: 'countdown', date: '2027-06-12', design: 'banner', photo_id: 5, image_url: 'https://example.org/f.jpg' } as typeof c,
+  ]);
+  assert.equal('image_url' in banner, false, 'Adresse des Banner-Fotos nur zur Vorschau');
+  assert.equal((banner as { photo_id: unknown }).photo_id, 5);
   const [ev] = blocksInput([{ ...c, source: 'event', event_id: 7, date: '2027-06-12' } as typeof c]);
   assert.equal('date' in ev, false, 'beim Termin kein eigenes Datum');
 

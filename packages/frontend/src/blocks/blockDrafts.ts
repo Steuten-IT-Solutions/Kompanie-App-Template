@@ -111,6 +111,8 @@ export function newBlock(type: BlockKind, audience: BlockAudience = 'all'): Bloc
       ring: 'each',
       from_date: '',
       from_time: '',
+      image: null,
+      photo_id: null,
       date: '',
       time: '',
       end_date: '',
@@ -198,7 +200,8 @@ export function blocksInput(drafts: BlockDraft[]): BlockInput[] {
       return rest;
     }
     if (b.type !== 'countdown') return b;
-    const { event_title: _t, ...withFrom } = b;
+    // image_url nur zur Vorschau im Editor (der Server rechnet sie)
+    const { event_title: _t, image_url: _u, ...withFrom } = b;
     const rest = { ...withFrom, from_date: withFrom.from_date || null, from_time: withFrom.from_time || null };
     if (rest.source === 'event') {
       const { date: _d, time: _ti, end_date: _ed, end_time: _et, ...ev } = rest;

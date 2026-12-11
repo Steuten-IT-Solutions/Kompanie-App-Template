@@ -100,4 +100,49 @@ final class PollAlbumBlocksTest extends TestCase
         $this->app->features()->update(['gallery' => false]);
         $this->assertSame([], $this->ok('GET', "/pages/{$page['id']}", [], null)['blocks']);
     }
+    public function testCountdownBanner(): void
+    {
+        $this->ok('PATCH', '/admin/settings', ['gallery_source' => 'server', 'gallery_store' => 'server']);
+        $album = $this->ok('POST', '/admin/gallery/albums', ['title' => 'Sommerfest', 'year' => 2026]);
+        $jpeg = function (): array {
+            $img = imagecreatetruecolor(40, 30);
+            ob_start();
+            imagejpeg($img);
+            return ['name' => 'bild.jpg', 'data' => base64_encode((string) ob_get_clean())];
+        };
+        $this->ok('POST', "/admin/gallery/albums/{$album['id']}/photos", ['file' => $jpeg()]);
+        $this->ok('POST', "/admin/gallery/albums/{$album['id']}/photos", ['file' => $jpeg(), 'intern' => true]);
+        $photos = $this->app->gallery()->album((int) $album['id'], true)['photos'] ?? [];
+        $public = (int) $photos[0]['intern'] ? $photos[1]['id'] : $photos[0]['id'];
+        $intern = (int) $photos[0]['intern'] ? $photos[0]['id'] : $photos[1]['id'];
+        $banner = static fn (array $extra): array => ['type' => 'countdown', 'date' => '2099-06-12', 'design' => 'banner'] + $extra;
+
+        $this->assertSame(400, $this->call('POST', '/pages', ['title' => 'X', 'blocks' => [$banner([])]])->status, 'Banner ohne Foto');
+        $this->assertSame(400, $this->call('POST', '/pages', ['title' => 'X', 'blocks' => [$banner(['photo_id' => 99999])]])->status);
+        $this->assertSame(400, $this->call('POST', '/pages', ['title' => 'X', 'blocks' => [$banner(['image' => str_repeat('a', 32)])]])->status);
+
+        // Aus der Galerie: interne Fotos nur für Mitglieder, sonst image_url null (Hauptfarbe)
+        $page = $this->ok('POST', '/pages', ['title' => 'B', 'audience' => 'public', 'blocks' => [$banner(['photo_id' => $public]), $banner(['photo_id' => $intern])]]);
+        $this->assertSame([$public, null], [$page['blocks'][0]['photo_id'], $page['blocks'][0]['image']]);
+        $this->assertNotNull($page['blocks'][1]['image_url']);
+        $anon = $this->ok('GET', "/pages/{$page['id']}", [], null)['blocks'];
+        $this->assertNotNull($anon[0]['image_url']);
+        $this->assertNull($anon[1]['image_url'], 'internes Foto ohne Anmeldung nicht');
+        $this->assertNotNull($this->ok('GET', "/pages/{$page['id']}", [], $this->member)['blocks'][1]['image_url']);
+
+        // Hochgeladen: gehört danach der Seite, ein anderes Design speichert kein Foto, das Foto wird gelöscht
+        $png = imagecreatetruecolor(4, 3);
+        ob_start();
+        imagepng($png);
+        $uid = $this->call('POST', '/rich-images', ['file' => ['name' => 'bild.png', 'data' => base64_encode((string) ob_get_clean())]])->data['uid'];
+        $page = $this->ok('POST', '/pages', ['title' => 'U', 'audience' => 'public', 'blocks' => [$banner(['image' => $uid, 'photo_id' => $public])]]);
+        $b = $page['blocks'][0];
+        $this->assertSame([$uid, null], [$b['image'], $b['photo_id']], 'hochgeladenes Foto zählt');
+        $this->assertNotNull($b['image_url']);
+        $this->assertSame(200, $this->app->richImages()->forDelivery(null, $uid)['status']);
+        $this->assertNotNull($this->ok('GET', "/pages/{$page['id']}", [], null)['blocks'][0]['image_url']);
+        $card = $this->ok('PATCH', "/pages/{$page['id']}", ['blocks' => [['type' => 'countdown', 'date' => '2099-06-12', 'design' => 'card', 'image' => $uid]]])['blocks'][0];
+        $this->assertSame([null, null, null], [$card['image'], $card['photo_id'], $card['image_url']]);
+        $this->assertNull($this->app->richImages()->repository()->find($uid));
+    }
 }

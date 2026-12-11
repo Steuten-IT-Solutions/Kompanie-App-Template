@@ -8,6 +8,7 @@ use KompanieApp\Core\App;
 use KompanieApp\Core\Auth\Capability;
 use KompanieApp\Core\Auth\User;
 use KompanieApp\Core\Domain\Input;
+use KompanieApp\Core\Domain\RichText;
 use KompanieApp\Core\Http\ApiError;
 use KompanieApp\Core\I18n\I18n;
 
@@ -28,6 +29,10 @@ use KompanieApp\Core\I18n\I18n;
  *   für alles. from_at wird wie starts_at in UTC ausgegeben.
  * - units: gewählte Angaben (day, hour, minute, second) in fester Reihenfolge; null (oder fehlt) = automatisch wie
  *   bisher, immer zwei passende Angaben. Welche Angaben gerade null sind und ausgeblendet werden, rechnet die App.
+ * - banner zeigt die Zahlen auf einem Foto: entweder hochgeladen (image, Bildspeicher wie beim Bild-Block, Blocks::claim)
+ *   oder aus der Galerie (photo_id). image_url gibt es nur, wenn der Lesende das Foto sehen darf (Galerie: Rechte wie
+ *   beim Album-Block, interne Fotos nur mit view_gallery_internal); sonst null und die App zeigt die Hauptfarbe.
+ *   Andere Designs speichern kein Foto.
  */
 final class CountdownBlock implements BlockType
 {
@@ -36,7 +41,7 @@ final class CountdownBlock implements BlockType
     public const TEXT_MAX = 200;
     public const SOURCES = ['date', 'event'];
     public const AFTER = ['text', 'hide'];
-    public const DESIGNS = ['card', 'boxes', 'sheet', 'line', 'flip', 'rings'];
+    public const DESIGNS = ['card', 'boxes', 'sheet', 'line', 'flip', 'rings', 'banner'];
     public const RINGS = ['each', 'one'];
     public const UNITS = ['day', 'hour', 'minute', 'second'];
 
@@ -82,6 +87,7 @@ final class CountdownBlock implements BlockType
         if ($design === 'rings' && $fromDate === null) {
             throw ApiError::invalid(I18n::t('Bitte einen Startzeitpunkt für die Kreise angeben.'));
         }
+        [$out['image'], $out['photo_id']] = $design === 'banner' ? $this->bannerPhoto($in) : [null, null];
         $out['ring'] = $ring;
         $out['from_date'] = $fromDate === null ? null : (string) $fromDate;
         $out['from_time'] = $this->time($in['from_time'] ?? null);
@@ -132,6 +138,9 @@ final class CountdownBlock implements BlockType
             'from_date' => null,
             'from_time' => null,
             'from_at' => self::iso($this->from($data)),
+            'image' => null,
+            'photo_id' => null,
+            'image_url' => ($data['design'] ?? 'card') === 'banner' ? $this->bannerUrl($data, $viewer) : null,
             'starts_at' => self::iso($start),
             'ends_at' => self::iso($end),
             'timezone' => $this->app->time()->timezone()->getName(),
@@ -228,6 +237,50 @@ final class CountdownBlock implements BlockType
         }
         $time = is_string($data['from_time'] ?? null) ? $data['from_time'] : '00:00';
         return new \DateTimeImmutable($date . ' ' . $time, $this->app->time()->timezone());
+    }
+
+    /**
+     * Foto des Banners: hochgeladen (image) oder aus der Galerie (photo_id), eines davon ist Pflicht; mit beiden zählt das
+     * hochgeladene.
+     *
+     * @param array<string, mixed> $in
+     * @return array{0: ?string, 1: ?int}
+     */
+    private function bannerPhoto(array $in): array
+    {
+        $uid = is_string($in['image'] ?? null) ? strtolower(trim($in['image'])) : '';
+        if ($uid !== '') {
+            if (preg_match(RichText::IMAGE_UID, $uid) !== 1 || $this->app->richImages()->repository()->find($uid) === null) {
+                throw ApiError::invalid(I18n::t('Das Foto für das Banner wurde nicht gefunden. Bitte noch einmal hochladen.'));
+            }
+            return [$uid, null];
+        }
+        $id = Input::integer($in['photo_id'] ?? null);
+        if ($id !== null && $id > 0 && $this->app->gallery()->bannerUrl($id, true) !== null) {
+            return [null, $id];
+        }
+        throw ApiError::invalid(I18n::t('Bitte für das Banner ein Foto hochladen oder aus der Galerie wählen.'));
+    }
+
+    /**
+     * Adresse des Banner-Fotos für $viewer; null, wenn es fehlt oder er es nicht sehen darf (dann die Hauptfarbe).
+     *
+     * @param array<string, mixed> $data
+     */
+    private function bannerUrl(array $data, ?User $viewer): ?string
+    {
+        $uid = (string) ($data['image'] ?? '');
+        if ($uid !== '') {
+            return preg_match(RichText::IMAGE_UID, $uid) === 1 && $this->app->richImages()->repository()->find($uid) !== null
+                ? $this->app->env->richImageUrl($uid) : null;
+        }
+        $id = (int) ($data['photo_id'] ?? 0);
+        $who = $viewer ?? $this->app->anonymous();
+        $internal = $who->can(Capability::ViewGalleryInternal);
+        if ($id <= 0 || !$this->app->features()->enabled('gallery') || !($internal || $who->can(Capability::ViewGallery))) {
+            return null;
+        }
+        return $this->app->gallery()->bannerUrl($id, $internal);
     }
 
     /** @param array<string, mixed> $data */

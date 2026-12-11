@@ -7806,6 +7806,111 @@ fieldset.block-source legend {
 .block-countdown-rings .block-countdown-unit {
   font-size: clamp(0.6rem, 2.6vw, 0.78rem);
 }
+/* Banner: Foto (oder ohne Foto die Hauptfarbe) mit dunklem Schleier, alles darauf in Weiß */
+.block-countdown.block-countdown-banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 28px 16px 20px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.block-countdown-banner.has-photo {
+  color: #fff;
+}
+.block-countdown-photo {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.block-countdown-banner.has-photo::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(rgb(0 0 0 / 25%), rgb(0 0 0 / 60%));
+}
+.form.card .block-countdown-banner .block-countdown-title,
+.block-countdown-banner .block-countdown-title,
+.block-countdown-banner .block-countdown-value,
+.block-countdown-banner .block-countdown-text {
+  color: inherit;
+}
+.block-countdown-banner .block-countdown-unit,
+.block-countdown-banner .block-countdown-when {
+  color: var(--on-primary-soft);
+}
+.block-countdown-banner.has-photo :is(.block-countdown-title, .block-countdown-value, .block-countdown-text) {
+  text-shadow: 0 1px 3px rgb(0 0 0 / 40%);
+}
+.block-countdown-banner.has-photo :is(.block-countdown-unit, .block-countdown-when) {
+  color: rgb(255 255 255 / 85%);
+}
+/* Bis zu vier Angaben nebeneinander, auch auf schmalen Handys */
+.block-countdown-banner .block-countdown-parts {
+  gap: var(--space-2);
+}
+.block-countdown-banner .block-countdown-part {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 120px;
+}
+.block-countdown-banner .block-countdown-value {
+  font-size: clamp(1.8rem, 9vw, 2.6rem);
+}
+.block-countdown-banner .block-countdown-unit {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: clamp(0.7rem, 3vw, 0.9rem);
+}
+/* Auswahl des Fotos aus der Galerie */
+/* Radios nebeneinander, Album, Fotos und Hinweis darunter je in voller Breite */
+fieldset.countdown-banner-photo > :not(legend, .toggle) {
+  flex-basis: 100%;
+}
+.countdown-banner-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: var(--space-2);
+  max-height: 280px;
+  overflow-y: auto;
+}
+.countdown-banner-choice {
+  position: relative;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--line);
+  aspect-ratio: 1;
+  cursor: pointer;
+}
+.countdown-banner-choice img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.countdown-banner-choice.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.countdown-banner-intern {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  background: rgb(0 0 0 / 60%);
+  color: #fff;
+}
 /* Bewegung beim Umspringen: Die Zahl kommt neu (key mit Wert) und läuft herein; nicht bei „Bewegung reduzieren“ */
 @media (prefers-reduced-motion: no-preference) {
   .block-countdown .block-countdown-value,

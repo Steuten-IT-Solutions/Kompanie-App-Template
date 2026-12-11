@@ -6,6 +6,7 @@ import {
   type CountdownUnit,
   type DocumentInfo,
   type GalleryAlbumSummary,
+  type GalleryPhoto,
   type Office,
   type Poll,
   type PublicEvent,
@@ -365,6 +366,22 @@ function serverImageLimits(): Promise<RichImageLimits> {
 }
 
 /** Eigenes Bild: hochladen (Bildspeicher der App wie Bilder im Text), Beschreibung, Bildunterschrift, Größe. */
+/** Bild prüfen (Art, Größe laut Server) und in den Bildspeicher hochladen; Fehler als lesbarer Text. */
+async function uploadChecked(file: File): Promise<{ uid: string; url: string; width: number; height: number }> {
+  if (!IMAGE_ACCEPT.includes(file.type)) throw new Error(t('Erlaubt sind Bilder als JPG, PNG oder WebP.'));
+  const max = (await serverImageLimits().catch(() => null))?.max_image_bytes ?? null;
+  if (max !== null && file.size > max) {
+    throw new Error(
+      t('„{name}“ ist {size} groß; der Server nimmt Bilder bis {max} an. Bitte ein kleineres Bild wählen.', {
+        name: file.name,
+        size: formatBytes(file.size),
+        max: formatBytes(max),
+      }),
+    );
+  }
+  return api.uploadRichImage(file);
+}
+
 function ImageFields({ block, onChange }: { block: ImageDraft; onChange: (b: ImageDraft) => void }) {
   const set = (patch: Partial<ImageDraft>) => onChange({ ...block, ...patch });
   const [busy, setBusy] = useState(false);
@@ -373,24 +390,9 @@ function ImageFields({ block, onChange }: { block: ImageDraft; onChange: (b: Ima
   async function upload(file: File | null) {
     if (!file) return;
     setError(null);
-    if (!IMAGE_ACCEPT.includes(file.type)) {
-      setError(t('Erlaubt sind Bilder als JPG, PNG oder WebP.'));
-      return;
-    }
     setBusy(true);
     try {
-      const max = (await serverImageLimits().catch(() => null))?.max_image_bytes ?? null;
-      if (max !== null && file.size > max) {
-        setError(
-          t('„{name}“ ist {size} groß; der Server nimmt Bilder bis {max} an. Bitte ein kleineres Bild wählen.', {
-            name: file.name,
-            size: formatBytes(file.size),
-            max: formatBytes(max),
-          }),
-        );
-        return;
-      }
-      const img = await api.uploadRichImage(file);
+      const img = await uploadChecked(file);
       set({ image: img.uid, url: img.url, width: img.width, height: img.height });
     } catch (err) {
       setError((err as Error).message);
@@ -701,6 +703,7 @@ const COUNTDOWN_DESIGNS: { value: CountdownDesign; label: string }[] = [
   { value: 'line', label: tc('Design', 'Eine Zeile') },
   { value: 'flip', label: tc('Design', 'Klappzahlen') },
   { value: 'rings', label: tc('Design', 'Kreise') },
+  { value: 'banner', label: tc('Design', 'Banner mit Foto') },
 ];
 const UNIT_LABELS: Record<CountdownUnit, string> = {
   day: tc('Angabe', 'Tage'),
@@ -723,6 +726,122 @@ function nowFields(): { from_date: string; from_time: string } {
  * Design und Angaben eines Countdowns: Kacheln mit einer kleinen echten Vorschau je Design, darunter „Angaben“
  * (automatisch oder Tage/Stunden/Minuten/Sekunden einzeln). Mindestens eine Angabe bleibt angehakt.
  */
+/**
+ * Foto für das Banner: hochladen (wie der Bild-Block) oder aus einem Album der Galerie wählen. Es gilt immer nur eines.
+ */
+function BannerPhotoFields({ block, set }: { block: CountdownDraft; set: (patch: Partial<CountdownDraft>) => void }) {
+  const [from, setFrom] = useState<'upload' | 'gallery'>(block.photo_id ? 'gallery' : 'upload');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const albums = useList(allAlbums);
+  const [albumId, setAlbumId] = useState(0);
+  const [photos, setPhotos] = useState<GalleryPhoto[] | null>(null);
+  useEffect(() => {
+    if (!albumId) return;
+    let alive = true;
+    setPhotos(null);
+    void api
+      .galleryAlbum(albumId)
+      .then((a) => alive && setPhotos(a.photos.filter((p) => (p.type ?? 'image') === 'image')))
+      .catch(() => alive && setPhotos([]));
+    return () => {
+      alive = false;
+    };
+  }, [albumId]);
+
+  async function upload(file: File | null) {
+    if (!file) return;
+    setError(null);
+    setBusy(true);
+    try {
+      const img = await uploadChecked(file);
+      set({ image: img.uid, photo_id: null, image_url: img.url });
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <fieldset className="block-source countdown-banner-photo">
+      <legend>{t('Foto für das Banner')}</legend>
+      <label className="toggle">
+        <input type="radio" checked={from === 'upload'} onChange={() => setFrom('upload')} /> {t('Foto hochladen')}
+      </label>
+      <label className="toggle">
+        <input type="radio" checked={from === 'gallery'} onChange={() => setFrom('gallery')} /> {t('Aus der Galerie wählen')}
+      </label>
+      {from === 'upload' ? (
+        <div className="button-row">
+          <label className="btn btn-small btn-secondary">
+            {busy ? t('Lädt …') : block.image ? t('Bild ersetzen') : t('Bild wählen')}
+            <input
+              type="file"
+              accept=".jpg,.jpeg,.png,.webp"
+              hidden
+              aria-label={t('Foto für das Banner')}
+              disabled={busy}
+              onChange={(e) => {
+                void upload(e.target.files?.[0] ?? null);
+                e.target.value = '';
+              }}
+            />
+          </label>
+        </div>
+      ) : (
+        <>
+          <label className="field">
+            <span>{t('Album')}</span>
+            {albums === null ? (
+              <Loading shape="text" />
+            ) : (
+              <select value={albumId || ''} onChange={(e) => setAlbumId(Number(e.target.value) || 0)}>
+                <option value="">{t('Album wählen')}</option>
+                {albums.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.title} ({a.year})
+                  </option>
+                ))}
+              </select>
+            )}
+          </label>
+          {albumId > 0 &&
+            (photos === null ? (
+              <Loading shape="text" />
+            ) : (
+              <div className="countdown-banner-choices" role="radiogroup" aria-label={t('Foto')}>
+                {photos.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={block.photo_id === p.id}
+                    className={`countdown-banner-choice${block.photo_id === p.id ? ' is-selected' : ''}`}
+                    onClick={() => set({ photo_id: p.id, image: null, image_url: p.large })}
+                  >
+                    <img src={p.thumb} alt={p.name} loading="lazy" />
+                    {p.intern && <span className="countdown-banner-intern">{t('intern')}</span>}
+                  </button>
+                ))}
+              </div>
+            ))}
+        </>
+      )}
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      <span className="muted small">
+        {t(
+          'Wer das Foto nicht sehen darf (z. B. ein internes Foto der Galerie für Gäste oder auf der Webseite), sieht das Banner in der Hauptfarbe.',
+        )}
+      </span>
+    </fieldset>
+  );
+}
+
 function CountdownLook({
   block,
   set,
@@ -792,6 +911,7 @@ function CountdownLook({
           </span>
         </>
       )}
+      {design === 'banner' && <BannerPhotoFields block={block} set={set} />}
       <fieldset className="countdown-units">
         <legend>{t('Angaben')}</legend>
         <label className="toggle">

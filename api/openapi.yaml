@@ -14498,9 +14498,22 @@ components:
             design:
               {
                 type: string,
-                enum: [card, boxes, sheet, line, flip, rings],
+                enum: [card, boxes, sheet, line, flip, rings, banner],
                 default: card,
-                description: 'Aussehen: card (Karte), boxes (Kästen), sheet (Kalenderblatt), line (eine Zeile), flip (Klappzahlen), rings (Kreise). Ältere Blöcke ohne design: card',
+                description: 'Aussehen: card (Karte), boxes (Kästen), sheet (Kalenderblatt), line (eine Zeile), flip (Klappzahlen), rings (Kreise), banner (Banner mit Foto). Ältere Blöcke ohne design: card',
+              }
+            image:
+              {
+                type: [string, 'null'],
+                pattern: '^[a-f0-9]{32}$',
+                description: 'Nur bei banner: hochgeladenes Foto (Kennung aus POST /rich-images); gehört nach dem Speichern dem Inhalt. Mit image zählt photo_id nicht',
+              }
+            photo_id: { type: [integer, 'null'], description: 'Nur bei banner: Foto aus der Galerie (kein Video). Bei banner ist image oder photo_id Pflicht' }
+            image_url:
+              {
+                type: [string, 'null'],
+                readOnly: true,
+                description: 'Nur in Antworten: Adresse des Banner-Fotos; null, wenn der Lesende es nicht sehen darf (internes Galerie-Foto, Galerie aus) – dann die Hauptfarbe',
               }
             ring: { type: string, enum: [each, one], default: each, description: 'Nur bei rings: ein Kreis je Angabe (each) oder einer für alles (one)' }
             from_date:

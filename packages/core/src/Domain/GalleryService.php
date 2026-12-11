@@ -1406,6 +1406,20 @@ final class GalleryService
         return $this->url($photo, $size);
     }
 
+    /**
+     * Große Fassung eines Fotos als Hintergrund (Countdown-Banner): nur Bilder, keine Videos, nicht fehlgeschlagene,
+     * interne nur mit $member; sonst null.
+     */
+    public function bannerUrl(int $id, bool $member): ?string
+    {
+        $photo = $this->repo->photo($id);
+        if ($photo === null || self::isVideoRow($photo) || $photo['status'] === GalleryRepository::FAILED
+            || (!$member && (int) $photo['is_intern'] === 1)) {
+            return null;
+        }
+        return $this->url($photo, 'large');
+    }
+
     /** @return array<string, mixed>|null Album mit sichtbaren Bildern und Videos */
     public function album(int $id, bool $member): ?array
     {
