@@ -2616,6 +2616,8 @@
   "Link teilen": "Share link",
   "Link zu diesem Bild teilen": "Share link to this photo",
   "Link zu diesem Eintrag teilen": "Share link to this entry",
+  "Ganzen Eintrag zeigen": "Show full entry",
+  "Eintrag einklappen": "Collapse entry",
   "Den verlinkten Eintrag gibt es so nicht mehr. Er wurde inzwischen geändert oder mit anderen zusammengefasst.": "The linked entry no longer exists in this form. It has since been changed or merged with others.",
   "Link zu diesem Video teilen": "Share link to this video",
   "Link zu dieser Seite teilen": "Share a link to this page",
@@ -5386,5 +5388,9 @@
   "Ort hinzufügen": "Add place",
   "kein Bestand": "no stock",
   "material_id: ID eines Materials.": "material_id: id of a material.",
-  "„{title}“ gibt es schon: Der Eintrag kommt als weiterer Ort dazu, mit der Kategorie des Materials.": "“{title}” already exists: the entry is added as another place, with the category of the material."
+  "„{title}“ gibt es schon: Der Eintrag kommt als weiterer Ort dazu, mit der Kategorie des Materials.": "“{title}” already exists: the entry is added as another place, with the category of the material.",
+  "Updates: neue Version verfügbar": "Updates: new version available",
+  "Neue Version der App": "New version of the app",
+  "Die neue Hauptversion {version} steht bereit. Sie wird nur von Hand eingespielt.": "The new major version {version} is ready. It is only installed by hand.",
+  "Version {version} steht zum Update bereit.": "Version {version} is ready to update."
 }

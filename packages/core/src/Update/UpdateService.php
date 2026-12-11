@@ -40,6 +40,8 @@ final class UpdateService
     private const AUTO = 'update_auto';
     private const SKIP = 'update_skip';
     private const CHANNEL = 'update_channel';
+    /** Zuletzt den Admins gemeldete neue Version (takeNotice) */
+    private const NOTICE = 'update_notified';
     /** Zurückgestelltes automatisches Update: {version, kind, at, error} */
     public const HELD = 'update_held';
     public const DRIVE_FAILED = 'drive_backup_failed';
@@ -225,6 +227,32 @@ final class UpdateService
             }
         }
         return $out;
+    }
+
+    /**
+     * Neue Version, auf die die Admins einmal hingewiesen werden (App: Benachrichtigung „Updates“ nach der täglichen
+     * Prüfung): verfügbar, nicht gerade automatisch eingespielt, nicht nach dem Zurückrollen übersprungen und noch
+     * nicht gemeldet. Wird sie zurückgegeben, gilt sie als gemeldet; eine spätere, neuere Version wird wieder gemeldet.
+     *
+     * @return array{version: string, major: bool}|null
+     */
+    public function takeNotice(): ?array
+    {
+        $s = $this->status();
+        $version = $s['latest'];
+        if (!$s['configured'] || $s['running'] || !is_string($version) || (!$s['available'] && !$s['major']) || $s['skipped']) {
+            return null;
+        }
+        // In derselben Anfrage gerade eingespielt: status() kennt noch die bisherige Version.
+        $last = $s['last'];
+        if (is_array($last) && !empty($last['ok']) && ($last['to'] ?? null) === $version) {
+            return null;
+        }
+        if ($this->settings->get(self::NOTICE) === $version) {
+            return null;
+        }
+        $this->settings->set(self::NOTICE, $version);
+        return ['version' => $version, 'major' => !$s['available']];
     }
 
     /** Tägliche Aufgabe: Liste prüfen, bei Bedarf automatisch aktualisieren oder zurückrollen. */

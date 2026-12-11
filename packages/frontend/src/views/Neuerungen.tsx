@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from 'react';
 import { config } from '../api';
 import brand from '../generated/brand';
 import changelog from '../generated/changelog.json';
@@ -39,6 +40,10 @@ function eintraege(abschnitte: ChangelogSection[]): number {
  * Jeder Eintrag hat einen Knopf „Link zu diesem Eintrag“: #/einstellungen/neuerungen/<Kennung> öffnet die Seite mit
  * der Version dieses Eintrags aufgeklappt, scrollt hin und hebt ihn kurz hervor. #/einstellungen/neuerungen/<Version>
  * klappt eine Version auf.
+ *
+ * Auch die einzelnen Einträge sind anfangs eingeklappt: Sie zeigen nur ihre ersten beiden Zeilen (meist die fett
+ * gesetzte Überschrift), ein Tipp auf den Pfeil oder den Text zeigt den ganzen Eintrag. Ein Eintrag aus einem Link
+ * steht gleich ganz da. Ein Eintrag, der ohnehin in zwei Zeilen passt, hat keinen Pfeil.
  */
 export default function Neuerungen({ focus: segment, onToast }: { focus?: string; onToast: (msg: string) => void }) {
   const versionen = changelog.versionen as Version[];
@@ -63,7 +68,7 @@ export default function Neuerungen({ focus: segment, onToast }: { focus?: string
           <h3 id="neu-vorab">
             {t('Vorabversion')} <span className="badge badge-role">{t('noch nicht für alle freigegeben')}</span>
           </h3>
-          <Abschnitte abschnitte={vorab} flash={flash} onShare={share} />
+          <Abschnitte abschnitte={vorab} flash={flash} linked={target.entry ? segment : undefined} onShare={share} />
         </section>
       )}
       {versionen.map((v) => {
@@ -80,7 +85,7 @@ export default function Neuerungen({ focus: segment, onToast }: { focus?: string
                 {n > 0 && ` · ${tn('{count} Änderung', '{count} Änderungen', n)}`}
               </span>
             </summary>
-            <Abschnitte abschnitte={v.abschnitte} flash={flash} onShare={share} />
+            <Abschnitte abschnitte={v.abschnitte} flash={flash} linked={target.entry ? segment : undefined} onShare={share} />
           </details>
         );
       })}
@@ -88,14 +93,16 @@ export default function Neuerungen({ focus: segment, onToast }: { focus?: string
   );
 }
 
-/** Unterabschnitte (Neu, Behoben …) mit ihren Einträgen, jeder mit dem Knopf für den Link auf ihn. */
+/** Unterabschnitte (Neu, Behoben …) mit ihren Einträgen; linked ist der Eintrag aus dem Link (steht aufgeklappt). */
 function Abschnitte({
   abschnitte,
   flash,
+  linked,
   onShare,
 }: {
   abschnitte: ChangelogSection[];
   flash: string | null;
+  linked?: string;
   onShare: (id: string) => void;
 }) {
   return (
@@ -105,25 +112,101 @@ function Abschnitte({
           <h4>{a.art}</h4>
           <ul>
             {a.eintraege.map((e) => (
-              <li key={e.id} data-focus-id={e.id} className={`changelog-entry${flash === e.id ? ' focused' : ''}`}>
-                {/* Maskiert beim Bauen (scripts/changelog.php), nur https-Verweise und Verweise in die App */}
-                <div className="changelog-entry-row">
-                  <span dangerouslySetInnerHTML={{ __html: e.html }} />
-                  <button
-                    type="button"
-                    className="changelog-link"
-                    aria-label={t('Link zu diesem Eintrag teilen')}
-                    title={t('Link zu diesem Eintrag teilen')}
-                    onClick={() => onShare(e.id)}
-                  >
-                    <Icon name="link" />
-                  </button>
-                </div>
-              </li>
+              <Eintrag key={e.id} id={e.id} html={e.html} focused={flash === e.id} initiallyOpen={linked === e.id} onShare={onShare} />
             ))}
           </ul>
         </div>
       ))}
     </div>
+  );
+}
+
+/**
+ * Ein Eintrag, eingeklappt auf zwei Zeilen (CSS line-clamp). Ob er mehr Text hat, misst der Browser: Nur dann gibt es
+ * den Pfeil. Der Text bleibt auch eingeklappt ganz im Dokument, Screenreader lesen ihn also vollständig vor.
+ */
+function Eintrag({
+  id,
+  html,
+  focused,
+  initiallyOpen,
+  onShare,
+}: {
+  id: string;
+  html: string;
+  focused: boolean;
+  initiallyOpen: boolean;
+  onShare: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(initiallyOpen);
+  // Ein Link auf diesen Eintrag, während die Seite schon offen ist (gleiche Ansicht, neue Adresse), klappt ihn auf
+  const [wasLinked, setWasLinked] = useState(initiallyOpen);
+  if (initiallyOpen !== wasLinked) {
+    setWasLinked(initiallyOpen);
+    if (initiallyOpen) setOpen(true);
+  }
+  const [more, setMore] = useState(false);
+  const text = useRef<HTMLSpanElement>(null);
+  const textId = `changelog-${id}`;
+
+  // Passt der Text eingeklappt nicht ganz hinein? Neu messen, wenn sich die Breite ändert (Drehen, Fenstergröße) oder
+  // die Version aufgeklappt wird (vorher ist der Eintrag unsichtbar und hat keine Höhe).
+  useLayoutEffect(() => {
+    const el = text.current;
+    if (!el || open) return;
+    const measure = () => {
+      if (el.clientHeight > 0) setMore(el.scrollHeight > el.clientHeight + 1);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [open, html]);
+
+  const foldable = open || more;
+  const label = open ? t('Eintrag einklappen') : t('Ganzen Eintrag zeigen');
+  return (
+    <li data-focus-id={id} className={`changelog-entry${focused ? ' focused' : ''}`}>
+      <div className="changelog-entry-row">
+        {/* Maskiert beim Bauen (scripts/changelog.php), nur https-Verweise und Verweise in die App. Ein Tipp auf den
+            Text klappt auf und zu, ein Tipp auf einen Verweis darin öffnet nur den Verweis. */}
+        <span
+          id={textId}
+          ref={text}
+          className={`changelog-entry-text${open ? '' : ' clamped'}${foldable ? ' foldable' : ''}`}
+          onClick={(ev) => {
+            if (!foldable || (ev.target as HTMLElement).closest('a')) return;
+            if (window.getSelection()?.toString()) return; // Text markieren klappt nicht zu
+            setOpen((o) => !o);
+          }}
+          dangerouslySetInnerHTML={{ __html: html }}
+        />
+        {foldable && (
+          <button
+            type="button"
+            className="changelog-fold"
+            aria-expanded={open}
+            aria-controls={textId}
+            aria-label={label}
+            title={label}
+            onClick={() => setOpen((o) => !o)}
+          >
+            <span className="fold-arrow" aria-hidden="true">
+              ›
+            </span>
+          </button>
+        )}
+        <button
+          type="button"
+          className="changelog-link"
+          aria-label={t('Link zu diesem Eintrag teilen')}
+          title={t('Link zu diesem Eintrag teilen')}
+          onClick={() => onShare(id)}
+        >
+          <Icon name="link" />
+        </button>
+      </div>
+    </li>
   );
 }

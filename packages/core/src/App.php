@@ -409,6 +409,22 @@ final class App
             : 'Zurückgezogene Version ' . $from . ' automatisch durch Version ' . $to . ' ersetzt');
     }
 
+    /**
+     * Neue Version, die nicht automatisch eingespielt wurde (automatische Updates aus oder gesperrt, neue Hauptversion,
+     * zurückgestellt, Voraussetzungen fehlen): einmal je Version an alle, die Updates einspielen dürfen.
+     */
+    private function notifyUpdate(): void
+    {
+        try {
+            $notice = $this->updates()->takeNotice();
+            if ($notice !== null) {
+                $this->pushTriggers()->updateAvailable($notice['version'], $notice['major']);
+            }
+        } catch (\Throwable $e) {
+            error_log('Kompanie-App: Benachrichtigung zu neuer Version nicht eingereiht: ' . $e->getMessage());
+        }
+    }
+
     public function runTask(string $task): void
     {
         $this->noteTaskRun();
@@ -451,6 +467,7 @@ final class App
                     $this->updates()->runTask();
                 } finally {
                     $this->logAutoUpdate($last);
+                    $this->notifyUpdate();
                 }
             } elseif ($task === StatusReporter::TASK) {
                 $this->statusReporter()->runTask();

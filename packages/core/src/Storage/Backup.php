@@ -55,7 +55,7 @@ final class Backup
      * Installations-ID und Geheimnis der Statusmeldungen samt ihrem Zustand, Fehlerzähler, Fehlerprotokoll).
      */
     public const LOCAL_SETTINGS = [
-        'schema_version', 'update_state', 'update_last', 'update_skip', 'update_held', 'setup_done', 'backup_last', 'running_version', 'tasks_planned', 'roles_seq',
+        'schema_version', 'update_state', 'update_last', 'update_skip', 'update_held', 'update_notified', 'setup_done', 'backup_last', 'running_version', 'tasks_planned', 'roles_seq',
         'tasks_last_run', 'installation_id', 'installation_secret', 'telemetry_registered', 'telemetry_last', 'telemetry_heartbeat', 'telemetry_checks',
         'telemetry_errors', 'telemetry_details', 'telemetry_pending', 'telemetry_events', 'error_log',
         // Fehlermeldungen (Issue #64): Bestätigung durch den Empfänger. Die Warteschlange (bug_reports) ist keine Kerntabelle der Sicherung.

@@ -39,6 +39,17 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Zurücknehmen finden den Ort über das Material, nicht mehr über die Schreibweise. Ein Material ohne Bestand bleibt in
   der Liste, bis du es löschst. Vorhandene Einträge mit gleicher Bezeichnung und Einheit ordnet die App beim Update
   einmal einem Material zu.
+- **Benachrichtigung bei neuer Version**: Findet die tägliche Suche eine neue Version, die die App nicht selbst
+  einspielt (automatische Updates aus oder von WordPress gesperrt, neue Hauptversion, Update zurückgestellt), bekommen
+  alle, die Updates einspielen dürfen, einmal je Version die Benachrichtigung **Updates: neue Version verfügbar**, auf dem
+  Gerät und, wenn nicht abgeschaltet, per E-Mail. Sie öffnet
+  [Einstellungen → Zustand und Updates](app:einstellungen/zustand). Bestehende Geräte bekommen die Art von selbst dazu.
+
+### Geändert
+
+- **Einträge in [Was ist neu](app:einstellungen/neuerungen) eingeklappt**: Jede Änderung einer Version zeigt zuerst
+  nur ihre ersten beiden Zeilen. Ein Tipp auf den Pfeil daneben oder auf den Text zeigt den ganzen Eintrag. Ein
+  Eintrag, auf den ein geteilter Link zeigt, steht gleich ganz da.
 
 ### Behoben
 
