@@ -34,6 +34,12 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   automatisch zwei passende Angaben zeigt oder Tage, Stunden, Minuten und Sekunden, die du einzeln anhakst; Angaben, die
   gerade bei null stehen, blendet er aus. Bestehende Countdowns sehen aus wie bisher.
 
+### Geändert
+
+- **Einträge in [Was ist neu](app:einstellungen/neuerungen) eingeklappt**: Jede Änderung einer Version zeigt zuerst
+  nur ihre ersten beiden Zeilen. Ein Tipp auf den Pfeil daneben oder auf den Text zeigt den ganzen Eintrag. Ein
+  Eintrag, auf den ein geteilter Link zeigt, steht gleich ganz da.
+
 ### Behoben
 
 - **Zurück an dieselbe Stelle, überall**: Wie schon in der Galerie und bei den Kompanien steht jetzt in allen Bereichen

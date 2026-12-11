@@ -10,11 +10,12 @@ Tap **Admin** at the bottom, then **Settings** and **What’s new**. You can als
 
 ## What you see here
 - **Version …**: one section per version with date, number of changes and the changes, newest at the top. The installed version carries the label **installed** and is expanded; older versions are collapsed and open when tapped. If a pre-release is running, all versions below it are collapsed.
+- **The individual changes** are collapsed too: at first you see only the first two lines of each, usually its heading in bold. Tap the arrow **›** next to it or the text to see the whole change; tap again to collapse it. A change that fits into two lines anyway has no arrow.
 - **Pre-release** with the label **not yet released to everyone**: at the very top if a pre-release is running for you (see [Status and updates](seite:admin-zustand)). It lists what is already included there but has not been released to everyone yet.
 
 ## Good to know
 - If a change mentions a path such as **Settings → Roles**, it is a link: tapping it opens the page where you set up the new feature straight away.
-- Next to each entry there is a small chain icon (**Share link to this entry**). It opens your device’s share menu or copies the link. Whoever opens the link lands on this page: the version with the entry is expanded and the entry is briefly highlighted. The link only works for admins of your app.
+- Next to each entry there is a small chain icon (**Share link to this entry**). It opens your device’s share menu or copies the link. Whoever opens the link lands on this page: the version with the entry is expanded, the entry is shown in full and briefly highlighted. The link only works for admins of your app.
 - If an entry is reworded later or merged with others (this mainly happens in the pre-release), an older link to it no longer matches. A notice then appears at the top and the page opens as usual.
 - The list belongs to the installed version and is available even without an internet connection. After an update the new entries are added.
 - The list itself is written in German.
