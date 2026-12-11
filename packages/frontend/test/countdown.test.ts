@@ -2,13 +2,71 @@
 // Neuzeichnen; Blöcke beim Bearbeiten (src/blocks/blockDrafts.ts).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { countdownParts, countdownPhase, nextChange, nextDay, nextTick, remaining, unitLabel, utcOffset } from '../src/blocks/countdown.ts';
+import {
+  chosenParts,
+  countdownParts,
+  countdownPhase,
+  nextChange,
+  nextDay,
+  nextTick,
+  remaining,
+  ringFill,
+  unitLabel,
+  utcOffset,
+} from '../src/blocks/countdown.ts';
 import { blocksInput, draftsFrom, hasContent, moveBlock, newBlock } from '../src/blocks/blockDrafts.ts';
 
 const S = 1000;
 const M = 60 * S;
 const H = 60 * M;
 const D = 24 * H;
+
+test('gewählte Angaben: größte nimmt den Rest auf, kleinere fallen weg, Nullen ausgeblendet', () => {
+  const left = 195 * D + 23 * H + 41 * M + 7 * S;
+  assert.deepEqual(chosenParts(left, ['day', 'hour', 'minute', 'second']), [
+    { value: 195, unit: 'day' },
+    { value: 23, unit: 'hour' },
+    { value: 41, unit: 'minute' },
+    { value: 7, unit: 'second' },
+  ]);
+  assert.deepEqual(chosenParts(left, ['hour', 'minute']), [
+    { value: 4703, unit: 'hour' },
+    { value: 41, unit: 'minute' },
+  ]);
+  assert.deepEqual(chosenParts(left, ['day']), [{ value: 195, unit: 'day' }], 'abgerundet');
+  assert.deepEqual(
+    chosenParts(3 * D + 5 * M, ['day', 'hour', 'minute']),
+    [
+      { value: 3, unit: 'day' },
+      { value: 5, unit: 'minute' },
+    ],
+    'null in der Mitte ausgeblendet',
+  );
+  assert.deepEqual(
+    chosenParts(5 * H + 12 * M, ['day', 'hour', 'minute']),
+    [
+      { value: 5, unit: 'hour' },
+      { value: 12, unit: 'minute' },
+    ],
+    'am letzten Tag ohne Tage',
+  );
+  assert.deepEqual(chosenParts(5 * H + 12 * M, ['day']), countdownParts(5 * H + 12 * M), 'alles null: automatisch');
+  assert.deepEqual(chosenParts(left, null), countdownParts(left), 'ohne Auswahl automatisch');
+  assert.deepEqual(chosenParts(left, []), countdownParts(left));
+});
+
+test('Kreise: größte Angabe leert sich vom Startzeitpunkt bis zum Ziel, kleinere anteilig', () => {
+  const start = Date.parse('2027-06-25T16:00:00Z');
+  const from = start - 200 * D;
+  const ms = 50 * D + 6 * H;
+  const parts = chosenParts(ms, ['day', 'hour']);
+  const fill = ringFill(parts, ms, from, start);
+  assert.equal(fill.total, ms / (200 * D));
+  assert.deepEqual(fill.parts, [ms / (200 * D), 6 / 24]);
+  assert.equal(ringFill(parts, ms, start, start).total, 1, 'ohne Zeitspanne voll');
+  assert.equal(ringFill(parts, ms, NaN, start).total, 1, 'ohne Startzeitpunkt voll');
+  assert.equal(ringFill(parts, 300 * D, from, start).total, 1, 'vor dem Startzeitpunkt voll');
+});
 
 test('Phasen: vor dem Beginn, läuft bis zum Ende, danach; ohne Beginn wie danach', () => {
   const start = '2027-06-12T12:00:00Z';
@@ -127,6 +185,12 @@ test('Blöcke bearbeiten: aus älteren Servern, zum Speichern, Verschieben', () 
     { time: null, end_date: null },
     'leere Uhrzeit und leeres Enddatum als null',
   );
+  assert.equal((input as { from_date: unknown }).from_date, null, 'leerer Startzeitpunkt der Kreise als null');
+  const [banner] = blocksInput([
+    { ...c, type: 'countdown', date: '2027-06-12', design: 'banner', photo_id: 5, image_url: 'https://example.org/f.jpg' } as typeof c,
+  ]);
+  assert.equal('image_url' in banner, false, 'Adresse des Banner-Fotos nur zur Vorschau');
+  assert.equal((banner as { photo_id: unknown }).photo_id, 5);
   const [ev] = blocksInput([{ ...c, source: 'event', event_id: 7, date: '2027-06-12' } as typeof c]);
   assert.equal('date' in ev, false, 'beim Termin kein eigenes Datum');
 

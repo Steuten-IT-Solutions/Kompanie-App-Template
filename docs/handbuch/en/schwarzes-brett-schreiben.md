@@ -72,7 +72,8 @@ With the bar above the text you format the message as in an email program. First
 1. Tap **+ Insert block** and choose **Countdown** in the window.
 2. Enter a **Heading** if needed and, under **Counts down to**, choose a **Date** (with **Time**) or an **Event** from the {bereich.events}. A moved event is followed automatically.
 3. Optional: an end (**Ends on**, **Ends at**) with a **Text while it is running**, and under **Afterwards** a **Text afterwards** or **Hide block**.
-4. The **Preview** shows what the countdown looks like right now. It always shows two values: days and hours, on the last day hours and minutes, in the last hour minutes and seconds. It counts by the calendar in your app’s time zone: if a clock change falls in between, it shows the remaining time as on the clock, e.g. from 9:47 pm to midnight always 2 hours 13 minutes.
+4. Under **Design**, choose the look, e.g. **One line** for a short sentence, and under **Details** whether it shows two matching values automatically or the ones you tick yourself (see [Manage pages](seiten-verwalten.md)).
+5. The **Preview** shows what the countdown looks like right now. By default it always shows two values: days and hours, on the last day hours and minutes, in the last hour minutes and seconds. It counts by the calendar in your app’s time zone: if a clock change falls in between, it shows the remaining time as on the clock, e.g. from 9:47 pm to midnight always 2 hours 13 minutes.
 
 In the email a button appears as “Label: target”, the upcoming events as a list and the countdown as a sentence, e.g. “Countdown to 10.03.2027, 18:00”, as it looks at the time of sending.
 

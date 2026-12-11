@@ -308,6 +308,8 @@ export interface TextBlock extends BlockBase {
   /** Formatierter Text (bereinigt), Bilder als Adressen */
   html: string;
 }
+export type CountdownDesign = 'card' | 'boxes' | 'sheet' | 'line' | 'flip' | 'rings' | 'banner';
+export type CountdownUnit = 'day' | 'hour' | 'minute' | 'second';
 export interface CountdownBlock extends BlockBase {
   type: 'countdown';
   title: string;
@@ -323,6 +325,23 @@ export interface CountdownBlock extends BlockBase {
   running_text: string;
   after: 'text' | 'hide';
   after_text: string;
+  /** Aussehen: card (Karte, Vorgabe), boxes (Kästen), sheet (Kalenderblatt), line (eine Zeile), flip (Klappzahlen),
+   * rings (Kreise), banner (Banner mit Foto); fehlt bei älteren Servern */
+  design?: CountdownDesign;
+  /** Gewählte Angaben (Tage, Stunden, Minuten, Sekunden); null oder fehlt: automatisch immer zwei passende */
+  units?: CountdownUnit[] | null;
+  /** Nur bei rings: each = ein Kreis je Angabe, one = ein Kreis für alles */
+  ring?: 'each' | 'one';
+  /** Startzeitpunkt der Kreise (Pflicht bei rings), Datum JJJJ-MM-TT und Uhrzeit HH:MM in der Zeitzone der Installation */
+  from_date?: string | null;
+  from_time?: string | null;
+  /** Startzeitpunkt der Kreise in UTC (vom Server berechnet) */
+  from_at?: string | null;
+  /** Nur bei banner: hochgeladenes Foto (Kennung im Bildspeicher) oder Foto aus der Galerie; eines davon */
+  image?: string | null;
+  photo_id?: number | null;
+  /** Adresse des Banner-Fotos für den Lesenden; null ohne Recht darauf (dann die Hauptfarbe) */
+  image_url?: string | null;
   /** Beginn und Ende in UTC (vom Server berechnet); starts_at null: wie nach dem Ende */
   starts_at: string | null;
   ends_at: string | null;
@@ -462,7 +481,7 @@ export interface AlbumBlock extends BlockBase {
 /** Zum Speichern: wie gelesen, ohne die vom Server berechneten Felder (werden ignoriert). */
 export type BlockInput =
   | (Omit<TextBlock, 'id'> & { id?: string })
-  | (Omit<CountdownBlock, 'id' | 'starts_at' | 'ends_at' | 'event_title'> & { id?: string })
+  | (Omit<CountdownBlock, 'id' | 'starts_at' | 'ends_at' | 'event_title' | 'from_at' | 'image_url'> & { id?: string })
   | (Omit<ButtonBlock, 'id'> & { id?: string })
   | (Omit<EventsBlock, 'id' | 'events'> & { id?: string })
   | (Omit<ContactsBlock, 'id' | 'offices'> & { id?: string })

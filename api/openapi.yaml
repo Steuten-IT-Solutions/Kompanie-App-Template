@@ -14495,6 +14495,43 @@ components:
                 description: 'Nach dem Ende (ohne Ende: nach dem Beginn): after_text zeigen oder Block ausblenden',
               }
             after_text: { type: string, maxLength: 200 }
+            design:
+              {
+                type: string,
+                enum: [card, boxes, sheet, line, flip, rings, banner],
+                default: card,
+                description: 'Aussehen: card (Karte), boxes (Kästen), sheet (Kalenderblatt), line (eine Zeile), flip (Klappzahlen), rings (Kreise), banner (Banner mit Foto). Ältere Blöcke ohne design: card',
+              }
+            image:
+              {
+                type: [string, 'null'],
+                pattern: '^[a-f0-9]{32}$',
+                description: 'Nur bei banner: hochgeladenes Foto (Kennung aus POST /rich-images); gehört nach dem Speichern dem Inhalt. Mit image zählt photo_id nicht',
+              }
+            photo_id: { type: [integer, 'null'], description: 'Nur bei banner: Foto aus der Galerie (kein Video). Bei banner ist image oder photo_id Pflicht' }
+            image_url:
+              {
+                type: [string, 'null'],
+                readOnly: true,
+                description: 'Nur in Antworten: Adresse des Banner-Fotos; null, wenn der Lesende es nicht sehen darf (internes Galerie-Foto, Galerie aus) – dann die Hauptfarbe',
+              }
+            ring: { type: string, enum: [each, one], default: each, description: 'Nur bei rings: ein Kreis je Angabe (each) oder einer für alles (one)' }
+            from_date:
+              {
+                type: [string, 'null'],
+                format: date,
+                description: 'Startzeitpunkt der Kreise (Pflicht bei rings, vor dem Ziel): Ab hier leert sich der Kreis der größten Angabe bis zum Ziel',
+              }
+            from_time: { type: [string, 'null'], pattern: '^\d{2}:\d{2}$', description: 'Uhrzeit des Startzeitpunkts; ohne: 0:00 Uhr' }
+            from_at: { type: [string, 'null'], format: date-time, readOnly: true, description: 'Nur in Antworten: Startzeitpunkt der Kreise in UTC' }
+            units:
+              {
+                type: [array, 'null'],
+                items: { type: string, enum: [day, hour, minute, second] },
+                minItems: 1,
+                default: null,
+                description: 'Gewählte Angaben, in Antworten in fester Reihenfolge (day, hour, minute, second). null: automatisch immer zwei passende. Die größte gewählte nimmt den Rest auf; Angaben, die gerade null sind, blendet die App aus',
+              }
             starts_at:
               {
                 type: [string, 'null'],

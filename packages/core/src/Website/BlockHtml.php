@@ -66,37 +66,69 @@ final class BlockHtml
         if ($phase === 'before' && $start !== null) {
             $start = $start->setTimezone($this->app->time()->timezone());
             $parts = '';
-            foreach (self::remaining($now, $start) as [$value, $unit]) {
+            $units = is_array($b['units'] ?? null) ? $b['units'] : null;
+            foreach (self::remaining($now, $start, $units) as [$value, $unit]) {
                 $parts .= '<span class="block-countdown-part"><span class="block-countdown-value">' . $value . '</span><span class="block-countdown-unit">' . $unit . '</span></span>';
             }
             $withTime = $start->format('H:i') !== '00:00';
-            return $head . '<div class="block-countdown-parts">' . $parts . '</div>'
+            // Design wie in der App als Klasse: Die Webseite zeigt die Angaben in jedem Design als Zahlen, boxes in der Hauptfarbe.
+            $design = self::e((string) ($b['design'] ?? 'card'));
+            $html = $head . '<div class="block-countdown-parts block-countdown-' . $design . '">' . $parts . '</div>'
                 . '<p class="muted">' . self::e(self::date($start) . ($withTime ? ', ' . I18n::t('{time} Uhr', ['time' => $start->format('H:i')]) : '')) . '</p>';
+            if ($design !== 'banner') {
+                return $html;
+            }
+            // Banner: Foto (nur öffentliches, sonst Hauptfarbe) als Bild hinter den Zahlen; die CSP verbietet style-Attribute.
+            $url = is_string($b['image_url'] ?? null) ? $b['image_url'] : '';
+            return '<div class="block-countdown-banner' . ($url !== '' ? ' has-photo' : '') . '">'
+                . ($url !== '' ? '<img class="block-countdown-photo" src="' . self::e($url) . '" alt="" loading="lazy">' : '')
+                . '<div class="block-countdown-over">' . $html . '</div></div>';
         }
         $text = $phase === 'running' ? (string) (($b['running_text'] ?? '') !== '' ? $b['running_text'] : $title) : (($b['after'] ?? 'text') === 'hide' ? '' : (string) ($b['after_text'] ?? ''));
         return $text === '' ? '' : $head . '<p>' . self::e($text) . '</p>';
     }
 
     /**
-     * Time left, always two values like the App: from one day days and hours, below hours and minutes, below one hour
-     * minutes and seconds (counted by the calendar in the installation's time zone).
+     * Time left like the App: without $units always two values (from one day days and hours, below hours and minutes,
+     * below one hour minutes and seconds); with $units the chosen ones, the largest taking all above it and every value
+     * that is zero left out (all zero: like without $units). Counted by the calendar in the installation's time zone.
      *
+     * @param list<mixed>|null $units
      * @return list<array{0: int, 1: string}>
      */
-    public static function remaining(\DateTimeImmutable $now, \DateTimeImmutable $start): array
+    public static function remaining(\DateTimeImmutable $now, \DateTimeImmutable $start, ?array $units = null): array
     {
         $d = $now->diff($start);
         $days = (int) $d->days;
-        $daysLeft = static fn (int $n): array => [$n, I18n::tn('Tag', 'Tage', $n)];
-        $hours = static fn (int $n): array => [$n, I18n::tn('Stunde', 'Stunden', $n)];
-        $minutes = static fn (int $n): array => [$n, I18n::tn('Minute', 'Minuten', $n)];
+        $labels = [
+            'day' => static fn (int $n): array => [$n, I18n::tn('Tag', 'Tage', $n)],
+            'hour' => static fn (int $n): array => [$n, I18n::tn('Stunde', 'Stunden', $n)],
+            'minute' => static fn (int $n): array => [$n, I18n::tn('Minute', 'Minuten', $n)],
+            'second' => static fn (int $n): array => [$n, I18n::tn('Sekunde', 'Sekunden', $n)],
+        ];
+        if ($units !== null) {
+            $rest = $d->invert === 1 ? 0 : $days * 86400 + $d->h * 3600 + $d->i * 60 + $d->s;
+            $out = [];
+            foreach (['day' => 86400, 'hour' => 3600, 'minute' => 60, 'second' => 1] as $unit => $size) {
+                if (in_array($unit, $units, true)) {
+                    $value = intdiv($rest, $size);
+                    $rest -= $value * $size;
+                    if ($value > 0) {
+                        $out[] = $labels[$unit]($value);
+                    }
+                }
+            }
+            if ($out !== []) {
+                return $out;
+            }
+        }
         if ($days >= 1) {
-            return [$daysLeft($days), $hours($d->h)];
+            return [$labels['day']($days), $labels['hour']($d->h)];
         }
         if ($d->h >= 1) {
-            return [$hours($d->h), $minutes($d->i)];
+            return [$labels['hour']($d->h), $labels['minute']($d->i)];
         }
-        return [$minutes($d->i), [$d->s, I18n::tn('Sekunde', 'Sekunden', $d->s)]];
+        return [$labels['minute']($d->i), $labels['second']($d->s)];
     }
 
     /** @param array<string, mixed> $b */

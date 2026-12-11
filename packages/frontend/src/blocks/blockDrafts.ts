@@ -22,7 +22,9 @@ import type {
 import { t } from '../i18n';
 
 export type TextDraft = Omit<TextBlock, never>;
-export type CountdownDraft = Omit<CountdownBlock, 'starts_at' | 'ends_at' | 'timezone' | 'event_title'> & { event_title?: string | null };
+export type CountdownDraft = Omit<CountdownBlock, 'starts_at' | 'ends_at' | 'timezone' | 'event_title' | 'from_at'> & {
+  event_title?: string | null;
+};
 export type ButtonDraft = ButtonBlock;
 export type EventsDraft = Omit<EventsBlock, 'events'>;
 export type ContactsDraft = Omit<ContactsBlock, 'offices'>;
@@ -104,6 +106,13 @@ export function newBlock(type: BlockKind, audience: BlockAudience = 'all'): Bloc
       audience,
       title: '',
       source: 'date',
+      design: 'card',
+      units: null,
+      ring: 'each',
+      from_date: '',
+      from_time: '',
+      image: null,
+      photo_id: null,
       date: '',
       time: '',
       end_date: '',
@@ -158,8 +167,16 @@ export function draftsFrom(blocks: Block[] | undefined, body: string): BlockDraf
       return rest;
     }
     if (b.type !== 'countdown') return b;
-    const { starts_at: _s, ends_at: _e, timezone: _z, ...rest } = b;
-    return { ...rest, time: rest.time ?? '', end_date: rest.end_date ?? '', end_time: rest.end_time ?? '', date: rest.date ?? '' };
+    const { starts_at: _s, ends_at: _e, timezone: _z, from_at: _f, ...rest } = b;
+    return {
+      ...rest,
+      time: rest.time ?? '',
+      end_date: rest.end_date ?? '',
+      end_time: rest.end_time ?? '',
+      date: rest.date ?? '',
+      from_date: rest.from_date ?? '',
+      from_time: rest.from_time ?? '',
+    };
   });
 }
 
@@ -183,7 +200,9 @@ export function blocksInput(drafts: BlockDraft[]): BlockInput[] {
       return rest;
     }
     if (b.type !== 'countdown') return b;
-    const { event_title: _t, ...rest } = b;
+    // image_url nur zur Vorschau im Editor (der Server rechnet sie)
+    const { event_title: _t, image_url: _u, ...withFrom } = b;
+    const rest = { ...withFrom, from_date: withFrom.from_date || null, from_time: withFrom.from_time || null };
     if (rest.source === 'event') {
       const { date: _d, time: _ti, end_date: _ed, end_time: _et, ...ev } = rest;
       return ev;

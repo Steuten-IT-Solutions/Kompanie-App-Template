@@ -24,6 +24,16 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- **Designs für den Countdown**: Ein Countdown-Block in [eigenen Seiten](app:verwaltung/seiten), News in der App und am
+  Schwarzen Brett hat jetzt ein Design: **Karte** (wie bisher), **Kästen**, **Kalenderblatt**, **Eine Zeile**, **Klappzahlen**,
+  **Kreise** (ein Kreis je Angabe oder einer für alles, der sich ab einem wählbaren Startzeitpunkt bis zum Ziel leert) oder
+  **Banner mit Foto** (hochgeladen oder aus der Galerie; wer ein internes Foto nicht sehen darf, sieht die Hauptfarbe).
+  Im Editor zeigt jede Kachel eine kleine Vorschau; Zahlen springen mit einer kurzen Bewegung um. Unter **Angaben** wählst du außerdem, ob der Countdown wie bisher
+  automatisch zwei passende Angaben zeigt oder Tage, Stunden, Minuten und Sekunden, die du einzeln anhakst; Angaben, die
+  gerade bei null stehen, blendet er aus. Bestehende Countdowns sehen aus wie bisher.
+
 ## [0.15.0] – 2026-12-11
 
 ### Neu

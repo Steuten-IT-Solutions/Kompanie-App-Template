@@ -37,13 +37,15 @@ Hat jemand anderes die Seite gespeichert, während du sie bearbeitet hast, speic
 - Erst **Speichern** (bzw. **Anlegen**) übernimmt die Änderungen.
 
 ### Einen Countdown einrichten
-Ein Countdown zählt bis zu einem Zeitpunkt herunter und zeigt immer zwei Angaben: mehr als 24 Stunden vorher Tage und Stunden, am letzten Tag Stunden und Minuten, in der letzten Stunde Minuten und Sekunden.
+Ein Countdown zählt bis zu einem Zeitpunkt herunter. Von selbst zeigt er immer zwei Angaben: mehr als 24 Stunden vorher Tage und Stunden, am letzten Tag Stunden und Minuten, in der letzten Stunde Minuten und Sekunden.
 1. Füge einen Block **Countdown** ein.
 2. Trage bei Bedarf eine **Überschrift** ein, zum Beispiel „Bis zum Fest“.
-3. Wähle bei **Zählt bis** entweder **Datum** und trage **Datum** und **Uhrzeit** ein, oder **Termin** und wähle einen Termin aus den {bereich.events}. Wird ein Termin verschoben, zählt der Countdown von selbst mit.
-4. Optional: Gib ein Ende an (**Ende am**, **Ende um**; beim Termin kommt es aus dem Termin) und einen **Text, solange es läuft**, zum Beispiel „Das Fest läuft!“. Er steht zwischen Beginn und Ende statt der Zahlen.
-5. Wähle bei **Danach**, ob nach dem Ende der **Text danach** erscheint (**Text zeigen**) oder der Block verschwindet (**Block ausblenden**).
-6. Unter **Vorschau** siehst du, wie der Countdown gerade aussieht. Tippe dann auf **Speichern**.
+3. Wähle unter **Design** das Aussehen. Jede Kachel zeigt eine kleine Vorschau: **Karte** (Zahlen in einer leicht getönten Karte), **Kästen** (jede Zahl in einem Kasten in der Farbe eurer App), **Kalenderblatt** (ein Abreißkalender mit „noch … Tage“, Überschrift und Datum daneben) **Eine Zeile** (ein Satz wie „Noch 3 Tage und 5 Stunden bis zum Fest“, passt gut in {bereich.news} und ans {bereich.board}), **Klappzahlen** (jede Ziffer auf einem Fallblatt wie an einer Anzeigetafel) **Kreise** (je Angabe ein Kreis, der sich bis zum Ziel leert) und **Banner mit Foto** (die Zahlen in Weiß auf einem Foto). Bei **Kreise** wählst du **Ein Kreis je Angabe** oder **Ein Kreis für alles** und bei **Kreise voll am**, ab wann sich der Kreis leert; vorbelegt ist der Moment, in dem du das Design gewählt hast. Bei **Banner mit Foto** wählst du unter **Foto für das Banner** entweder **Foto hochladen** oder **Aus der Galerie wählen** (Album, dann Foto antippen). Wer das Foto nicht sehen darf, etwa ein internes Foto der {bereich.gallery} für Gäste oder auf der Webseite, sieht das Banner in der Farbe eurer App. Ändert sich eine Zahl, springt sie mit einer kurzen Bewegung um, außer am Gerät ist „Bewegung reduzieren“ eingestellt.
+4. Wähle unter **Angaben**, was der Countdown zeigt: **Automatisch: immer zwei passende Angaben** wie oben beschrieben, oder **Selbst wählen** und hake **Tage**, **Stunden**, **Minuten** und **Sekunden** einzeln an. Die größte angehakte Angabe nimmt alles darüber auf: Mit nur Stunden und Minuten stehen bei 195 Tagen also 4.703 Stunden da. Angaben, die gerade bei null stehen, blendet der Countdown aus, z. B. „3 Tage 5 Minuten“ statt „3 Tage 0 Stunden 5 Minuten“.
+5. Wähle bei **Zählt bis** entweder **Datum** und trage **Datum** und **Uhrzeit** ein, oder **Termin** und wähle einen Termin aus den {bereich.events}. Wird ein Termin verschoben, zählt der Countdown von selbst mit.
+6. Optional: Gib ein Ende an (**Ende am**, **Ende um**; beim Termin kommt es aus dem Termin) und einen **Text, solange es läuft**, zum Beispiel „Das Fest läuft!“. Er steht zwischen Beginn und Ende statt der Zahlen.
+7. Wähle bei **Danach**, ob nach dem Ende der **Text danach** erscheint (**Text zeigen**) oder der Block verschwindet (**Block ausblenden**).
+8. Unter **Vorschau** siehst du, wie der Countdown gerade aussieht. Tippe dann auf **Speichern**.
 
 ### Einen Knopf mit Link einfügen
 1. Füge einen Block **Knopf mit Link** ein.
