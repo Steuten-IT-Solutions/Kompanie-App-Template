@@ -4595,8 +4595,8 @@ paths:
       summary: Alle Einträge des Inventars, nach Bezeichnung und Ort (Issue #6)
       description: |
         Ansehen mit `view_inventory`, ändern mit `manage_inventory` (Standardrolle „Inventar verwalten“, Admins); Mitglieder ohne das Recht → 403. Ein Ort je
-        Eintrag; dasselbe Material an zwei Orten sind zwei Einträge. Gelöschte Einträge fehlen. Die App gruppiert nach
-        Bezeichnung (ohne Unterschied in Groß- und Kleinschreibung) und summiert je Einheit.
+        Eintrag; dasselbe Material an zwei Orten sind zwei Einträge mit derselben `material_id` (Materialliste,
+        `GET /inventory/materials`). Gelöschte Einträge fehlen. Die App gruppiert nach Material und summiert je Einheit.
       x-capability: view_inventory
       responses:
         '200':
@@ -4612,9 +4612,11 @@ paths:
       tags: [Inventar]
       summary: Eintrag anlegen
       description: |
-        `title` und `location` sind Pflicht, `quantity` ≥ 0 (Standard 0). Unterscheidet sich ein Ort, eine Kategorie oder
-        Einheit nur in Groß- und Kleinschreibung von einer vorhandenen, gilt deren Schreibweise. Verlauf: ein Eintrag
-        `create` mit allen gesetzten Feldern (`old: null`).
+        `location` ist Pflicht, dazu `material_id` oder `title`; `quantity` ≥ 0 (Standard 0). Mit `title`: Gibt es ein
+        Material mit dieser Bezeichnung und Einheit (ohne Unterschied in Groß- und Kleinschreibung), kommt der Eintrag
+        dazu (Bezeichnung, Einheit und Kategorie vom Material), sonst entsteht ein neues Material. Unterscheidet sich ein
+        Ort nur in Groß- und Kleinschreibung von einem vorhandenen, gilt dessen Schreibweise. Unbekannte `material_id` →
+        404. Verlauf: ein Eintrag `create` mit allen gesetzten Feldern (`old: null`).
       x-capability: manage_inventory
       requestBody:
         required: true
@@ -4678,8 +4680,9 @@ paths:
       description: |
         Nur genannte Felder ändern sich. Menge absolut (`quantity`) oder als Änderung (`adjust`, z. B. 1 oder -1 für die
         Knöpfe − und +); beides zusammen → 400, unter 0 → 400. `location` berichtigt nur den Ort (ohne Zusammenführen);
-        Bestand an einen anderen Ort bringt `POST /inventory/{id}/move`. Verlauf: ein Eintrag `update` mit den geänderten
-        Feldern; ändert sich nichts, kein Eintrag. Gelöscht oder unbekannt → 404.
+        Bestand an einen anderen Ort bringt `POST /inventory/{id}/move`. `title`, `unit` und `category` gehören zum
+        Material und ändern sich für alle Orte (wie `PATCH /inventory/materials/{id}`). Verlauf: ein Eintrag `update` mit
+        den geänderten Feldern; ändert sich nichts, kein Eintrag. Gelöscht oder unbekannt → 404.
       x-capability: manage_inventory
       requestBody:
         required: true
@@ -4719,6 +4722,84 @@ paths:
                 type: object
                 properties:
                   deleted: { type: boolean }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /inventory/materials:
+    get:
+      tags: [Inventar]
+      summary: Materialliste
+      description: |
+        Jedes Material (Bezeichnung, Einheit, Kategorie) hat eine feste ID; die Einträge je Ort und die Ausgaben verweisen
+        darauf. Auch Materialien, die gerade an keinem Ort liegen. Einträge ohne Material (von vor der Materialliste oder
+        von einer älteren Version) ordnet der Server beim ersten Zugriff nach Bezeichnung und Einheit zu.
+      x-capability: view_inventory
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/InventoryMaterial' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /inventory/materials/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      tags: [Inventar]
+      summary: Material ändern (gilt für alle Orte)
+      description: |
+        Nur genannte Felder ändern sich. Jeder Eintrag des Materials bekommt einen Verlaufseintrag `update`. Ein anderes
+        Material mit derselben Bezeichnung und Einheit → 400. Gelöscht oder unbekannt → 404.
+      x-capability: manage_inventory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string, maxLength: 100 }
+                unit: { type: [string, 'null'], maxLength: 20 }
+                category: { type: [string, 'null'], maxLength: 100 }
+                reason: { type: [string, 'null'], maxLength: 255 }
+      responses:
+        '200':
+          description: Geändert
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InventoryMaterial' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Inventar]
+      summary: Material löschen
+      description: |
+        Nur, wenn an keinem Ort mehr etwas liegt und nichts ausgegeben ist (sonst 400). Leere Einträge an Orten werden mit
+        gelöscht (Verlaufseintrag `delete`). Optional `reason` im Inhalt (oder als Query-Parameter).
+      x-capability: manage_inventory
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, maxLength: 255 }
+      responses:
+        '200':
+          description: Gelöscht
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deleted: { type: boolean }
+        '400': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
 
@@ -10560,10 +10641,19 @@ components:
           additionalProperties:
             type: object
             additionalProperties: { type: string }
+    InventoryMaterial:
+      type: object
+      required: [id, title, unit, category]
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        unit: { type: [string, 'null'] }
+        category: { type: [string, 'null'] }
     InventoryItem:
       type: object
       properties:
         id: { type: integer }
+        material_id: { type: [integer, 'null'], description: Material der Materialliste }
         title: { type: string }
         quantity: { type: number, minimum: 0, description: 'Bis zu drei Nachkommastellen' }
         unit: { type: [string, 'null'] }
@@ -10576,8 +10666,10 @@ components:
         updated_at: { type: string, format: date-time }
     InventoryInput:
       type: object
-      required: [title, location]
+      required: [location]
+      description: Mit `material_id` oder `title`.
       properties:
+        material_id: { type: integer, description: Vorhandenes Material; dann zählen title, unit und category nicht }
         title: { type: string, maxLength: 100 }
         quantity:
           description: 0 oder mehr, höchstens drei Nachkommastellen; Zahl oder Text mit Komma oder Punkt.
@@ -10614,6 +10706,7 @@ components:
       properties:
         id: { type: integer }
         item_id: { type: integer, description: Eintrag, von dem es ausgegeben wurde }
+        material_id: { type: [integer, 'null'], description: Material der Materialliste }
         user_id: { type: [integer, 'null'], description: 'null: Konto gelöscht' }
         name: { type: string, description: Name des Kontos bzw. der gespeicherte Name nach dem Löschen }
         deleted: { type: boolean }

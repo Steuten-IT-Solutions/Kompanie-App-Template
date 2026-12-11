@@ -1620,6 +1620,13 @@ final class Api
             }, 'inventory', $denyRights),
             new Route('GET', '/inventory/{id}/log', Cap::ViewInventory, fn (Request $r) => $a->inventory()->itemLog($r->id(), $r->query['limit'] ?? null, $r->query['before'] ?? null), 'inventory', $denyRights),
             new Route('POST', '/inventory/{id}/move', Cap::ManageInventory, fn (Request $r) => $a->inventory()->move($this->user(), $r->id(), $r->body), 'inventory', $denyRights),
+            // Materialliste: Bezeichnung, Einheit und Kategorie je Material, gelten für alle Orte; Löschen nur ohne Bestand und Ausgaben
+            new Route('GET', '/inventory/materials', Cap::ViewInventory, fn () => $a->inventory()->materials(), 'inventory', $denyRights),
+            new Route('PATCH', '/inventory/materials/{id}', Cap::ManageInventory, fn (Request $r) => $a->inventory()->updateMaterial($this->user(), $r->id(), $r->body), 'inventory', $denyRights),
+            new Route('DELETE', '/inventory/materials/{id}', Cap::ManageInventory, function (Request $r) use ($a) {
+                $a->inventory()->deleteMaterial($this->user(), $r->id(), $r->body['reason'] ?? $r->query['reason'] ?? null);
+                return ['deleted' => true];
+            }, 'inventory', $denyRights),
             // Ausrüstung je Mitglied (Issue #575): ausgeben und zurücknehmen mit manage_inventory, sehen mit view_inventory
             new Route('GET', '/inventory/issues', Cap::ViewInventory, fn () => $a->inventory()->issues(), 'inventory', $denyRights),
             new Route('GET', '/inventory/recipients', Cap::ManageInventory, fn () => $a->inventory()->recipients(), 'inventory', $denyRights),

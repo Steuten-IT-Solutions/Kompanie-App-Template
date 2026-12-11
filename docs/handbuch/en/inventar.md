@@ -12,8 +12,9 @@ Tap **Admin** at the bottom and then the **{bereich.inventory}** button. If this
 - **+ Add entry**: opens the form for a new item.
 - **Full history**: shows all changes in the {bereich.inventory} (see [History in the {bereich.inventory}](seite:inventar-verlauf)).
 - **Search {bereich.inventory} …**: finds items by name, location, category or note. With a search, all hits are open.
-- **The list**: each row is an item with the total across all places, e.g. “18 pieces”. Below it is the location or “in 2 places”. Identical names belong together, even with different upper and lower case. The app doesn’t add up different units but shows them side by side, e.g. “12 pieces · 3 kg”.
+- **The list**: each row is an item with the total across all places, e.g. “18 pieces”. Below it is the location, “in 2 places” or “no stock” when nothing is at any place right now.
 - **Tap an item**: opens it. You see the quantity, category and note per place.
+- **Add place**, **Edit material** and **Delete material** (bin, only when nothing is left and nothing is issued): buttons for the whole item, at the top of the opened row.
 - **−** and **+**: change the quantity at this place by 1.
 - **Move**, **Issue**, **Edit** (pencil), **History** (clock), **Delete** (bin): buttons for the entry at this place.
 - **Issued to**: shown below the places when members have some of this item, per person with quantity, date and note. The item’s row then says e.g. “3 pieces in stock · 12 pieces issued”.
@@ -29,13 +30,26 @@ Tap **Admin** at the bottom and then the **{bereich.inventory}** button. If this
 
 ![The form for a new entry, filled in](bild:inventar-anlegen)
 
-For location, unit and category the app suggests what already exists. If you write a known location, unit or category only with different upper or lower case, the app uses the known spelling.
+For name, location, unit and category the app suggests what already exists. If the item with this name and unit already exists, the app says so: the entry is then added as another place of the existing item. If you write a known location only with different upper or lower case, the app uses the known spelling.
+
+### Item at another place
+1. Open the item and tap **Add place**.
+2. Enter the **Quantity** and the **Location**, and a note and reason if needed.
+3. Tap **Create**.
+
+### Edit an item
+**Name**, **Unit** and **Category** belong to the item. If you change them, this applies to all places and to everything issued.
+1. Open the item and tap **Edit material**.
+2. Change what is needed and add a reason if needed.
+3. Tap **Save**.
+
+If another item with the same name and unit already exists, the app reports this, and nothing changes.
 
 ### Change the quantity
 1. Tap the item to open it.
 2. At the right place, tap **−** or **+**.
 
-For larger changes, tap **Edit**, enter the new **Quantity**, add a reason if needed (e.g. “Stocktake”) and tap **Save**.
+For larger changes, tap **Edit** at the place, enter the new **Quantity**, add a reason if needed (e.g. “Stocktake”) and tap **Save**.
 
 ### Move an item
 1. Open the item and, at the place it leaves, tap **Move**.
@@ -61,21 +75,23 @@ The quantity is taken from this place. The person sees their equipment under **M
 3. **Return to** shows the place it came from. Change it if it goes somewhere else.
 4. Tap **Take back**.
 
-If the same item with the same unit is already at that place, the quantity is added there; otherwise a new entry is created.
+If the same item is already at that place, the quantity is added there; otherwise a new entry is created.
 
 ### Delete an entry
 1. Open the item and tap **Delete** at the place.
 2. The app asks for a reason. You can leave it empty.
 3. Confirm with **OK**.
 
+The item itself stays in the list, even when nothing is left at any place. To remove it completely, tap **Delete material** (bin next to **Edit material**). This only works when nothing is left at any place and none of it is issued.
+
 ## Good to know
 - **View only:** with the permission **See {bereich.inventory} with storage locations and history** but without the permission to change, you see the list, the places and the history. **+ Add entry**, **−**, **+**, **Move**, **Edit** and **Delete** are then missing.
-- An entry has exactly one location. If the same item is in two places, these are two entries.
+- An entry has exactly one location. If the same item is in two places, these are two entries that belong to the same item. Different units are different items, e.g. “Cord” in pieces and in metres.
 - The quantity is 0 or more, with at most three decimal places. Below 0 is not possible; if less than 1 is there, **−** is locked.
-- When moving: if the destination already has the same item with the same unit, the quantity is added there. Otherwise a new entry is created at the destination.
+- When moving: if the destination already has the same item, the quantity is added there. Otherwise a new entry is created at the destination.
 - If you move everything, the entry at the old place disappears. If there is nothing of it at the destination yet, only its location changes.
 - You can’t move more than there is. The destination must be a different place. The app reports this, and nothing changes.
-- If you change the location under **Edit**, you only correct the detail. Nothing is merged with the same item at the new place; use **Move** for that.
+- If you change the location under **Edit** at a place, you only correct the detail. Nothing is merged with the same item at the new place; use **Move** for that.
 - Every change appears in the history, even for deleted entries.
 - Issuing is recorded with the entry it came from, taking back with the entry it went back to. Both also appear in the change log.
 - You can issue to all accounts except guests and former members. If someone who still has equipment is marked as former, the app points this out. If an account is deleted, the issued equipment stays with the name and “account deleted” so nothing disappears from the stock.

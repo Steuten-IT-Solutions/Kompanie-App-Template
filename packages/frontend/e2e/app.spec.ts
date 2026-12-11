@@ -8607,14 +8607,36 @@ test('Inventar: anlegen, umlagern, Menge mit Grund ändern, Verlauf zeigt alle S
   await expect(all).toHaveCount(5);
   await expect(all.filter({ hasText: 'Halle' }).first()).toContainText('Menge: 4 Stück → 5 Stück');
 
-  // Aufräumen. Zurück im Inventar ist die Gruppe noch aufgeklappt, wie beim Verlassen.
+  // Zurück im Inventar ist die Gruppe noch aufgeklappt, wie beim Verlassen.
   await page.getByRole('button', { name: /Zurück zum Inventar/ }).click();
   await expect(group.locator('.inventory-entry[data-location="Halle"]')).toBeVisible();
-  for (const place of ['Halle', 'Lager']) {
-    await group.locator(`.inventory-entry[data-location="${place}"]`).getByRole('button', { name: 'Löschen' }).click();
+
+  // Materialliste: Kategorie am Material gilt für alle Orte; ein weiterer Ort gehört zum selben Material.
+  await group.getByRole('button', { name: 'Material bearbeiten' }).click();
+  const material = group.locator('.inventory-material-form');
+  await material.getByLabel('Kategorie (optional)').fill('Feste');
+  await material.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.locator('.toast')).toHaveText('Material gespeichert');
+  await expect(group.locator('.inventory-entry[data-location="Halle"] .inventory-entry-meta')).toHaveText('Feste');
+  await expect(lager.locator('.inventory-entry-meta')).toHaveText('Feste');
+  await group.getByRole('button', { name: 'Ort hinzufügen' }).click();
+  const place = group.locator('.inventory-material .inventory-form');
+  await place.getByLabel(/Menge/).fill('2');
+  await place.getByLabel('Ort').fill('Keller');
+  await place.getByRole('button', { name: 'Anlegen' }).click();
+  await expect(page.locator('.toast')).toHaveText('Eintrag angelegt');
+  await expect(group.locator('.inventory-group-places')).toHaveText('an 3 Orten');
+  await expect(group.locator('.inventory-sum')).toHaveText('12 Stück');
+
+  // Aufräumen: Einträge löschen; das Material bleibt ohne Bestand, bis es selbst gelöscht wird.
+  for (const where of ['Halle', 'Keller', 'Lager']) {
+    await group.locator(`.inventory-entry[data-location="${where}"]`).getByRole('button', { name: 'Löschen' }).click();
     await expect(page.locator('.toast')).toHaveText('Eintrag gelöscht');
-    await expect(group.locator(`.inventory-entry[data-location="${place}"]`)).toHaveCount(0);
+    await expect(group.locator(`.inventory-entry[data-location="${where}"]`)).toHaveCount(0);
   }
+  await expect(group.locator('.inventory-group-places')).toHaveText('kein Bestand');
+  await group.getByRole('button', { name: 'Material löschen' }).click();
+  await expect(page.locator('.toast')).toHaveText('Material gelöscht');
   await expect(page.locator('.inventory-group', { hasText: title })).toHaveCount(0);
 });
 

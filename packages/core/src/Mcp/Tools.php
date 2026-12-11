@@ -190,6 +190,7 @@ final class Tools
             self::tool('list_board_history', 'List ended board messages', 'Board messages that are no longer shown.', 'GET', '/board/history', false, true, $listOnly),
             self::tool('get_board_message_history', 'Get versions of a board message', 'Earlier versions of a board message.', 'GET', '/board/{id}/history', false, false, self::object($id('Id of the board message.'), ['id'])),
             self::tool('list_inventory_locations', 'List inventory locations', 'Places where inventory is kept.', 'GET', '/inventory/locations', false, true, $listOnly),
+            self::tool('list_inventory_materials', 'List inventory materials', 'The list of materials (name, unit, category); each item at a location belongs to one material.', 'GET', '/inventory/materials', false, true, $listOnly),
             self::tool('get_inventory_log', 'Get inventory log', 'Recent movements of the whole inventory, newest first; before for older entries.', 'GET', '/inventory/log', false, false, self::object(['before' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Only entries older than this log id.']])),
             self::tool('get_inventory_item_log', 'Get log of an inventory item', 'Movements of one item, newest first.', 'GET', '/inventory/{id}/log', false, false, self::object($id('Id of the item (from list_inventory).') + ['before' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Only entries older than this log id.']], ['id'])),
             self::tool('get_member_equipment', 'Get equipment of a member', 'Inventory items currently issued to a member.', 'GET', '/members/{id}/equipment', false, true, self::object($limit + $id('Account id.'), ['id'])),
@@ -288,6 +289,12 @@ final class Tools
                 'note' => ['type' => 'string'],
                 'reason' => ['type' => 'string'],
             ], ['id', 'user_id', 'quantity'])),
+            self::tool('update_inventory_material', 'Change inventory material', 'Changes name, unit or category of a material; applies to all locations.', 'PATCH', '/inventory/materials/{id}', true, false, self::object($id('Id of the material (from list_inventory_materials).') + [
+                'title' => ['type' => 'string'],
+                'unit' => ['type' => 'string'],
+                'category' => ['type' => 'string'],
+                'reason' => ['type' => 'string'],
+            ], ['id'])),
             self::tool('return_inventory', 'Return inventory item', 'Takes back an issued item (all or a quantity).', 'POST', '/inventory/issues/{id}/return', true, false, self::object($id('Id of the issue (from list_inventory_issues).') + [
                 'quantity' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Default: everything.'],
                 'location' => ['type' => 'string', 'description' => 'Where it goes back to.'],

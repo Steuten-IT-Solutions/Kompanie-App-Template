@@ -5371,5 +5371,20 @@
   "Das Foto für das Banner wurde nicht gefunden. Bitte noch einmal hochladen.": "The photo for the banner was not found. Please upload it again.",
   "Design|Banner mit Foto": "Banner with photo",
   "Foto für das Banner": "Photo for the banner",
-  "Wer das Foto nicht sehen darf (z. B. ein internes Foto der Galerie für Gäste oder auf der Webseite), sieht das Banner in der Hauptfarbe.": "Anyone who may not see the photo (e.g. an internal gallery photo for guests or on the website) sees the banner in the main colour."
+  "Wer das Foto nicht sehen darf (z. B. ein internes Foto der Galerie für Gäste oder auf der Webseite), sieht das Banner in der Hauptfarbe.": "Anyone who may not see the photo (e.g. an internal gallery photo for guests or on the website) sees the banner in the main colour.",
+  "Das Material „{title}“ mit dieser Einheit gibt es schon.": "The material “{title}” with this unit already exists.",
+  "Dieses Material gibt es nicht (mehr).": "This material does not exist (any more).",
+  "Gilt für alle Orte, an denen es liegt, und für Ausgegebenes.": "Applies to all places where it is kept and to issued items.",
+  "Löschen geht nur, wenn an keinem Ort mehr etwas liegt.": "You can only delete it when nothing is left at any place.",
+  "Löschen geht nur, wenn nichts davon ausgegeben ist.": "You can only delete it when none of it is issued.",
+  "Material bearbeiten": "Edit material",
+  "Material gelöscht": "Material deleted",
+  "Material gespeichert": "Material saved",
+  "Material löschen": "Delete material",
+  "Material „{title}“ löschen? Grund (optional):": "Delete material “{title}”? Reason (optional):",
+  "Menge ({unit})": "Quantity ({unit})",
+  "Ort hinzufügen": "Add place",
+  "kein Bestand": "no stock",
+  "material_id: ID eines Materials.": "material_id: id of a material.",
+  "„{title}“ gibt es schon: Der Eintrag kommt als weiterer Ort dazu, mit der Kategorie des Materials.": "“{title}” already exists: the entry is added as another place, with the category of the material."
 }

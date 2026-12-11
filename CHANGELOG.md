@@ -33,6 +33,12 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Im Editor zeigt jede Kachel eine kleine Vorschau; Zahlen springen mit einer kurzen Bewegung um. Unter **Angaben** wählst du außerdem, ob der Countdown wie bisher
   automatisch zwei passende Angaben zeigt oder Tage, Stunden, Minuten und Sekunden, die du einzeln anhakst; Angaben, die
   gerade bei null stehen, blendet er aus. Bestehende Countdowns sehen aus wie bisher.
+- **Materialliste im Inventar**: Jedes Material im [Inventar](app:inventar) ist jetzt ein fester Eintrag, zu dem die
+  Mengen an den einzelnen Orten und die ausgegebene Ausrüstung gehören. Bezeichnung, Einheit und Kategorie änderst du mit
+  **Material bearbeiten** einmal für alle Orte, einen weiteren Ort legst du mit **Ort hinzufügen** an. Umlagern und
+  Zurücknehmen finden den Ort über das Material, nicht mehr über die Schreibweise. Ein Material ohne Bestand bleibt in
+  der Liste, bis du es löschst. Vorhandene Einträge mit gleicher Bezeichnung und Einheit ordnet die App beim Update
+  einmal einem Material zu.
 
 ### Behoben
 
