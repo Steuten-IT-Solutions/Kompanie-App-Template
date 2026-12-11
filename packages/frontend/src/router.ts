@@ -143,6 +143,8 @@ const scrolls = new Map<string, number>();
 const states = new Map<string, Map<string, unknown>>();
 const listeners = new Set<() => void>();
 let cancelRestore = () => {};
+/** Läuft gerade restoreScroll (für den Eintrag `current`)? */
+let restoring = false;
 
 /** Pfad ohne führende oder doppelte Schrägstriche, wie currentPath().join('/'). */
 function normalize(path: string): string {
@@ -196,6 +198,9 @@ function persistScrolls(): void {
 
 function remember(): void {
   if (!current) return;
+  // Wird die Stelle gerade noch wiederhergestellt (z. B. zweimal schnell „Zurück“), bleibt das Ziel gemerkt, nicht der
+  // Zwischenstand.
+  if (restoring) return;
   scrolls.delete(current.id);
   scrolls.set(current.id, window.scrollY);
   trim(scrolls);
@@ -214,6 +219,7 @@ function restoreScroll(y: number): void {
     cancelAnimationFrame(frame);
     events.forEach((ev) => window.removeEventListener(ev, stop, true));
     cancelRestore = () => {};
+    restoring = false;
   };
   const step = () => {
     const max = document.documentElement.scrollHeight - window.innerHeight;
@@ -225,6 +231,7 @@ function restoreScroll(y: number): void {
   };
   events.forEach((ev) => window.addEventListener(ev, stop, { capture: true, passive: true }));
   cancelRestore = stop;
+  restoring = true;
   frame = requestAnimationFrame(step);
 }
 
