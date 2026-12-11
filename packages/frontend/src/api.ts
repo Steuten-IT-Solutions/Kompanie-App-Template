@@ -1761,6 +1761,8 @@ export interface Birthday {
 /** Eintrag im Inventar (Issue #6): ein Ort je Eintrag. */
 export interface InventoryItem {
   id: number;
+  /** Material der Materialliste (Bezeichnung, Einheit und Kategorie gelten für alle Orte) */
+  material_id: number | null;
   title: string;
   quantity: number;
   unit: string | null;
@@ -1773,8 +1775,17 @@ export interface InventoryItem {
   updated_at: string;
 }
 
-/** Felder zum Anlegen und Ändern; Mengen auch als Text mit Komma. */
+/** Ein Material der Materialliste im Inventar. */
+export interface InventoryMaterial {
+  id: number;
+  title: string;
+  unit: string | null;
+  category: string | null;
+}
+
+/** Felder zum Anlegen und Ändern; Mengen auch als Text mit Komma. Anlegen mit material_id oder title (+ unit, category). */
 export interface InventoryInput {
+  material_id?: number;
   title?: string;
   quantity?: number | string;
   location?: string;
@@ -1799,6 +1810,7 @@ export interface InventoryMove {
 export interface InventoryIssue {
   id: number;
   item_id: number;
+  material_id: number | null;
   /** null: Konto gelöscht (name ist der gespeicherte Name) */
   user_id: number | null;
   name: string;
@@ -3695,6 +3707,11 @@ export const api = {
   // Inventar (Issue #6)
   inventory: () => request<InventoryItem[]>('GET', '/inventory'),
   inventoryLocations: () => request<string[]>('GET', '/inventory/locations'),
+  inventoryMaterials: () => request<InventoryMaterial[]>('GET', '/inventory/materials'),
+  updateInventoryMaterial: (id: number, data: { title?: string; unit?: string; category?: string; reason?: string }) =>
+    request<InventoryMaterial>('PATCH', `/inventory/materials/${id}`, data),
+  deleteInventoryMaterial: (id: number, reason: string) =>
+    request<{ deleted: boolean }>('DELETE', `/inventory/materials/${id}`, { reason }),
   /** Verlauf aller Einträge bzw. eines Eintrags, neueste zuerst; before: nächste Seite (ältere als diese ID). */
   inventoryLog: (itemId?: number, before?: number) =>
     request<InventoryLogEntry[]>(

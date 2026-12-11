@@ -12,10 +12,13 @@ use KompanieApp\Core\Storage\Sql\Connection;
  * Zeiten in UTC ('Y-m-d H:i:s').
  *
  * @phpstan-type InventoryItem array{id: int, title: string, category: string, quantity: int, unit: string, location: string,
- *     note: string, created_by: int, created_at: string, updated_by: int, updated_at: string, deleted_at: string|null}
+ *     note: string, created_by: int, created_at: string, updated_by: int, updated_at: string, deleted_at: string|null,
+ *     material_id: int|null}
+ * @phpstan-type InventoryMaterial array{id: int, title: string, unit: string, category: string, created_by: int, created_at: string,
+ *     updated_by: int, updated_at: string, deleted_at: string|null}
  * @phpstan-type InventoryIssue array{id: int, item_id: int, user_id: int|null, name: string, title: string, category: string,
  *     unit: string, location: string, quantity: int, issued_on: string, note: string, created_by: int, created_at: string,
- *     updated_by: int, updated_at: string}
+ *     updated_by: int, updated_at: string, material_id: int|null}
  * @phpstan-type InventoryLogRow array{id: int, item_id: int, action: string, changes: array<string, mixed>, reason: string,
  *     title: string, unit: string, location: string, user_id: int, created_at: string}
  */
@@ -158,6 +161,82 @@ final class InventoryRepository
         return $sum;
     }
 
+    /** @return list<InventoryMaterial> Materialien; ohne $all nur nicht gelöschte, nach Bezeichnung */
+    public function materials(bool $all = false): array
+    {
+        return array_values(array_map(self::materialRow(...), $this->db->select(
+            'SELECT * FROM {inventory_materials}' . ($all ? '' : ' WHERE deleted_at IS NULL') . ' ORDER BY title ASC, unit ASC, id ASC',
+        )));
+    }
+
+    /** @return InventoryMaterial|null auch gelöschte */
+    public function findMaterial(int $id, bool $lock = false): ?array
+    {
+        $sql = 'SELECT * FROM {inventory_materials} WHERE id = ?' . ($lock && $this->db->driver() === 'mysql' ? ' FOR UPDATE' : '');
+        $row = $this->db->selectOne($sql, [$id]);
+        return $row === null ? null : self::materialRow($row);
+    }
+
+    /** @param array<string, mixed> $row */
+    public function insertMaterial(array $row): int
+    {
+        return $this->db->insert('inventory_materials', $row);
+    }
+
+    /** @param array<string, mixed> $data */
+    public function updateMaterial(int $id, array $data): void
+    {
+        if ($data !== []) {
+            $this->db->update('inventory_materials', $data, ['id' => $id]);
+        }
+    }
+
+    /**
+     * Einträge (auch gelöschte) und Ausgaben ohne Material: von vor der Materialliste oder von einer älteren Version angelegt.
+     *
+     * @return array{items: list<array{id: int, title: string, unit: string, category: string, deleted: bool}>, issues: list<array{id: int, title: string, unit: string, category: string}>}
+     */
+    public function withoutMaterial(): array
+    {
+        $items = array_map(static fn (array $r): array => [
+            'id' => (int) $r['id'], 'title' => (string) $r['title'], 'unit' => (string) $r['unit'], 'category' => (string) $r['category'],
+            'deleted' => $r['deleted_at'] !== null,
+        ], $this->db->select('SELECT id, title, unit, category, deleted_at FROM {inventory_items} WHERE material_id IS NULL ORDER BY id ASC'));
+        $issues = array_map(static fn (array $r): array => [
+            'id' => (int) $r['id'], 'title' => (string) $r['title'], 'unit' => (string) $r['unit'], 'category' => (string) $r['category'],
+        ], $this->db->select('SELECT id, title, unit, category FROM {inventory_issues} WHERE material_id IS NULL ORDER BY id ASC'));
+        return ['items' => array_values($items), 'issues' => array_values($issues)];
+    }
+
+    /** @param list<int> $ids */
+    public function assignMaterial(string $table, array $ids, int $materialId): void
+    {
+        foreach (array_chunk($ids, 200) as $chunk) {
+            $this->db->execute(
+                'UPDATE {' . ($table === 'issues' ? 'inventory_issues' : 'inventory_items') . '} SET material_id = ? WHERE id IN (' . implode(',', array_fill(0, count($chunk), '?')) . ')',
+                [$materialId, ...$chunk],
+            );
+        }
+    }
+
+    /**
+     * Bezeichnung, Einheit und Kategorie eines Materials in seine Einträge und Ausgaben kopieren (die Spalten bleiben für
+     * Verlauf, Suche und ältere Versionen).
+     *
+     * @param array{title: string, unit: string, category: string} $copy
+     */
+    public function copyMaterial(int $materialId, array $copy): void
+    {
+        $this->db->update('inventory_items', $copy, ['material_id' => $materialId]);
+        $this->db->update('inventory_issues', $copy, ['material_id' => $materialId]);
+    }
+
+    /** Wie viele Ausgaben eines Materials noch offen sind. */
+    public function issueCount(int $materialId): int
+    {
+        return (int) ($this->db->selectOne('SELECT COUNT(*) AS n FROM {inventory_issues} WHERE material_id = ?', [$materialId])['n'] ?? 0);
+    }
+
     /** Tausendstel → Dezimalzahl als Text, z. B. 12500 → '12.500'. */
     public static function toDecimal(int $milli): string
     {
@@ -195,6 +274,26 @@ final class InventoryRepository
             'updated_by' => (int) $r['updated_by'],
             'updated_at' => (string) $r['updated_at'],
             'deleted_at' => $r['deleted_at'] === null ? null : (string) $r['deleted_at'],
+            'material_id' => ($r['material_id'] ?? null) === null ? null : (int) $r['material_id'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $r
+     * @return InventoryMaterial
+     */
+    private static function materialRow(array $r): array
+    {
+        return [
+            'id' => (int) $r['id'],
+            'title' => (string) $r['title'],
+            'unit' => (string) $r['unit'],
+            'category' => (string) $r['category'],
+            'created_by' => (int) $r['created_by'],
+            'created_at' => (string) $r['created_at'],
+            'updated_by' => (int) $r['updated_by'],
+            'updated_at' => (string) $r['updated_at'],
+            'deleted_at' => $r['deleted_at'] === null ? null : (string) $r['deleted_at'],
         ];
     }
 
@@ -220,6 +319,7 @@ final class InventoryRepository
             'created_at' => (string) $r['created_at'],
             'updated_by' => (int) $r['updated_by'],
             'updated_at' => (string) $r['updated_at'],
+            'material_id' => ($r['material_id'] ?? null) === null ? null : (int) $r['material_id'],
         ];
     }
 

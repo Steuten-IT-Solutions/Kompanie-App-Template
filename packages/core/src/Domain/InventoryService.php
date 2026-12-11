@@ -24,6 +24,11 @@ use KompanieApp\Core\Storage\InventoryRepository;
  * - Umlagern (move) in einer Transaktion; Einzelheiten bei move().
  * - Ausrüstung (Issue #575): issue() gibt einen Teil eines Eintrags an ein Mitglied aus (Tabelle inventory_issues, die Menge
  *   geht vom Ort ab), giveBack() nimmt sie ganz oder teilweise zurück an einen Ort (Vorgabe: der Herkunftsort).
+ * - Materialliste (Migration 89): Jeder Eintrag und jede Ausgabe gehört zu einem Material (inventory_materials) mit
+ *   Bezeichnung, Einheit und Kategorie. Umlagern und Zurücknehmen finden den Zielort über das Material, nicht über den
+ *   Namen. Bezeichnung, Einheit und Kategorie ändern sich am Material für alle Orte (Kopie in den Einträgen und Ausgaben
+ *   für Verlauf, Suche und ältere Versionen). Einträge ohne Material (von vorher oder von einer älteren Version) ordnet
+ *   syncMaterials() beim ersten Zugriff zu: gleiche Bezeichnung und Einheit ohne Groß- und Kleinschreibung.
  *
  * @phpstan-import-type InventoryItem from InventoryRepository
  * @phpstan-import-type InventoryLogRow from InventoryRepository
@@ -54,6 +59,7 @@ final class InventoryService
     private const TEXT_FIELDS = ['title', 'category', 'unit', 'location', 'note'];
 
     private ?InventoryRepository $repo = null;
+    private bool $synced = false;
 
     public function __construct(private readonly App $app)
     {
@@ -61,7 +67,231 @@ final class InventoryService
 
     public function repository(): InventoryRepository
     {
-        return $this->repo ??= new InventoryRepository($this->app->db);
+        $this->repo ??= new InventoryRepository($this->app->db);
+        if (!$this->synced) {
+            $this->synced = true;
+            $this->syncMaterials($this->repo);
+        }
+        return $this->repo;
+    }
+
+    /**
+     * Einträge und Ausgaben ohne Material einem Material zuordnen (einmal je Anfrage, meist ohne Treffer): gleiche Bezeichnung
+     * und Einheit ohne Groß- und Kleinschreibung wie ein vorhandenes Material, sonst ein neues. Kategorie vom ersten nicht
+     * gelöschten Eintrag mit Kategorie.
+     */
+    private function syncMaterials(InventoryRepository $repo): void
+    {
+        $open = $repo->withoutMaterial();
+        if ($open['items'] === [] && $open['issues'] === []) {
+            return;
+        }
+        $repo->db()->transaction(function () use ($repo, $open): void {
+            $byKey = [];
+            foreach ($repo->materials() as $m) {
+                $byKey[self::materialKey($m['title'], $m['unit'])] ??= $m['id'];
+            }
+            // Nicht gelöschte zuerst, damit deren Schreibweise und Kategorie das neue Material prägen
+            $rows = [];
+            foreach ($open['items'] as $i) {
+                $rows[] = ['items', $i['id'], $i['title'], $i['unit'], $i['category'], $i['deleted'] ? 1 : 0];
+            }
+            foreach ($open['issues'] as $i) {
+                $rows[] = ['issues', $i['id'], $i['title'], $i['unit'], $i['category'], 0];
+            }
+            usort($rows, static fn (array $a, array $b): int => [$a[5], $a[0] === 'issues' ? 1 : 0, $a[1]] <=> [$b[5], $b[0] === 'issues' ? 1 : 0, $b[1]]);
+            $assign = [];
+            $now = $this->app->time()->nowUtc();
+            foreach ($rows as [$table, $id, $title, $unit, $category]) {
+                $key = self::materialKey($title, $unit);
+                if (!isset($byKey[$key])) {
+                    $byKey[$key] = $repo->insertMaterial(['title' => $title, 'unit' => $unit, 'category' => $category, 'created_at' => $now, 'updated_at' => $now]);
+                } elseif ($category !== '') {
+                    $m = $repo->findMaterial($byKey[$key]);
+                    if ($m !== null && $m['category'] === '') {
+                        $repo->updateMaterial($m['id'], ['category' => $category]);
+                    }
+                }
+                $assign[$table][$byKey[$key]][] = $id;
+            }
+            foreach ($assign as $table => $byMaterial) {
+                foreach ($byMaterial as $materialId => $ids) {
+                    $repo->assignMaterial($table, $ids, $materialId);
+                }
+            }
+        });
+    }
+
+    private static function materialKey(string $title, string $unit): string
+    {
+        return mb_strtolower($title) . "\x1f" . mb_strtolower($unit);
+    }
+
+    /**
+     * Die Materialliste (nicht gelöschte), nach Bezeichnung: für die Auswahl beim Anlegen und den KI-Assistenten.
+     *
+     * @return list<array{id: int, title: string, unit: string|null, category: string|null}>
+     */
+    public function materials(): array
+    {
+        return array_map(static fn (array $m): array => [
+            'id' => $m['id'],
+            'title' => $m['title'],
+            'unit' => $m['unit'] === '' ? null : $m['unit'],
+            'category' => $m['category'] === '' ? null : $m['category'],
+        ], $this->repository()->materials());
+    }
+
+    /**
+     * Bezeichnung, Einheit oder Kategorie eines Materials ändern; gilt für alle Orte. Jeder nicht gelöschte Eintrag des
+     * Materials bekommt einen Verlaufseintrag „update“ mit den Änderungen. Ein anderes Material mit derselben Bezeichnung
+     * und Einheit → 400.
+     *
+     * @param array<string, mixed> $in title, unit, category, reason
+     * @return array{id: int, title: string, unit: string|null, category: string|null}
+     */
+    public function updateMaterial(User $user, int $id, array $in): array
+    {
+        $next = self::materialFields($in);
+        $reason = self::reason($in['reason'] ?? null);
+        $repo = $this->repository();
+        $repo->db()->transaction(fn () => $this->changeMaterial($repo, $user, $id, $next, $reason));
+        $m = $repo->findMaterial($id) ?? throw ApiError::notFound(I18n::t('Dieses Material gibt es nicht (mehr).'));
+        return ['id' => $m['id'], 'title' => $m['title'], 'unit' => $m['unit'] === '' ? null : $m['unit'], 'category' => $m['category'] === '' ? null : $m['category']];
+    }
+
+    /**
+     * Ein Material löschen: nur, wenn an keinem Ort etwas liegt und nichts ausgegeben ist. Leere Einträge an Orten
+     * werden mit gelöscht (Verlaufseintrag „delete“ je Eintrag).
+     */
+    public function deleteMaterial(User $user, int $id, mixed $reason): void
+    {
+        $reason = self::reason($reason);
+        $repo = $this->repository();
+        $repo->db()->transaction(function () use ($repo, $user, $id, $reason): void {
+            $m = $repo->findMaterial($id, true);
+            if ($m === null || $m['deleted_at'] !== null) {
+                throw ApiError::notFound(I18n::t('Dieses Material gibt es nicht (mehr).'));
+            }
+            $items = array_values(array_filter($repo->active(), static fn (array $i): bool => $i['material_id'] === $id));
+            foreach ($items as $item) {
+                if ($item['quantity'] > 0) {
+                    throw ApiError::invalid(I18n::t('Löschen geht nur, wenn an keinem Ort mehr etwas liegt.'));
+                }
+            }
+            if ($repo->issueCount($id) > 0) {
+                throw ApiError::invalid(I18n::t('Löschen geht nur, wenn nichts davon ausgegeben ist.'));
+            }
+            $now = $this->app->time()->nowUtc();
+            foreach ($items as $item) {
+                $repo->update($item['id'], ['deleted_at' => $now, 'deleted_by' => $user->id, 'updated_by' => $user->id, 'updated_at' => $now]);
+                $repo->log($item['id'], self::ACTION_DELETE, ['quantity' => self::change(self::number($item['quantity']), null)], $reason, $item['title'], $item['unit'], $item['location'], $user->id, $now);
+            }
+            $repo->updateMaterial($id, ['deleted_at' => $now, 'deleted_by' => $user->id, 'updated_by' => $user->id, 'updated_at' => $now]);
+        });
+    }
+
+    /**
+     * Felder eines Materials aus der Eingabe (nur genannte).
+     *
+     * @param array<string, mixed> $in
+     * @return array<string, string>
+     */
+    private static function materialFields(array $in): array
+    {
+        $next = [];
+        if (array_key_exists('title', $in)) {
+            $next['title'] = self::requiredText($in['title'], self::TITLE_MAX, I18n::t('Bitte eine Bezeichnung eingeben.'), I18n::t('Die Bezeichnung'));
+        }
+        if (array_key_exists('category', $in)) {
+            $next['category'] = self::optionalText($in['category'], self::CATEGORY_MAX, I18n::t('Die Kategorie'));
+        }
+        if (array_key_exists('unit', $in)) {
+            $next['unit'] = self::optionalText($in['unit'], self::UNIT_MAX, I18n::t('Die Einheit'));
+        }
+        return $next;
+    }
+
+    /**
+     * Material ändern (in einer laufenden Transaktion): Felder setzen, in Einträge und Ausgaben kopieren, Verlauf schreiben.
+     *
+     * @param array<string, string> $next
+     */
+    private function changeMaterial(InventoryRepository $repo, User $user, int $id, array $next, string $reason): void
+    {
+        $m = $repo->findMaterial($id, true);
+        if ($m === null || $m['deleted_at'] !== null) {
+            throw ApiError::notFound(I18n::t('Dieses Material gibt es nicht (mehr).'));
+        }
+        $others = array_values(array_filter($repo->materials(), static fn (array $o): bool => $o['id'] !== $id));
+        foreach (['category', 'unit'] as $field) {
+            if (isset($next[$field])) {
+                $next[$field] = self::canonical($next[$field], array_column($others, $field));
+            }
+        }
+        $data = [];
+        $changes = [];
+        foreach (['title', 'category', 'unit'] as $field) {
+            if (isset($next[$field]) && $next[$field] !== $m[$field]) {
+                $data[$field] = $next[$field];
+                $changes[$field] = self::change($m[$field], $next[$field]);
+            }
+        }
+        if ($data === []) {
+            return;
+        }
+        $after = $data + $m;
+        foreach ($others as $o) {
+            if (self::materialKey($o['title'], $o['unit']) === self::materialKey($after['title'], $after['unit'])) {
+                throw ApiError::invalid(I18n::t('Das Material „{title}“ mit dieser Einheit gibt es schon.', ['title' => $o['title']]));
+            }
+        }
+        $now = $this->app->time()->nowUtc();
+        $repo->updateMaterial($id, $data + ['updated_by' => $user->id, 'updated_at' => $now]);
+        $repo->copyMaterial($id, ['title' => $after['title'], 'unit' => $after['unit'], 'category' => $after['category']]);
+        foreach ($repo->active() as $item) {
+            if ($item['material_id'] === $id) {
+                $repo->update($item['id'], ['updated_by' => $user->id, 'updated_at' => $now]);
+                $repo->log($item['id'], self::ACTION_UPDATE, $changes, $reason, $after['title'], $after['unit'], $item['location'], $user->id, $now);
+            }
+        }
+    }
+
+    /**
+     * Material für einen neuen Eintrag: per material_id oder nach Bezeichnung und Einheit; gibt es keins, entsteht eins
+     * (mit der Kategorie aus der Eingabe).
+     *
+     * @return array{id: int, title: string, unit: string, category: string}
+     */
+    private function materialFor(InventoryRepository $repo, User $user, ?int $materialId, string $title, string $unit, string $category): array
+    {
+        if ($materialId !== null) {
+            $m = $repo->findMaterial($materialId);
+            if ($m === null || $m['deleted_at'] !== null) {
+                throw ApiError::notFound(I18n::t('Dieses Material gibt es nicht (mehr).'));
+            }
+            return ['id' => $m['id'], 'title' => $m['title'], 'unit' => $m['unit'], 'category' => $m['category']];
+        }
+        $materials = $repo->materials();
+        foreach ($materials as $m) {
+            if (self::materialKey($m['title'], $m['unit']) === self::materialKey($title, $unit)) {
+                return ['id' => $m['id'], 'title' => $m['title'], 'unit' => $m['unit'], 'category' => $m['category']];
+            }
+        }
+        $unit = self::canonical($unit, array_column($materials, 'unit'));
+        $category = self::canonical($category, array_column($materials, 'category'));
+        $now = $this->app->time()->nowUtc();
+        $id = $repo->insertMaterial([
+            'title' => $title, 'unit' => $unit, 'category' => $category,
+            'created_by' => $user->id, 'created_at' => $now, 'updated_by' => $user->id, 'updated_at' => $now,
+        ]);
+        return ['id' => $id, 'title' => $title, 'unit' => $unit, 'category' => $category];
+    }
+
+    /** Gehören zwei Einträge (oder Eintrag und Ausgabe) zum selben Material? */
+    private static function sameMaterial(?int $a, ?int $b): bool
+    {
+        return $a !== null && $a === $b;
     }
 
     /** @return list<array<string, mixed>> alle Einträge, nach Bezeichnung und Ort (gruppiert wird in der App) */
@@ -108,12 +338,19 @@ final class InventoryService
     }
 
     /**
-     * @param array<string, mixed> $in title, quantity, location (Pflicht), category, unit, note, reason
+     * Material per material_id oder per title (+ unit, category): gibt es das Material mit dieser Bezeichnung und Einheit
+     * schon, kommt der Eintrag dazu (Kategorie und Schreibweise vom Material), sonst entsteht ein neues.
+     *
+     * @param array<string, mixed> $in material_id oder title, quantity, location (Pflicht), category, unit, note, reason
      * @return array<string, mixed>
      */
     public function create(User $user, array $in): array
     {
-        $title = self::requiredText($in['title'] ?? null, self::TITLE_MAX, I18n::t('Bitte eine Bezeichnung eingeben.'), I18n::t('Die Bezeichnung'));
+        $materialId = ($in['material_id'] ?? null) === null || $in['material_id'] === '' ? null : Input::integer($in['material_id']);
+        if (($in['material_id'] ?? null) !== null && $in['material_id'] !== '' && $materialId === null) {
+            throw ApiError::invalid(I18n::t('material_id: ID eines Materials.'));
+        }
+        $title = $materialId !== null ? '' : self::requiredText($in['title'] ?? null, self::TITLE_MAX, I18n::t('Bitte eine Bezeichnung eingeben.'), I18n::t('Die Bezeichnung'));
         $location = self::requiredText($in['location'] ?? null, self::LOCATION_MAX, I18n::t('Bitte einen Ort eingeben.'), I18n::t('Der Ort'));
         $quantity = self::quantity($in['quantity'] ?? 0, I18n::t('Die Menge'));
         $category = self::optionalText($in['category'] ?? null, self::CATEGORY_MAX, I18n::t('Die Kategorie'));
@@ -121,15 +358,15 @@ final class InventoryService
         $note = self::note($in['note'] ?? null);
         $reason = self::reason($in['reason'] ?? null);
         $repo = $this->repository();
-        $id = $repo->db()->transaction(function () use ($repo, $user, $title, $location, $quantity, $category, $unit, $note, $reason): int {
+        $id = $repo->db()->transaction(function () use ($repo, $user, $materialId, $title, $location, $quantity, $category, $unit, $note, $reason): int {
             $known = $repo->active();
             $location = self::canonical($location, array_column($known, 'location'));
-            $category = self::canonical($category, array_column($known, 'category'));
-            $unit = self::canonical($unit, array_column($known, 'unit'));
+            $material = $this->materialFor($repo, $user, $materialId, $title, $unit, $category);
+            ['title' => $title, 'unit' => $unit, 'category' => $category] = $material;
             $now = $this->app->time()->nowUtc();
             $id = $repo->insert([
                 'title' => $title, 'category' => $category, 'quantity' => $quantity, 'unit' => $unit, 'location' => $location, 'note' => $note,
-                'created_by' => $user->id, 'created_at' => $now, 'updated_by' => $user->id, 'updated_at' => $now,
+                'created_by' => $user->id, 'created_at' => $now, 'updated_by' => $user->id, 'updated_at' => $now, 'material_id' => $material['id'],
             ]);
             $changes = ['title' => self::change(null, $title), 'quantity' => self::change(null, self::number($quantity)), 'location' => self::change(null, $location)];
             foreach (['category' => $category, 'unit' => $unit, 'note' => $note] as $field => $value) {
@@ -146,7 +383,8 @@ final class InventoryService
     /**
      * Felder ändern; nur genannte ändern sich. Menge absolut (quantity) oder als Änderung (adjust, z. B. +1/−1 von den
      * Knöpfen der App, ohne dass sich gleichzeitige Änderungen überschreiben). Der Ort lässt sich hier nur berichtigen
-     * (ohne Zusammenführen, Eintrag „update“); Bestand an einen anderen Ort bringt move().
+     * (ohne Zusammenführen, Eintrag „update“); Bestand an einen anderen Ort bringt move(). Bezeichnung, Einheit und
+     * Kategorie gehören zum Material und ändern sich für alle Orte (wie updateMaterial).
      *
      * @param array<string, mixed> $in
      * @return array<string, mixed>
@@ -156,18 +394,10 @@ final class InventoryService
         if (array_key_exists('quantity', $in) && array_key_exists('adjust', $in)) {
             throw ApiError::invalid(I18n::t('Bitte entweder die Menge oder eine Änderung der Menge angeben, nicht beides.'));
         }
+        $material = self::materialFields($in);
         $next = [];
-        if (array_key_exists('title', $in)) {
-            $next['title'] = self::requiredText($in['title'], self::TITLE_MAX, I18n::t('Bitte eine Bezeichnung eingeben.'), I18n::t('Die Bezeichnung'));
-        }
         if (array_key_exists('location', $in)) {
             $next['location'] = self::requiredText($in['location'], self::LOCATION_MAX, I18n::t('Bitte einen Ort eingeben.'), I18n::t('Der Ort'));
-        }
-        if (array_key_exists('category', $in)) {
-            $next['category'] = self::optionalText($in['category'], self::CATEGORY_MAX, I18n::t('Die Kategorie'));
-        }
-        if (array_key_exists('unit', $in)) {
-            $next['unit'] = self::optionalText($in['unit'], self::UNIT_MAX, I18n::t('Die Einheit'));
         }
         if (array_key_exists('note', $in)) {
             $next['note'] = self::note($in['note']);
@@ -176,10 +406,14 @@ final class InventoryService
         $adjust = array_key_exists('adjust', $in) ? self::adjust($in['adjust']) : null;
         $reason = self::reason($in['reason'] ?? null);
         $repo = $this->repository();
-        $repo->db()->transaction(function () use ($repo, $user, $id, $next, $quantity, $adjust, $reason): void {
+        $repo->db()->transaction(function () use ($repo, $user, $id, $material, $next, $quantity, $adjust, $reason): void {
             $item = $this->activeItem($id, true);
+            if ($material !== [] && $item['material_id'] !== null) {
+                $this->changeMaterial($repo, $user, $item['material_id'], $material, $reason);
+                $item = $this->activeItem($id, true);
+            }
             $known = array_filter($repo->active(), static fn (array $i): bool => $i['id'] !== $id);
-            foreach (['location', 'category', 'unit'] as $field) {
+            foreach (['location'] as $field) {
                 if (isset($next[$field])) {
                     $next[$field] = self::canonical($next[$field], array_column($known, $field));
                 }
@@ -267,9 +501,7 @@ final class InventoryService
             }
             $target = null;
             foreach ($others as $other) {
-                if (mb_strtolower($other['location']) === mb_strtolower($to)
-                    && mb_strtolower($other['title']) === mb_strtolower($source['title'])
-                    && mb_strtolower($other['unit']) === mb_strtolower($source['unit'])) {
+                if (mb_strtolower($other['location']) === mb_strtolower($to) && self::sameMaterial($other['material_id'], $source['material_id'])) {
                     $target = $repo->find($other['id'], true);
                     break;
                 }
@@ -288,7 +520,7 @@ final class InventoryService
             if ($target === null) {
                 $targetId = $repo->insert([
                     'title' => $source['title'], 'category' => $source['category'], 'quantity' => $amount, 'unit' => $source['unit'], 'location' => $to,
-                    'note' => $source['note'], 'created_by' => $user->id, 'created_at' => $now,
+                    'note' => $source['note'], 'created_by' => $user->id, 'created_at' => $now, 'material_id' => $source['material_id'],
                 ] + $stamp);
                 $targetBefore = null;
                 $targetLocation = $to;
@@ -354,7 +586,7 @@ final class InventoryService
             $now = $this->app->time()->nowUtc();
             $issueId = $repo->insertIssue([
                 'item_id' => $id, 'user_id' => $recipient->id, 'name' => $recipient->name, 'title' => $item['title'], 'category' => $item['category'],
-                'unit' => $item['unit'], 'location' => $item['location'], 'quantity' => $amount, 'issued_on' => $date, 'note' => $note,
+                'unit' => $item['unit'], 'location' => $item['location'], 'quantity' => $amount, 'issued_on' => $date, 'note' => $note, 'material_id' => $item['material_id'],
                 'created_by' => $actor->id, 'created_at' => $now, 'updated_by' => $actor->id, 'updated_at' => $now,
             ]);
             $left = $item['quantity'] - $amount;
@@ -397,9 +629,7 @@ final class InventoryService
             $to = self::canonical($to ?? $issue['location'], array_column($active, 'location'));
             $target = null;
             foreach ($active as $item) {
-                if (mb_strtolower($item['location']) === mb_strtolower($to)
-                    && mb_strtolower($item['title']) === mb_strtolower($issue['title'])
-                    && mb_strtolower($item['unit']) === mb_strtolower($issue['unit'])) {
+                if (mb_strtolower($item['location']) === mb_strtolower($to) && self::sameMaterial($item['material_id'], $issue['material_id'])) {
                     // Der Eintrag, von dem sie kam, hat Vorrang
                     if ($target === null || $item['id'] === $issue['item_id']) {
                         $target = $item;
@@ -409,9 +639,14 @@ final class InventoryService
             $now = $this->app->time()->nowUtc();
             $stamp = ['updated_by' => $actor->id, 'updated_at' => $now];
             if ($target === null) {
+                // Material gelöscht (sollte nicht vorkommen, Löschen geht nur ohne Ausgaben): wieder aufnehmen
+                $material = $issue['material_id'] === null ? null : $repo->findMaterial($issue['material_id']);
+                if ($material !== null && $material['deleted_at'] !== null) {
+                    $repo->updateMaterial($material['id'], ['deleted_at' => null, 'deleted_by' => null]);
+                }
                 $targetId = $repo->insert([
                     'title' => $issue['title'], 'category' => $issue['category'], 'quantity' => $amount, 'unit' => $issue['unit'], 'location' => $to,
-                    'note' => '', 'created_by' => $actor->id, 'created_at' => $now,
+                    'note' => '', 'created_by' => $actor->id, 'created_at' => $now, 'material_id' => $issue['material_id'],
                 ] + $stamp);
                 $before = null;
                 $after = $amount;
@@ -507,6 +742,7 @@ final class InventoryService
         return [
             'id' => $r['id'],
             'item_id' => $r['item_id'],
+            'material_id' => $r['material_id'],
             'user_id' => $r['user_id'],
             // Name des Kontos (aktuell); nach dem Löschen des Kontos (user_id NULL) der gespeicherte
             'name' => $r['user_id'] === null ? $r['name'] : ($names->name($r['user_id']) ?? $r['name']),
@@ -546,6 +782,7 @@ final class InventoryService
     {
         return [
             'id' => $i['id'],
+            'material_id' => $i['material_id'],
             'title' => $i['title'],
             'quantity' => self::number($i['quantity']),
             'unit' => $i['unit'] === '' ? null : $i['unit'],

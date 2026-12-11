@@ -2709,6 +2709,50 @@ WHERE title IS NULL",
                     'ALTER TABLE {oauth_grants} ADD COLUMN areas TEXT NOT NULL DEFAULT \'\'',
                 ],
             ],
+            // Materialliste im Inventar (Domain\InventoryService): je Material (Bezeichnung, Einheit, Kategorie) eine feste ID,
+            // auf die die Einträge je Ort und die Ausgaben verweisen, statt über den Namen abzugleichen. Die Spalten title, unit
+            // und category der Einträge bleiben als Kopie (ältere Versionen lesen sie). Die Zuordnung der vorhandenen Einträge
+            // macht InventoryService beim ersten Zugriff (gleiche Bezeichnung und Einheit ohne Groß- und Kleinschreibung, auch
+            // für Umlaute, was SQL in SQLite nicht kann); sie wiederholt sich für Einträge, die eine ältere Version anlegt.
+            89 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {inventory_materials} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  title varchar(100) NOT NULL,
+  unit varchar(20) NOT NULL DEFAULT \'\',
+  category varchar(100) NOT NULL DEFAULT \'\',
+  created_by bigint(20) unsigned NOT NULL DEFAULT 0,
+  created_at datetime NOT NULL,
+  updated_by bigint(20) unsigned NOT NULL DEFAULT 0,
+  updated_at datetime NOT NULL,
+  deleted_at datetime DEFAULT NULL,
+  deleted_by bigint(20) unsigned DEFAULT NULL,
+  PRIMARY KEY (id),
+  KEY deleted_at (deleted_at)
+) {options}',
+                    'ALTER TABLE {inventory_items} ADD COLUMN material_id bigint(20) unsigned DEFAULT NULL, ADD KEY material_id (material_id)',
+                    'ALTER TABLE {inventory_issues} ADD COLUMN material_id bigint(20) unsigned DEFAULT NULL, ADD KEY material_id (material_id)',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {inventory_materials} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  unit TEXT NOT NULL DEFAULT \'\',
+  category TEXT NOT NULL DEFAULT \'\',
+  created_by INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_by INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT DEFAULT NULL,
+  deleted_by INTEGER DEFAULT NULL
+)',
+                    'CREATE INDEX IF NOT EXISTS {inventory_materials}_deleted_at ON {inventory_materials} (deleted_at)',
+                    'ALTER TABLE {inventory_items} ADD COLUMN material_id INTEGER DEFAULT NULL',
+                    'CREATE INDEX IF NOT EXISTS {inventory_items}_material_id ON {inventory_items} (material_id)',
+                    'ALTER TABLE {inventory_issues} ADD COLUMN material_id INTEGER DEFAULT NULL',
+                    'CREATE INDEX IF NOT EXISTS {inventory_issues}_material_id ON {inventory_issues} (material_id)',
+                ],
+            ],
         ];
     }
 

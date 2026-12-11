@@ -1831,6 +1831,10 @@ final class ApiScenario
         $rope = (int) ($d['id'] ?? 0);
         $c->ok($s === 201 && ($d['quantity'] ?? null) === 2.5 && ($d['location'] ?? '') === "Kptest Lager $sfx", 'Dezimalzahl; Ort in der bekannten Schreibweise');
         $c->ok(in_array("Kptest Lager $sfx", (array) $this->req('GET', '/inventory/locations')[1], true), 'Ort unter den Vorschlägen');
+        $benchMaterial = (int) ($item['material_id'] ?? 0);
+        $ropeMaterial = (int) ($d['material_id'] ?? 0);
+        $materials = array_column((array) $this->req('GET', '/inventory/materials')[1], 'title', 'id');
+        $c->ok($benchMaterial > 0 && $ropeMaterial > 0 && $benchMaterial !== $ropeMaterial && ($materials[$benchMaterial] ?? '') === "Kptest Bank $sfx", 'Materialliste: je Material eine feste ID');
 
         $this->d->actAs($admin);
         [$s, $d] = $this->req('PATCH', "/inventory/$id", ['quantity' => 12, 'reason' => 'Nachgezählt']);
@@ -1841,7 +1845,7 @@ final class ApiScenario
         $c->ok(count((array) $this->req('GET', "/inventory/$id/log")[1]) === 3 && ($this->req('GET', '/inventory')[0] === 200), 'Zu viel: keine Teiländerung, kein Verlauf');
         [$s, $d] = $this->req('POST', "/inventory/$id/move", ['quantity' => 4, 'location' => "Kptest Halle $sfx", 'reason' => 'Fest']);
         $target = (int) ($d['target']['id'] ?? 0);
-        $c->ok($s === 200 && ($d['source']['quantity'] ?? null) === 7 && ($d['target']['quantity'] ?? null) === 4 && $target !== $id, 'Teilmenge umlagern → neuer Eintrag am Zielort');
+        $c->ok($s === 200 && ($d['source']['quantity'] ?? null) === 7 && ($d['target']['quantity'] ?? null) === 4 && $target !== $id && ($d['target']['material_id'] ?? 0) === $benchMaterial, 'Teilmenge umlagern → neuer Eintrag desselben Materials am Zielort');
         [$s, $d] = $this->req('POST', "/inventory/$id/move", ['quantity' => 7, 'location' => "KPTEST HALLE $sfx"]);
         $c->ok($s === 200 && is_array($d) && array_key_exists('source', $d) && $d['source'] === null && ($d['target']['id'] ?? 0) === $target && ($d['target']['quantity'] ?? null) === 11, 'Alles umlagern, gleiche Bezeichnung und Einheit → zusammengeführt, Quelle weg');
         [, $log] = $this->req('GET', "/inventory/$id/log");
@@ -1864,6 +1868,11 @@ final class ApiScenario
         }
         $c->ok($ok && $this->req('DELETE', "/inventory/$target")[0] === 404, 'Einträge löschen');
         $c->ok((array_column((array) $this->req('GET', "/inventory/$target/log")[1], 'action')[0] ?? '') === 'delete', 'Verlauf nach dem Löschen lesbar');
+        $ok = true;
+        foreach ([$benchMaterial, $ropeMaterial] as $del) {
+            $ok = $this->req('DELETE', "/inventory/materials/$del")[0] === 200 && $ok;
+        }
+        $c->ok($ok, 'Materialien ohne Bestand löschen');
     }
 
     private function accounts(): void

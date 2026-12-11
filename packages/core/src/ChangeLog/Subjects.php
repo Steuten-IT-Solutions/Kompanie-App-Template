@@ -494,6 +494,10 @@ final class Subjects
         ], subject: 'user_id');
         $map['POST /inventory/{id}/issue'] = $this->table($issues, static fn (): array => [], true);
         $map['POST /inventory/issues/{id}/return'] = $this->table($issues);
+        // Materialliste im Inventar: Bezeichnung, Einheit und Kategorie gelten für alle Orte
+        $materials = $this->spec('Material', 'inventory_materials', 'title', ['title' => 'Bezeichnung', 'unit' => 'Einheit', 'category' => 'Kategorie']);
+        $map['PATCH /inventory/materials/{id}'] = $this->table($materials);
+        $map['DELETE /inventory/materials/{id}'] = $this->table($materials);
         // Mehrere Bilder auf einmal; Kopie einer Liste (die Adresse trägt die ID der Vorlage)
         $map['POST /gallery/photos/move'] = $this->table($photos, Subject::fromBody('ids'));
         $map['POST /gallery/photos/delete'] = $this->table($photos, Subject::fromBody('ids'));

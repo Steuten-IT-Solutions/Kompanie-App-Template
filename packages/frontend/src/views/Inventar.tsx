@@ -1,5 +1,13 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { api, can, type InventoryInput, type InventoryIssue, type InventoryItem, type InventoryLogEntry } from '../api';
+import {
+  api,
+  can,
+  type InventoryInput,
+  type InventoryIssue,
+  type InventoryItem,
+  type InventoryLogEntry,
+  type InventoryMaterial,
+} from '../api';
 import brand from '../generated/brand';
 import { formatDate, formatNumber, formatShortTime } from '../format';
 import { goBack, navigate, useEntryState } from '../router';
@@ -12,7 +20,8 @@ import { t } from '../i18n';
 // Inventar (Issue #6): Liste nach Material gruppiert (Summe über alle Orte, je Einheit), aufklappbar zu den Einträgen je
 // Ort; anlegen, ändern, −/+, umlagern, löschen; Verlauf je Eintrag und gesamt. Sehen mit view_inventory, alles zum
 // Ändern nur mit manage_inventory. Ausrüstung (Issue #575): je Eintrag an ein Mitglied ausgeben, in der Gruppe sieht man,
-// wer was hat, und nimmt es zurück.
+// wer was hat, und nimmt es zurück. Materialliste: Jede Gruppe ist ein Material (feste ID); Bezeichnung, Einheit und
+// Kategorie ändert man am Material für alle Orte („Material bearbeiten“), ein weiterer Ort kommt mit „Ort hinzufügen“ dazu.
 
 const sec = brand.labels.sections;
 
@@ -28,7 +37,11 @@ const key = (s: string | null) => (s ?? '').trim().toLocaleLowerCase('de-DE');
 
 export interface InventoryGroup {
   key: string;
+  /** Material der Materialliste; null nur bei Daten ohne Zuordnung */
+  materialId: number | null;
   title: string;
+  unit: string | null;
+  category: string | null;
   items: InventoryItem[];
   /** Summen je Einheit (Einheiten ohne Unterschied in Groß- und Kleinschreibung), in der Reihenfolge des ersten Auftretens */
   sums: { unit: string | null; quantity: number }[];
@@ -44,28 +57,38 @@ function addSum(sums: { unit: string | null; quantity: number }[], unit: string 
   else sums.push({ unit, quantity });
 }
 
+/** Schlüssel der Gruppe: das Material, ohne Zuordnung die Bezeichnung (ohne Unterschied in Groß- und Kleinschreibung). */
+export const groupKey = (materialId: number | null | undefined, title: string) =>
+  materialId != null ? `m${materialId}` : `t${key(title)}`;
+
 /**
- * Gruppiert nach Bezeichnung (ohne Unterschied in Groß- und Kleinschreibung); verschiedene Einheiten werden nicht addiert.
- * Ausgegebene Ausrüstung kommt zur Gruppe mit derselben Bezeichnung (auch, wenn es im Lager keinen Eintrag mehr gibt).
+ * Gruppiert nach Material (Materialliste); auch Materialien ohne Eintrag an einem Ort erscheinen (zum Löschen oder für
+ * einen neuen Ort). Ausgegebene Ausrüstung kommt zur Gruppe ihres Materials (auch, wenn es im Lager nichts mehr gibt).
+ * Verschiedene Einheiten werden nicht addiert.
  */
-export function groupInventory(items: InventoryItem[], issues: InventoryIssue[] = []): InventoryGroup[] {
+export function groupInventory(
+  items: InventoryItem[],
+  issues: InventoryIssue[] = [],
+  materials: InventoryMaterial[] = [],
+): InventoryGroup[] {
   const groups = new Map<string, InventoryGroup>();
-  const group = (title: string) => {
-    const k = key(title);
+  const group = (materialId: number | null, title: string, unit: string | null, category: string | null) => {
+    const k = groupKey(materialId, title);
     let g = groups.get(k);
     if (!g) {
-      g = { key: k, title: title.trim(), items: [], sums: [], issues: [], issued: [] };
+      g = { key: k, materialId, title: title.trim(), unit, category, items: [], sums: [], issues: [], issued: [] };
       groups.set(k, g);
     }
     return g;
   };
+  for (const m of materials) group(m.id, m.title, m.unit, m.category);
   for (const item of items) {
-    const g = group(item.title);
+    const g = group(item.material_id, item.title, item.unit, item.category);
     g.items.push(item);
     addSum(g.sums, item.unit, item.quantity);
   }
   for (const issue of issues) {
-    const g = group(issue.title);
+    const g = group(issue.material_id, issue.title, issue.unit, issue.category);
     g.issues.push(issue);
     addSum(g.issued, issue.unit, issue.quantity);
   }
@@ -75,7 +98,8 @@ export function groupInventory(items: InventoryItem[], issues: InventoryIssue[] 
   return list;
 }
 
-export const sumText = (g: InventoryGroup) => g.sums.map((s) => formatQuantity(s.quantity, s.unit)).join(' · ');
+export const sumText = (g: InventoryGroup) =>
+  g.sums.length === 0 ? formatQuantity(0, g.unit) : g.sums.map((s) => formatQuantity(s.quantity, s.unit)).join(' · ');
 
 /** Summe in der Kopfzeile: mit Ausgegebenem „3 im Lager · 12 ausgegeben“, sonst nur die Summe. */
 export function groupSumText(g: InventoryGroup): string {
@@ -93,6 +117,7 @@ function distinct(values: (string | null)[]): string[] {
 }
 
 const LOCATIONS = 'inventory-locations';
+const MATERIALS = 'inventory-materials';
 const UNITS = 'inventory-units';
 const CATEGORIES = 'inventory-categories';
 
@@ -108,6 +133,7 @@ function InventoryList({ onToast }: { onToast: (msg: string) => void }) {
   const list = useAsync(sources.inventory.load, sources.inventory.deps, sources.inventory.key);
   const locations = useAsync(sources.inventoryLocations.load, sources.inventoryLocations.deps, sources.inventoryLocations.key);
   const issues = useAsync(sources.inventoryIssues.load, sources.inventoryIssues.deps, sources.inventoryIssues.key);
+  const materials = useAsync(sources.inventoryMaterials.load, sources.inventoryMaterials.deps, sources.inventoryMaterials.key);
   // Suche und aufgeklappte Gruppen: beim Zurückkommen (z. B. aus dem Verlauf) wie verlassen
   const [query, setQuery] = useEntryState('inventory-query', '');
   const [creating, setCreating] = useState(false);
@@ -115,7 +141,7 @@ function InventoryList({ onToast }: { onToast: (msg: string) => void }) {
   const editable = can('manage_inventory');
 
   const items = list.data ?? [];
-  const groups = useMemo(() => groupInventory(items, issues.data ?? []), [items, issues.data]);
+  const groups = useMemo(() => groupInventory(items, issues.data ?? [], materials.data ?? []), [items, issues.data, materials.data]);
   const shown = useMemo(() => {
     const q = key(query);
     if (!q) return groups;
@@ -131,6 +157,7 @@ function InventoryList({ onToast }: { onToast: (msg: string) => void }) {
     list.reload();
     locations.reload();
     issues.reload();
+    materials.reload();
   };
   const toggle = (k: string) =>
     setOpen((prev) => {
@@ -150,6 +177,11 @@ function InventoryList({ onToast }: { onToast: (msg: string) => void }) {
       <datalist id={UNITS}>
         {distinct([t('Stück'), ...items.map((i) => i.unit)]).map((u) => (
           <option key={u} value={u} />
+        ))}
+      </datalist>
+      <datalist id={MATERIALS}>
+        {distinct((materials.data ?? []).map((m) => m.title)).map((m) => (
+          <option key={m} value={m} />
         ))}
       </datalist>
       <datalist id={CATEGORIES}>
@@ -173,11 +205,12 @@ function InventoryList({ onToast }: { onToast: (msg: string) => void }) {
         <ItemForm
           heading={t('Neuer Eintrag')}
           submitLabel={t('Anlegen')}
+          materials={materials.data ?? []}
           onCancel={() => setCreating(false)}
           onSubmit={async (data) => {
             const item = await api.createInventory(data);
             setCreating(false);
-            setOpen((prev) => new Set(prev).add(key(item.title)));
+            setOpen((prev) => new Set(prev).add(groupKey(item.material_id, item.title)));
             onToast(t('Eintrag angelegt'));
             reload();
           }}
@@ -215,7 +248,9 @@ function InventoryList({ onToast }: { onToast: (msg: string) => void }) {
                     <span className="inventory-group-title">{g.title}</span>
                     <span className="inventory-group-places">
                       {g.items.length === 0
-                        ? t('nur ausgegeben')
+                        ? g.issues.length > 0
+                          ? t('nur ausgegeben')
+                          : t('kein Bestand')
                         : g.items.length === 1
                           ? g.items[0].location
                           : t('an {count} Orten', { count: g.items.length })}
@@ -223,6 +258,7 @@ function InventoryList({ onToast }: { onToast: (msg: string) => void }) {
                   </span>
                   <span className="inventory-sum">{groupSumText(g)}</span>
                 </button>
+                {expanded && editable && g.materialId !== null && <GroupActions group={g} onToast={onToast} onChanged={reload} />}
                 {expanded && (
                   <ul className="inventory-entries">
                     {g.items.map((item) => (
@@ -356,19 +392,29 @@ function Entry({ item, onToast, onChanged }: { item: InventoryItem; onToast: (ms
 
 const asText = (n: number) => numberFmt.format(n).replace(/\./g, '');
 
+/**
+ * Eintrag anlegen oder ändern. Bezeichnung, Einheit und Kategorie gehören zum Material: nur beim Anlegen ohne festes
+ * Material einzugeben (passt Bezeichnung und Einheit zu einem vorhandenen Material, kommt der Eintrag dazu); beim Ändern
+ * und bei „Ort hinzufügen“ (material) bleiben sie, wie sie sind.
+ */
 function ItemForm({
   heading,
   submitLabel,
   item,
+  material,
+  materials = [],
   onSubmit,
   onCancel,
 }: {
   heading: string;
   submitLabel: string;
   item?: InventoryItem;
+  material?: { id: number; title: string; unit: string | null };
+  materials?: InventoryMaterial[];
   onSubmit: (data: InventoryInput) => Promise<unknown>;
   onCancel: () => void;
 }) {
+  const fixed = item !== undefined || material !== undefined;
   const [title, setTitle] = useState(item?.title ?? '');
   const [quantity, setQuantity] = useState(item ? asText(item.quantity) : '');
   const [unit, setUnit] = useState(item?.unit ?? '');
@@ -378,15 +424,20 @@ function ItemForm({
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Vorhandenes Material mit dieser Bezeichnung und Einheit (dann kommt der Eintrag dazu)
+  const known = fixed ? undefined : materials.find((m) => key(m.title) === key(title) && key(m.unit) === key(unit));
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    if (title.trim() === '') return setError(t('Bitte eine Bezeichnung eingeben.'));
+    if (!fixed && title.trim() === '') return setError(t('Bitte eine Bezeichnung eingeben.'));
     if (location.trim() === '') return setError(t('Bitte einen Ort eingeben.'));
     setBusy(true);
     try {
-      await onSubmit({ title, quantity: quantity.trim() === '' ? 0 : quantity, unit, location, category, note, reason });
+      const amount = quantity.trim() === '' ? 0 : quantity;
+      if (item) await onSubmit({ quantity: amount, location, note, reason });
+      else if (material) await onSubmit({ material_id: material.id, quantity: amount, location, note, reason });
+      else await onSubmit({ title, quantity: amount, unit, location, category, note, reason });
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -397,35 +448,46 @@ function ItemForm({
   return (
     <form className="form card inventory-form" onSubmit={submit}>
       <h3>{heading}</h3>
-      <label className="field">
-        <span>{t('Bezeichnung')}</span>
-        <input type="text" maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} required />
-      </label>
+      {!fixed && (
+        <label className="field">
+          <span>{t('Bezeichnung')}</span>
+          <input type="text" maxLength={100} list={MATERIALS} value={title} onChange={(e) => setTitle(e.target.value)} required />
+        </label>
+      )}
+      {!fixed && known && (
+        <p className="muted small inventory-known">
+          {t('„{title}“ gibt es schon: Der Eintrag kommt als weiterer Ort dazu, mit der Kategorie des Materials.', { title: known.title })}
+        </p>
+      )}
       <div className="field-row">
         <label className="field">
-          <span>{t('Menge')}</span>
+          <span>{material ? t('Menge ({unit})', { unit: material.unit ?? t('Stück') }) : t('Menge')}</span>
           <input type="text" inputMode="decimal" value={quantity} onChange={(e) => setQuantity(e.target.value)} placeholder="0" />
         </label>
-        <label className="field">
-          <span>{t('Einheit')}</span>
-          <input
-            type="text"
-            maxLength={20}
-            list={UNITS}
-            value={unit}
-            onChange={(e) => setUnit(e.target.value)}
-            placeholder={t('z. B. Stück')}
-          />
-        </label>
+        {!fixed && (
+          <label className="field">
+            <span>{t('Einheit')}</span>
+            <input
+              type="text"
+              maxLength={20}
+              list={UNITS}
+              value={unit}
+              onChange={(e) => setUnit(e.target.value)}
+              placeholder={t('z. B. Stück')}
+            />
+          </label>
+        )}
       </div>
       <label className="field">
         <span>{t('Ort')}</span>
         <input type="text" maxLength={100} list={LOCATIONS} value={location} onChange={(e) => setLocation(e.target.value)} required />
       </label>
-      <label className="field">
-        <span>{t('Kategorie (optional)')}</span>
-        <input type="text" maxLength={100} list={CATEGORIES} value={category} onChange={(e) => setCategory(e.target.value)} />
-      </label>
+      {!fixed && !known && (
+        <label className="field">
+          <span>{t('Kategorie (optional)')}</span>
+          <input type="text" maxLength={100} list={CATEGORIES} value={category} onChange={(e) => setCategory(e.target.value)} />
+        </label>
+      )}
       <label className="field">
         <span>{t('Notiz (optional)')}</span>
         <textarea rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
@@ -498,6 +560,147 @@ function MoveForm({
       <div className="button-row">
         <button className="btn" type="submit" disabled={busy || location.trim() === ''}>
           {busy ? t('Lagert um …') : t('Umlagern')}
+        </button>
+        <button className="btn btn-secondary" type="button" disabled={busy} onClick={onCancel}>
+          {t('Abbrechen')}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** Material bearbeiten, weiteren Ort hinzufügen, leeres Material löschen (für alle, die das Inventar pflegen). */
+function GroupActions({ group, onToast, onChanged }: { group: InventoryGroup; onToast: (msg: string) => void; onChanged: () => void }) {
+  const [mode, setMode] = useState<'view' | 'edit' | 'add'>('view');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const materialId = group.materialId as number;
+  const empty = group.issues.length === 0 && group.items.every((i) => i.quantity === 0);
+
+  async function remove() {
+    const reason = await promptAsk(t('Material „{title}“ löschen? Grund (optional):', { title: group.title }), '');
+    if (reason === null) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.deleteInventoryMaterial(materialId, reason);
+      onToast(t('Material gelöscht'));
+      onChanged();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="inventory-material">
+      {mode === 'view' && (
+        <div className="row-actions inventory-actions">
+          <button className="btn btn-secondary btn-small inventory-add-place" disabled={busy} onClick={() => setMode('add')}>
+            {t('Ort hinzufügen')}
+          </button>
+          <button className="btn btn-secondary btn-small inventory-edit-material" disabled={busy} onClick={() => setMode('edit')}>
+            {t('Material bearbeiten')}
+          </button>
+          {empty && <IconButton icon="delete" label={t('Material löschen')} variant="danger" disabled={busy} onClick={remove} />}
+        </div>
+      )}
+      {error && <p className="form-error small">{error}</p>}
+      {mode === 'add' && (
+        <ItemForm
+          heading={t('Ort hinzufügen')}
+          submitLabel={t('Anlegen')}
+          material={{ id: materialId, title: group.title, unit: group.unit }}
+          onCancel={() => setMode('view')}
+          onSubmit={async (data) => {
+            await api.createInventory(data);
+            setMode('view');
+            onToast(t('Eintrag angelegt'));
+            onChanged();
+          }}
+        />
+      )}
+      {mode === 'edit' && (
+        <MaterialForm
+          group={group}
+          onCancel={() => setMode('view')}
+          onSubmit={async (data) => {
+            await api.updateInventoryMaterial(materialId, data);
+            setMode('view');
+            onToast(t('Material gespeichert'));
+            onChanged();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Bezeichnung, Einheit und Kategorie eines Materials: gelten für alle Orte. */
+function MaterialForm({
+  group,
+  onSubmit,
+  onCancel,
+}: {
+  group: InventoryGroup;
+  onSubmit: (data: { title: string; unit: string; category: string; reason: string }) => Promise<unknown>;
+  onCancel: () => void;
+}) {
+  const [title, setTitle] = useState(group.title);
+  const [unit, setUnit] = useState(group.unit ?? '');
+  const [category, setCategory] = useState(group.category ?? '');
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (title.trim() === '') return setError(t('Bitte eine Bezeichnung eingeben.'));
+    setBusy(true);
+    try {
+      await onSubmit({ title, unit, category, reason });
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="form card inventory-form inventory-material-form" onSubmit={submit}>
+      <h3>{t('Material bearbeiten')}</h3>
+      <p className="muted small">{t('Gilt für alle Orte, an denen es liegt, und für Ausgegebenes.')}</p>
+      <label className="field">
+        <span>{t('Bezeichnung')}</span>
+        <input type="text" maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} required />
+      </label>
+      <div className="field-row">
+        <label className="field">
+          <span>{t('Einheit')}</span>
+          <input
+            type="text"
+            maxLength={20}
+            list={UNITS}
+            value={unit}
+            onChange={(e) => setUnit(e.target.value)}
+            placeholder={t('z. B. Stück')}
+          />
+        </label>
+        <label className="field">
+          <span>{t('Kategorie (optional)')}</span>
+          <input type="text" maxLength={100} list={CATEGORIES} value={category} onChange={(e) => setCategory(e.target.value)} />
+        </label>
+      </div>
+      <label className="field">
+        <span>{t('Grund (optional, steht im Verlauf)')}</span>
+        <input type="text" maxLength={255} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </label>
+      {error && <p className="form-error small">{error}</p>}
+      <div className="button-row">
+        <button className="btn" type="submit" disabled={busy}>
+          {busy ? t('Speichert …') : t('Speichern')}
         </button>
         <button className="btn btn-secondary" type="button" disabled={busy} onClick={onCancel}>
           {t('Abbrechen')}
