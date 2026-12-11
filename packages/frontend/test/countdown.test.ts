@@ -133,6 +133,8 @@ test('neu zeichnen: je Sekunde unter einer Stunde, sonst je Minute, nie über di
   assert.equal(nextTick(H), 1000);
   assert.equal(nextTick(2 * H + 30 * S), 30 * S);
   assert.equal(nextTick(H + 20 * S), 20 * S, 'bis genau eine Stunde, dann Sekunden');
+  assert.equal(nextTick(5 * 24 * H + 2500, ['day', 'hour', 'minute', 'second']), 500, 'gewählte Sekunden: jede Sekunde');
+  assert.equal(nextTick(2 * H + 30 * S, ['day', 'hour']), 30 * S, 'ohne Sekunden je Minute');
   const now = Date.parse('2027-06-12T11:00:00Z');
   assert.equal(nextChange(now, '2027-06-12T12:00:00Z', null), 1000);
   assert.equal(nextChange(now, '2027-06-12T10:00:00Z', '2027-06-12T13:00:00Z'), 2 * H, 'läuft: bis zum Ende');

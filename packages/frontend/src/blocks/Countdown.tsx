@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
-import type { CountdownBlock } from '../api';
+import type { CountdownBlock, CountdownUnit } from '../api';
 import { chosenParts, countdownPhase, nextChange, remaining, ringFill, unitLabel, type CountdownPart } from './countdown';
 import { BlockIcon } from './blockIcons';
 import { localeTag, t } from '../i18n';
@@ -14,8 +14,10 @@ function formatStart(iso: string, withTime: boolean): string {
 }
 
 /** Aktuelle Zeit, neu gesetzt, wenn sich die Anzeige ändert, und nur solange die Seite sichtbar ist. */
-function useNow(startsAt: string | null, endsAt: string | null, timeZone?: string): number {
+function useNow(startsAt: string | null, endsAt: string | null, timeZone?: string, units?: CountdownUnit[] | null): number {
   const [now, setNow] = useState(() => Date.now());
+  // Als Text, damit eine neue, gleiche Liste (Editor-Vorschau) den Zeitgeber nicht neu startet
+  const unitsKey = units?.join(',') ?? '';
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const schedule = () => {
@@ -23,7 +25,7 @@ function useNow(startsAt: string | null, endsAt: string | null, timeZone?: strin
       if (document.visibilityState === 'hidden') return;
       const t = Date.now();
       setNow(t);
-      const wait = nextChange(t, startsAt, endsAt, timeZone);
+      const wait = nextChange(t, startsAt, endsAt, timeZone, unitsKey ? (unitsKey.split(',') as CountdownUnit[]) : null);
       if (wait !== null) timer = setTimeout(schedule, wait + 20);
     };
     schedule();
@@ -32,7 +34,7 @@ function useNow(startsAt: string | null, endsAt: string | null, timeZone?: strin
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', schedule);
     };
-  }, [startsAt, endsAt, timeZone]);
+  }, [startsAt, endsAt, timeZone, unitsKey]);
   return now;
 }
 
@@ -81,7 +83,7 @@ function Ring({ fill }: { fill: number }) {
  * Hauptfarbe). Ändert sich eine Zahl, läuft sie mit einer kurzen Bewegung herein (CSS, nicht bei „Bewegung reduzieren“).
  */
 export default function Countdown({ block }: { block: CountdownBlock }) {
-  const now = useNow(block.starts_at, block.ends_at, block.timezone);
+  const now = useNow(block.starts_at, block.ends_at, block.timezone, block.units);
   const phase = countdownPhase(now, block.starts_at, block.ends_at);
   const design = block.design ?? 'card';
   const title = block.title || block.event_title || '';

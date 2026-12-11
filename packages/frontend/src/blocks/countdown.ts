@@ -97,11 +97,12 @@ export function unitLabel(value: number, unit: CountdownUnit): string {
 
 /**
  * Millisekunden bis zur nächsten Änderung der Anzeige bei $ms Restzeit: unter einer Stunde je Sekunde, sonst je Minute
- * (höchstens bis zur Grenze einer Stunde, ab der Sekunden gezeigt werden).
+ * (höchstens bis zur Grenze einer Stunde, ab der Sekunden gezeigt werden). Mit gewählten Sekunden ($units) immer je Sekunde.
  */
-export function nextTick(ms: number): number {
+export function nextTick(ms: number, units?: CountdownUnit[] | null): number {
   if (ms <= 0) return 1000;
-  if (ms <= HOUR) return ((ms - 1) % 1000) + 1;
+  // Gewählte Sekunden ändern sich immer jede Sekunde, nicht erst in der letzten Stunde
+  if (ms <= HOUR || units?.includes('second')) return ((ms - 1) % 1000) + 1;
   return Math.min(((ms - 1) % 60_000) + 1, ms - HOUR);
 }
 
@@ -159,9 +160,15 @@ export function remaining(now: number, startsAt: string, timeZone?: string): num
 }
 
 /** Wartezeit bis zum nächsten Phasenwechsel (laufend: bis zum Ende), gedeckelt, damit Timer nicht überlaufen. */
-export function nextChange(now: number, startsAt: string | null, endsAt: string | null, timeZone?: string): number | null {
+export function nextChange(
+  now: number,
+  startsAt: string | null,
+  endsAt: string | null,
+  timeZone?: string,
+  units?: CountdownUnit[] | null,
+): number | null {
   const phase = countdownPhase(now, startsAt, endsAt);
-  if (phase === 'before') return nextTick(remaining(now, startsAt as string, timeZone));
+  if (phase === 'before') return nextTick(remaining(now, startsAt as string, timeZone), units);
   if (phase === 'running') return Math.min(Date.parse(endsAt as string) - now, DAY);
   return null;
 }
