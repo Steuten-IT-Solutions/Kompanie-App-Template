@@ -3375,13 +3375,9 @@ fieldset.rights-tree legend {
   flex: 1;
   min-width: 0;
 }
-/* Einträge eingeklappt: nur die ersten beiden Zeilen, Tipp auf Text oder Pfeil zeigt alles */
-.changelog-entry-text.clamped {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
+/* Einträge eingeklappt: nur der Titel, fett wie im aufgeklappten Eintrag; Tipp auf Titel oder Pfeil zeigt alles */
+.changelog-entry-text.collapsed {
+  font-weight: 700;
 }
 .changelog-entry-text.foldable {
   cursor: pointer;

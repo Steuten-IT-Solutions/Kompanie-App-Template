@@ -20,6 +20,9 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   `#/einstellungen/rollen`, `#/verwaltung/aemter`). In der App lässt sich der Weg antippen und öffnet die Seite. Ein Weg
   nur als Text (`*Einstellungen → …*`, `*Verwaltung → …*`) lehnt die Prüfung ab, ebenso ein Verweis auf eine Seite, die
   es nicht gibt (`packages/frontend/test/changelogLinks.test.ts`).
+- Jeder Eintrag beginnt mit einem fetten Titel und einem Doppelpunkt: `- **Titel**: Beschreibung`. In der App steht
+  eingeklappt nur der Titel, er muss also für sich sagen, was sich geändert hat (z. B. „Benachrichtigungen auch per
+  E-Mail“ statt nur „Benachrichtigungen“). Ein Eintrag ohne Titel lehnt die Prüfung ab.
 - Die Version ist die Kern-Version (`1.4.0`), nicht die einer Kompanie (`1.4.0.27`).
 
 ## [Unveröffentlicht]
@@ -44,7 +47,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   alle, die Updates einspielen dürfen, einmal je Version die Benachrichtigung **Updates: neue Version verfügbar**, auf dem
   Gerät und, wenn nicht abgeschaltet, per E-Mail. Sie öffnet
   [Einstellungen → Zustand und Updates](app:einstellungen/zustand). Bestehende Geräte bekommen die Art von selbst dazu.
-- **Inventar vormerken**: Wer das [Inventar](app:inventar) pflegt, merkt ein Material mit **Vormerken** für ein
+- **Material im Inventar für ein Mitglied vormerken**: Wer das [Inventar](app:inventar) pflegt, merkt ein Material mit **Vormerken** für ein
   Mitglied an ganzen Tagen von–bis vor, über alle Orte zusammen. Ist im Zeitraum nicht genug frei, gibt es keine
   Vormerkung, die App sagt, wie viel frei ist. Ab dem ersten Tag gibt **Jetzt ausgeben** das Vorgemerkte von einem oder
   mehreren Orten aus, mit dem letzten Tag als Rückgabedatum; nach dem Datum steht es als überfällig da. **Vormerkungen**
@@ -53,9 +56,10 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Geändert
 
-- **Einträge in [Was ist neu](app:einstellungen/neuerungen) eingeklappt**: Jede Änderung einer Version zeigt zuerst
-  nur ihre ersten beiden Zeilen. Ein Tipp auf den Pfeil daneben oder auf den Text zeigt den ganzen Eintrag. Ein
-  Eintrag, auf den ein geteilter Link zeigt, steht gleich ganz da.
+- **Einträge in [Was ist neu](app:einstellungen/neuerungen) zeigen eingeklappt nur ihren Titel**: Jede Änderung einer
+  Version zeigt zuerst nur ihren Titel, ohne Anfang der Beschreibung. Ein Tipp auf den Pfeil daneben oder auf den Titel
+  zeigt den ganzen Eintrag. Ein Eintrag, auf den ein geteilter Link zeigt, steht gleich ganz da. Die Titel sagen jetzt
+  auch für sich, was sich geändert hat.
 
 ### Behoben
 
@@ -81,19 +85,19 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   eine Kopie, die die App aufhebt (in der Datensicherung enthalten). Wer sein Passwort ändert oder eine neue Adresse
   erzeugt, macht die alte ungültig. Ein Admin kann das Abo unter
   [Einstellungen → Kalender](app:einstellungen/kalender) für alle ausschalten (anfangs an).
-- **Jubiläen**: Unter [Verwaltung → Jubiläen](app:verwaltung/jubilaeen) steht, wer im laufenden oder nächsten Jahr
+- **Übersicht der Mitgliedsjubiläen**: Unter [Verwaltung → Jubiläen](app:verwaltung/jubilaeen) steht, wer im laufenden oder nächsten Jahr
   wie lange Mitglied ist. Welche Jubiläen ihr ehrt (z. B. 25, 40, 50), tragt ihr dort selbst ein; vorher bleibt die Liste
   leer. Gezählt wird ab dem Eintritt der aktiven Mitglieder, bei nur bekanntem Jahr ab dem 1. Januar. Ein Jubiläum lässt
   sich mit Datum als geehrt abhaken; die Zahl an der Kachel zeigt die noch offenen des laufenden Jahres. In der ersten
   Januarwoche kommt eine Übersicht als Benachrichtigung, und der Bericht hat einen Abschnitt Jubiläen. Dafür gibt es zwei
   neue Rechte, **Jubiläen der Mitglieder sehen** und **Jubiläen: Stufen einstellen und als geehrt abhaken**; anfangs
   haben sie nur Admins, vergeben lassen sie sich unter [Einstellungen → Rollen](app:einstellungen/rollen).
-- **Ausrüstung je Mitglied**: Im [Inventar](app:inventar) lässt sich Material mit Menge, Datum und Notiz (z. B. Größe
+- **Ausrüstung an Mitglieder ausgeben und zurücknehmen**: Im [Inventar](app:inventar) lässt sich Material mit Menge, Datum und Notiz (z. B. Größe
   oder Nummer) an ein Mitglied ausgeben und ganz oder teilweise zurücknehmen. Beim Material steht, wie viel im Lager und
   wie viel ausgegeben ist und wer was hat; auf der Seite eines Mitglieds in der Verwaltung steht seine Ausrüstung, und
   jede Person sieht ihre eigene unter Meins → Meine Ausrüstung. Wird jemand als ehemalig eingetragen, der noch etwas hat,
   weist die App darauf hin. Ausgeben und zurücknehmen darf, wer das Inventar pflegt; ein neues Recht gibt es nicht.
-- **Lesebestätigung am Brett**: Bei jeder neuen Nachricht am [Schwarzen Brett](app:brett) steht für die Person, die sie
+- **Lesebestätigung für Nachrichten am Schwarzen Brett**: Bei jeder neuen Nachricht am [Schwarzen Brett](app:brett) steht für die Person, die sie
   geschrieben hat, und für alle, die ans Brett schreiben dürfen, „Gelesen von 23 von 40“; ein Tipp zeigt, wer gelesen
   hat (mit Zeitpunkt) und wer noch nicht. Gelesen ist eine Nachricht, sobald sie auf der Seite des Bretts ganz zu sehen
   war; ein Tipp auf das Banner führt dorthin. Alle anderen sehen davon nichts. Beim Schreiben lässt sich eine Erinnerung
@@ -109,7 +113,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Begleitung nicht ganz passt, bleibt vorn stehen) und bekommen eine Benachrichtigung der neuen Art „von der Warteliste
   nachgerückt“ (anfangs an, auch per Mail). Nachgerückt wird bis zum Ende der Frist für Zu- und Absagen. Weniger Plätze
   lassen bestehende Zusagen stehen. Wartende zählen nicht als Zusage und sehen ihren Platz auf der Warteliste.
-- **Listen zum Ausfüllen**: Eine Liste unter [Verwaltung → Listen](app:verwaltung/listen) lässt sich zum Ausfüllen in
+- **Listen in der App gemeinsam ausfüllen**: Eine Liste unter [Verwaltung → Listen](app:verwaltung/listen) lässt sich zum Ausfüllen in
   der App freigeben, z. B. „Wer bringt was mit?“ oder eine Fahrgemeinschaft. Leere Spalten bekommen dafür eine Art: Text,
   Haken, Zahl oder Auswahl (bis zu 20 Möglichkeiten); „auf Papier“ bleibt wie bisher. Freigegeben ist die Liste für die
   Personen, die in die Liste kommen. Jede trägt sich unter [Intern → Listen](app:listen) in ihre eigene Zeile ein, wer
@@ -118,7 +122,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   „Listen: zum Ausfüllen freigegeben und Erinnerung“ (anfangs an, auch per Mail) an alle, deren Eintrag fehlt; die Zahl
   an der Kachel zeigt die offenen Listen. Die Zeilen anderer ändert nur, wer das neue Recht „Listen: Zeilen anderer
   ändern“ hat (anfangs nur Admins). Die Einträge stehen im Ausdruck, im PDF, in der CSV und im Änderungsprotokoll.
-- **Arbeitsdienste**: Neuer Bereich, den ein Admin unter [Einstellungen → Bereiche](app:einstellungen/bereiche)
+- **Neuer Bereich Arbeitsdienste**: Neuer Bereich, den ein Admin unter [Einstellungen → Bereiche](app:einstellungen/bereiche)
   einschaltet. Unter [Verwaltung → Arbeitsdienste](app:verwaltung/arbeitsdienste) legt ihr Dienste mit Datum, Uhrzeit,
   Ort, Beschreibung und benötigten Personen an, auf Wunsch verknüpft mit einem Termin im Kalender, und teilt Mitglieder
   ein. Mitglieder sehen alle kommenden Dienste unter [Intern → Arbeitsdienste](app:arbeitsdienste), mit der Zahl ihrer
@@ -137,10 +141,10 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Geändert
 
-- Der Abgleich der Galerie mit Google Drive ist deutlich schneller: Die App fragt die Ordner einer Ebene (Jahre, Alben,
+- **Abgleich der Galerie mit Google Drive deutlich schneller**: Die App fragt die Ordner einer Ebene (Jahre, Alben,
   „intern“) gesammelt bei Google ab, statt jeden Ordner einzeln. Bei rund 100 Alben sind das etwa 5 statt über 110
   Anfragen je Abgleich; das entlastet auch den Server.
-- Ein verbundener KI-Assistent kann jetzt alles lesen, was die Person in der App sieht: neben Terminen, Mitgliedern,
+- **KI-Assistent liest alles, was die Person sieht, und kann mehr ändern**: Ein verbundener KI-Assistent kann jetzt alles lesen, was die Person in der App sieht: neben Terminen, Mitgliedern,
   Anwesenheit, Brett und Umfragen auch Geburtstage, Jubiläen, Beförderungen, Passive, News, eigene Seiten, Dokumente,
   Galerie, Listen, Punkte, Strafen, Dienstgrade, Titel, Ämter, Inventar, Arbeitsdienste, Sponsoren, Zugangsanfragen,
   Aufnahmen, Fehlermeldungen, das Änderungsprotokoll, die Nutzung und den Bericht, dazu Konten mit Mailadresse,
@@ -154,10 +158,10 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Behoben
 
-- **Kachel zu breit am Computer**: Passte ein langes Wort wie „Fehlermeldungen“ nicht in eine Kachel, etwa in der
+- **Lange Wörter ragen am Computer nicht mehr aus der Kachel**: Passte ein langes Wort wie „Fehlermeldungen“ nicht in eine Kachel, etwa in der
   [Verwaltung](app:verwaltung) mit fünf Spalten, ragte die Kachel in die Nachbarkachel. Jetzt bleibt jede Kachel in ihrem
   Feld; kann der Browser das Wort nicht trennen, wird nur in dieser Kachel die Schrift etwas kleiner.
-- **„Zuletzt verschickt“ zeigte „an kein Gerät“**: Ist neben Deutsch eine weitere Sprache an, geht eine Benachrichtigung
+- **„Zuletzt verschickt“ zählt die Geräte aller Sprachen**: Ist neben Deutsch eine weitere Sprache an, geht eine Benachrichtigung
   an viele (z. B. Geburtstage, Passive, Brett, Umfragen, Termine) je Sprache getrennt raus. Unter
   [Einstellungen → Benachrichtigungen](app:einstellungen/benachrichtigungen) stand bisher nur die Zahl der Geräte der
   letzten Sprache, oft „an kein Gerät“, obwohl die Nachricht an die Geräte der anderen Sprachen verschickt worden war.
@@ -167,33 +171,33 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Neu
 
-- Unter [Einstellungen → Zustand und Updates](app:einstellungen/zustand) steht jetzt, wann sich der Wartungsvertrag
+- **Verlängerung oder Ablauf des Wartungsvertrags sichtbar**: Unter [Einstellungen → Zustand und Updates](app:einstellungen/zustand) steht jetzt, wann sich der Wartungsvertrag
   verlängert und für welchen Betrag, oder, wenn er nicht verlängert wird, an welchem Tag er ausläuft. Die Angabe kommt
   mit der Antwort auf die stündliche Statusmeldung und ist deshalb nur bei eingeschalteten Statusmeldungen zu sehen;
   sonst steht dort „Ablauf Wartungsvertrag: …“ (ein Datum oder „unbefristet“) statt bisher „Wartung bis …“ bzw.
   „Wartung: unbefristet“.
-- Mit WordPress lässt sich unter [Einstellungen → Zustand und Updates](app:einstellungen/zustand) ein
+- **Anfragen-Protokoll für den Webspace (WordPress)**: Mit WordPress lässt sich unter [Einstellungen → Zustand und Updates](app:einstellungen/zustand) ein
   Anfragen-Protokoll einschalten (Vorgabe aus). Es zeichnet eine Woche lang auf, welche Anfragen mit PHP beim Webspace
   ankommen, auch von Crawlern, Cronjobs und WordPress selbst, und schaltet sich dann von selbst aus. Die Übersicht zeigt
   die Anfragen nach Art, je Tag und Stunde, die häufigsten und langsamsten Adressen, die User-Agents, woher die
   Aufrufe von wp-cron.php kommen und welche Aufgaben in diesen Läufen wie lange brauchen (Aufgaben der App, anderer
   Plugins und von WordPress, mit Anteil an der Zeit aller Cron-Läufe). Gespeichert werden Adressen ohne Werte der Parameter und gekürzte IP-Adressen, auf dem
   eigenen Server; nach 14 Tagen wird alles gelöscht.
-- Alle Benachrichtigungen kommen jetzt auch per E-Mail, nicht nur aufs Gerät: Termine, Erinnerungen, Umfragen,
+- **Benachrichtigungen auch per E-Mail**: Alle Benachrichtigungen kommen jetzt auch per E-Mail, nicht nur aufs Gerät: Termine, Erinnerungen, Umfragen,
   Geburtstage, Punkte, Strafen, Dienstgrad, Galerie, Anfragen und Fehlermeldungen. Die Mail enthält Titel und Text der
   Benachrichtigung und einen Link in die App. Voraussetzung ist der Mailversand unter
   [Einstellungen → E-Mail](app:einstellungen/email). Anfangs sind alle Arten für alle Konten mit Mailadresse an; jede
   Person schaltet einzelne Arten unter [Meins → Benachrichtigungen](app:meins/benachrichtigungen) auf der Karte
   „Per E-Mail“ ab. Dort steht jetzt auch der Schalter für die Mails vom Brett (bisher direkt unter Konto). Die Mails
   gehen in denselben Portionen wie die übrigen Mails raus.
-- KI-Assistenten wie Claude lassen sich mit der App verbinden. Ein Admin schaltet das unter
+- **KI-Assistenten mit der App verbinden**: KI-Assistenten wie Claude lassen sich mit der App verbinden. Ein Admin schaltet das unter
   [Einstellungen → KI-Assistenten](app:einstellungen/ki-zugang) ein (Vorgabe aus); dort steht auch die Adresse, die man
   im KI-Assistenten einträgt, und die Liste aller verbundenen Zugänge zum Entfernen. Beim Verbinden meldet man sich in
   der App an und wählt, ob der KI-Assistent nur lesen oder auch ändern darf. Er handelt mit den Rechten dieser Person;
   Änderungen stehen im Änderungsprotokoll als „Name über Claude“. Die eigenen Zugänge stehen unter
   [Meins → Konto](app:meins/konto). Die Anmeldung aus dem KI-Assistenten braucht schöne Adressen (WordPress: Permalinks;
   eigenständige Version: Adressen ohne `index.php?r=`).
-- Das [Änderungsprotokoll](app:verwaltung/aenderungen) zeigt, wenn die Benachrichtigungen einer Person auf einem Gerät
+- **Änderungsprotokoll zeigt, warum Benachrichtigungen auf einem Gerät wegfallen**: Das [Änderungsprotokoll](app:verwaltung/aenderungen) zeigt, wenn die Benachrichtigungen einer Person auf einem Gerät
   wegfallen, mit Grund: selbst ausgeschaltet, vom Konto abgemeldet, App ohne Anmeldung geöffnet (z. B. Sitzung
   abgelaufen), anderes Konto auf dem Gerät, mehr als 10 Geräte oder der Push-Dienst kennt das Gerät nicht mehr (z. B.
   nach dem Löschen der Browserdaten). Dazu stehen dort der Push-Dienst (z. B. Google für Chrome und Android), seit wann
@@ -202,38 +206,38 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Wert: je Art „an“ oder „aus“ (beim Ändern nur die geänderten Arten, z. B. „Geburtstage: am Tag selbst: an → aus“)
   und ob Betrag und Grund in der Nachricht stehen. Neue Arten, die die App von selbst
   einschaltet, stehen mit „System (automatisch)“ da. Benachrichtigungen von Gästen ohne Konto werden nicht aufgezeichnet.
-- **Neuer Block: Bild** für [eigene Seiten](app:verwaltung/seiten), News in der App und das Schwarze Brett: ein eigenes
-  Bild hochladen, das nicht in der Galerie liegen muss, mit Bildunterschrift, Beschreibung für Screenreader und Größe
+- **Neuer Block „Bild“ mit eigenem Bild**: Für [eigene Seiten](app:verwaltung/seiten), News in der App und das Schwarze
+  Brett lässt sich ein eigenes Bild hochladen, das nicht in der Galerie liegen muss, mit Bildunterschrift, Beschreibung für Screenreader und Größe
   (volle Breite, mittel, klein). Es sieht, wer den Block sehen darf; Bildunterschrift und Beschreibung lassen sich
   übersetzen. Entfernt man den Block, wird das Bild gelöscht.
 
 ### Geändert
 
-- Die App schickt beim Start viel weniger Anfragen an den Server (gemessen: 4 statt 18). Bisher lud sie im Hintergrund
+- **Weniger Anfragen an den Server beim Start**: Die App schickt beim Start viel weniger Anfragen an den Server (gemessen: 4 statt 18). Bisher lud sie im Hintergrund
   die Daten aller anderen Bereiche neu; jetzt nur noch, was auf dem Gerät noch nicht gespeichert ist. Öffnet man einen
   Bereich, erscheint er wie bisher sofort mit dem gespeicherten Stand und wird dabei aktualisiert. Das entlastet vor
   allem kleine Webspaces, auf denen viele gleichzeitige Anfragen warten müssen.
-- WordPress: War die App länger als etwa einen halben Tag nicht offen, lehnte der Server die ersten Anfragen ab
+- **Weniger Anfragen nach längerer Pause (WordPress)**: War die App länger als etwa einen halben Tag nicht offen, lehnte der Server die ersten Anfragen ab
   (abgelaufenes Sicherheitstoken), und jede holte sich ein eigenes neues Token und fragte noch einmal. Aus drei Anfragen
   an den Server wurden so neun. Jetzt holt die App einmal ein neues Token, bevor sie fragt, meist sogar ohne eigene
   Anfrage aus der ohnehin aktualisierten App-Seite.
-- Die App startet auf Handys schneller: Die Übersetzungen einer weiteren Sprache (z. B. Englisch) lädt sie nur noch,
+- **Schnellerer Start auf Handys**: Die Übersetzungen einer weiteren Sprache (z. B. Englisch) lädt sie nur noch,
   wenn beim Start diese Sprache gilt. Auf Deutsch ist das Startpaket damit etwa halb so groß.
-- WordPress: Benachrichtigungen und Mails (vom Brett, aus dem Bereich E-Mail und Benachrichtigungen per E-Mail) gehen
+- **Benachrichtigungen und Mails gehen sofort raus (WordPress)**: Benachrichtigungen und Mails (vom Brett, aus dem Bereich E-Mail und Benachrichtigungen per E-Mail) gehen
   direkt nach der Anfrage raus, die sie auslöst, statt auf den nächsten Lauf von WP-Cron zu warten (auf Servern mit
   PHP-FPM oder LiteSpeed, das haben die meisten Hoster). Ein Cronjob beim Hoster alle 15 Minuten zusammen mit
   `define('DISABLE_WP_CRON', true);` in der `wp-config.php` reicht damit; ein Cronjob jede Minute belastet den Webspace
   nur unnötig.
-- Der Knopf **Abgleichen** in den Einstellungen der Galerie hält jede Anfrage an den Server kurz (höchstens etwa 20
+- **„Abgleichen“ der Galerie läuft nicht mehr ins Zeitlimit des Hosters**: Der Knopf **Abgleichen** in den Einstellungen der Galerie hält jede Anfrage an den Server kurz (höchstens etwa 20
   Sekunden für Abgleich und Aufbereiten zusammen) und fragt dafür öfter nach. Bisher konnte die erste Anfrage auf
   kleinen Webspaces in das Zeitlimit des Hosters laufen. Was danach noch aufzubereiten ist, erledigt die App im
   Hintergrund, auch wenn man die Seite schließt.
-- Das Fenster **+ Block einfügen** ordnet die Blöcke in Gruppen: *Text und Medien* (Text, Bild, Album, Dokument),
+- **Blöcke beim Einfügen nach Gruppen geordnet**: Das Fenster **+ Block einfügen** ordnet die Blöcke in Gruppen: *Text und Medien* (Text, Bild, Album, Dokument),
   *Termine und Ablauf*, *Personen und Zahlen*, *Mitmachen und Links* und *Gestaltung*.
 
 ### Behoben
 
-- Wer sich anmeldete und danach trotzdem nicht angemeldet war (vor allem nach einem Handywechsel, bei dem alle Daten
+- **Anmeldung klappt wieder nach einem Handywechsel**: Wer sich anmeldete und danach trotzdem nicht angemeldet war (vor allem nach einem Handywechsel, bei dem alle Daten
   samt installierter App kopiert wurden), musste bisher selbst die Websitedaten löschen. Jetzt erkennt die App das: Sie
   setzt ihre gespeicherten Daten auf diesem Gerät zurück (Cookies, Zwischenspeicher; Einstellungen und noch nicht
   gesendete Änderungen bleiben) und bittet, sich noch einmal anzumelden. Klappt es dann immer noch nicht, nennt sie, was
@@ -246,7 +250,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Neu
 
-- **Englisch**: Unter [Einstellungen → Sprachen](app:einstellungen/sprachen) schaltest du Englisch als weitere
+- **App auch auf Englisch**: Unter [Einstellungen → Sprachen](app:einstellungen/sprachen) schaltest du Englisch als weitere
   Sprache ein (anfangs nur Deutsch). Dann steht oben eine Flagge, mit der jede Person Deutsch oder Englisch wählt, auch
   ohne Anmeldung; unter [Meins → Konto](app:meins/konto) gibt es dieselbe Wahl. Angemeldete behalten ihre Sprache auf allen
   Geräten und bekommen Mails und Benachrichtigungen in dieser Sprache. Übersetzt sind die Texte der App und die vorgegebenen Namen
@@ -266,7 +270,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Sprache dessen, der sie anlegt. Die Hilfe (das Handbuch hinter dem „?“) gibt es vollständig auf Englisch. Eine neue
   Kompanie kann beim Anlegen Englisch als Basissprache wählen (danach fest): Dann ist es umgekehrt, Englisch ist immer an,
   Namen und Inhalte stehen auf Englisch, und Deutsch ist die Übersetzung (Hinweis „Nur auf Englisch verfügbar“).
-- **Wartung**: Unter [Einstellungen → Zustand und Updates](app:einstellungen/zustand) steht, bis wann eure App neue
+- **Ende der Wartung sichtbar**: Unter [Einstellungen → Zustand und Updates](app:einstellungen/zustand) steht, bis wann eure App neue
   Versionen bekommt (Wartung bis …, oder unbefristet). Nach dem Ende läuft die App mit ihrer Version weiter; neue
   Versionen, auch Sicherheitsupdates, gibt es erst nach einer Verlängerung. Zurückgehen auf ältere Versionen bleibt
   möglich.
@@ -335,7 +339,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Mitglieder bzw. Öffentlich (über den Ordner „intern“), Löschen (in den Papierkorb von Drive), Alben anlegen (als Ordner
   im Jahresordner), umbenennen, in ein anderes Jahr setzen und löschen. Alben, die bisher nur in der App lagen, bekommen
   einmalig einen Ordner im Jahresordner von Drive, ihre Bilder ziehen im Hintergrund dorthin um.
-- **Terminarten**: Unter [Einstellungen → Kalender](app:einstellungen/kalender) richtest du Terminarten ein, z. B.
+- **Terminarten für Termine**: Unter [Einstellungen → Kalender](app:einstellungen/kalender) richtest du Terminarten ein, z. B.
   Versammlung oder Arbeitsdienst. Wer Termine pflegen darf, klappt im Termin unter [Termine](app:termine) die
   Terminarten auf und hakt eine oder mehrere an (z. B. Versammlung und Arbeitsdienst), bei jeder Quelle des Kalenders, auch bei Google
   Kalender und iCal. Ein Termin mit mehreren Arten zählt für jede, etwa bei den Aufnahmen. Die App speichert die Arten
@@ -343,7 +347,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   übernehmen die Arten ihres Termins; an der Liste stehen sie wie am Termin eingeklappt und lassen sich dort aufklappen und ändern. Je Art legst du mit
   dem Haken „Als Schild am Termin zeigen“ fest, ob sie neben dem Titel des Termins steht (anfangs an); ohne Schild
   bleibt sie gespeichert und zählt weiter.
-- **Aufnahmen**: Unter [Verwaltung → Aufnahmen](app:verwaltung/aufnahmen) siehst du wie bei den Beförderungen, welche
+- **Übersicht der Anwärter, die aufgenommen werden können**: Unter [Verwaltung → Aufnahmen](app:verwaltung/aufnahmen) siehst du wie bei den Beförderungen, welche
   Anwärter die Voraussetzung für die Aufnahme als Mitglied erfüllen; die Zahl im roten Kreis am Knopf zeigt, wie viele es
   sind. Daneben zeigt ein Kreis in der Farbe der Kompanie, wie viele kurz vor der Aufnahme stehen (noch höchstens eine
   Teilnahme je Bedingung, Mindestdauer in höchstens 30 Tagen); sie stehen in der Übersicht unter „Bald erfüllt“. Unter [Einstellungen → Rollen](app:einstellungen/rollen) setzt du an einer Rolle den Haken „Anwärter-Rolle“
@@ -394,7 +398,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Anmeldung und Angemeldete mit der Grundrolle Gast (z. B. ehemalige Mitglieder); für sie gilt auch die Startseite der
   Gäste, ebenso in der Vorschau als Gast. Ohne eigene Leiste sehen Gäste wie bisher dieselbe Leiste wie Angemeldete.
   Namen und Symbole gelten für beide Leisten. Was jemand sehen darf, regeln weiter die Rechte.
-- **Passive**: Mit dem neuen Bereich _Passive_ (unter [Einstellungen → Bereiche](app:einstellungen/bereiche)) führt ihr
+- **Neuer Bereich für passive Mitglieder**: Mit dem neuen Bereich _Passive_ (unter [Einstellungen → Bereiche](app:einstellungen/bereiche)) führt ihr
   unter [Verwaltung → Passive](app:verwaltung/passive) eine interne Liste eurer passiven Mitglieder mit Vorname,
   Nachname, Adresse, Telefon, E-Mail-Adresse, Geburtsdatum, Eintritt und Bemerkung, je optional mit einem Mitglied als
   Betreuer. Eine bisher geführte Liste übernimmst du dort mit „Tabelle importieren“ aus Excel (.xlsx) oder CSV: Die App
@@ -541,20 +545,20 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   welche Punkte deshalb fehlen. Schon gespeicherte Punkte gehen dabei nicht verloren: Sie behalten ihren Platz und
   erscheinen wieder, sobald der Bereich an ist bzw. Gäste ihn sehen dürfen. Auch bei der Startseite stehen nur Punkte zur
   Wahl, die Gäste bzw. Angemeldete sehen können.
-- **Nicht gespeicherte Eingaben**: Wer etwas eingegeben, aber noch nicht gespeichert hat, wird jetzt gefragt, bevor
+- **Rückfrage vor dem Verwerfen nicht gespeicherter Eingaben**: Wer etwas eingegeben, aber noch nicht gespeichert hat, wird jetzt gefragt, bevor
   die Seite verlassen wird (auch mit „Zurück“ und beim Neuladen); **Verlassen** verwirft die Eingaben. Kommt eine
   Änderung ohne Internetverbindung nicht an, sagt die Meldung jetzt ausdrücklich „Keine Verbindung – nicht gespeichert“.
-- **Mehr offline verfügbar**: Die App behält jetzt dreimal so viele zuletzt geladene Seiten für die Nutzung ohne
+- **Mehr Seiten und Bilder ohne Internet verfügbar**: Die App behält jetzt dreimal so viele zuletzt geladene Seiten für die Nutzung ohne
   Internet. Mitgliedsfotos, Logos von Sponsoren und Kompanien und Bilder in Texten (z. B. am Schwarzen Brett) sind nach
   dem ersten Ansehen ebenfalls offline da. Beim Abmelden löscht die App alles wie bisher.
-- **Schlechte Verbindung**: Antwortet das Netz nicht oder nur sehr langsam, zeigt die App nach einigen Sekunden die
+- **Bei schlechter Verbindung gleich die zuletzt geladenen Daten**: Antwortet das Netz nicht oder nur sehr langsam, zeigt die App nach einigen Sekunden die
   zuletzt geladenen Daten mit dem Hinweis „Schlechte Verbindung“, statt lange bei „Lädt …“ zu bleiben. Kommt die Antwort
   doch noch, erscheint der neue Stand von selbst. Gespeicherte Daten einer anderen Person zeigt die App dabei nie.
 - **Block einfügen übersichtlicher**: Beim Bearbeiten von Seiten, News und Nachrichten am Schwarzen Brett öffnet
   **+ Block einfügen** jetzt ein Fenster statt einer langen Auswahlliste. Jede Blockart steht dort als Kachel mit
   Symbol, Name und kurzer Erklärung (am Computer in zwei Spalten); Antippen fügt den Block ein, ✕ oder „Zurück“
   schließen das Fenster ohne Block.
-- **Block „Nächste Termine“**: Der Block, der die nächsten Termine ab heute zeigt, heißt in der Auswahl und beim
+- **Block „Nächste Einträge“ heißt jetzt „Nächste Termine“**: Der Block, der die nächsten Termine ab heute zeigt, heißt in der Auswahl und beim
   Bearbeiten jetzt _Nächste Termine_ statt _Nächste Einträge_; das Feld heißt _Wie viele Termine_. Bestehende Blöcke
   bleiben, wie sie sind.
 - **Eigenes Recht „Ehemalige verwalten“**: Die Kachel [Ehemalige](app:verwaltung/ehemalige) und alles dazu (Ehemalige
@@ -568,31 +572,31 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Behoben
 
-- **Bilder und Videos nach Google Drive (WordPress)**: Eingereichte und hochgeladene Dateien einer Galerie mit
+- **Hochladen nach Google Drive scheiterte mit „HTTP 411“ (WordPress)**: Eingereichte und hochgeladene Dateien einer Galerie mit
   Google Drive blieben auf dem Server liegen, mit dem Hinweis „Das Hochladen ließ sich nicht fortsetzen: HTTP 411“.
   Die App hat bei der Nachfrage, wie weit eine Datei angekommen ist, eine Angabe weggelassen, die Google verlangt. Jetzt
   kommen die wartenden Dateien beim nächsten Lauf im Hintergrund nach Drive. Dasselbe betraf neue Versuche beim
   Hochladen einer Sicherung nach einer Störung.
-- **Sicherung in Google Drive bei kurzen Störungen**: Meldet Google beim Hochladen einer Sicherung einen
+- **Sicherung in Google Drive versucht es bei kurzen Störungen erneut**: Meldet Google beim Hochladen einer Sicherung einen
   vorübergehenden Fehler (z. B. „HTTP 502“) oder bricht die Verbindung ab, versucht die App es nach kurzer Pause bis zu
   viermal erneut und macht dort weiter, wo die Datei angekommen ist. Vorher scheiterte die Sicherung sofort, und ein
   Update wurde deshalb nicht eingespielt. Wie oft es nötig war, steht unter
   [Einstellungen → Datensicherung](app:einstellungen/datensicherung) bei der Messung des letzten Hochladens.
-- **Gründungsjahr einer Kompanie**: Unter [Verwaltung → Kompanien](app:verwaltung/kompanien) darf das Gründungsjahr
+- **Gründungsjahr einer Kompanie auch vor 1800**: Unter [Verwaltung → Kompanien](app:verwaltung/kompanien) darf das Gründungsjahr
   jetzt auch vor 1800 liegen. Es muss nur eine ganze Zahl sein und darf nicht in der Zukunft liegen.
-- **Erinnerung an Zu- und Absagen ausschalten**: Unter [Einstellungen → Kalender](app:einstellungen/kalender) bleibt
+- **Erinnerung an Zu- und Absagen bleibt ausgeschaltet**: Unter [Einstellungen → Kalender](app:einstellungen/kalender) bleibt
   die Erinnerung an Zu- und Absagen jetzt ausgeschaltet, wenn du den Haken entfernst und speicherst. In der
   WordPress-Version war der Haken nach dem Neuladen wieder gesetzt, weil WordPress beim ersten Ausschalten nichts
   gespeichert hat.
-- **Anwesenheit ohne Verbindung**: Wer in einer Anwesenheitsliste unter
+- **Anwesenheit geht ohne Internet nicht mehr verloren**: Wer in einer Anwesenheitsliste unter
   [Verwaltung → Anwesenheit](app:verwaltung/anwesenheit) ohne Internet auf _Speichern_ tippt, verliert die Häkchen nicht
   mehr. Die App merkt sie sich auf dem Gerät, auch über einen Neustart, zeigt sie mit dem Hinweis „Noch nicht
   übertragen“ und überträgt sie von selbst, sobald wieder Netz da ist. Übertragen wird nur, was geändert wurde, Einträge
   anderer bleiben. Bisher waren solche Eingaben nach dem Schließen der Liste weg.
-- **Ämter-Liste**: Unter [Verwaltung → Ämter](app:verwaltung/aemter) steht ein langer, zweizeiliger Name eines Amts jetzt
+- **Lange Namen von Ämtern linksbündig**: Unter [Verwaltung → Ämter](app:verwaltung/aemter) steht ein langer, zweizeiliger Name eines Amts jetzt
   linksbündig wie die übrigen statt mittig. Unter „Gemeinsame Amtszeiten“ hat der Knopf „Neue gemeinsame Amtszeit“ wieder
   Abstand zur Karte darüber.
-- **Benachrichtigung zu eingereichten Videos**: Wird ein eingereichtes Video in der Galerie freigegeben oder abgelehnt,
+- **Benachrichtigung nennt eingereichte Videos „Video“**: Wird ein eingereichtes Video in der Galerie freigegeben oder abgelehnt,
   spricht die Benachrichtigung jetzt vom Video („Video freigegeben“, „Dein Video … ist jetzt im Album …“) statt immer vom
   Bild. Wer prüft, liest bei neuen Einreichungen „Bilder oder Videos“, und die Rückfrage beim Ablehnen ohne Grund nennt
   ebenfalls Bild oder Video. Auch die Namen der beiden Benachrichtigungen unter
@@ -600,7 +604,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Entfernt
 
-- **Aufteilung nach Gruppen in der Anwesenheit**: Unter dem Zähler einer Anwesenheitsliste steht nicht mehr zusätzlich die
+- **Anwesenheitsliste ohne zusätzliche Aufteilung nach Gruppen**: Unter dem Zähler einer Anwesenheitsliste steht nicht mehr zusätzlich die
   Aufteilung nach Gruppen (z. B. „entschuldigt: Mitglied 1“); sie wiederholte den Zähler. Die Einstellung
   [„Gruppen im Zähler“](app:einstellungen/rollen) wirkt weiter auf den Zähler über der Mitgliederliste.
 
@@ -636,12 +640,12 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Behoben
 
-- **Großansicht auf der Webseite (WordPress)**: Beim Blättern in der Großansicht von `[kompanie_mitglieder]` und
+- **Großansicht auf der Webseite zeigt beim Blättern gleich das neue Bild (WordPress)**: Beim Blättern in der Großansicht von `[kompanie_mitglieder]` und
   `[kompanie_galerie]` bleibt nicht mehr das vorherige Bild stehen, während schon der neue Name darunter steht. Bis das
   neue Bild geladen ist, dreht sich ein Ladekreis; das vorherige und das nächste Bild werden vorab geladen.
-- **Termine auf der Webseite (WordPress)**: Im Shortcode `[kompanie_termine]` steht beim Wochentag kein doppelter
+- **Kein doppelter Punkt beim Wochentag in den Terminen der Webseite (WordPress)**: Im Shortcode `[kompanie_termine]` steht beim Wochentag kein doppelter
   Punkt mehr („So., 6. Dezember 2026“ statt „So.., 6. Dezember 2026“).
-- **„ß“ in Großbuchstaben**: Namen von Rollen, Bereichen, eigenen Seiten und Dokument-Kategorien stehen auch auf
+- **„ß“ in Großbuchstaben auch auf Kacheln und Knöpfen als „ẞ“**: Namen von Rollen, Bereichen, eigenen Seiten und Dokument-Kategorien stehen auch auf
   Kacheln, Knöpfen und in Feldbeschriftungen in Großbuchstaben mit „ẞ“, z. B. „SPIEẞ“ statt „SPIESS“ unter
   [Einstellungen → Rollen](app:einstellungen/rollen) bei „Gruppen im Zähler“.
 
@@ -649,7 +653,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Neu
 
-- **Änderungsprotokoll**: Unter [Verwaltung → Änderungen](app:verwaltung/aenderungen) siehst du, wer wann was in der
+- **Änderungsprotokoll: wer wann was geändert hat**: Unter [Verwaltung → Änderungen](app:verwaltung/aenderungen) siehst du, wer wann was in der
   App angelegt, geändert oder gelöscht hat, mit den alten und neuen Werten, z. B. wer einen Termin gelöscht oder die
   Rolle einer Person geändert hat. Aufgezeichnet werden Mitglieder und Konten (auch Dienstgrad, Titel und Kompanien),
   Rollen und Rechte, Einstellungen, Updates und Sicherungen sowie alles, was in den Bereichen angelegt, geändert oder
@@ -666,7 +670,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Geändert
 
-- Das An- und Abmelden der Benachrichtigungen auf einem Gerät zählt unter
+- **An- und Abmelden der Benachrichtigungen zählt nicht als Nutzung**: Das An- und Abmelden der Benachrichtigungen auf einem Gerät zählt unter
   [Einstellungen → Nutzung](app:einstellungen/nutzung) nicht mehr als Nutzung (bisher z. B. „Allgemein: gelöscht“
   beim Abmelden).
 
@@ -757,13 +761,13 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Namen daneben: Die Spalte richtet sich nach der längsten Bezeichnung; wird es zu eng, wird vor bekannten Wortteilen
   getrennt („Ordonnanz-offizier*in“, „Kriegs-minister*in“), sonst vor „*in“ oder nach „/“, nicht mitten im Wort. Zwischen
   den Ämtern einer solchen Karte stehen jetzt etwas Abstand und eine feine Linie.
-- **Fehlende Abstände**: In [Einstellungen → Navigation](app:einstellungen/navigation) klebten die Zwischenüberschrift
+- **Fehlende Abstände in den Einstellungen**: In [Einstellungen → Navigation](app:einstellungen/navigation) klebten die Zwischenüberschrift
   „Einrichtungen“, die Felder der Startseite und die Knöpfe unten („Navigation speichern“, „Standardnavigation
   wiederherstellen“, „Standardreihenfolge der Verwaltung“) an der Karte darüber. Das ist behoben, ebenso unter
   [Einstellungen → Rollen](app:einstellungen/rollen) („+ Neue Rolle“), [Einstellungen → Kalender](app:einstellungen/kalender),
   bei den laufenden Umfragen am Schwarzen Brett, bei den Gruppen der Ämter, bei den Dienstgraden und beim Import aus
   Excel. Alle Einstellungen halten jetzt einheitlich Abstand zwischen ihren Teilen.
-- Knöpfe trennen Wörter nicht mehr mit Bindestrich, sondern schieben ein Wort, das nicht mehr in die Zeile passt, ganz
+- **Knöpfe trennen Wörter nicht mehr mitten im Wort**: Knöpfe trennen Wörter nicht mehr mit Bindestrich, sondern schieben ein Wort, das nicht mehr in die Zeile passt, ganz
   in die nächste (z. B. „Bilder und Videos einreichen“ in der [Galerie](app:galerie) statt „VI-DEOS“). Nur wenn ein
   Wort allein nicht in den Knopf passt (lange Wörter auf schmalen Handys), trennt der Knopf wie bisher.
 
@@ -771,15 +775,15 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Geändert
 
-- Der Countdown-Block zählt jetzt nach dem Kalender in der Zeitzone der App. Bisher fehlte bei einem Countdown über
+- **Countdown zählt über die Zeitumstellung richtig**: Der Countdown-Block zählt jetzt nach dem Kalender in der Zeitzone der App. Bisher fehlte bei einem Countdown über
   die Umstellung auf Sommerzeit eine Stunde (z. B. 227 Tage 1 Stunde statt 2 Stunden bis zu einem Termin im Juni),
   weil er die tatsächlich vergehende Zeit gezählt hat.
-- Kompanieliste: Die Logos der Kompanien werden nicht mehr mit abgerundeten Ecken angezeigt, sondern so, wie sie
+- **Logos der Kompanien ohne abgerundete Ecken**: Die Logos der Kompanien in der Kompanieliste werden nicht mehr mit abgerundeten Ecken angezeigt, sondern so, wie sie
   hochgeladen sind. Logos mit eigenem Hintergrund (z. B. weiß) haben jetzt eckige Ecken.
 
 ### Behoben
 
-- Namen und Inhalte in Großbuchstaben (Plaketten, Überschriften, Leiste unten) zeigen ein „ß“ jetzt als großes „ẞ“
+- **„ß“ in Großbuchstaben als „ẞ“ statt „SS“**: Namen und Inhalte in Großbuchstaben (Plaketten, Überschriften, Leiste unten) zeigen ein „ß“ jetzt als großes „ẞ“
   statt als „SS“, z. B. „NUR FÜR ERIKA GROẞ“ im Verlauf des Schwarzen Bretts. Namen mit „ß“ und „ss“ bleiben so
   unterscheidbar. Feste Beschriftungen von Feldern und Knöpfen bleiben wie bisher („STRASSE“).
 
@@ -821,13 +825,13 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   (_Nur für Mitglieder_ bzw. _Öffentlich zeigen_). Das dürfen alle, die die Einstellungen verwalten oder Einreichungen
   prüfen. Das Bild bekommt dabei eine neue Adresse, die alte liefert nichts mehr. Bilder aus Google Drive stellt
   weiterhin der Unterordner _intern_ in Drive um.
-- **Inhalte aus Blöcken**: Eigene Seiten, Beiträge in den News, die in der App geschrieben werden, und Nachrichten am
+- **Seiten, News und Brett aus Blöcken aufbauen**: Eigene Seiten, Beiträge in den News, die in der App geschrieben werden, und Nachrichten am
   Schwarzen Brett bestehen jetzt aus Blöcken, die ihr mit _+ Block einfügen_ hinzufügt, mit ↑/↓ verschiebt und
   entfernt. Jeder Block hat ein eigenes _Für wen?_: Blöcke _Nur Mitglieder_ samt ihren Bildern fehlen auf öffentlichen
   Seiten und Nachrichten ohne Anmeldung. Bestehende Inhalte bleiben unverändert (ein Textblock). Ohne Titelbild ist
   das Vorschaubild in der Liste der News das erste Bild in einem Text für alle. Die Mail vom Brett enthält alle
   Blöcke, den Countdown als Satz; der Verlauf zeigt Blöcke ebenso.
-- **Vorgefertigte Blöcke**: Neben _Text_ gibt es
+- **Fertige Blöcke wie Countdown, Knopf mit Link und Nächste Termine**: Neben _Text_ gibt es
   _Countdown_ (bis zu einem Datum oder Termin, verschoben: zählt mit; immer zwei Angaben wie Tage und Stunden, auf
   Wunsch bis zu einem Ende ein Text wie „läuft“ und danach ein eigener Text oder nichts),
   _Knopf mit Link_ (Webseite, E-Mail-Adresse, Telefonnummer oder Seite der App),
@@ -847,7 +851,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Vorschau im Format der Liste. Das Titelbild steht in der Liste über dem Beitrag und groß oben im Beitrag; ohne
   Titelbild bleibt wie bisher das erste Bild im Text das Vorschaubild. Neuigkeiten von einer Webseite oder einem Feed
   zeigen weiter ihr mitgeliefertes Bild.
-- **Mitglieder ohne Zugang**: Unter _Mitglied anlegen_ gibt es den Haken _Ohne Zugang (meldet sich noch nicht an)_.
+- **Mitglieder ohne Zugang anlegen**: Unter _Mitglied anlegen_ gibt es den Haken _Ohne Zugang (meldet sich noch nicht an)_.
   So tragt ihr Personen ein, die noch kein Konto haben, z. B. für Chroniken und Ämter. Sie sind gewöhnliche Mitglieder,
   lassen sich überall auswählen und tragen in der Mitgliederliste der Verwaltung die Marke _ohne Zugang_; ein
   Startpasswort gibt es nicht. Einen Zugang bekommen sie später auf ihrer Seite mit _Zugang einrichten_
@@ -899,7 +903,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Geändert
 
-- **Ämter in der Einzahl**: Auf den Karten gemeinsamer Amtszeiten (z. B. „Königshaus 2026–2028“) und beim Antippen
+- **Ämter in der Einzahl auf Karten und in der Jahresansicht**: Auf den Karten gemeinsamer Amtszeiten (z. B. „Königshaus 2026–2028“) und beim Antippen
   eines Balkens in der Jahresansicht steht jetzt die Einzahl des Amts („Prinz“ statt „Prinzen“), wie schon auf der
   Seite einer Person. Ebenso im Block _Ansprechpartner_ über jeder Person und in der Mail vom Brett, wenn das Amt nur
   eine Person hat. Ohne Einzahl bleibt die Bezeichnung.
@@ -954,25 +958,25 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 - **Datei auswählen auf Deutsch**: Beim Hochladen von Dokumenten, beim Import von Mitgliedern, Ehemaligen und Ämtern,
   beim Einreichen von Bildern und beim Fehlermelden steht jetzt überall ein eigener Knopf _Datei auswählen_ mit dem
   Namen der gewählten Datei, statt des Feldes des Browsers (je nach Gerät z. B. „Choose File“).
-- **„… verwalten“ immer oben**: Bei den eigenen Seiten steht der Knopf jetzt oben wie bei Terminen und Dokumenten;
+- **Knopf „… verwalten“ immer oben**: Bei den eigenen Seiten steht der Knopf jetzt oben wie bei Terminen und Dokumenten;
   bei Sponsoren und Kompanien gibt es ihn neu, für alle, die sie pflegen dürfen.
-- **Punktekatalog verwalten**: _Wert ändern_ und _Deaktivieren_ stehen in einer Reihe, die Punkte neben dem Titel.
+- **Punktekatalog: Knöpfe in einer Reihe**: _Wert ändern_ und _Deaktivieren_ stehen in einer Reihe, die Punkte neben dem Titel.
 
 ### Behoben
 
-- **Vorabversionen erhalten**: Der Haken unter [Einstellungen → Zustand und Updates](app:einstellungen/zustand) bleibt nach
+- **Haken für Vorabversionen bleibt gesetzt**: Der Haken unter [Einstellungen → Zustand und Updates](app:einstellungen/zustand) bleibt nach
   dem Bestätigen der Rückfrage gesetzt, und die Installation bekommt wieder Vorabversionen. Bisher war er danach wieder
   aus, und der Kanal blieb bei den freigegebenen Versionen.
-- **Hilfe zu Impressum und Datenschutz**: Der Knopf _?_ auf der Seite _Impressum und Datenschutz_ der Einstellungen
+- **„?“ bei Impressum und Datenschutz öffnet die passende Hilfe**: Der Knopf _?_ auf der Seite _Impressum und Datenschutz_ der Einstellungen
   öffnet jetzt deren Anleitung statt der Übersicht der Einstellungen.
-- **Benachrichtigungen, Zuletzt verschickt**: Die Liste unter [Einstellungen → Benachrichtigungen](app:einstellungen/benachrichtigungen) ist jetzt nach
+- **„Zuletzt verschickt“ nach Zeit sortiert**: Die Liste unter [Einstellungen → Benachrichtigungen](app:einstellungen/benachrichtigungen) ist jetzt nach
   Zeit sortiert, das Neueste oben, statt nach Art.
-- **Eigene Seiten**: Der Text einer Seite klebt nicht mehr am Rand ihrer Karte.
-- **Darstellung**: Lange Wörter in Kacheln, Überschriften und Knöpfen werden richtig getrennt (z. B. nicht mehr
+- **Text eigener Seiten mit Abstand zum Rand**: Der Text einer Seite klebt nicht mehr am Rand ihrer Karte.
+- **Lange Wörter richtig getrennt, nichts ragt über den Rand**: Lange Wörter in Kacheln, Überschriften und Knöpfen werden richtig getrennt (z. B. nicht mehr
   „Punktekatalo-g“); _Sicherung wiederherstellen_ ragt nicht mehr über den Rand; Zurück-Knöpfe in Formularen stehen
   links statt mittig; Eingabefelder nebeneinander stehen auf einer Höhe, auch bei zweizeiliger Beschriftung; Foto und
   Knopf beim Anlegen von Mitgliedern und Ehemaligen sind mittig.
-- **Eingabefelder**: Einige Felder (Titel am Schwarzen Brett, Absendername und Mailserver, Name eines Untermenüs)
+- **Alle Eingabefelder sehen gleich aus**: Einige Felder (Titel am Schwarzen Brett, Absendername und Mailserver, Name eines Untermenüs)
   waren grau statt wie alle anderen; Hinweise unter einem Feld sind nicht mehr fett und in Großbuchstaben.
 
 ## [0.7.0] – 2026-11-07
@@ -987,7 +991,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   öffentlichen Nachricht einmalig dazugeschaltet); die E-Mail geht weiter nur an Mitglieder und alle mit dem internen
   Kalender. Die Sichtbarkeit lässt sich beim Bearbeiten ändern und steht im Verlauf. Bisherige Nachrichten bleiben
   intern.
-- **Ämter: Begleitpersonen**: Bei einer Amtszeit kann jede Person eine Begleitung bekommen, die das Amt nicht selbst
+- **Begleitpersonen bei Amtszeiten**: Bei einer Amtszeit kann jede Person eine Begleitung bekommen, die das Amt nicht selbst
   bekleidet, z. B. Partnerin oder Partner. Sie steht im Zeitstrahl abgesetzt darunter („Max Muster“, darunter „mit
   Erika Muster“), als Mitglied, Ehemaliger oder Name ohne Profil, auf Wunsch mit Foto. Einzutragen in der Verwaltung
   der Ämter bei der Amtszeit mit _+ Begleitung_. Begleitpersonen bekommen keinen mit dem Amt verknüpften Titel, und
@@ -1007,7 +1011,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   mit der Quelle legt die App die Rolle „News verwalten“ an. Es gilt immer eine Quelle, Beiträge der Webseite oder
   eines Feeds und der App werden nicht gemischt; beim Wechsel bleibt alles gespeichert. Wer die News von der Webseite
   oder aus einem Feed bezieht, merkt nichts davon.
-- **Zugang beantragen**: Personen können ihren Zugang zur App jetzt selbst beantragen, ihr müsst nicht mehr jedes
+- **Zugang zur App selbst beantragen**: Personen können ihren Zugang zur App jetzt selbst beantragen, ihr müsst nicht mehr jedes
   Konto selbst anlegen. Eingeschaltet wird das unter [Einstellungen → Zugang beantragen](app:einstellungen/rollen) (bis dahin bleibt es aus).
   Die Person füllt ein Formular mit Name, E-Mail-Adresse, Benutzername und Passwort aus; die Anfrage erscheint unter
   [Verwaltung → Anfragen](app:verwaltung/anfragen). Freigeben oder ablehnen darf, wer Mitglieder anlegen darf, Admins also immer. Erst mit
@@ -1019,14 +1023,14 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Geändert
 
-- **Kompanien ohne Ämter**: Ämter gehören zu den Personen, nicht zu einer Kompanie. Die Seite einer Kompanie zeigt
+- **Seite einer Kompanie ohne Ämter**: Ämter gehören zu den Personen, nicht zu einer Kompanie. Die Seite einer Kompanie zeigt
   deshalb keine Amtszeiten mehr, und beim Anlegen oder Bearbeiten gibt es keine _Gruppe der Ämter_ mehr. Bisher
   gesetzte Verknüpfungen wertet die App nicht mehr aus.
 - **Kompanien haben eine eigene Seite**: Ein Tipp auf eine Kompanie klappt die Karte nicht mehr auf, sondern öffnet
   ihre Seite mit Logo, Beschreibung, laufenden Ämtern, Links und der Liste ihrer Mitglieder (wie bisher nur für alle,
   die die Mitgliederliste sehen dürfen). Die Seite hat einen eigenen Link zum Teilen; „‹ Alle Kompanien“ führt zurück
   an dieselbe Stelle der Liste. Auch der Name einer Kompanie auf der Seite einer Person führt jetzt direkt dorthin.
-- **Ämter einer Person**: Im Zeitstrahl einer Person steht nur noch das Amt (bzw. seine Einzahl), nicht mehr
+- **Zeitstrahl einer Person nennt nur das Amt**: Im Zeitstrahl einer Person steht nur noch das Amt (bzw. seine Einzahl), nicht mehr
   zusätzlich die Gruppe.
 - **Jahreszahl bei Terminen**: Liegt ein Termin nicht im laufenden Jahr, zeigt die App beim Datum jetzt auch das Jahr,
   z. B. „Fr., 8. Jan. 2027“. Das gilt für die internen und öffentlichen Termine, die Termine bei der Anwesenheit, die
@@ -1034,7 +1038,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Behoben
 
-- **Mitglieder auf der Seite einer Kompanie**: Ist der Bereich _Mitglieder_ aus (z. B. in einer Bruderschaft ohne
+- **Mitglieder auf der Seite einer Kompanie auch ohne Bereich „Mitglieder“**: Ist der Bereich _Mitglieder_ aus (z. B. in einer Bruderschaft ohne
   eigene Mitgliederliste), fehlten die zugeordneten Personen. Jetzt stehen ihre Namen dort für alle mit dem Recht, die
   Mitgliederliste zu sehen, auch für Gäste mit diesem Recht. Die Liste sieht aus wie die Mitgliederliste (Foto, Titel,
   Dienstgrad); ein Tipp öffnet die Seite der Person, auch ohne Mitgliederliste, wenn ihr _Ämter_ nutzt. Dort blättert
@@ -1047,19 +1051,19 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   wenig Kontrast zum Hintergrund zeigt die App jetzt in ihrer normalen Schriftfarbe, sehr große Zeilenabstände setzt
   sie auf normal. Gespeichert bleibt der Text unverändert. Links in formatierten Texten sind im dunklen Design jetzt
   ebenfalls gut lesbar.
-- **Kompanien**: _Webseite_ und _App der Kompanie_ sind jetzt Knöpfe im Stil der App statt blauer Standard-Links.
+- **Links der Kompanien als Knöpfe**: _Webseite_ und _App der Kompanie_ sind jetzt Knöpfe im Stil der App statt blauer Standard-Links.
 - **Kompanien: transparente Logos**: Logos der Kompanien standen in der Liste, auf der Seite der Kompanie und in der
   Verwaltung immer in einem weißen Kasten, auch wenn sie einen durchsichtigen Hintergrund haben. Jetzt stehen sie
   direkt auf der Karte, im hellen wie im dunklen Design. Ein Logo ohne durchsichtigen Hintergrund (z. B. ein JPG)
   zeigt weiter seinen eigenen Hintergrund.
-- **Hinweis „Einrichtung starten“ nach dem Wiederherstellen**: Wurde in einer frisch installierten, noch nicht
+- **Hinweis „Einrichtung starten“ verschwindet nach dem Wiederherstellen**: Wurde in einer frisch installierten, noch nicht
   eingerichteten App eine Sicherung eingespielt, stand der Hinweis „Einrichtung starten“ weiter über jeder Seite. Mit
   der Sicherung gilt die App jetzt als eingerichtet; Bereiche und Verbindungen lassen sich wie gewohnt unter
   _Einstellungen_ ändern.
 - **Zurück-Knopf in Untermenüs oben**: Auf _Sponsoren_, _Kompanien_, eigenen Seiten und auf _Termine_, _News_ und
   _Galerie_, wenn sie in einem Untermenü stehen (z. B. _Intern_), stand _‹ Intern_ bzw. _‹ <Untermenü>_ unter dem
   Inhalt. Er steht jetzt wie auf den übrigen Seiten oben.
-- **Hinweis „Einrichtung starten“**: Die Karte hatte keinen Innenabstand, der Text stand am linken Rand, und die
+- **Abstände im Hinweis „Einrichtung starten“**: Die Karte hatte keinen Innenabstand, der Text stand am linken Rand, und die
   Kacheln darunter schlossen ohne Abstand an. Beides ist behoben; dasselbe gilt für den Hinweis „Anmelden“ auf Seiten,
   die erst nach der Anmeldung zu sehen sind.
 
@@ -1071,7 +1075,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Herunterladen zeigen_ ein, dass alle, die die Galerie sehen, jedes Bild und Video in der Großansicht und jedes Album
   als ZIP-Datei herunterladen können, Bilder in voller Auflösung, Videos unverändert. Große Alben passen auch über
   4 GB in ein ZIP (ZIP64). Vorgabe: aus.
-- **Eigene Seiten**: Mit dem neuen Bereich _Seiten_ (unter [Einstellungen → Bereiche](app:einstellungen/bereiche)) legt ihr unter [Verwaltung →
+- **Eigene Seiten anlegen**: Mit dem neuen Bereich _Seiten_ (unter [Einstellungen → Bereiche](app:einstellungen/bereiche)) legt ihr unter [Verwaltung →
   Einrichtungen → Seiten](app:verwaltung/seiten) freie Seiten wie Geschichte, Festprogramm oder Anfahrt an, mit formatiertem Text und
   Bildern. Je Seite wählst du, ob sie alle sehen, auch ohne Anmeldung, oder nur Mitglieder. Jede Seite ist ein eigener
   Punkt der Navigation, den du unter [Einstellungen → Navigation](app:einstellungen/navigation) in die Leiste oder ein Untermenü schiebst; ohne eigene
@@ -1098,7 +1102,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Dann trägst du Jahre, Gruppenbild und die Personen aller Ämter in einem Formular ein; vorhandene Amtszeiten mit
   denselben Jahren fasst die App beim Einschalten zusammen. Unter _Ämter_ steht je gemeinsame Amtszeit eine Karte mit
   dem Bild und wer welches Amt hatte, für alle sichtbar wie die Ämter. Ausschalten behält alle Daten.
-- **Kompanien**: Der neue Bereich _Kompanien_ (unter [Einstellungen → Bereiche](app:einstellungen/bereiche) einschalten) zeigt eure Kompanien mit
+- **Neuer Bereich Kompanien**: Der neue Bereich _Kompanien_ (unter [Einstellungen → Bereiche](app:einstellungen/bereiche) einschalten) zeigt eure Kompanien mit
   Logo in eurer Reihenfolge, für alle, auch ohne Anmeldung. Jede Karte klappt auf und zeigt Beschreibung (auch mit
   Bildern), Gründungsjahr, Links zur Webseite und zur App der Kompanie, die laufenden Ämter einer verknüpften Gruppe der Ämter
   und die Mitglieder (die nur, wer die Mitgliederliste sieht). Aufgelöste Kompanien stehen unten als „ehemalig“.
@@ -1106,7 +1110,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   der Person in der Verwaltung zu, auch zu mehreren Kompanien. In der Mitgliederliste stehen die Kompanien auf der
   Seite der Person, und die Liste lässt sich nach Kompanie filtern. Dazu kommt die Rolle _Kompanien verwalten_. Passen
   in der Standardnavigation nicht alle Punkte in die Leiste, stehen Kompanien und Sponsoren unter _Intern_.
-- **Sponsoren**: Der neue Bereich _Sponsoren_ (unter [Einstellungen → Bereiche](app:einstellungen/bereiche) einschalten) zeigt eure Sponsoren mit
+- **Neuer Bereich Sponsoren**: Der neue Bereich _Sponsoren_ (unter [Einstellungen → Bereiche](app:einstellungen/bereiche) einschalten) zeigt eure Sponsoren mit
   Logo und Link in eurer Reihenfolge, für alle, auch ohne Anmeldung. Gepflegt werden sie unter [Verwaltung →
   Einrichtungen → Sponsoren](app:verwaltung/sponsoren): anlegen, Link und Logo (PNG, JPG, WebP oder SVG) hinzufügen, per Ziehen ordnen. Dazu kommt
   die Rolle _Sponsoren verwalten_. Wer die Sponsoren sieht, legst du unter [Einstellungen → Rollen](app:einstellungen/rollen) mit dem Haken
@@ -1116,7 +1120,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   oder blendest sie aus. _Verwaltung_ und _Meins_ stehen immer ganz rechts. Jede Person sieht weiter nur, was sie sehen
   darf. Solange du nichts speicherst, bleibt die Navigation wie bisher; _Standardnavigation wiederherstellen_ führt
   jederzeit dorthin zurück.
-- **Impressum und Datenschutz**: Unter [Einstellungen → Impressum und Datenschutz](app:einstellungen/rechtliches) (und im Einrichtungsassistenten) trägst
+- **Links auf Impressum und Datenschutz eintragen**: Unter [Einstellungen → Impressum und Datenschutz](app:einstellungen/rechtliches) (und im Einrichtungsassistenten) trägst
   du die Links auf euer Impressum und eure Datenschutzerklärung ein, z. B. auf eurer Webseite. Die App zeigt sie allen,
   auch ohne Anmeldung: auf der Anmeldeseite, unten im Konto und unten in der Hilfe. Solange einer fehlt, ist die Zeile
   _Impressum und Datenschutz_ unter _Zustand und Updates_ gelb. Die Hilfe listet, welche Daten die App verarbeitet, als
@@ -1128,7 +1132,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Geändert
 
-- **Bilder in formatierten Texten** (Schwarzes Brett, E-Mails, Signatur, Beschreibung der Kompanien) werden beim
+- **Bilder in formatierten Texten werden verkleinert**: Bilder in formatierten Texten (Schwarzes Brett, E-Mails, Signatur, Beschreibung der Kompanien) werden beim
   Hochladen auf höchstens 2048 Pixel an der längeren Kante verkleinert, damit Datenbank und Sicherungen nicht unnötig
   wachsen. Kleinere Bilder bleiben, wie sie sind.
 - **Seite eines Mitglieds erscheint schneller**: Öffnest du in der Verwaltung eine Person oder blätterst weiter, stehen
@@ -1158,7 +1162,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   dem aktuellen Schritt (Paket laden, Daten sichern, Sicherung in Google Drive, einspielen), beim Sichern und Hochladen
   auch in MB. Die Größe der Sicherung ist dabei aus der letzten geschätzt („ca.“). Läuft beim Öffnen der Seite
   schon ein Update (z. B. das automatische), wird es ebenso angezeigt.
-- **Adresse**: Jedes Mitglied trägt seine Postanschrift (Land, Straße, Hausnummer, Zusatz, PLZ, Ort) unter
+- **Postanschrift im eigenen Konto**: Jedes Mitglied trägt seine Postanschrift (Land, Straße, Hausnummer, Zusatz, PLZ, Ort) unter
   _Meins → Konto_ selbst ein und ändert sie dort. Die App prüft die Eingabe wie bei E-Mail und Handynummer: Die
   Postleitzahl muss zum gewählten Land passen (z. B. fünf Ziffern in Deutschland, „1234 AB“ in den Niederlanden), die
   Hausnummer rückt aus der Straße in ihr Feld, und Hinweise wie „Hausnummer vergessen?“ stehen direkt am Feld.
@@ -1194,7 +1198,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   übrigen Spalten teilen sich den Rest.
 - **Listen: Sortieren nach jeder Spalte**: Unter _Zeilen_ sortiert **Sortieren nach** die Liste nach dem Namen oder einer
   beliebigen Datenspalte, auf- oder absteigend (Geburtstage nach Tag im Jahr). Zeilen ohne Wert kommen ans Ende.
-- **Listen: weitere Personen**: Unter _Zeilen → In die Liste kommen_ wählst du neben den Mitgliedern auch Rollen ohne
+- **Listen: auch Anwärter und andere Rollen**: Unter _Zeilen → In die Liste kommen_ wählst du neben den Mitgliedern auch Rollen ohne
   Mitgliederbereich (z. B. Anwärter oder eine Jugendgruppe). „Mitglieder aktualisieren“ holt dann auch sie in die Liste.
 
 ### Geändert
@@ -1227,21 +1231,21 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   _Einstellungen_ zu sehen sind, lädt die App die Daten der Seiten dahinter im Hintergrund vor, ebenso die Seite
   _Öffentliche Termine verwalten_ für alle, die Termine pflegen. Diese Seiten erscheinen dann schon beim ersten Öffnen
   ohne Warten auf den Server.
-- **Karte** bei einem Termin öffnet den Ort jetzt wie die Adresse eines Mitglieds in der Karten-App des Geräts: Auf
+- **Ort eines Termins öffnet die Karten-App des Geräts**: **Karte** bei einem Termin öffnet den Ort jetzt wie die Adresse eines Mitglieds in der Karten-App des Geräts: Auf
   Android wählt man die App aus (z. B. Google Maps oder Waze), auf iPhone, iPad und Mac öffnet sich Apple Karten, am
   PC weiter Google Maps.
-- Handynummer und Geburtsdatum anderer sieht und ändert nicht mehr jeder, der Mitglieder anlegen darf, sondern nur,
+- **Persönliche Angaben anderer nur mit eigenem Recht**: Handynummer und Geburtsdatum anderer sieht und ändert nicht mehr jeder, der Mitglieder anlegen darf, sondern nur,
   wer die neuen Rechte für persönliche Angaben hat. Rollen, die bisher „Mitglieder anlegen“ hatten, bekommen beide
   Rechte beim Update automatisch; wer sie nicht braucht, dem nimmt der Admin sie unter [Einstellungen → Rollen](app:einstellungen/rollen) weg.
-- Auf der Seite eines Mitglieds in der Verwaltung steht der Geburtstag jetzt bei **Persönliche Angaben** (ohne das Recht
+- **Persönliche Angaben auf der Seite eines Mitglieds gebündelt**: Auf der Seite eines Mitglieds in der Verwaltung steht der Geburtstag jetzt bei **Persönliche Angaben** (ohne das Recht
   dazu weiter bei Eintritt und Austritt), und **Persönliche Angaben** stehen unter den Ämtern, über _Konto und Rolle_.
   Antippen der Adresse zeigt den Ort in der Karten-App: auf Android mit Auswahl der App, auf iPhone und Mac in Apple
   Karten, am PC in Google Maps.
-- **Sicherungen in Google Drive verschlüsselt**, sobald unter [Einstellungen → Datensicherung](app:einstellungen/datensicherung) ein Passwort für
+- **Sicherungen in Google Drive verschlüsselt**: Sicherungen in Google Drive sind verschlüsselt, sobald unter [Einstellungen → Datensicherung](app:einstellungen/datensicherung) ein Passwort für
   Sicherungen eingerichtet ist (ohne Passwort wie bisher unverschlüsselt). Ältere, unverschlüsselte Sicherungen im Ordner
   löscht die App, sobald die erste verschlüsselte dort liegt und das Passwort einmal mit _Passwort prüfen_ (oder einer
   Wiederherstellung) bestätigt ist.
-- **Galerie**: Zurück aus einem Album (mit **‹ Alle Alben** oder der Zurück-Taste) führt wieder an die Stelle der
+- **Zurück aus einem Album an dieselbe Stelle der Galerie**: Zurück aus einem Album (mit **‹ Alle Alben** oder der Zurück-Taste) führt wieder an die Stelle der
   Übersicht, an der man das Album geöffnet hat, statt an den Anfang. Nach dem Schließen der Großansicht steht das
   zuletzt gezeigte Bild im Album im Blick, auch wenn man weit geblättert hat.
   Die Zurück-Taste (oder -Geste) bei offener Großansicht schließt nur das Bild, statt das Album zu verlassen.
@@ -1253,7 +1257,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 - **Gerüst passt zur Seite**: Das graue Gerüst beim Laden ragte auf manchen Seiten über den Rand (z. B.
   _Datensicherung_, _Benachrichtigungen_), zeigte unter _Einstellungen_ die Zeile „‹ Verwaltung“ doppelt und stellte
   manche Knöpfe und Schalter anders dar als die fertige Seite.
-- Direkt nach einer eigenen Änderung konnte eine Seite den Stand von vorher zeigen, wenn die App ihre Daten gerade im
+- **Kein alter Stand mehr direkt nach einer eigenen Änderung**: Direkt nach einer eigenen Änderung konnte eine Seite den Stand von vorher zeigen, wenn die App ihre Daten gerade im
   Hintergrund lud und die Antwort erst nach der Änderung ankam. Solche Antworten gelten jetzt als veraltet.
 - **Neu laden zeigt Änderungen anderer**: Hatte jemand anderes gerade etwas geändert (z. B. eine Nachricht am Brett)
   und lud man die Seite kurz nach einer vorigen Aktualisierung neu, blieb bis zu zehn Sekunden der alte Stand stehen.
@@ -1268,13 +1272,13 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   das Update bei einer großen Sicherung mit einem kritischen Fehler (zu wenig Arbeitsspeicher beim Verschlüsseln der
   Sicherung für Google Drive). Die Sicherung wird jetzt in kleinen Stücken verschlüsselt. Das wirkt bei Updates, die
   von dieser Version aus eingespielt werden.
-- **WordPress mit SQLite**: Auf WordPress-Seiten, die statt MySQL die SQLite-Integration nutzen, brach das Aktivieren
+- **Plugin lässt sich mit SQLite wieder aktivieren (WordPress)**: Auf WordPress-Seiten, die statt MySQL die SQLite-Integration nutzen, brach das Aktivieren
   oder Aktualisieren des Plugins seit Version 0.3.0 mit einem Datenbankfehler ab (`SUBSTRING_INDEX` beim Umbau des
   Schwarzen Bretts). Der Umbau kommt jetzt ohne diese MySQL-Funktion aus; auf MySQL und MariaDB ändert sich nichts.
 
 ### Entfernt
 
-- **Liste aller Geburtstage**: Die Seite „Alle Geburtstage“ gibt es nicht mehr. Die Karte „Anstehende Geburtstage“ bei
+- **Seite „Alle Geburtstage“ entfernt**: Die Seite „Alle Geburtstage“ gibt es nicht mehr. Die Karte „Anstehende Geburtstage“ bei
   den Terminen bleibt; die Benachrichtigung am Geburtstag öffnet jetzt die Termine.
 
 ### Sicherheit
@@ -1282,12 +1286,12 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 - **Mitgliederfotos folgen den Rechten von Gast**: Hat ein Admin unter [Einstellungen → Rollen](app:einstellungen/rollen) der Rolle **Gast** die
   Mitgliederliste bzw. die Ehemaligen weggenommen, waren die Fotos darin trotzdem ohne Anmeldung abrufbar. Jetzt sind
   sie nur noch öffentlich, wenn Gast die Liste sehen darf. Die Originalauflösung gibt es nur noch nach der Anmeldung.
-- **HTTPS (eigenständige Version)**: Über HTTPS schickt die App jetzt HSTS mit (der Browser öffnet sie danach nur noch
+- **Browser öffnet die App nur noch verschlüsselt (eigenständige Version)**: Über HTTPS schickt die App jetzt HSTS mit (der Browser öffnet sie danach nur noch
   verschlüsselt), wenn sie im Hauptverzeichnis ihrer Adresse liegt; in einem Unterordner nur mit `'hsts' => true` in
   `config.php`, weil es sonst auch für die übrigen Seiten unter derselben Adresse gälte. Läuft die App über `http://`, warnen der Installer und [Einstellungen → Zustand und Updates](app:einstellungen/zustand).
-- **WordPress**: Die App-Seite lässt sich nicht mehr in fremde Seiten einbetten (Schutz vor Clickjacking).
-- **Keine E-Mail-Adressen im Fehlerprotokoll des Servers**, wenn eine Mail nicht zugestellt werden kann.
-- **Cronjob**: Der Schlüssel lässt sich jetzt auch im Header `X-Kompanie-Cron-Key` senden, dann steht er nicht im
+- **Schutz vor Einbetten in fremde Seiten (WordPress)**: Die App-Seite lässt sich nicht mehr in fremde Seiten einbetten (Schutz vor Clickjacking).
+- **Keine E-Mail-Adressen im Fehlerprotokoll des Servers**: Auch wenn eine Mail nicht zugestellt werden kann, steht ihre Adresse nicht mehr im Fehlerprotokoll.
+- **Schlüssel des Cronjobs auch im Header**: Der Schlüssel lässt sich jetzt auch im Header `X-Kompanie-Cron-Key` senden, dann steht er nicht im
   Zugriffsprotokoll des Webservers. Die bisherige Adresse mit `key=` funktioniert weiter.
 
 ## [0.4.0] – 2026-10-27
@@ -1308,7 +1312,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Zwei Standardgruppen pflegt die App selbst: **Alle Mitglieder** (alle, die zur Kompanie gehören, auch Admins und eigene
   Rollen wie Spieß, ohne Anwärter) und **Alle Konten** (alle außer Gästen). Bisher erreichte eine Mail an die Rolle
   „Mitglied“ keine Admins und Spieße. Ehemalige bekommen nie eine Mail, auch wenn sie noch in einer Gruppe stehen.
-- **Querformat**: Die App dreht sich mit dem Handy, auch als installierte App. Quer steht die Leiste mit den Bereichen
+- **App auch im Querformat**: Die App dreht sich mit dem Handy, auch als installierte App. Quer steht die Leiste mit den Bereichen
   links, Kopfleiste und Hinweise oben sind flacher, und die Inhalte nutzen die ganze Breite: Listen stehen in zwei
   Spalten, in Formularen je zwei Felder nebeneinander, die Kacheln der Verwaltung in vier Spalten. Längere Texte (News,
   Hilfe) bleiben gut lesbar schmal. Hochkant, auf Tablets und am Computer ändert sich nichts. Eine schon installierte
@@ -1346,7 +1350,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   bekommt. Bisher durfte das Manifest einen Tag zwischengespeichert werden; jetzt prüft der Browser es jedes Mal beim
   Server nach (meist nur eine kurze Antwort „unverändert“). Wann Chrome die installierte App danach aktualisiert,
   entscheidet weiterhin Chrome (höchstens einmal am Tag).
-- **Mitgliederliste für die Anwesenheit**: Wer nur die Anwesenheit führt, sah in der Verwaltung den Knopf
+- **Mitgliederliste öffnet sich auch nur mit dem Recht für die Anwesenheit**: Wer nur die Anwesenheit führt, sah in der Verwaltung den Knopf
   **Mitglieder**, bekam beim Öffnen aber eine Fehlermeldung. Jetzt öffnet sich die Liste mit Namen, Rollen, Fotos und
   Dienstgraden, ohne Punkte und Strafen.
 - **Ämter einer Person: Mitinhaber anklickbar**: Hatte jemand ein Amt gemeinsam mit einer anderen Person inne, steht
@@ -1377,7 +1381,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Mailprogramm gestalten: Schrift, Größe, Farben, Ausrichtung, Einzug, Listen, Links, Bilder, Trennlinie und Tabellen.
   Einfügen aus Word und Outlook übernimmt Formatierung, Aufzählungen und, wo möglich, Bilder. Eine Längengrenze gibt
   es nicht mehr.
-- **Signatur**: Unter _Meins → Konto_ richten Mitglieder und Anwärter eine Signatur mit Text und Bildern ein. Beim
+- **Eigene Signatur für Brett und E-Mails**: Unter _Meins → Konto_ richten Mitglieder und Anwärter eine Signatur mit Text und Bildern ein. Beim
   Schreiben am Brett fügt **Signatur einfügen** sie ans Ende; ohne Signatur führt ein Knopf direkt zur Einrichtung und
   wieder zurück, der begonnene Text bleibt erhalten.
 - **Schwarzes Brett: Verlauf**: Wer am Brett schreiben darf, sieht bei jeder Nachricht, wer sie wann erstellt, geändert,
@@ -1398,7 +1402,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   sehen und laden alle sie herunter, die die Nachricht sehen; mit **E-Mail senden** hängen sie auch an der Mail.
   Beim Bearbeiten einer Nachricht kommen Anhänge dazu oder werden entfernt; das steht im Verlauf. Heruntergeladen wird
   immer als Datei, nie im Browser geöffnet.
-- **Lizenzen**: Unter _Hilfe → Lizenzen_ steht, unter welcher Lizenz die App steht (GPL-2.0-or-later), wo es den
+- **Lizenzen in der Hilfe**: Unter _Hilfe → Lizenzen_ steht, unter welcher Lizenz die App steht (GPL-2.0-or-later), wo es den
   vollständigen Quellcode gibt und welche Bausteine anderer Anbieter in der App enthalten sind, jeweils mit ihrer
   Lizenz. Beide Pakete enthalten dazu die Dateien `LICENSE` und `THIRD-PARTY-NOTICES.txt`.
 - **Benachrichtigung öffnet den Eintrag**: Wer auf eine Benachrichtigung zu einem Termin tippt, landet direkt bei
@@ -1410,7 +1414,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Bilder nur Mitglieder. Die App spielt sie direkt aus Google Drive ab und speichert sie nicht; der Ordner muss dafür
   nicht freigegeben werden. Unterstützt sind MP4 und WebM; andere Formate (z. B. MOV, AVI) stehen unter
   [Einstellungen → Galerie](app:einstellungen/galerie) in der Liste „ließen sich nicht laden“ als nicht unterstützt.
-- **Ämter nach Jahren**: Auf breiten Bildschirmen zeigt der Schalter „Jahre“ im Tab Ämter alle Ämter nebeneinander,
+- **Ämter nach Jahren als Tabelle**: Auf breiten Bildschirmen zeigt der Schalter „Jahre“ im Tab Ämter alle Ämter nebeneinander,
   eine Spalte je Amt und eine Zeile je Jahr. So sieht man auf einen Blick, wer wann welches Amt hatte.
 - **Ämter: Einzahl, Hinweis bei Titeln, einzelnes Amt auf der Webseite**: Ein Amt hat jetzt ein Feld für die Einzahl
   („Kapitän“ zu „Kapitäne“), die auf der Seite einer Person bei ihren Amtszeiten steht. Titel, die ein Amt vergibt,
@@ -1420,7 +1424,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   auf der man gerade ist – mit Bildschirmfotos aus der eigenen App (in euren Farben und mit euren Bezeichnungen) und
   Schritt für Schritt erklärt: wozu die Seite da ist, wie man sie öffnet, was man dort sieht und wie man vorgeht. Die
   Texte sind neu geschrieben, verständlich und ohne Technik. Dasselbe Handbuch mit Fotos steht auf der Download-Seite.
-- **Konten in der Datensicherung** (WordPress): Die Sicherung enthält jetzt auch die Benutzer der Webseite mit
+- **Konten in der Datensicherung (WordPress)**: Die Sicherung enthält jetzt auch die Benutzer der Webseite mit
   Benutzername, E-Mail, Namen, Passwort (als Prüfwert) und Rollen. Ist die Webseite verloren, legt das Wiederherstellen
   auf einer neu installierten WordPress-Seite unter derselben Adresse die Konten mit ihrer bisherigen Nummer wieder an;
   alle melden sich wie gewohnt an. Vorhandene Konten bleiben, wie sie sind, und bekommen nur ihre Rolle in der App
@@ -1437,11 +1441,11 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   andere Rolle wie Anwärter oder ehemalig), E-Mail, Geburtstag, Eintritt und auf Wunsch Punkten, Dienstgrad und Titeln.
   Die Vorschau zeigt Fehler je Zeile, danach stehen die Zugangsdaten zum Ausdrucken bereit; Ehemalige bekommen ein Konto
   ohne Anmeldung. Wer schon ein Konto mit demselben Namen hat, wird übersprungen.
-- **Ehemalige importieren** nimmt jetzt auch Excel-Dateien (.xlsx).
+- **Ehemalige auch aus Excel importieren**: Der Import der Ehemaligen nimmt jetzt auch Excel-Dateien (.xlsx).
 - **Wischen auch im Tab „Mitglieder“**: Auf der Seite einer Person blättert Wischen wie in der Verwaltung zur nächsten
   bzw. vorherigen Person der Liste (mit Suche und Sortierung), auch bei den Ehemaligen; am Computer mit den Pfeilen oben
   rechts. **‹ Zurück** führt weiter direkt zur Liste.
-- **Ganze Liste vorgeladen**: Auf der Seite einer Person lädt die App jetzt nacheinander alle Personen der Liste vor,
+- **Alle Personen der Liste vorgeladen**: Auf der Seite einer Person lädt die App jetzt nacheinander alle Personen der Liste vor,
   zuerst die direkten Nachbarn, dann immer weiter nach außen. Ist eine Seite beim Wischen doch noch nicht geladen,
   steht ihr Name schon da, darunter das Gerüst, und man kann gleich weiterwischen.
 - **Ehemalige einzeln anlegen**: Unter [Verwaltung → Ehemalige](app:verwaltung/ehemalige) steht jetzt **+ Ehemalige Person anlegen**, aufgebaut wie
@@ -1457,7 +1461,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   auf, während die Karte noch gleitet, folgt ihr die nächste Seite.
 - **Ehemalige nach Austritt sortieren**: Die Liste der Ehemaligen (in der Verwaltung und in der Mitgliederliste) lässt
   sich jetzt auch nach dem Datum des Ausscheidens sortieren, früheste oder neueste zuerst; wer keines hat, steht am Ende.
-- **Platzhalterbild für Mitglieder ohne Foto auf der Webseite** (WordPress): Im WP-Admin unter _Einstellungen_ auf der
+- **Platzhalterbild für Mitglieder ohne Foto auf der Webseite (WordPress)**: Im WP-Admin unter _Einstellungen_ auf der
   Seite der App lässt sich ein Bild aus der Mediathek wählen, z. B. eine Silhouette oder das Logo. `[kompanie_mitglieder]`
   zeigt es bei Personen ohne Foto statt der Anfangsbuchstaben. In der App bleiben die Anfangsbuchstaben.
 - **Nutzung der App auswerten**: Unter [Einstellungen → Nutzung](app:einstellungen/nutzung) sehen Admins, wie viele Konten in den letzten 24
@@ -1499,7 +1503,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   auf Mitglieder und Dokumente funktionieren weiter.
 - **Benachrichtigung zum Schwarzen Brett**: Sie zeigt jetzt den Titel der Nachricht statt des ganzen Texts und wird,
   wenn die Nachricht länger steht, bis zu 28 Tage nachgeliefert (vorher höchstens einen Tag).
-- **Eigenständige Version**: Das Paket enthält jetzt PHPMailer (LGPL-2.1) für den Mailversand. Mit WordPress nutzt die
+- **Mailversand der eigenständigen Version mit PHPMailer**: Das Paket enthält jetzt PHPMailer (LGPL-2.1) für den Mailversand. Mit WordPress nutzt die
   App die Kopie von WordPress.
 - **Statusmeldungen mit Nutzungszahlen**: Wenn ihr den Statusmeldungen zugestimmt habt, enthält das stündliche
   Lebenszeichen jetzt auch Zahlen ohne Namen: wie viele Konten es gibt, wie viele in den letzten 24 Stunden, 7 und 30
@@ -1543,9 +1547,9 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 - **Geburtstag im selben Format wie Eintritt und Austritt**: Auf _Meins_, in der Verwaltung und auf der Seite einer
   Person in der Mitgliederliste steht der Geburtstag jetzt als „02.12.1987“ (bisher „2. Dezember 1987“), ohne Jahr als
   „02.12.“.
-- **Liste der Ehemaligen**: _Filter und Sortierung_ ist wie in der Mitgliederliste zunächst eingeklappt und klappt mit
+- **Filter der Ehemaligen eingeklappt**: _Filter und Sortierung_ ist wie in der Mitgliederliste zunächst eingeklappt und klappt mit
   einem Tipp auf. Ist der Filter nach dem Grund gesetzt, steht am eingeklappten Bereich „aktiv“.
-- **Erinnerung an die Datensicherung** schon nach 30 statt 90 Tagen ohne Sicherung außerhalb des Servers
+- **Erinnerung an die Datensicherung schon nach 30 Tagen**: Die Erinnerung kommt schon nach 30 statt 90 Tagen ohne Sicherung außerhalb des Servers
   (heruntergeladen oder in Google Drive).
 - **Seite eines Mitglieds in der Verwaltung ohne Menü**: Alles steht auf einer Seite, geändert wird durch Antippen.
   Das Abzeichen öffnet Befördern und Degradieren, das Foto die große Ansicht mit „Foto ersetzen“ und „Foto
@@ -1553,16 +1557,16 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   die neue Kachel Titel die Auswahl der Titel. Darunter stehen Geburtstag, Eintritt und Austritt (Austritt trägt als
   ehemalig ein bzw. ändert die Angaben), dann die Ämter als Zeitstrahl und zum Aufklappen „Konto und Rolle“. Die
   Knöpfe unter dem Foto und unter den Kacheln entfallen. Gilt auch für Ehemalige.
-- **Seiten beim Laden**: Statt „Lädt …“ steht eine Seite, deren Daten noch nicht da sind, sofort in ihrem gewohnten
+- **Seiten zeigen beim Laden gleich ihren Aufbau**: Statt „Lädt …“ steht eine Seite, deren Daten noch nicht da sind, sofort in ihrem gewohnten
   Aufbau da (Karten, Zeilen, Knöpfe als graue Platzhalter), bis die Daten kommen. Die App merkt sich dafür nur den
   Aufbau, keine Inhalte; beim Abmelden wird er gelöscht.
-- **Punkte in der Mitgliederliste der Verwaltung** stehen nur noch, wenn die Liste nach Punkten sortiert ist, wie
+- **Punkte in der Mitgliederliste nur bei Sortierung nach Punkten**: Punkte in der Mitgliederliste der Verwaltung stehen nur noch, wenn die Liste nach Punkten sortiert ist, wie
   schon der Eintritt bei der Sortierung nach Eintritt. Offene Strafen stehen weiter immer da.
-- **Shortcodes auf der Webseite**: `[kompanie_mitglieder]` sieht aus wie eine Bildergalerie: Fotos im Hochformat
+- **Mitglieder auf der Webseite als Bildergalerie, schärfere Fotos bei den Ämtern**: `[kompanie_mitglieder]` sieht aus wie eine Bildergalerie: Fotos im Hochformat
   (scharf, auch auf Handys), Name als Balken im Bild, ohne Dienstgrad, nach Namen sortiert, groß beim Antippen. In
   `[kompanie_aemter]` sind die Fotos schärfer und oben ausgerichtet, damit der runde Ausschnitt keine Gesichter
   abschneidet. Schrift steht in der Textfarbe der Webseite, damit sie auch mit dunklem Hintergrund lesbar ist.
-- **„Konto und Rolle“ in den Mitgliedsdetails** sieht beim Auf- und Zuklappen aus wie die Kategorien unter
+- **„Konto und Rolle“ klappt auf wie die Kategorien der Dokumente**: „Konto und Rolle“ in den Mitgliedsdetails sieht beim Auf- und Zuklappen aus wie die Kategorien unter
   Dokumente: Überschrift mit Linien links und rechts und einem Pfeil, der beim Aufklappen nach unten zeigt.
 - **`[kompanie_mitglieder]` ohne Anwärter**: Die Galerie auf der Webseite zeigt nur noch Mitglieder. Anwärter und
   andere Personen nur mit dem internen Kalender stehen weiter in der Mitgliederliste der App.
@@ -1601,7 +1605,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   während z. B. eine Nachricht am Schwarzen Brett auf einem anderen Gerät geändert wurde, blieb sie beim alten Stand,
   auch nach dem Neuladen – eine geänderte, vorher ausgeblendete Nachricht erschien dann nicht wieder. Jetzt fragt die
   App danach noch einmal nach und zeigt den neuen Stand.
-- **Shortcodes mittig**: Manche Themes (z. B. Astra) rückten `[kompanie_mitglieder]`, `[kompanie_termine]` und die
+- **Shortcodes nicht mehr nach rechts eingerückt**: Manche Themes (z. B. Astra) rückten `[kompanie_mitglieder]`, `[kompanie_termine]` und die
   Inhaber in `[kompanie_aemter]` nach rechts ein; links war mehr Platz als rechts. Die Listen stehen jetzt bündig.
 - **Neues Logo erreicht auch bereits installierte Apps**: Wer die App schon auf dem Android-Handy installiert hatte,
   sah nach einer Änderung am Logo (z. B. der neuen Lage im Startbildschirm) weiter das alte Symbol, denn Chrome
@@ -1616,7 +1620,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Behoben
 
-- **Eingabefelder in Umfragen**: Die Felder _Frage_ und _Antwortmöglichkeiten_ sowie _Ende_ beim Anlegen oder
+- **Eingabefelder in Umfragen wie überall**: Die Felder _Frage_ und _Antwortmöglichkeiten_ sowie _Ende_ beim Anlegen oder
   Bearbeiten einer Umfrage sehen jetzt aus wie alle anderen Eingabefelder der App (bisher graue, eckige Kästen).
 - **Großansicht älterer Mitgliedsfotos auf der Webseite**: In `[kompanie_mitglieder]` öffnete sich bei Fotos, die vor
   der Fassung in 1024 Pixeln hochgeladen wurden, beim Antippen kein Bild. Jetzt zeigt die Großansicht dann das größte
@@ -1634,20 +1638,20 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Neu
 
-- **Ämter und Mitglieder auf der Webseite** (WordPress): Die Shortcodes `[kompanie_aemter]` und
+- **Ämter und Mitglieder auf der Webseite (WordPress)**: Die Shortcodes `[kompanie_aemter]` und
   `[kompanie_mitglieder]` zeigen die Ämter mit Inhabern und Chronik bzw. die Mitgliederliste mit Foto und Dienstgrad,
   in den Farben der Kompanie und mit denselben öffentlichen Angaben wie die App. `[kompanie_aemter gruppe="…"]` zeigt
   nur die Ämter einer Gruppe. So steht alles nur noch an einer Stelle, in der App.
-- **Listen** (neuer Bereich, anfangs aus): Listen zum Ausdrucken, als PDF oder als CSV für Excel, z. B.
+- **Neuer Bereich Listen (anfangs aus)**: Listen zum Ausdrucken, als PDF oder als CSV für Excel, z. B.
   Unterschriften-, Teilnehmer- oder Abhaklisten, unter [Verwaltung → Listen](app:verwaltung/listen) mit dem neuen Recht dafür. Titel und
   Spalten wählt man selbst: Angaben der Mitglieder (Name, Dienstgrad, Titel, Punkte …, jeweils nur, soweit man sie in
   der App sehen darf) oder leere Spalten zum Ausfüllen, auch mit Kästchen. „Mitglieder aktualisieren“ legt Zeilen für
   alle Mitglieder an und entfernt ausgeschiedene; eigene Zeilen kommen von Hand dazu. Der Ausdruck ist gestaltet wie
   die Tabellen der Kompanie, mit schräg gestellten Überschriften schmaler Spalten.
-- **Mitgliederliste für alle** (Bereich „Mitglieder“, anfangs aus): Liste aller Mitglieder und Anwärter mit Name,
+- **Mitgliederliste für alle (Bereich „Mitglieder“, anfangs aus)**: Liste aller Mitglieder und Anwärter mit Name,
   Foto, Dienstgrad und Titeln, mit Suche und Sortierung nach Vor- oder Nachname, ohne Punkte, Strafen oder Rollen.
   Darüber steht die Anzahl je Gruppe. Ein Tipp auf eine Person öffnet ihre Seite mit ihren Ämtern.
-- **Ämter** (neuer Bereich): Gruppen, Ämter und Amtszeiten in Jahren mit einem oder mehreren Inhabern, als Konto oder
+- **Neuer Bereich Ämter**: Gruppen, Ämter und Amtszeiten in Jahren mit einem oder mehreren Inhabern, als Konto oder
   freier Name. Die Chronik ist öffentlich und steht im Tab „Mitglieder“ als Ehrentafel. Pflege unter
   [Verwaltung → Ämter](app:verwaltung/aemter) mit dem neuen Recht dafür, mit CSV-Import für die Ersterfassung. Ein Amt kann einen Titel
   automatisch vergeben und wieder entziehen.
@@ -1664,24 +1668,24 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Mitglieder oder öffentlich. Beim Geburtstag stehen Jahr und Alter nur mit „Alter anzeigen“. Das Eintrittsjahr trägt
   das Mitglied selbst oder die Verwaltung ein (_Mitglied → Eintritt_); beim Eintragen als ehemalig wird es als
   Eintritt vorgeschlagen.
-- **Meins → Übersicht**: Foto, Name, Rollen, Dienstgrad, Punkte und offene Strafen auf einen Blick, dazu die eigenen
+- **Eigene Übersicht unter Meins**: Foto, Name, Rollen, Dienstgrad, Punkte und offene Strafen auf einen Blick, dazu die eigenen
   Titel als Kachel.
-- **Fotos vergrößern**: Ein Tipp auf ein Mitgliedsfoto zeigt es groß und scharf (auch bei hoher Pixeldichte).
-- **Rollen ordnen**: Alle Rollen, auch Gast, Mitglied und Admin, lassen sich unter [Einstellungen → Rollen](app:einstellungen/rollen) per Ziehen
+- **Mitgliedsfotos groß ansehen**: Ein Tipp auf ein Mitgliedsfoto zeigt es groß und scharf (auch bei hoher Pixeldichte).
+- **Rollen per Ziehen ordnen**: Alle Rollen, auch Gast, Mitglied und Admin, lassen sich unter [Einstellungen → Rollen](app:einstellungen/rollen) per Ziehen
   sortieren, z. B. Anwärter zwischen Gast und Mitglied. Admins haben einen eigenen Punktefaktor.
 
 ### Geändert
 
-- **Anwärter** ist keine feste Rolle mehr, sondern eine eigene Rolle mit zwei Einstellungen: „Beim Anlegen neuer Konten
+- **Anwärter als eigene Rolle**: Anwärter ist keine feste Rolle mehr, sondern eine eigene Rolle mit zwei Einstellungen: „Beim Anlegen neuer Konten
   wählbar“ und „Als Mitglied aufnehmen“. Bestehende Installationen behalten ihre Anwärter mit denselben Rechten.
-- Dienstgrad und Abzeichen stehen in der Mitgliederliste und den Mitgliedsdetails für alle, die die Liste sehen dürfen
+- **Dienstgrad für alle sichtbar, die die Mitgliederliste sehen**: Dienstgrad und Abzeichen stehen in der Mitgliederliste und den Mitgliedsdetails für alle, die die Liste sehen dürfen
   (bisher nur für die, die Dienstgrade verwalten).
-- Mitgliederliste und Mitgliedsdetails neu angeordnet: Foto links, Dienstgrad rechts, Name und Titel mittig, größere
+- **Mitgliederliste und Mitgliedsdetails neu angeordnet**: Foto links, Dienstgrad rechts, Name und Titel mittig, größere
   Fotos und Abzeichen. Runde Fotos werden von oben zugeschnitten, damit der Kopf sichtbar bleibt.
-- Zähler je Gruppe über der Mitgliederliste und in der Anwesenheit: in umgekehrter Reihenfolge der Rollen (von unten nach oben), mit Mehrzahl
+- **Zähler je Gruppe in umgekehrter Reihenfolge der Rollen**: Zähler je Gruppe über der Mitgliederliste und in der Anwesenheit: in umgekehrter Reihenfolge der Rollen (von unten nach oben), mit Mehrzahl
   („Mitglieder 45“).
   Anwärter werden immer angezeigt und mitgezählt.
-- Die App zeigt gespeicherte Daten sofort und aktualisiert sie im Hintergrund, statt bei schwachem Netz bei
+- **Gespeicherte Daten sofort, Aktualisierung im Hintergrund**: Die App zeigt gespeicherte Daten sofort und aktualisiert sie im Hintergrund, statt bei schwachem Netz bei
   „Lädt …“ stehen zu bleiben. Wechsel zwischen Unterseiten (Mitglied, Meins, Dokumente, Anwesenheit) ohne Neuladen.
 - **Sortierung nach Eintritt**: Die Mitgliederliste der Verwaltung (wer Mitglieder anlegen darf), die Liste der
   Ehemaligen in der Verwaltung und die Mitgliederliste für alle (Tabs „Mitglieder“ und „Ehemalige“) lassen sich nach
@@ -1694,37 +1698,37 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Behoben
 
-- **Shortcode `[kompanie_aemter gruppe="…"]`**: erkennt die Gruppe auch mit typografischen Anführungszeichen
+- **Shortcode `[kompanie_aemter gruppe="…"]` erkennt typografische Anführungszeichen**: erkennt die Gruppe auch mit typografischen Anführungszeichen
   (z. B. `gruppe=„Kompanie“` aus Word oder dem Editor), auch bei Namen mit Leerzeichen.
-- Galerie: Kamera-RAW- und TIFF-Bilder erscheinen auch, wenn der Server sie nicht lesen kann (eingebettete Vorschau
+- **RAW- und TIFF-Bilder in der Galerie**: Kamera-RAW- und TIFF-Bilder erscheinen auch, wenn der Server sie nicht lesen kann (eingebettete Vorschau
   oder Vorschaubild von Google Drive).
-- Titel-Abzeichen behalten ein „ß“ (keine automatischen Großbuchstaben mehr).
-- Rollen-Abzeichen in der Anwesenheit erscheinen so, wie sie eingegeben wurden.
+- **„ß“ in Titel-Abzeichen bleibt**: Titel-Abzeichen behalten ein „ß“ (keine automatischen Großbuchstaben mehr).
+- **Rollen-Abzeichen in der Anwesenheit wie eingegeben**: Rollen-Abzeichen in der Anwesenheit erscheinen so, wie sie eingegeben wurden.
 
 ## [0.1.1] – 2026-10-21
 
 ### Neu
 
 - **Foto für Mitglieder**: im eigenen Profil und beim Anlegen eines Mitglieds hochladen, ersetzen oder entfernen.
-- Mitgliederliste der Verwaltung: Gäste und Anwärter im Rollenfilter, zusätzlich Filter nach Titel.
+- **Mehr Filter in der Mitgliederliste der Verwaltung**: Gäste und Anwärter im Rollenfilter, zusätzlich Filter nach Titel.
 
 ### Geändert
 
-- Die Mitgliederliste der Verwaltung zeigt keine Rollen mehr je Person.
+- **Mitgliederliste der Verwaltung ohne Rollen**: Die Mitgliederliste der Verwaltung zeigt keine Rollen mehr je Person.
 
 ## [0.1.0] – 2026-10-21
 
 ### Neu
 
-- Erste Version der Kompanie-App: eine installierbare Web-App (PWA) als WordPress-Plugin oder als eigenständige Version
+- **Erste Version der Kompanie-App**: eine installierbare Web-App (PWA) als WordPress-Plugin oder als eigenständige Version
   mit SQLite oder MySQL/MariaDB, mit Name, Logo, Farben und Bezeichnungen der eigenen Kompanie.
-- Bereiche, die der Admin einzeln einschaltet: Termine, Kalender für Mitglieder (Google Kalender oder iCal), News,
+- **Bereiche einzeln einschalten**: Bereiche, die der Admin einzeln einschaltet: Termine, Kalender für Mitglieder (Google Kalender oder iCal), News,
   Galerie aus Google Drive, Punkte, Strafen, Dienstgrade mit Abzeichen, Titel (Ehrentitel und Ämter), Anwesenheit,
   Dokumente, Schwarzes Brett mit dringenden Nachrichten, Umfragen, Geburtstage und Inventar.
-- Rollen frei anlegen und Rechte zuweisen, Punktefaktor je Rolle, Zusatzrollen, Rechte einzelner Personen zusätzlich
+- **Eigene Rollen und Rechte**: Rollen frei anlegen und Rechte zuweisen, Punktefaktor je Rolle, Zusatzrollen, Rechte einzelner Personen zusätzlich
   geben oder entziehen, Vorschau der App als eine bestimmte Rolle.
-- Konten verwalten: mehrere auf einmal anlegen, ändern, löschen, Benutzernamen nachträglich ändern.
-- Benachrichtigungen per Web Push für Mitglieder und Gäste.
-- Für Admins: Zustand der App mit Ampel, Updates mit Zurückrollen, Vorabversionen zum Testen, Datensicherung,
+- **Konten verwalten**: mehrere auf einmal anlegen, ändern, löschen, Benutzernamen nachträglich ändern.
+- **Benachrichtigungen aufs Gerät**: Benachrichtigungen per Web Push für Mitglieder und Gäste.
+- **Werkzeuge für Admins**: Zustand der App mit Ampel, Updates mit Zurückrollen, Vorabversionen zum Testen, Datensicherung,
   Wartungsmodus, Fehlerprotokoll, Statusmeldungen (nur mit Zustimmung) und „Fehler melden“.
-- Handbuch in der App hinter „?“ auf jeder Seite, passend zu Rechten und Bereichen.
+- **Handbuch in der App**: Handbuch hinter „?“ auf jeder Seite, passend zu Rechten und Bereichen.

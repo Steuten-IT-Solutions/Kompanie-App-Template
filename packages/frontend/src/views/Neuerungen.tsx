@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { config } from '../api';
 import brand from '../generated/brand';
 import changelog from '../generated/changelog.json';
@@ -41,9 +41,8 @@ function eintraege(abschnitte: ChangelogSection[]): number {
  * der Version dieses Eintrags aufgeklappt, scrollt hin und hebt ihn kurz hervor. #/einstellungen/neuerungen/<Version>
  * klappt eine Version auf.
  *
- * Auch die einzelnen Einträge sind anfangs eingeklappt: Sie zeigen nur ihre ersten beiden Zeilen (meist die fett
- * gesetzte Überschrift), ein Tipp auf den Pfeil oder den Text zeigt den ganzen Eintrag. Ein Eintrag aus einem Link
- * steht gleich ganz da. Ein Eintrag, der ohnehin in zwei Zeilen passt, hat keinen Pfeil.
+ * Auch die einzelnen Einträge sind anfangs eingeklappt: Sie zeigen nur ihren Titel (den fetten Anfang des Eintrags),
+ * ein Tipp auf den Pfeil oder den Titel zeigt den ganzen Eintrag. Ein Eintrag aus einem Link steht gleich ganz da.
  */
 export default function Neuerungen({ focus: segment, onToast }: { focus?: string; onToast: (msg: string) => void }) {
   const versionen = changelog.versionen as Version[];
@@ -112,7 +111,15 @@ function Abschnitte({
           <h4>{a.art}</h4>
           <ul>
             {a.eintraege.map((e) => (
-              <Eintrag key={e.id} id={e.id} html={e.html} focused={flash === e.id} initiallyOpen={linked === e.id} onShare={onShare} />
+              <Eintrag
+                key={e.id}
+                id={e.id}
+                titel={e.titel}
+                html={e.html}
+                focused={flash === e.id}
+                initiallyOpen={linked === e.id}
+                onShare={onShare}
+              />
             ))}
           </ul>
         </div>
@@ -122,17 +129,20 @@ function Abschnitte({
 }
 
 /**
- * Ein Eintrag, eingeklappt auf zwei Zeilen (CSS line-clamp). Ob er mehr Text hat, misst der Browser: Nur dann gibt es
- * den Pfeil. Der Text bleibt auch eingeklappt ganz im Dokument, Screenreader lesen ihn also vollständig vor.
+ * Ein Eintrag, eingeklappt nur mit seinem Titel (dem fetten Anfang „**Titel**: …“ im Changelog), ohne Anfang der
+ * Beschreibung. Pfeil oder Tipp auf den Titel zeigt den ganzen Eintrag. Ein Eintrag ohne Titel (scripts/changelog.php
+ * lässt das nicht zu, die App kommt aber damit zurecht) steht immer ganz da.
  */
 function Eintrag({
   id,
+  titel,
   html,
   focused,
   initiallyOpen,
   onShare,
 }: {
   id: string;
+  titel: string | null;
   html: string;
   focused: boolean;
   initiallyOpen: boolean;
@@ -145,26 +155,9 @@ function Eintrag({
     setWasLinked(initiallyOpen);
     if (initiallyOpen) setOpen(true);
   }
-  const [more, setMore] = useState(false);
-  const text = useRef<HTMLSpanElement>(null);
   const textId = `changelog-${id}`;
-
-  // Passt der Text eingeklappt nicht ganz hinein? Neu messen, wenn sich die Breite ändert (Drehen, Fenstergröße) oder
-  // die Version aufgeklappt wird (vorher ist der Eintrag unsichtbar und hat keine Höhe).
-  useLayoutEffect(() => {
-    const el = text.current;
-    if (!el || open) return;
-    const measure = () => {
-      if (el.clientHeight > 0) setMore(el.scrollHeight > el.clientHeight + 1);
-    };
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [open, html]);
-
-  const foldable = open || more;
+  const foldable = titel !== null;
+  const shown = open || titel === null ? html : titel;
   const label = open ? t('Eintrag einklappen') : t('Ganzen Eintrag zeigen');
   return (
     <li data-focus-id={id} className={`changelog-entry${focused ? ' focused' : ''}`}>
@@ -173,14 +166,13 @@ function Eintrag({
             Text klappt auf und zu, ein Tipp auf einen Verweis darin öffnet nur den Verweis. */}
         <span
           id={textId}
-          ref={text}
-          className={`changelog-entry-text${open ? '' : ' clamped'}${foldable ? ' foldable' : ''}`}
+          className={`changelog-entry-text${open || !foldable ? '' : ' collapsed'}${foldable ? ' foldable' : ''}`}
           onClick={(ev) => {
             if (!foldable || (ev.target as HTMLElement).closest('a')) return;
             if (window.getSelection()?.toString()) return; // Text markieren klappt nicht zu
             setOpen((o) => !o);
           }}
-          dangerouslySetInnerHTML={{ __html: html }}
+          dangerouslySetInnerHTML={{ __html: shown }}
         />
         {foldable && (
           <button

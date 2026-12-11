@@ -5616,21 +5616,23 @@ test('Was ist neu: Admin sieht das Changelog der gebauten Version, Mitglied nich
     await last.locator('summary').click();
     await expect(last.locator('.changelog-text')).toBeVisible();
   }
-  // Einzelne Einträge sind eingeklappt (zwei Zeilen); ein langer hat den Pfeil, der ihn ganz zeigt und wieder einklappt
+  // Einzelne Einträge sind eingeklappt und zeigen nur ihren Titel (ohne Beschreibung); der Pfeil zeigt alles und klappt wieder ein
   const foldEntry = page.locator('.changelog-entry:visible', { has: page.locator('.changelog-fold') }).first();
   if ((await foldEntry.count()) > 0) {
     const fold = foldEntry.locator('.changelog-fold');
     const text = foldEntry.locator('.changelog-entry-text');
     await expect(fold).toHaveAttribute('aria-expanded', 'false');
-    await expect(text).toHaveClass(/clamped/);
+    await expect(text).toHaveClass(/collapsed/);
+    const title = (await text.textContent()) ?? '';
     const closedHeight = (await text.boundingBox())?.height ?? 0;
     await fold.click();
     await expect(fold).toHaveAttribute('aria-expanded', 'true');
-    await expect(text).not.toHaveClass(/clamped/);
+    await expect(text).not.toHaveClass(/collapsed/);
+    await expect(text).toContainText(`${title}:`);
     expect((await text.boundingBox())?.height ?? 0).toBeGreaterThan(closedHeight);
     await shot(page, '19-was-ist-neu-eintrag-offen');
     await fold.click();
-    await expect(text).toHaveClass(/clamped/);
+    await expect(text).toHaveClass(/collapsed/);
   }
   await shot(page, '19-was-ist-neu');
 
@@ -5644,7 +5646,7 @@ test('Was ist neu: Admin sieht das Changelog der gebauten Version, Mitglied nich
     await expect(target).toHaveClass(/focused/);
     await expect(target.getByRole('button', { name: 'Link zu diesem Eintrag teilen' })).toBeVisible();
     // Der verlinkte Eintrag steht ganz da
-    await expect(target.locator('.changelog-entry-text')).not.toHaveClass(/clamped/);
+    await expect(target.locator('.changelog-entry-text')).not.toHaveClass(/collapsed/);
     await expect(page.locator('details.changelog-version', { has: target })).toHaveAttribute('open', '');
     // Einen Eintrag, den es nicht (mehr) gibt: Hinweis, die Seite bleibt benutzbar
     await page.goto('/app/#/einstellungen/neuerungen/e00000000');
