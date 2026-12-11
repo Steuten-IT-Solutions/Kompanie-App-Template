@@ -498,6 +498,15 @@ final class Subjects
         $materials = $this->spec('Material', 'inventory_materials', 'title', ['title' => 'Bezeichnung', 'unit' => 'Einheit', 'category' => 'Kategorie']);
         $map['PATCH /inventory/materials/{id}'] = $this->table($materials);
         $map['DELETE /inventory/materials/{id}'] = $this->table($materials);
+        // Inventar vormerken: Person, Material, Menge und Zeitraum; Stornieren und Ausgeben ändern den Zustand
+        $reservations = $this->spec('Vormerkung', 'inventory_reservations', static fn (array $r): string => $r['name'] . ': ' . $r['title'], [
+            'user_id' => ['Mitglied', 'user'], 'title' => 'Bezeichnung', 'quantity' => 'Menge', 'unit' => 'Einheit', 'starts_on' => 'Von', 'ends_on' => 'Bis',
+            'note' => 'Notiz', 'status' => 'Stand',
+        ], subject: 'user_id');
+        $map['POST /inventory/reservations'] = $this->table($reservations, static fn (): array => [], true);
+        foreach (['PATCH /inventory/reservations/{id}', 'POST /inventory/reservations/{id}/cancel', 'POST /inventory/reservations/{id}/issue'] as $key) {
+            $map[$key] = $this->table($reservations);
+        }
         // Mehrere Bilder auf einmal; Kopie einer Liste (die Adresse trägt die ID der Vorlage)
         $map['POST /gallery/photos/move'] = $this->table($photos, Subject::fromBody('ids'));
         $map['POST /gallery/photos/delete'] = $this->table($photos, Subject::fromBody('ids'));

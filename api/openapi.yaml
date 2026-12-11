@@ -230,6 +230,21 @@ paths:
                 items: { $ref: '#/components/schemas/InventoryIssue' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
+  /me/inventory-reservations:
+    get:
+      tags: [Eigene Daten]
+      summary: Für mich vorgemerkt (Inventar), nur lesen
+      description: Vormerkungen der angemeldeten Person, die noch abzuholen sind; auch ohne Recht für das Inventar. Nur mit Bereich Inventar (sonst 403).
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/InventoryReservation' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
   /me/attendance:
     get:
       tags: [Eigene Daten]
@@ -4962,6 +4977,179 @@ paths:
                 items: { $ref: '#/components/schemas/InventoryIssue' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
+  /inventory/reservations:
+    get:
+      tags: [Inventar]
+      summary: Alle Vormerkungen
+      description: Nach Beginn sortiert, mit Zustand (state) und offenen Ausgaben daraus.
+      x-capability: view_inventory
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/InventoryReservation' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Inventar]
+      summary: Material für ein Mitglied vormerken
+      description: |
+        Für ganze Tage von–bis, über alle Orte des Materials. Reicht es im Zeitraum nicht (Bestand an allen Orten plus
+        was aus Vormerkungen unterwegs ist, minus die höchste Tagessumme anderer Vormerkungen und Ausgaben aus
+        Vormerkungen bis zu ihrem Rückgabedatum), gibt es 400 mit „nur X frei“. Keine Benachrichtigungen.
+      x-capability: manage_inventory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [material_id, user_id, quantity, starts_on, ends_on]
+              properties:
+                material_id: { type: integer }
+                user_id: { type: integer, description: Mitglied (wie beim Ausgeben) }
+                quantity: { type: [number, string], description: 'Größer als 0; Komma erlaubt' }
+                starts_on: { type: string, format: date, description: 'Nicht in der Vergangenheit' }
+                ends_on: { type: string, format: date, description: 'Nicht vor dem Beginn, höchstens 366 Tage' }
+                note: { type: [string, 'null'], maxLength: 1000 }
+      responses:
+        '201':
+          description: Vorgemerkt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InventoryReservation' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /inventory/availability:
+    get:
+      tags: [Inventar]
+      summary: Was von einem Material im Zeitraum frei ist
+      x-capability: view_inventory
+      parameters:
+        - { name: material_id, in: query, required: true, schema: { type: integer } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: exclude, in: query, required: false, description: 'Vormerkung, die nicht zählt (beim Ändern)', schema: { type: integer } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  material_id: { type: integer }
+                  title: { type: string }
+                  unit: { type: [string, 'null'] }
+                  stock: { type: number, description: Bestand an allen Orten }
+                  free: { type: number, description: Im ganzen Zeitraum frei }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /inventory/reservations/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      tags: [Inventar]
+      summary: Vormerkung ändern
+      description: Nur offene (nicht ausgegeben, nicht storniert, Zeitraum nicht vorbei). Ein laufender Beginn darf bleiben. Nicht genug frei → 400.
+      x-capability: manage_inventory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                user_id: { type: integer, description: Mitglied (wie beim Ausgeben) }
+                quantity: { type: [number, string], description: 'Größer als 0; Komma erlaubt' }
+                starts_on: { type: string, format: date, description: 'Nicht in der Vergangenheit' }
+                ends_on: { type: string, format: date, description: 'Nicht vor dem Beginn, höchstens 366 Tage' }
+                note: { type: [string, 'null'], maxLength: 1000 }
+      responses:
+        '200':
+          description: Geändert
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InventoryReservation' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /inventory/reservations/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Inventar]
+      summary: Vormerkung stornieren
+      description: Nur, solange nichts ausgegeben ist (sonst 400).
+      x-capability: manage_inventory
+      responses:
+        '200':
+          description: Storniert
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InventoryReservation' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /inventory/reservations/{id}/issue:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Inventar]
+      summary: Jetzt ausgeben (aus einer Vormerkung)
+      description: |
+        Vom ersten bis zum letzten Tag. Je Ort (Eintrag des Materials) eine Menge; zusammen höchstens die vorgemerkte
+        Menge. Jede Teilmenge wird eine Ausgabe an die Person mit `reservation_id` und `due_on` = letzter Tag.
+      x-capability: manage_inventory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [parts]
+              properties:
+                parts:
+                  type: array
+                  items:
+                    type: object
+                    required: [item_id, quantity]
+                    properties:
+                      item_id: { type: integer }
+                      quantity: { type: [number, string] }
+                note: { type: [string, 'null'], maxLength: 1000, description: 'Vorgabe: die Notiz der Vormerkung' }
+                reason: { type: [string, 'null'], maxLength: 255 }
+      responses:
+        '200':
+          description: Ausgegeben
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InventoryReservation' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /members/{id}/inventory-reservations:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Inventar]
+      summary: Vormerkungen einer Person
+      x-capability: view_inventory
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/InventoryReservation' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
   /inventory/{id}/move:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -7303,12 +7491,15 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [end_year, terms, equipment]
+                required: [end_year, terms, equipment, reservations]
                 properties:
                   end_year: { type: integer }
                   equipment:
                     type: [number, 'null']
                     description: 'Ausrüstung, die die Person noch hat (Summe der Mengen, Issue #575); null ohne Bereich Inventar'
+                  reservations:
+                    type: [integer, 'null']
+                    description: 'Offene Vormerkungen aus dem Inventar für die Person (noch abzuholen); null ohne Bereich Inventar'
                   terms:
                     type: array
                     items:
@@ -10718,6 +10909,43 @@ components:
         issued_on: { type: string, format: date }
         note: { type: [string, 'null'] }
         issued_by_name: { type: [string, 'null'] }
+        reservation_id: { type: [integer, 'null'], description: 'Aus dieser Vormerkung ausgegeben' }
+        due_on: { type: [string, 'null'], format: date, description: 'Zurück bis (letzter Tag der Vormerkung); ohne Vormerkung null' }
+        overdue: { type: boolean, description: 'Rückgabedatum vorbei, noch nicht zurück' }
+    InventoryReservation:
+      type: object
+      description: |
+        Vormerkung: Material der Materialliste (über alle Orte) für eine Person an ganzen Tagen. state: reserved (kommt
+        noch), due (heute abzuholen), expired (nicht abgeholt, Zeitraum vorbei), issued (ausgegeben, noch nicht ganz
+        zurück), returned (alles zurück), cancelled (storniert).
+      required: [id, material_id, user_id, name, deleted, title, category, unit, quantity, starts_on, ends_on, note, state, overdue, issues]
+      properties:
+        id: { type: integer }
+        material_id: { type: integer }
+        user_id: { type: [integer, 'null'], description: 'null: Konto gelöscht' }
+        name: { type: string }
+        deleted: { type: boolean }
+        title: { type: string }
+        category: { type: [string, 'null'] }
+        unit: { type: [string, 'null'] }
+        quantity: { type: number, description: 'Vorgemerkt; nach dem Ausgeben die ausgegebene Menge' }
+        starts_on: { type: string, format: date }
+        ends_on: { type: string, format: date, description: 'Letzter Tag (= Rückgabedatum der Ausgabe)' }
+        note: { type: [string, 'null'] }
+        state: { type: string, enum: [reserved, due, expired, issued, returned, cancelled] }
+        overdue: { type: boolean, description: 'Ausgegeben und Rückgabedatum vorbei' }
+        issues:
+          type: array
+          description: Offene Ausgaben aus dieser Vormerkung (je Ort)
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              item_id: { type: integer }
+              location: { type: string }
+              quantity: { type: number }
+        created_by_name: { type: [string, 'null'] }
+        created_at: { type: string }
     InventoryLogEntry:
       type: object
       properties:
@@ -10729,7 +10957,7 @@ components:
           description: |
             Feld => {old, new} für jedes geänderte Feld (title, quantity, unit, location, category, note; Mengen als Zahl,
             leere Texte als ""). Beim Umlagern zusätzlich `move` = {from, to, quantity, source_id, target_id, source_removed?};
-            beim Ausgeben `issue` = {issue_id, user_id, name, quantity, date, note?}, beim Zurücknehmen `return` = {issue_id,
+            beim Ausgeben `issue` = {issue_id, user_id, name, quantity, date, note?, reservation_id?, due_on?}, beim Zurücknehmen `return` = {issue_id,
             user_id, name, quantity}.
           additionalProperties: true
         reason: { type: [string, 'null'] }
@@ -12643,6 +12871,9 @@ components:
         myEquipment:
           type: [number, 'null']
           description: 'Ausrüstung der angemeldeten Person (Summe der Mengen, Issue #575; „Meine Ausrüstung“ nur bei > 0); null ohne Anmeldung, in der Vorschau oder ohne Bereich Inventar'
+        myReservations:
+          type: [integer, 'null']
+          description: 'Vormerkungen aus dem Inventar, die für die angemeldete Person noch abzuholen sind („Meine Ausrüstung“ auch bei > 0); null wie myEquipment'
         jubileesDue:
           type: [integer, 'null']
           description: 'Jubiläen im laufenden Jahr, noch nicht als geehrt abgehakt (Kachel „Jubiläen“, Issue #574); nur mit view_jubilees, sonst null'

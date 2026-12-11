@@ -659,11 +659,27 @@ function EndingOffices({ id, leftOn }: { id: number; leftOn: string }) {
       })}
     </p>
   );
-  if (preview.terms.length === 0) return equipment || null;
+  // Offene Vormerkungen aus dem Inventar: nur ein Hinweis, stornieren geht im Inventar
+  const reservations = (preview.reservations ?? 0) > 0 && (
+    <p className="small ending-reservations" role="status">
+      {t('Für die Person sind noch {count} Vormerkungen offen. Stornieren kannst du sie unter {inventory}.', {
+        count: preview.reservations ?? 0,
+        inventory: sec.inventory,
+      })}
+    </p>
+  );
+  if (preview.terms.length === 0)
+    return equipment || reservations ? (
+      <>
+        {equipment}
+        {reservations}
+      </>
+    ) : null;
   const clamped = preview.terms.filter((term) => term.clamped);
   return (
     <>
       {equipment}
+      {reservations}
       <p className="small ending-offices" role="status">
         {t('Mit dem Ausscheiden enden: {list} – Ende {year}.', {
           list: preview.terms.map((term) => t('{office} (seit {year})', { office: term.office, year: term.start_year })).join(', '),

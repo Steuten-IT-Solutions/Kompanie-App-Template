@@ -1858,6 +1858,19 @@ final class ApiScenario
         [$s, $d] = $this->req('POST', "/inventory/$rope/move", ['quantity' => '2,5', 'location' => "Kptest Halle $sfx"]);
         $c->ok($s === 200 && ($d['target']['id'] ?? 0) === $rope && ($d['target']['location'] ?? '') === "Kptest Halle $sfx", 'Alles ohne passendes Ziel (andere Einheit): nur der Ort ändert sich');
 
+        // Vormerken: über alle Orte, nur wenn genug frei ist; Verfügbarkeit mit Query-Parametern; stornieren
+        $from = (new \DateTimeImmutable('+30 days'))->format('Y-m-d');
+        $to = (new \DateTimeImmutable('+31 days'))->format('Y-m-d');
+        [$s, $r] = $this->req('POST', '/inventory/reservations', ['material_id' => $benchMaterial, 'user_id' => $m, 'quantity' => 5, 'starts_on' => $from, 'ends_on' => $to, 'note' => 'Kptest']);
+        $c->ok($s === 201 && ($r['state'] ?? '') === 'reserved' && ($r['quantity'] ?? null) === 5, 'Vormerken für ein Mitglied');
+        [$s, $d] = $this->req('GET', '/inventory/availability', [], ['material_id' => (string) $benchMaterial, 'from' => $from, 'to' => $to]);
+        $c->ok($s === 200 && ($d['free'] ?? null) === 6 && ($d['stock'] ?? null) === 11, 'Verfügbarkeit im Zeitraum (11 − 5)');
+        $c->ok($this->req('POST', '/inventory/reservations', ['material_id' => $benchMaterial, 'user_id' => $m, 'quantity' => 7, 'starts_on' => $to, 'ends_on' => $to])[0] === 400, 'Nicht genug frei → 400');
+        $this->d->actAs($m);
+        $c->ok(count((array) $this->req('GET', '/me/inventory-reservations')[1]) === 1 && $this->req('POST', '/inventory/reservations', ['material_id' => $benchMaterial, 'user_id' => $m, 'quantity' => 1, 'starts_on' => $from, 'ends_on' => $to])[0] === 403, 'Mitglied sieht eigene Vormerkung, merkt aber nicht vor');
+        $this->d->actAs($admin);
+        $c->ok(($this->req('POST', '/inventory/reservations/' . (int) ($r['id'] ?? 0) . '/cancel')[1]['state'] ?? '') === 'cancelled', 'Vormerkung stornieren');
+
         $this->req('PUT', '/admin/features', ['inventory' => false]);
         [$s, $d] = $this->req('GET', '/inventory');
         $c->ok($s === 403 && ($d['code'] ?? '') === 'feature_disabled', 'Bereich aus → 403 feature_disabled');

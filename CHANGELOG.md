@@ -44,6 +44,12 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   alle, die Updates einspielen dürfen, einmal je Version die Benachrichtigung **Updates: neue Version verfügbar**, auf dem
   Gerät und, wenn nicht abgeschaltet, per E-Mail. Sie öffnet
   [Einstellungen → Zustand und Updates](app:einstellungen/zustand). Bestehende Geräte bekommen die Art von selbst dazu.
+- **Inventar vormerken**: Wer das [Inventar](app:inventar) pflegt, merkt ein Material mit **Vormerken** für ein
+  Mitglied an ganzen Tagen von–bis vor, über alle Orte zusammen. Ist im Zeitraum nicht genug frei, gibt es keine
+  Vormerkung, die App sagt, wie viel frei ist. Ab dem ersten Tag gibt **Jetzt ausgeben** das Vorgemerkte von einem oder
+  mehreren Orten aus, mit dem letzten Tag als Rückgabedatum; nach dem Datum steht es als überfällig da. **Vormerkungen**
+  zeigt alles nach heute abzuholen, überfällig, kommend und nicht abgeholt. Die Person sieht ihre Vormerkungen unter
+  **Meins → Meine Ausrüstung**. Benachrichtigungen gibt es dafür keine.
 
 ### Geändert
 

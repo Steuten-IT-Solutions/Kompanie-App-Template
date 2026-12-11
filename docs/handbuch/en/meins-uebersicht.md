@@ -9,7 +9,7 @@ The overview shows your own details at a glance: {begriff.rank}, {bereich.points
 Tap **My area** at the bottom. The overview is the first page. If the menu at the top shows something else, tap the menu and choose **Overview**.
 
 ## What you see here
-- **Menu at the top** (three lines): switches between **Overview**, your {bereich.points}, your {bereich.penalties}, your {begriff.rank}, your {bereich.attendance}, **My passive members** (if you look after passive members), **My equipment** (if you have been given equipment from the {bereich.inventory}, for viewing only) and **Account**. It only lists the sections you use.
+- **Menu at the top** (three lines): switches between **Overview**, your {bereich.points}, your {bereich.penalties}, your {begriff.rank}, your {bereich.attendance}, **My passive members** (if you look after passive members), **My equipment** (if you have been given equipment from the {bereich.inventory} or something is reserved for you, for viewing only) and **Account**. It only lists the sections you use.
 - **Your name**, below it the badge with your {begriff.rank} (if you use {bereich.ranks}) and your photo, if one has been added.
 - **Role** or **Roles**: which role(s) you have in the app.
 - **{bereich.points} tile**: your total of {bereich.points}.

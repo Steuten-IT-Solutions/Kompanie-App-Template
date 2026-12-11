@@ -187,6 +187,8 @@ export interface AppConfig {
   jubileesDue?: number | null;
   /** Ausrüstung der angemeldeten Person (Summe der Mengen, Issue #575); null ohne Anmeldung oder ohne Bereich Inventar */
   myEquipment?: number | null;
+  /** Vormerkungen aus dem Inventar, die für die Person noch abzuholen sind; null ohne Bereich Inventar */
+  myReservations?: number | null;
   /**
    * Listen zum Ausfüllen (Issue #572): wie viele freigegebene Listen die Person sieht (Kachel „Listen“ unter Intern nur,
    * wenn größer 0) und bei wie vielen noch etwas offen ist (Zahl im Kreis); null ohne Anmeldung oder ohne Bereich Listen
@@ -1618,6 +1620,8 @@ export interface FormerOfficesPreview {
   }[];
   /** Ausrüstung, die die Person noch hat (Summe der Mengen, Issue #575); null ohne Bereich Inventar */
   equipment: number | null;
+  /** Offene Vormerkungen für die Person; null ohne Bereich Inventar */
+  reservations?: number | null;
 }
 
 /** Eintrag der Liste „Ehemalige“ (manage_former). */
@@ -1824,6 +1828,45 @@ export interface InventoryIssue {
   issued_on: string;
   note: string | null;
   issued_by_name: string | null;
+  /** Aus dieser Vormerkung ausgegeben (sonst null) */
+  reservation_id?: number | null;
+  /** Zurück bis (letzter Tag der Vormerkung), sonst null */
+  due_on?: string | null;
+  /** Rückgabedatum vorbei */
+  overdue?: boolean;
+}
+
+/**
+ * Vormerkung: Material für eine Person an ganzen Tagen. state: reserved (kommt noch), due (heute abzuholen), expired
+ * (nicht abgeholt), issued (ausgegeben, noch nicht ganz zurück), returned, cancelled.
+ */
+export interface InventoryReservation {
+  id: number;
+  material_id: number;
+  user_id: number | null;
+  name: string;
+  deleted: boolean;
+  title: string;
+  category: string | null;
+  unit: string | null;
+  quantity: number;
+  starts_on: string;
+  ends_on: string;
+  note: string | null;
+  state: 'reserved' | 'due' | 'expired' | 'issued' | 'returned' | 'cancelled';
+  overdue: boolean;
+  issues: { id: number; item_id: number; location: string; quantity: number }[];
+  created_by_name: string | null;
+  created_at: string;
+}
+
+export interface InventoryReservationInput {
+  material_id?: number;
+  user_id?: number;
+  quantity?: number | string;
+  starts_on?: string;
+  ends_on?: string;
+  note?: string;
 }
 
 /** Ausgeben bzw. Zurücknehmen im Verlauf (changes.issue / changes.return) */
@@ -3734,6 +3777,24 @@ export const api = {
     request<{ item: InventoryItem; issue: InventoryIssue | null }>('POST', `/inventory/issues/${id}/return`, data),
   memberEquipment: (id: number) => request<InventoryIssue[]>('GET', `/members/${id}/equipment`),
   myEquipment: () => request<InventoryIssue[]>('GET', '/me/equipment'),
+  inventoryReservations: () => request<InventoryReservation[]>('GET', '/inventory/reservations'),
+  inventoryAvailability: (materialId: number, from: string, to: string, exclude?: number) =>
+    request<{ material_id: number; title: string; unit: string | null; stock: number; free: number }>(
+      'GET',
+      '/inventory/availability',
+      undefined,
+      { material_id: String(materialId), from, to, ...(exclude === undefined ? {} : { exclude: String(exclude) }) },
+    ),
+  createInventoryReservation: (data: InventoryReservationInput) => request<InventoryReservation>('POST', '/inventory/reservations', data),
+  updateInventoryReservation: (id: number, data: InventoryReservationInput) =>
+    request<InventoryReservation>('PATCH', `/inventory/reservations/${id}`, data),
+  cancelInventoryReservation: (id: number) => request<InventoryReservation>('POST', `/inventory/reservations/${id}/cancel`),
+  issueInventoryReservation: (
+    id: number,
+    data: { parts: { item_id: number; quantity: number | string }[]; note?: string; reason?: string },
+  ) => request<InventoryReservation>('POST', `/inventory/reservations/${id}/issue`, data),
+  memberInventoryReservations: (id: number) => request<InventoryReservation[]>('GET', `/members/${id}/inventory-reservations`),
+  myInventoryReservations: () => request<InventoryReservation[]>('GET', '/me/inventory-reservations'),
 
   // Anwesenheit (Issue #21)
   attendanceLists: () => request<AttendanceSummary[]>('GET', '/attendance'),

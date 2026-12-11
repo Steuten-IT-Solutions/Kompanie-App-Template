@@ -9,13 +9,15 @@ import {
   type InventoryMaterial,
 } from '../api';
 import brand from '../generated/brand';
-import { formatDate, formatNumber, formatShortTime } from '../format';
+import { formatDate, formatShortTime } from '../format';
 import { goBack, navigate, useEntryState } from '../router';
 import { Empty, ErrorBox, Loading, useAsync } from '../ui';
 import { sources } from '../viewData';
 import { promptAsk } from '../ask';
 import { IconButton } from '../icons';
 import { t } from '../i18n';
+import { asText, formatQuantity, todayIso } from './inventoryFormat';
+import { GroupReservations, openByMaterial, ReservationForm, ReservationsPage } from './Vormerkungen';
 
 // Inventar (Issue #6): Liste nach Material gruppiert (Summe über alle Orte, je Einheit), aufklappbar zu den Einträgen je
 // Ort; anlegen, ändern, −/+, umlagern, löschen; Verlauf je Eintrag und gesamt. Sehen mit view_inventory, alles zum
@@ -25,13 +27,7 @@ import { t } from '../i18n';
 
 const sec = brand.labels.sections;
 
-const numberFmt = { format: (n: number) => formatNumber(n, { maximumFractionDigits: 3 }) };
-
-/** Menge mit Einheit, z. B. „2,5 kg“. */
-export function formatQuantity(quantity: number, unit: string | null): string {
-  const n = numberFmt.format(quantity);
-  return unit ? `${n} ${unit}` : n;
-}
+export { formatQuantity };
 
 const key = (s: string | null) => (s ?? '').trim().toLocaleLowerCase('de-DE');
 
@@ -126,6 +122,7 @@ export default function Inventar({ path, onToast }: { path: string[]; onToast: (
     const id = /^\d+$/.test(path[1] ?? '') ? Number(path[1]) : undefined;
     return <History key={id ?? 'alle'} itemId={id} />;
   }
+  if (path[0] === 'vormerkungen') return <ReservationsPage onToast={onToast} />;
   return <InventoryList onToast={onToast} />;
 }
 
@@ -134,6 +131,7 @@ function InventoryList({ onToast }: { onToast: (msg: string) => void }) {
   const locations = useAsync(sources.inventoryLocations.load, sources.inventoryLocations.deps, sources.inventoryLocations.key);
   const issues = useAsync(sources.inventoryIssues.load, sources.inventoryIssues.deps, sources.inventoryIssues.key);
   const materials = useAsync(sources.inventoryMaterials.load, sources.inventoryMaterials.deps, sources.inventoryMaterials.key);
+  const reservations = useAsync(sources.inventoryReservations.load, sources.inventoryReservations.deps, sources.inventoryReservations.key);
   // Suche und aufgeklappte Gruppen: beim Zurückkommen (z. B. aus dem Verlauf) wie verlassen
   const [query, setQuery] = useEntryState('inventory-query', '');
   const [creating, setCreating] = useState(false);
@@ -142,6 +140,7 @@ function InventoryList({ onToast }: { onToast: (msg: string) => void }) {
 
   const items = list.data ?? [];
   const groups = useMemo(() => groupInventory(items, issues.data ?? [], materials.data ?? []), [items, issues.data, materials.data]);
+  const reserved = useMemo(() => openByMaterial(reservations.data), [reservations.data]);
   const shown = useMemo(() => {
     const q = key(query);
     if (!q) return groups;
@@ -149,15 +148,17 @@ function InventoryList({ onToast }: { onToast: (msg: string) => void }) {
       (g) =>
         key(g.title).includes(q) ||
         g.items.some((i) => [i.title, i.location, i.category, i.note].some((v) => key(v).includes(q))) ||
-        g.issues.some((i) => [i.name, i.note].some((v) => key(v).includes(q))),
+        g.issues.some((i) => [i.name, i.note].some((v) => key(v).includes(q))) ||
+        (g.materialId !== null && (reserved.get(g.materialId) ?? []).some((r) => [r.name, r.note].some((v) => key(v).includes(q)))),
     );
-  }, [groups, query]);
+  }, [groups, query, reserved]);
 
   const reload = () => {
     list.reload();
     locations.reload();
     issues.reload();
     materials.reload();
+    reservations.reload();
   };
   const toggle = (k: string) =>
     setOpen((prev) => {
@@ -196,6 +197,9 @@ function InventoryList({ onToast }: { onToast: (msg: string) => void }) {
             {t('+ Eintrag anlegen')}
           </button>
         )}
+        <button className="btn btn-secondary inventory-reservations-all" onClick={() => navigate('inventar/vormerkungen')}>
+          {t('Vormerkungen')}
+        </button>
         <button className="btn btn-secondary inventory-history-all" onClick={() => navigate('inventar/verlauf')}>
           {t('Gesamter Verlauf')}
         </button>
@@ -238,6 +242,7 @@ function InventoryList({ onToast }: { onToast: (msg: string) => void }) {
         <ul className="card-list inventory-groups">
           {shown.map((g) => {
             const expanded = open.has(g.key) || key(query) !== '';
+            const groupReserved = g.materialId === null ? [] : (reserved.get(g.materialId) ?? []);
             return (
               <li key={g.key} className="card inventory-group">
                 <button className="inventory-group-head" aria-expanded={expanded} onClick={() => toggle(g.key)}>
@@ -254,6 +259,7 @@ function InventoryList({ onToast }: { onToast: (msg: string) => void }) {
                         : g.items.length === 1
                           ? g.items[0].location
                           : t('an {count} Orten', { count: g.items.length })}
+                      {groupReserved.length > 0 && ` · ${t('{count} vorgemerkt', { count: groupReserved.length })}`}
                     </span>
                   </span>
                   <span className="inventory-sum">{groupSumText(g)}</span>
@@ -265,6 +271,9 @@ function InventoryList({ onToast }: { onToast: (msg: string) => void }) {
                       <Entry key={`${item.id}-${item.updated_at}`} item={item} onToast={onToast} onChanged={reload} />
                     ))}
                   </ul>
+                )}
+                {expanded && groupReserved.length > 0 && (
+                  <GroupReservations reservations={groupReserved} items={g.items} onToast={onToast} onChanged={reload} />
                 )}
                 {expanded && g.issues.length > 0 && <Issued issues={g.issues} onToast={onToast} onChanged={reload} />}
               </li>
@@ -389,8 +398,6 @@ function Entry({ item, onToast, onChanged }: { item: InventoryItem; onToast: (ms
     </li>
   );
 }
-
-const asText = (n: number) => numberFmt.format(n).replace(/\./g, '');
 
 /**
  * Eintrag anlegen oder ändern. Bezeichnung, Einheit und Kategorie gehören zum Material: nur beim Anlegen ohne festes
@@ -571,7 +578,7 @@ function MoveForm({
 
 /** Material bearbeiten, weiteren Ort hinzufügen, leeres Material löschen (für alle, die das Inventar pflegen). */
 function GroupActions({ group, onToast, onChanged }: { group: InventoryGroup; onToast: (msg: string) => void; onChanged: () => void }) {
-  const [mode, setMode] = useState<'view' | 'edit' | 'add'>('view');
+  const [mode, setMode] = useState<'view' | 'edit' | 'add' | 'reserve'>('view');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const materialId = group.materialId as number;
@@ -597,6 +604,9 @@ function GroupActions({ group, onToast, onChanged }: { group: InventoryGroup; on
     <div className="inventory-material">
       {mode === 'view' && (
         <div className="row-actions inventory-actions">
+          <button className="btn btn-secondary btn-small inventory-reserve" disabled={busy} onClick={() => setMode('reserve')}>
+            {t('Vormerken')}
+          </button>
           <button className="btn btn-secondary btn-small inventory-add-place" disabled={busy} onClick={() => setMode('add')}>
             {t('Ort hinzufügen')}
           </button>
@@ -617,6 +627,18 @@ function GroupActions({ group, onToast, onChanged }: { group: InventoryGroup; on
             await api.createInventory(data);
             setMode('view');
             onToast(t('Eintrag angelegt'));
+            onChanged();
+          }}
+        />
+      )}
+      {mode === 'reserve' && (
+        <ReservationForm
+          material={{ id: materialId, title: group.title, unit: group.unit }}
+          onCancel={() => setMode('view')}
+          onSubmit={async (data) => {
+            await api.createInventoryReservation({ material_id: materialId, ...data });
+            setMode('view');
+            onToast(t('Vorgemerkt'));
             onChanged();
           }}
         />
@@ -709,11 +731,6 @@ function MaterialForm({
     </form>
   );
 }
-
-const todayIso = (): string => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
 
 /** Ausgeben an ein Mitglied (Issue #575): Person, Menge, Datum (heute vorgeschlagen), Notiz wie „Größe 52“. */
 function IssueForm({
@@ -839,7 +856,19 @@ function IssuedRow({ issue, onToast, onChanged }: { issue: InventoryIssue; onToa
         <div className="inventory-entry-main">
           <div className="inventory-location">{issue.deleted ? t('{name} (Konto gelöscht)', { name: issue.name }) : issue.name}</div>
           <div className="muted small inventory-entry-meta">
-            {[t('seit {date}', { date: formatDate(issue.issued_on) }), issue.note].filter(Boolean).join(' · ')}
+            {[
+              t('seit {date}', { date: formatDate(issue.issued_on) }),
+              issue.due_on ? t('zurück bis {date}', { date: formatDate(issue.due_on) }) : null,
+              issue.note,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+            {issue.overdue && (
+              <>
+                {' '}
+                <span className="badge badge-open">{t('überfällig')}</span>
+              </>
+            )}
           </div>
         </div>
         <div className="inventory-qty">
