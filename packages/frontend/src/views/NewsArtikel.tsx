@@ -4,7 +4,7 @@ import { api, config } from '../api';
 import { formatShortTime, newsDate } from '../format';
 import BlocksView from '../blocks/BlocksView';
 import RichTextView from '../richtext/RichTextView';
-import { navigate } from '../router';
+import { goBack, navigate } from '../router';
 import { ErrorBox, lazyView, Loading, useAsync } from '../ui';
 import { canWriteNews, openNewsEditor } from './News';
 import { confirmAsk } from '../ask';
@@ -58,7 +58,7 @@ export default function NewsArtikel({ id, onToast }: { id: string; onToast: (msg
   // In der App geschrieben: formatierter Text wie auf den eigenen Seiten (der Server hat ihn schon bereinigt).
   const inApp = !!config?.newsInApp;
   const back = (
-    <button className="btn btn-link back" onClick={() => navigate('news')}>
+    <button className="btn btn-link back" onClick={() => goBack('news')}>
       {t('‹ Alle Neuigkeiten')}
     </button>
   );

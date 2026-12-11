@@ -4,7 +4,7 @@ import { formatEuro, formatUntil } from '../format';
 import brand from '../generated/brand';
 import { t, tc } from '../i18n';
 import { longBirthday } from '../lists';
-import { navigate } from '../router';
+import { goBack, navigate } from '../router';
 import { Empty, ErrorBox, Loading, useAsync } from '../ui';
 import { sources } from '../viewData';
 
@@ -167,7 +167,7 @@ function FillListView({ id, onToast }: { id: number; onToast: Toast }) {
 
   return (
     <div className="stack">
-      <button className="btn btn-link back" onClick={() => navigate('listen')}>
+      <button className="btn btn-link back" onClick={() => goBack('listen')}>
         ‹ {t('Alle {lists}', { lists: sec.lists })}
       </button>
       <header>

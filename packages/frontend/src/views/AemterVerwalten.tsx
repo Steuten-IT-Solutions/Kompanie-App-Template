@@ -20,7 +20,7 @@ import { memberListAllowed } from '../adminNav';
 import { useDragSort, useSaveQueue } from '../dragSort';
 import brand from '../generated/brand';
 import { MemberAvatar } from '../memberPhoto';
-import { navigate } from '../router';
+import { goBack, navigate } from '../router';
 import { Caps, Empty, ErrorBox, FileInput, Loading, useAsync } from '../ui';
 import { nameWithCompanions, termYears } from './Aemter';
 import { confirmAsk } from '../ask';
@@ -458,7 +458,7 @@ function OfficeEditor({ office, groups, onToast, reload }: { office: Office; gro
 
   return (
     <div>
-      <button className="btn btn-link back" onClick={() => navigate('verwaltung/aemter')}>
+      <button className="btn btn-link back" onClick={() => goBack('verwaltung/aemter')}>
         ‹ {t('Alle {offices}', { offices: sec.offices })}
       </button>
       <h2 className="member-name">{shown}</h2>
@@ -1230,7 +1230,7 @@ function OfficeLink({ onToast }: { onToast: Toast }) {
   const list = data ?? [];
   return (
     <div className="office-link">
-      <button type="button" className="btn btn-link back" onClick={() => navigate('verwaltung/aemter')}>
+      <button type="button" className="btn btn-link back" onClick={() => goBack('verwaltung/aemter')}>
         ‹ {t('Alle {offices}', { offices: sec.offices })}
       </button>
       {list.length === 0 ? (
@@ -1332,7 +1332,7 @@ function OfficeImport({ onToast }: { onToast: Toast }) {
   const errors = result?.rows.filter((r) => r.error).length ?? 0;
   return (
     <div className="office-import">
-      <button className="btn btn-link back" onClick={() => navigate('verwaltung/aemter')}>
+      <button className="btn btn-link back" onClick={() => goBack('verwaltung/aemter')}>
         ‹ {t('Alle {offices}', { offices: sec.offices })}
       </button>
       <h2 className="member-name">{t('Tabelle importieren')}</h2>

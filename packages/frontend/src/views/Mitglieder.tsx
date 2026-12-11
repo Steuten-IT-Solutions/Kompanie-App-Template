@@ -25,7 +25,7 @@ import {
   type MemberSort,
 } from '../memberSort';
 import { MemberRow } from '../MemberRow';
-import { navigate, redirect } from '../router';
+import { navigate, redirect, useEntryState } from '../router';
 import { PersonName } from '../skeleton';
 import { neighbors, usePrefetchChain, useSwipeDrag } from '../swipe';
 import { OfficesView, PersonOffices, useOffices } from './Aemter';
@@ -426,7 +426,7 @@ function MemberList({ former = false }: { former?: boolean }) {
     [],
     former ? undefined : sources.directoryCounts.key,
   );
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useEntryState(former ? 'former-query' : 'directory-query', '');
   // Filter nach Kompanie (Issue #280): nur, wenn Personen Kompanien haben; 0 = alle.
   const [companyId, setCompanyId] = useState(0);
   const companies = useMemo(() => companyOptions(data ?? []), [data]);

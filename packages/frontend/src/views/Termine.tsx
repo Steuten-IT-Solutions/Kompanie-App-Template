@@ -4,7 +4,7 @@ import { CollapsibleKindChecks, kindsOf } from '../eventKindChecks';
 import { kindName } from '../names';
 import GuestPushButton from '../GuestPushButton';
 import { birthdaysVisible, UpcomingBirthdays, UpcomingBirthdaysCard, useUpcomingBirthdays } from '../upcomingBirthdays';
-import { navigate } from '../router';
+import { navigate, useEntryState } from '../router';
 import { eventEnd, eventStart, formatEventWhen, formatMonth, shortMonth } from '../format';
 import { downloadIcs } from '../ics';
 import { t, tn } from '../i18n';
@@ -52,7 +52,7 @@ function EventList({ focus, onToast }: { focus?: string; onToast: (msg: string) 
   const showBirthdays = birthdaysVisible();
   const upcoming = useUpcomingBirthdays(showBirthdays);
   const birthdays = showBirthdays ? <UpcomingBirthdaysCard state={upcoming} /> : null;
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useEntryState<string | null>('events-open', null);
 
   const groups = useMemo(() => {
     const now = new Date();

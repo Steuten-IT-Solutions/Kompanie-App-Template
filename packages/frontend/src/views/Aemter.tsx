@@ -3,7 +3,7 @@ import { type Office, type OfficeGroup, type OfficeGroupTerm, type OfficeHolder,
 import brand from '../generated/brand';
 import { t, tn } from '../i18n';
 import { MemberAvatar } from '../memberPhoto';
-import { navigate } from '../router';
+import { navigate, useEntryState } from '../router';
 import { Empty, ErrorBox, Loading, useAsync } from '../ui';
 import { sources } from '../viewData';
 import { titleBreaks, columnChars, lanes, yearRange } from '../yearGrid';
@@ -607,7 +607,7 @@ export function YearGrid({
 /** Alle Ämter nach Gruppen; je Amt eine aufklappbare Karte mit dem Zeitstrahl, umschaltbar auf die Übersicht nach Jahren. */
 export function OfficesView() {
   const { data, error, loading, reload } = useOffices();
-  const [open, setOpen] = useState<Set<number>>(new Set());
+  const [open, setOpen] = useEntryState<Set<number>>('offices-open', () => new Set());
   // Offene gemeinsame Amtszeiten; null = Vorgabe (defaultOpenJoint)
   const [jointOpen, setJointOpen] = useState<Set<number> | null>(null);
   const [view, setView] = useState(loadView);

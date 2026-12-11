@@ -34,6 +34,15 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   automatisch zwei passende Angaben zeigt oder Tage, Stunden, Minuten und Sekunden, die du einzeln anhakst; Angaben, die
   gerade bei null stehen, blendet er aus. Bestehende Countdowns sehen aus wie bisher.
 
+### Behoben
+
+- **Zurück an dieselbe Stelle, überall**: Wie schon in der Galerie und bei den Kompanien steht jetzt in allen Bereichen
+  eine Seite nach dem Zurückgehen (z. B. aus einem Beitrag der News, einem Dokument oder einer Person) wieder an der
+  Stelle, an der man sie verlassen hat, egal ob mit einem Knopf wie „‹ Alle Neuigkeiten“, der Zurück-Taste oder der
+  Zurück-Geste des Handys, auch nach dem Neuladen. Nachgeladene Beiträge („Ältere Beiträge“), Suchbegriffe und
+  aufgeklappte Abschnitte bleiben dabei erhalten. Über die Leiste unten öffnet ein Bereich dagegen immer mit seiner
+  Startseite, oben; auch ein Tippen auf den schon offenen Bereich führt dorthin zurück.
+
 ## [0.15.0] – 2026-12-11
 
 ### Neu

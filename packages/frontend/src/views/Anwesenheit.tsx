@@ -18,7 +18,7 @@ import { CollapsibleKindChecks, kindsOf } from '../eventKindChecks';
 import { kindName } from '../names';
 import { formatDate, formatEventWhen, todayYmd } from '../format';
 import brand from '../generated/brand';
-import { navigate } from '../router';
+import { goBack, navigate, useEntryState } from '../router';
 import { Caps, Empty, ErrorBox, Loading, useAsync, useUnsaved } from '../ui';
 import { prefetchOnTap, sources } from '../viewData';
 import { confirmAsk } from '../ask';
@@ -208,7 +208,8 @@ function EventList({
   busy: boolean;
   onOpen: (body: AttendanceInput) => void;
 }) {
-  const [showAll, setShowAll] = useState(false);
+  // Je Liste (Heute, Kommende, Vergangene) gemerkt: beim Zurückkommen aus einem Termin wie verlassen
+  const [showAll, setShowAll] = useEntryState(`attendance-all:${more}`, false);
   if (events.length === 0) return <Empty>{empty}</Empty>;
   return (
     <>
@@ -292,7 +293,7 @@ function ReadOnlyList({ list }: { list: AttendanceDetail }) {
   }
   return (
     <div className="attendance">
-      <button className="btn btn-link back" onClick={() => navigate('verwaltung/anwesenheit')}>
+      <button className="btn btn-link back" onClick={() => goBack('verwaltung/anwesenheit')}>
         ‹ {sec.attendance}
       </button>
       <h2 className="member-name">{list.title}</h2>
@@ -453,7 +454,7 @@ function Editor({
 
   return (
     <div className="attendance">
-      <button className="btn btn-link back" onClick={() => navigate('verwaltung/anwesenheit')}>
+      <button className="btn btn-link back" onClick={() => goBack('verwaltung/anwesenheit')}>
         ‹ {sec.attendance}
       </button>
       {free ? (

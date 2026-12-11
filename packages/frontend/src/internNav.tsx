@@ -1,7 +1,7 @@
 import { AdminIcon } from './adminNav';
 import { targetIcon } from './navigation';
 import { config } from './api';
-import { navigate } from './router';
+import { goBack, navigate } from './router';
 import { tileCount } from './tileCount';
 import { TileArrange, TileGrid } from './tiles';
 import { Caps } from './ui';
@@ -49,7 +49,7 @@ export function InternMenu({ tabs, label = 'Intern', page = 'intern' }: { tabs: 
 /** Zurück zur Startseite des Untermenüs (to: „intern“ oder „menue/<n>“). */
 export function MenuBack({ to, label }: { to: string; label: string }) {
   return (
-    <button type="button" className="btn btn-link back" onClick={() => navigate(to)}>
+    <button type="button" className="btn btn-link back" onClick={() => goBack(to)}>
       ‹ {label}
     </button>
   );

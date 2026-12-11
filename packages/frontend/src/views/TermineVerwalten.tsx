@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { api, eventResponsesOn, type EventInput, type PublicEvent } from '../api';
 import { formatEventWhen } from '../format';
-import { navigate } from '../router';
+import { goBack } from '../router';
 import { Empty, ErrorBox, Loading, useAsync } from '../ui';
 import { sources } from '../viewData';
 import { confirmAsk } from '../ask';
@@ -119,7 +119,7 @@ export default function TermineVerwalten({ onToast, internal = false }: { onToas
 
   return (
     <div>
-      <button className="btn btn-link back" onClick={() => navigate('termine')}>
+      <button className="btn btn-link back" onClick={() => goBack('termine')}>
         ‹ {t('Zu den Terminen')}
       </button>
 

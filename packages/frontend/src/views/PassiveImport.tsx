@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api, type PassiveImportField, type PassiveImportResult, type PassiveImportRow } from '../api';
 import { formatAddress } from '../address';
 import { formatDate, formatEuro, todayYmd } from '../format';
-import { navigate } from '../router';
+import { goBack, navigate } from '../router';
 import { readSheet } from '../sheet';
 import { FileInput } from '../ui';
 import { t, tc, tn } from '../i18n';
@@ -126,7 +126,7 @@ export function PassiveImport({ onToast }: { onToast: (msg: string) => void }) {
 
   return (
     <div className="office-import passive-import stack">
-      <button type="button" className="btn btn-link back" onClick={() => navigate('verwaltung/passive')}>
+      <button type="button" className="btn btn-link back" onClick={() => goBack('verwaltung/passive')}>
         ‹ {t('Passive')}
       </button>
       <h2 className="member-name">{t('Passive importieren')}</h2>

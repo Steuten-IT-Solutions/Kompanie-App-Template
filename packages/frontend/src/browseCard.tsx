@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from 'react';
-import { navigate, redirect } from './router';
+import { goBack, navigate, redirect } from './router';
 import { neighbors, useSwipeDrag } from './swipe';
 import { Empty } from './ui';
 
@@ -93,7 +93,7 @@ export function BrowseCard<T extends { id: number }>({
   const item = items.find((x) => x.id === id);
   const nav = (position: number, live: boolean) => (
     <div className="member-nav">
-      <button type="button" className="btn btn-link back" onClick={live ? () => navigate(base) : undefined}>
+      <button type="button" className="btn btn-link back" onClick={live ? () => goBack(base) : undefined}>
         {back}
       </button>
       {order.length > 1 && (

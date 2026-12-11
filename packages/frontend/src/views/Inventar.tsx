@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { api, can, type InventoryInput, type InventoryIssue, type InventoryItem, type InventoryLogEntry } from '../api';
 import brand from '../generated/brand';
 import { formatDate, formatNumber, formatShortTime } from '../format';
-import { navigate } from '../router';
+import { goBack, navigate, useEntryState } from '../router';
 import { Empty, ErrorBox, Loading, useAsync } from '../ui';
 import { sources } from '../viewData';
 import { promptAsk } from '../ask';
@@ -108,9 +108,10 @@ function InventoryList({ onToast }: { onToast: (msg: string) => void }) {
   const list = useAsync(sources.inventory.load, sources.inventory.deps, sources.inventory.key);
   const locations = useAsync(sources.inventoryLocations.load, sources.inventoryLocations.deps, sources.inventoryLocations.key);
   const issues = useAsync(sources.inventoryIssues.load, sources.inventoryIssues.deps, sources.inventoryIssues.key);
-  const [query, setQuery] = useState('');
+  // Suche und aufgeklappte Gruppen: beim Zurückkommen (z. B. aus dem Verlauf) wie verlassen
+  const [query, setQuery] = useEntryState('inventory-query', '');
   const [creating, setCreating] = useState(false);
-  const [open, setOpen] = useState<Set<string>>(new Set());
+  const [open, setOpen] = useEntryState<Set<string>>('inventory-open', () => new Set());
   const editable = can('manage_inventory');
 
   const items = list.data ?? [];
@@ -787,7 +788,7 @@ function History({ itemId }: { itemId?: number }) {
   }
   return (
     <div className="inventory-history">
-      <button className="btn btn-link back" onClick={() => navigate('inventar')}>
+      <button className="btn btn-link back" onClick={() => goBack('inventar')}>
         ‹ {t('Zurück zum {inventory}', { inventory: sec.inventory })}
       </button>
       <h2 className="inventory-history-title">

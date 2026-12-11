@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api, can, type GallerySubmission } from '../api';
-import { navigate } from '../router';
+import { goBack } from '../router';
 import { Empty, ErrorBox, FileInput, Loading, useAsync } from '../ui';
 import { confirmAsk, promptAsk } from '../ask';
 import { IconButton } from '../icons';
@@ -25,7 +25,7 @@ export default function GalerieEinreichungen({
   const fromAlbum = mode === 'einreichen' && albumId !== undefined;
   return (
     <div className="gallery-submissions">
-      <button className="btn btn-link back" onClick={() => navigate(fromAlbum ? `galerie/${albumId}` : 'galerie')}>
+      <button className="btn btn-link back" onClick={() => goBack(fromAlbum ? `galerie/${albumId}` : 'galerie')}>
         {fromAlbum ? t('‹ Zum Album') : t('‹ Alle Alben')}
       </button>
       {mode === 'einreichen' ? <Submit albumId={albumId} onToast={onToast} /> : <Review onToast={onToast} />}

@@ -19,7 +19,7 @@ import logoUrl from '../generated/logo-small.webp';
 import type { ListPdfInput } from '../listPdf';
 import { columnWidths, csvFileName, csvPhone, listFileBase, longBirthday, sortRowsBy, toCsv, type SortValue } from '../lists';
 import { sortRowsByName, splitName } from '../memberSort';
-import { navigate } from '../router';
+import { goBack, navigate } from '../router';
 import { Empty, ErrorBox, Loading, useAsync } from '../ui';
 import { sources } from '../viewData';
 import { confirmAsk } from '../ask';
@@ -408,7 +408,7 @@ function ListEditor({ list, onSaved, onToast }: { list: PrintList; onSaved: (l: 
   }
 
   async function leave() {
-    if (!dirty || (await confirmAsk(t('Änderungen verwerfen?')))) navigate('verwaltung/listen');
+    if (!dirty || (await confirmAsk(t('Änderungen verwerfen?')))) goBack('verwaltung/listen');
   }
 
   const deleted = draft.rows.filter((r) => r.kind === 'member' && r.deleted).length;
