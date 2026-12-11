@@ -88,6 +88,9 @@ Nur für {rolle.member}:
 - **{begriff.rank}: Beförderung oder Änderung**: wenn sich dein {begriff.rank} ändert.
 - **{bereich.titles}: neu verliehen**: wenn dir ein Titel verliehen wird.
 
+Für alle, die Updates einspielen dürfen (in der Regel {rolle.admin}):
+- **Updates: neue Version verfügbar**: einmal je Version, wenn die tägliche Suche eine neue Version findet, die die App nicht selbst einspielt. Tippst du darauf, öffnet sich **Einstellungen → Zustand und Updates**.
+
 Bei {bereich.points}, {bereich.penalties}, {begriff.rank} und {bereich.titles} geht es immer nur um deine eigenen Einträge.
 
 ## Auf dem iPhone und iPad

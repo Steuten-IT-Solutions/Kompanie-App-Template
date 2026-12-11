@@ -4270,6 +4270,7 @@ export type PushType =
   | 'registrations'
   | 'reports_review'
   | 'reports'
+  | 'updates'
   | 'penalties'
   | 'points'
   | 'ranks'

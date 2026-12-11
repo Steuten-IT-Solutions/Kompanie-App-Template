@@ -330,6 +330,26 @@ final class PushTriggers
         ));
     }
 
+    /**
+     * Neue Version zum Einspielen (App::runTask nach der täglichen Update-Prüfung, UpdateService::takeNotice): an alle,
+     * die Updates einspielen dürfen (manage_settings). Öffnet „Zustand und Updates“.
+     */
+    public function updateAvailable(string $version, bool $major): int
+    {
+        return $this->perLanguage(fn (?\Closure $only): int => $this->push->notifyAudience(
+            PushService::TYPE_UPDATES,
+            PushService::message(
+                I18n::t('Neue Version der App'),
+                $major
+                    ? I18n::t('Die neue Hauptversion {version} steht bereit. Sie wird nur von Hand eingespielt.', ['version' => $version])
+                    : I18n::t('Version {version} steht zum Update bereit.', ['version' => $version]),
+                'einstellungen/zustand',
+                'update-' . $version,
+            ),
+            $only ?? static fn (int $uid): bool => true,
+        ));
+    }
+
     private function ttlUntil(?string $iso): int
     {
         return $iso === null ? PushService::TTL : (int) strtotime($iso) - $this->app->time()->timestamp();

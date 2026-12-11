@@ -11260,6 +11260,7 @@ components:
           registrations,
           reports_review,
           reports,
+          updates,
           penalties,
           points,
           ranks,

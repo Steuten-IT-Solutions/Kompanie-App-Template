@@ -33,6 +33,11 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Im Editor zeigt jede Kachel eine kleine Vorschau; Zahlen springen mit einer kurzen Bewegung um. Unter **Angaben** wählst du außerdem, ob der Countdown wie bisher
   automatisch zwei passende Angaben zeigt oder Tage, Stunden, Minuten und Sekunden, die du einzeln anhakst; Angaben, die
   gerade bei null stehen, blendet er aus. Bestehende Countdowns sehen aus wie bisher.
+- **Benachrichtigung bei neuer Version**: Findet die tägliche Suche eine neue Version, die die App nicht selbst
+  einspielt (automatische Updates aus oder von WordPress gesperrt, neue Hauptversion, Update zurückgestellt), bekommen
+  alle, die Updates einspielen dürfen, einmal je Version die Benachrichtigung **Updates: neue Version verfügbar**, auf dem
+  Gerät und, wenn nicht abgeschaltet, per E-Mail. Sie öffnet
+  [Einstellungen → Zustand und Updates](app:einstellungen/zustand). Bestehende Geräte bekommen die Art von selbst dazu.
 
 ### Behoben
 
