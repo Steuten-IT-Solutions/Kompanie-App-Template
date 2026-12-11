@@ -34,6 +34,7 @@ use KompanieApp\Standalone\Kernel;
 use KompanieApp\Standalone\SessionAuth;
 use KompanieApp\Standalone\Sessions;
 use KompanieApp\Standalone\Setup;
+use KompanieApp\Core\Storage\Backup;
 use KompanieApp\Standalone\StandaloneBackup;
 
 $opts = getopt('', ['mysql::']);
@@ -120,6 +121,7 @@ try {
     $r = $login('anna', 'anna-passwort');
     $token = $cookieOf($r);
     $c->ok($r[0] === 200 && $r[1]['user']['login'] === 'anna' && $r[1]['csrf']['token'] !== '', 'Anmelden liefert Konfiguration mit Benutzer und CSRF-Token');
+    $c->ok(array_key_exists('expiresAt', $r[1]['csrf']) && $r[1]['csrf']['expiresAt'] === null, 'Token der Sitzung ohne eigenen Ablauf');
     $c->ok($token !== null && stripos($r[2]['set-cookie'], 'HttpOnly') !== false && stripos($r[2]['set-cookie'], 'SameSite=Lax') !== false && stripos($r[2]['set-cookie'], 'path=/') !== false, 'Cookie HttpOnly, SameSite=Lax, Pfad der Installation');
     $c->ok(substr_count($r[2]['set-cookie'], Sessions::COOKIE . '=') === 1, 'Nur ein Sitzungs-Cookie (kein überflüssiges Löschen)');
     $c->ok((bool) preg_match('/expires=([^;]+)/i', $lastCookie($r), $m) && abs(strtotime($m[1]) - (time() + Sessions::LIFETIME)) < 120, 'Angemeldet bleiben: rund 400 Tage');
@@ -146,6 +148,41 @@ try {
     $c->ok($login('anna', 'anna-passwort', true, ['Sec-Fetch-Site' => 'cross-site'])[0] === 403, 'Sec-Fetch-Site: cross-site → 403');
     $raw = $d->send('POST', $base . 'index.php?r=/api/v1/auth/login', [], (string) json_encode(['username' => 'anna', 'password' => 'anna-passwort']));
     $c->ok($raw[0] === 415, 'Anmeldung ohne Content-Type → 415');
+
+    $c->section('Zugang für KI-Assistenten (Bearer-Token)');
+    $kernel->app()->accessTokens()->setEnabled(true);
+    $grant = $kernel->app()->accessTokens()->issue($anna, 'Test', 'write');
+    $bearer = ['Authorization' => 'Bearer ' . $grant['access_token']];
+    $me = $as(null, 'GET', 'me', null, $bearer);
+    $c->ok($me[0] === 200 && $me[1]['name'] === 'Anna Admin', 'Token im Header Authorization gilt für /me ohne Cookie');
+    $c->ok($as(null, 'GET', 'admin/settings', null, $bearer)[1]['code'] === 'token_not_allowed', 'Routen ohne Freigabe für Tokens → 403');
+    $bad = $as(null, 'GET', 'me', null, ['Authorization' => 'Bearer kat_falsch']);
+    $c->ok($bad[0] === 401 && $bad[1]['code'] === 'invalid_token' && str_contains($bad[2]['www-authenticate'] ?? '', 'invalid_token'), 'Falsches Token → 401 mit WWW-Authenticate');
+
+    $c->section('MCP-Endpunkt');
+    $mcpHeaders = $bearer + ['Accept' => 'application/json, text/event-stream'];
+    $init = $as(null, 'POST', 'mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize', 'params' => ['protocolVersion' => '2025-06-18', 'capabilities' => new \stdClass(), 'clientInfo' => ['name' => 'test', 'version' => '1']]], $mcpHeaders);
+    $c->ok($init[0] === 200 && ($init[1]['result']['protocolVersion'] ?? null) === '2025-06-18' && str_starts_with($init[2]['content-type'] ?? '', 'application/json'), 'initialize ohne Cookie und CSRF-Token, Antwort als JSON');
+    $c->ok($as(null, 'POST', 'mcp', ['jsonrpc' => '2.0', 'method' => 'notifications/initialized'], $mcpHeaders)[0] === 202, 'Benachrichtigung → 202');
+    $call = $as(null, 'POST', 'mcp', ['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/call', 'params' => ['name' => 'whoami', 'arguments' => new \stdClass()]], $mcpHeaders + ['Mcp-Method' => 'tools/call', 'Mcp-Name' => 'whoami']);
+    $c->ok($call[0] === 200 && ($call[1]['result']['structuredContent']['person']['name'] ?? null) === 'Anna Admin', 'tools/call whoami mit den Headern Mcp-Method und Mcp-Name');
+    $c->ok($as(null, 'POST', 'mcp', ['jsonrpc' => '2.0', 'id' => 3, 'method' => 'tools/list'], $mcpHeaders + ['Mcp-Method' => 'tools/call'])[0] === 400, 'Header passt nicht zum Inhalt → 400');
+    $c->ok($as(null, 'POST', 'mcp', ['jsonrpc' => '2.0', 'id' => 4, 'method' => 'tools/list'], $mcpHeaders + ['Origin' => 'https://claude.ai', 'Sec-Fetch-Site' => 'cross-site'])[0] === 200, 'Fremde Herkunft (z. B. claude.ai) mit Token → 200');
+    $c->ok($as(null, 'POST', 'mcp', ['jsonrpc' => '2.0', 'id' => 4, 'method' => 'tools/list'], ['Origin' => 'https://claude.ai'])[0] === 401, 'Fremde Herkunft ohne Token → 401');
+    $noToken = $as(null, 'POST', 'mcp', ['jsonrpc' => '2.0', 'id' => 5, 'method' => 'tools/list']);
+    $c->ok($noToken[0] === 401 && ($noToken[2]['www-authenticate'] ?? '') === 'Bearer', 'Ohne Token → 401 mit WWW-Authenticate');
+    $c->ok($as(null, 'GET', 'mcp', null, $mcpHeaders)[0] === 405, 'GET → 405');
+
+    $c->section('Anmeldung per OAuth');
+    // Ohne schöne Adressen (index.php?r=…) hat die API ein „?“ in der Adresse: OAuth geht dann nicht, Tokens bleiben
+    $form = $d->send('POST', $base . 'index.php?r=/api/v1/oauth/token', ['Content-Type' => 'application/x-www-form-urlencoded', 'Accept' => 'application/json'], 'grant_type=refresh_token&refresh_token=' . $grant['refresh_token']);
+    $c->ok($form[0] === 400 && ($form[1]['error'] ?? null) === 'invalid_grant' && ($form[2]['cache-control'] ?? '') === 'no-store', 'Token-Anfrage als Formular ohne Cookie und CSRF-Token → OAuth-Fehler als JSON');
+    $c->ok($as(null, 'GET', 'oauth/protected-resource')[0] === 404, 'Ohne schöne Adressen keine Metadaten für OAuth');
+    $c->ok(($noToken[2]['www-authenticate'] ?? '') === 'Bearer', 'Ohne schöne Adressen kein Verweis auf Metadaten im WWW-Authenticate');
+
+    $kernel->app()->accessTokens()->setEnabled(false);
+    $c->ok($as(null, 'GET', 'me', null, $bearer)[0] === 401, 'Schalter aus → Token gilt nicht');
+    $c->ok($as(null, 'POST', 'mcp', ['jsonrpc' => '2.0', 'id' => 6, 'method' => 'tools/list'], $mcpHeaders)[0] === 404, 'Schalter aus → MCP-Endpunkt 404');
 
     $c->section('Begrenzung fehlgeschlagener Anmeldungen');
     $fails = [];
@@ -226,6 +263,28 @@ try {
     $c->ok($renewed !== null && $renewed !== $old, 'Nach 30 Tagen verlängert sich die Sitzung beim Öffnen (neuer Schlüssel)');
     $c->ok($as($old, 'GET', 'me')[0] === 401 && $as($renewed, 'GET', 'me')[0] === 200, 'Alter Schlüssel ungültig, neuer gültig');
     $c->ok($as($renewed, 'GET', 'auth/csrf')[1]['token'] === $r[1]['csrf']['token'], 'CSRF-Token der Antwort passt zur neuen Sitzung');
+
+    // Daten der App auf dem Gerät zurücksetzen (Http\DeviceReset): nur per POST, nur ohne Anmeldung, nicht von fremden Seiten
+    $reset = static fn (string $method, array $h = []) => $d->send($method, $base . 'index.php?r=/zuruecksetzen', $h, null);
+    $rs = $reset('POST', ['Sec-Fetch-Site' => 'same-origin']);
+    $c->ok($rs[0] === 200 && ($rs[2]['clear-site-data'] ?? '') === '"cache", "cookies", "storage"' && $rs[1] === ['reset' => true], 'Zurücksetzen ohne Anmeldung: Clear-Site-Data');
+    $c->ok(!isset($reset('GET')[2]['clear-site-data']), 'Zurücksetzen nicht per GET');
+    $c->ok(!isset($reset('POST', ['Sec-Fetch-Site' => 'cross-site'])[2]['clear-site-data']), 'Zurücksetzen nicht von fremden Seiten');
+    $c->ok(!isset($reset('POST', ['Cookie' => Sessions::COOKIE . '=' . $renewed])[2]['clear-site-data']), 'Zurücksetzen meldet Angemeldete nicht ab');
+    $c->ok(($as(null, 'GET', 'config')[1]['resetUrl'] ?? '') === $base . 'index.php?r=/zuruecksetzen', 'Konfiguration nennt die Adresse zum Zurücksetzen');
+    // Grund im Änderungsprotokoll (Domain\LoginProblemLog): mit den Angaben vom Gerät und dem, was am Cookie ankam
+    $logged = static fn (): array => $kernel->db()->select("SELECT label, changes FROM {change_log} WHERE type = 'Anmeldung' ORDER BY id");
+    $before = count($logged());
+    $rs = $reset('POST', ['Sec-Fetch-Site' => 'same-origin', 'Content-Type' => 'application/json', 'Cookie' => Sessions::COOKIE . '=' . str_repeat('0', 64)]);
+    $entries = $logged();
+    $last = (string) (end($entries)['changes'] ?? '');
+    $c->ok(count($entries) === $before + 1 && str_contains($last, 'Sitzung auf dem Server beendet oder unbekannt'), 'Zurücksetzen hält den Grund im Änderungsprotokoll fest');
+    $hint = $d->send('POST', $base . 'index.php?r=/zuruecksetzen', ['Sec-Fetch-Site' => 'same-origin', 'Content-Type' => 'application/json'], (string) json_encode(['step' => 'hint', 'clientTime' => (time() + 7200) * 1000, 'cookieEnabled' => true]));
+    $entries = $logged();
+    $last = (string) (end($entries)['changes'] ?? '');
+    $c->ok(!isset($hint[2]['clear-site-data']) && $hint[1] === ['reset' => false] && count($entries) === $before + 2 && str_contains($last, 'geht 2 Stunden vor') && str_contains($last, 'nicht angekommen'), 'Hinweis: nur festhalten, nicht noch einmal zurücksetzen');
+    $reset('POST', ['Sec-Fetch-Site' => 'cross-site']);
+    $c->ok(count($logged()) === $before + 2, 'Von fremden Seiten kein Eintrag');
 
     $c->section('App-Seite, Manifest, Service Worker, Cron');
     $page = $d->send('GET', $base, [], null);
@@ -354,6 +413,45 @@ try {
     $doc = $d->send('GET', $base . 'index.php?r=/dokument/1&v=x', [], null);
     $c->ok(in_array($doc[0], [401, 404], true) && ($doc[2]['x-content-type-options'] ?? '') === 'nosniff', 'Dokument ohne Anmeldung → kein Inhalt');
 
+    $c->section('Logos der Sponsoren (Auslieferung, Issue #279)');
+    $d->actAs($anna);
+    $d->request('PUT', '/admin/features', ['sponsors' => true]);
+    [, $sponsor] = $d->request('POST', '/sponsors', ['name' => 'Kpsa Sponsor']);
+    $svgLogo = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10"><script>alert(1)</script><rect width="20" height="10"/></svg>';
+    [$s, $sponsor] = $d->request('POST', '/sponsors/' . ($sponsor['id'] ?? 0) . '/logo', ['file' => ['name' => 'logo.svg', 'data' => base64_encode($svgLogo)]]);
+    $logoUrl = (string) ($sponsor['logo_url'] ?? '');
+    $c->ok($s === 200 && str_starts_with($logoUrl, $base . 'index.php?r=/sponsorlogo/' . ($sponsor['id'] ?? 0) . '&v='), 'Logo hochgeladen, Adresse im Bereich der App');
+    $anon = $d->send('GET', $logoUrl, [], null);
+    $c->ok($anon[0] === 200 && ($anon[2]['content-type'] ?? '') === 'image/svg+xml' && str_starts_with((string) ($anon[2]['cache-control'] ?? ''), 'public')
+        && ($anon[2]['content-security-policy'] ?? '') === "default-src 'none'; style-src 'unsafe-inline'; sandbox", 'Logo ohne Anmeldung: öffentlich, SVG mit strenger CSP');
+    $c->ok(!str_contains((string) file_get_contents($logoUrl), 'script'), 'Ausgeliefert wird das bereinigte SVG');
+    $c->ok($d->send('GET', $base . 'index.php?r=/sponsorlogo/999999', [], null)[0] === 404, 'Unbekanntes Logo → 404');
+    $d->request('DELETE', '/sponsors/' . ($sponsor['id'] ?? 0));
+
+    $c->section('Logos der Kompanien (Auslieferung, Issue #280)');
+    $d->actAs($anna);
+    $d->request('PUT', '/admin/features', ['companies' => true]);
+    [, $company] = $d->request('POST', '/companies', ['name' => 'Kpsa Kompanie']);
+    [$s, $company] = $d->request('POST', '/companies/' . ($company['id'] ?? 0) . '/logo', ['file' => ['name' => 'logo.svg', 'data' => base64_encode($svgLogo)]]);
+    $logoUrl = (string) ($company['logo_url'] ?? '');
+    $c->ok($s === 200 && str_starts_with($logoUrl, $base . 'index.php?r=/kompanielogo/' . ($company['id'] ?? 0) . '&v='), 'Logo hochgeladen, Adresse im Bereich der App');
+    $anon = $d->send('GET', $logoUrl, [], null);
+    $c->ok($anon[0] === 200 && ($anon[2]['content-type'] ?? '') === 'image/svg+xml' && str_starts_with((string) ($anon[2]['cache-control'] ?? ''), 'public'), 'Logo ohne Anmeldung: öffentlich');
+    $c->ok(!str_contains((string) file_get_contents($logoUrl), 'script'), 'Ausgeliefert wird das bereinigte SVG');
+    $c->ok($d->send('GET', $base . 'index.php?r=/kompanielogo/999999', [], null)[0] === 404, 'Unbekanntes Logo → 404');
+    // Bilder der Beschreibung (Issue #281): öffentlich wie die Liste
+    $gd = imagecreatetruecolor(3, 2);
+    ob_start();
+    imagepng($gd);
+    [$s, $rich] = $d->request('POST', '/rich-images', ['file' => ['name' => 'bild.png', 'data' => base64_encode((string) ob_get_clean())]]);
+    $richUrl = (string) ($rich['url'] ?? '');
+    $c->ok($s === 201 && $d->send('GET', $richUrl, [], null)[0] === 401, 'Bild als Entwurf: ohne Anmeldung 401');
+    $d->request('PATCH', '/companies/' . ($company['id'] ?? 0), ['description' => '<img data-image="' . ($rich['uid'] ?? '') . '">']);
+    $anonImage = $d->send('GET', $richUrl, [], null);
+    $c->ok($anonImage[0] === 200 && ($anonImage[2]['content-type'] ?? '') === 'image/png' && str_starts_with((string) ($anonImage[2]['cache-control'] ?? ''), 'public'), 'Bild der Beschreibung ohne Anmeldung: öffentlich');
+    $d->request('DELETE', '/companies/' . ($company['id'] ?? 0));
+    $c->ok($d->send('GET', $richUrl, [], null)[0] === 401, 'Kompanie gelöscht: Bild weg');
+
     $c->section('Abzeichen der Dienstgrade (Auslieferung)');
     $d->actAs($anna);
     [, $badgeRank] = $d->request('POST', '/ranks', ['title' => 'Kpsa Abzeichen ' . bin2hex(random_bytes(2))]);
@@ -447,6 +545,15 @@ try {
     $c->ok($d->send('GET', $imgUrl, $ottoCookie, null)[0] === 403, 'Nachricht gelöscht: Mitglied sieht das Bild nicht mehr → 403');
     $c->ok($d->send('GET', $imgUrl, $cookie, null)[0] === 200, 'Mit post_board im Verlauf weiter sichtbar');
     $c->ok($d->send('GET', $base . 'index.php?r=/bild/' . str_repeat('0', 32), $cookie, null)[0] === 404, 'Unbekanntes Bild → 404');
+
+    $c->section('Kalender-Abo (Issue #571)');
+    [$s, $feed] = $d->request('GET', '/me/calendar-feed');
+    $feedUrl = (string) ($feed['url'] ?? '');
+    $c->ok($s === 200 && str_starts_with($feedUrl, $base . 'index.php?r=/kalender/kcf_') && str_ends_with($feedUrl, '.ics'), 'Persönliche Adresse im Bereich der App');
+    $res = $d->send('GET', $feedUrl, [], null);
+    $c->ok($res[0] === 200 && str_starts_with((string) ($res[2]['content-type'] ?? ''), 'text/calendar') && str_starts_with((string) ($res[2]['content-disposition'] ?? ''), 'inline'), 'Abruf ohne Anmeldung: iCalendar');
+    $c->ok($d->send('GET', $feedUrl, ['If-None-Match' => (string) ($res[2]['etag'] ?? '-')], null)[0] === 304, 'Kalender-Abo: passender ETag → 304');
+    $c->ok($d->send('GET', str_replace('/kalender/kcf_', '/kalender/kcf_9', $feedUrl), [], null)[0] === 404, 'Falsches Token → 404');
 
     $c->section('Dateianhänge (Schwarzes Brett, E-Mails)');
     [$s, $att] = $d->request('POST', '/attachments', ['file' => ['name' => 'Seite <1>.html', 'data' => base64_encode('<script>alert(1)</script>')]]);
@@ -664,9 +771,12 @@ try {
     $c->ok($d->request('PATCH', '/admin/settings', ['calendar_ics_url' => 'ftp://x'])[0] === 400, 'Ungültige iCal-Adresse → 400');
     [$s, $set] = $d->request('PATCH', '/admin/settings', ['calendar_ics_url' => 'webcal://calendar.example.org/geheim/basic.ics', 'news_source' => 'rss', 'news_url' => 'https://example.org/feed']);
     $c->ok($s === 200 && $set['calendar']['ics_url_set'] === true && !str_contains((string) json_encode($set), 'geheim'), 'Geheime iCal-Adresse gespeichert, aber nicht zurückgegeben');
-    $c->ok($set['news'] === ['source' => 'rss', 'url' => 'https://example.org/feed'], 'Quelle der Neuigkeiten einstellbar');
+    $c->ok($set['news'] === ['source' => 'rss', 'url' => 'https://example.org/feed', 'sources' => ['none', 'wordpress', 'rss', 'app']], 'Quelle der Neuigkeiten einstellbar');
     $c->ok(json_decode((string) $kernel->db()->scalar("SELECT value FROM {settings} WHERE name = 'calendar_ics_url'")) === 'https://calendar.example.org/geheim/basic.ics', 'webcal:// wird als https:// gespeichert');
     $c->ok($d->request('PATCH', '/admin/settings', ['news_source' => 'none', 'calendar_ics_url' => ''])[1]['calendar']['source'] === 'none', 'Einstellungen lassen sich wieder leeren');
+    [$s, $set] = $d->request('PATCH', '/admin/settings', ['calendar_responses' => '1', 'calendar_response_reminder' => '0']);
+    $c->ok($s === 200 && $set['calendar']['response_reminder'] === false && json_decode((string) $kernel->db()->scalar("SELECT value FROM {settings} WHERE name = 'event_response_reminder'")) === false, 'Erinnerung an Zu- und Absagen bleibt ausgeschaltet (gespeichert)');
+    $c->ok($d->request('PATCH', '/admin/settings', ['calendar_responses' => '0', 'calendar_response_reminder' => '1'])[0] === 200, 'Erinnerung wieder an, Zu- und Absagen wieder aus');
     $c->ok($d->request('POST', '/admin/gallery/sync')[0] === 503, 'Abgleich ohne Galerie → 503 not_configured');
     // Kalender-IDs ohne API-Schlüssel: gelesen über den Google-Zugang der Galerie, wenn er den Kalender lesen darf.
     $store = $kernel->app()->settings;
@@ -761,6 +871,32 @@ try {
     @unlink($badge);
     $c->ok((int) $kernel->db()->scalar('SELECT COUNT(*) FROM {sessions}') === 0, 'Nach dem Import müssen sich alle neu anmelden');
     $c->ok($kernel->users()->verifyPassword($anna, 'anna-passwort'), 'Passwörter bleiben erhalten');
+    // Push-Abos gehören zur App unter einer Adresse: Eine Sicherung einer anderen Adresse (Produktiv-App in eine
+    // Test-Installation) bringt weder Abos noch Schlüssel mit und entfernt die bisherigen Abos.
+    $c->ok(($export['appUrl'] ?? '') === $kernel->app()->env->appUrl(), 'Sicherung nennt die Adresse der App');
+    $pushRepo = new \KompanieApp\Core\Storage\PushRepository($kernel->db());
+    $vapidHere = ['public' => 'hier-oeffentlich', 'private' => 'hier-privat'];
+    $kernel->app()->settings->set(Backup::PUSH_SETTING, $vapidHere);
+    $pushRepo->insert(0, 'https://fcm.googleapis.com/fcm/send/hier', 'p', 'a', ['news'], false, '2031-01-01 00:00:00');
+    $foreign = (array) json_decode($streamed, true);
+    $foreign['appUrl'] = 'https://andere.example/';
+    $foreign['settings'][Backup::PUSH_SETTING] = ['public' => 'dort-oeffentlich', 'private' => 'dort-privat'];
+    $foreign['tables']['push_subscriptions'] = [['id' => 77, 'user_id' => 0, 'endpoint' => 'https://fcm.googleapis.com/fcm/send/dort', 'endpoint_hash' => hash('sha256', 'https://fcm.googleapis.com/fcm/send/dort'), 'p256dh' => 'p', 'auth' => 'a', 'types' => 'news', 'details' => 0, 'created_at' => '2031-01-01 00:00:00', 'updated_at' => '2031-01-01 00:00:00']];
+    $backup->import((string) json_encode($foreign));
+    $c->ok((int) $kernel->db()->scalar('SELECT COUNT(*) FROM {push_subscriptions}') === 0, 'Sicherung einer anderen Adresse: keine Push-Abos übernommen, bisherige entfernt');
+    $c->ok($kernel->app()->settings->fresh(Backup::PUSH_SETTING) == $vapidHere, 'Sicherung einer anderen Adresse: eigener Push-Schlüssel bleibt');
+    $c->ok((int) $kernel->db()->scalar("SELECT COUNT(*) FROM {events} WHERE title = 'Sicherungstest'") === 1, 'Sicherung einer anderen Adresse: übrige Daten wiederhergestellt');
+    $sameUrl = $foreign;
+    $sameUrl['appUrl'] = str_replace('://', '://www.', $kernel->app()->env->appUrl());
+    $backup->import((string) json_encode($sameUrl));
+    $c->ok($pushRepo->byEndpoint('https://fcm.googleapis.com/fcm/send/dort') !== null && $kernel->app()->settings->fresh(Backup::PUSH_SETTING)['public'] === 'dort-oeffentlich', 'Sicherung derselben Adresse (auch mit www.): Push-Abos und Schlüssel übernommen');
+    unset($sameUrl['appUrl']);
+    $kernel->app()->settings->set(Backup::PUSH_SETTING, $vapidHere);
+    $backup->import((string) json_encode($sameUrl));
+    $c->ok($pushRepo->byEndpoint('https://fcm.googleapis.com/fcm/send/dort') !== null && $kernel->app()->settings->fresh(Backup::PUSH_SETTING)['public'] === 'dort-oeffentlich', 'Ältere Sicherung ohne Adresse: Push-Abos und Schlüssel wie bisher übernommen');
+    $kernel->db()->execute('DELETE FROM {push_subscriptions}');
+    $kernel->db()->execute('DELETE FROM {settings} WHERE name = ?', [Backup::PUSH_SETTING]);
+    $kernel->db()->execute('DELETE FROM {sessions}');
     $noAdmin = $export;
     $noAdmin['tables']['users'] = array_values(array_filter($export['tables']['users'], static fn ($u) => $u['level'] !== 'admin'));
     try {
@@ -797,9 +933,13 @@ try {
     $d->actAs($max);
     $c->ok($d->request('POST', '/admin/backup', ['backup' => json_encode($dl), 'confirm' => true])[0] === 403, 'Mitglied darf nicht wiederherstellen');
     $d->actAs($anna);
+    $c->ok(($d->request('GET', '/config')[1]['setupPending'] ?? null) === true, 'Vor dem Wiederherstellen: Einrichtung steht noch aus');
     [$s, $r] = $d->request('POST', '/admin/backup', ['backup' => json_encode($dl), 'confirm' => true]);
     $c->ok($s === 200 && ($r['restored'] ?? false) === true, 'POST /admin/backup stellt wieder her');
     $c->ok((int) $kernel->db()->scalar("SELECT COUNT(*) FROM {events} WHERE title = 'Sicherungstest'") === 1, 'Gelöschter Termin ist nach dem Wiederherstellen über die API wieder da');
+    $d->forgetSessions();
+    $d->actAs($anna);
+    $c->ok(($d->request('GET', '/config')[1]['setupPending'] ?? null) === false, 'Nach dem Wiederherstellen kein Hinweis „Einrichtung starten“ mehr');
     // Verschlüsselte Sicherung: Passwort einrichten, verschlüsselt herunterladen, nur mit dem Passwort wiederherstellen.
     $d->forgetSessions();
     $d->actAs($anna);
@@ -852,6 +992,77 @@ try {
     $c->ok($d->request('GET', "/members/$anna/data")[0] === 403, 'Mitglied darf die Daten anderer nicht exportieren');
     $d->actAs(null);
     $c->ok($d->request('GET', '/me/data')[0] === 401, 'Ohne Anmeldung → 401');
+    $d->forgetSessions();
+
+    $c->section('Webseite (Issue #273)');
+    // Seite als Text: Status, Kopfzeilen, Inhalt (send() erwartet JSON).
+    $fetch = static function (string $url): array {
+        $headers = [];
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30, CURLOPT_HEADERFUNCTION => static function ($ch, string $line) use (&$headers): int {
+            $parts = explode(':', $line, 2);
+            if (count($parts) === 2) {
+                $headers[strtolower(trim($parts[0]))] = trim($parts[1]);
+            }
+            return strlen($line);
+        }]);
+        $body = (string) curl_exec($ch);
+        $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        curl_close($ch);
+        return [$status, $body, $headers];
+    };
+    $c->ok(($kernel->app()->websiteHost?->entryStatus()['state'] ?? '') === 'root', 'App direkt unter der Adresse: kein Platz für die Webseite (root)');
+    // Einstiegsdatei in einem Ordner über einer App unter /verein/app/
+    $site = $data . '-site';
+    mkdir($site . '/app', 0777, true);
+    $siteEnv = new \KompanieApp\Standalone\StandaloneEnvironment(new Config($data, ['base_url' => 'https://example.org/verein/app/'] + Config::load($data)->toArray()), new HttpContext([], [], '/'), '1');
+    $host = new \KompanieApp\Standalone\StandaloneWebsiteHost($site . '/app', $siteEnv);
+    $st = $host->entryStatus();
+    $c->ok($st['state'] === 'missing' && $st['url'] === 'https://example.org/verein/' && $st['folder'] === 'app', 'Einstiegsdatei fehlt, Adresse der Webseite ist der Ordner darüber');
+    $host->installEntry();
+    $c->ok($host->entryStatus()['state'] === 'installed' && str_contains((string) file_get_contents($site . '/index.php'), "require __DIR__ . '/app/index.php';"), 'Einstiegsdatei angelegt, bindet die App ein');
+    file_put_contents($site . '/index.php', str_replace('/app/', '/alt/', (string) file_get_contents($site . '/index.php')));
+    $c->ok($host->entryStatus()['state'] === 'outdated', 'Eigene Einstiegsdatei für einen anderen Ordner: veraltet');
+    unlink($site . '/index.php');
+    file_put_contents($site . '/index.html', '<p>Alte Webseite</p>');
+    $c->ok($host->entryStatus()['state'] === 'occupied' && $host->entryStatus()['file'] === 'index.html', 'Andere Startseite erkannt');
+    try {
+        $host->installEntry();
+        $c->ok(false, 'Andere Startseite nie ersetzen');
+    } catch (\KompanieApp\Core\Http\ApiError $e) {
+        $c->ok($e->status === 409 && (string) file_get_contents($site . '/index.html') === '<p>Alte Webseite</p>' && !is_file($site . '/index.php'), 'Andere Startseite nie ersetzen (409)');
+    }
+    unlink($site . '/index.html');
+    rmdir($site . '/app');
+
+    // Über einen zweiten Server: Ordner mit Einstiegsdatei, die App als Unterordner „app“.
+    $d->actAs($anna);
+    $c->ok($d->request('PUT', '/admin/features', ['pages' => true, 'website' => true])[0] === 200, 'Bereich Webseite einschalten');
+    [, $page] = $d->request('POST', '/pages', ['title' => 'Willkommen', 'audience' => 'public', 'blocks' => [['type' => 'text', 'html' => '<p>Hallo Besucher</p>'], ['type' => 'text', 'audience' => 'members', 'html' => '<p>Nur intern</p>']]]);
+    $c->ok($d->request('PATCH', '/admin/website', ['home_page_id' => $page['id'] ?? 0])[0] === 200, 'Startseite gewählt');
+    symlink($app, $site . '/app');
+    file_put_contents($site . '/index.php', \KompanieApp\Standalone\StandaloneWebsiteHost::content('app'));
+    $sitePort = $port + 100;
+    $siteServer = proc_open([PHP_BINARY, '-S', "127.0.0.1:$sitePort", '-t', $site], [1 => ['file', '/dev/null', 'w'], 2 => ['file', $data . '-server.log', 'a']], $pipes, $site, ['KOMPANIE_DATA_DIR' => $data] + getenv());
+    try {
+        for ($i = 0; $i < 50 && !@fsockopen('127.0.0.1', $sitePort); $i++) {
+            usleep(100000);
+        }
+        [$s, $html, $h] = $fetch("http://127.0.0.1:$sitePort/");
+        $c->ok($s === 200 && str_contains($html, '<h1 class="site-title">Willkommen</h1>') && str_contains($html, 'Hallo Besucher') && !str_contains($html, 'Nur intern'), 'Webseite zeigt die Startseite wie für Gäste' . ($s !== 200 ? " ($s)" : ''));
+        $c->ok(str_contains($h['content-security-policy'] ?? '', "default-src 'none'") && !isset($h['set-cookie']) && !str_contains($html, '<script'), 'Webseite ohne Skripte und ohne Cookies');
+        preg_match('/<link rel="stylesheet" href="([^"]+)"/', $html, $m);
+        [$s, $css, $h] = $fetch(html_entity_decode($m[1] ?? ''));
+        $c->ok($s === 200 && str_starts_with($h['content-type'] ?? '', 'text/css') && str_contains($css, '--site-primary') && str_contains($h['cache-control'] ?? '', 'immutable'), 'Stylesheet der Webseite über die App, mit Version lange im Cache');
+        $d->request('PUT', '/admin/features', ['website' => false]);
+        [$s, , $h] = $fetch("http://127.0.0.1:$sitePort/");
+        $c->ok($s === 302 && ($h['location'] ?? '') === $base, 'Bereich aus: Besucher gehen zur App');
+    } finally {
+        $stopServer($siteServer);
+        @unlink($site . '/app');
+        @unlink($site . '/index.php');
+        @rmdir($site);
+    }
     $d->forgetSessions();
 
     $c->section('Schöne Adressen (URL-Umschreibung)');

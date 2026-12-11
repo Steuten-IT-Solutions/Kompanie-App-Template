@@ -7,6 +7,7 @@ namespace KompanieApp\Core\Update;
 use KompanieApp\Core\App;
 use KompanieApp\Core\Domain\Time;
 use KompanieApp\Core\Http\ApiError;
+use KompanieApp\Core\I18n\I18n;
 use KompanieApp\Core\Port\BackupProvider;
 use KompanieApp\Core\Port\FileStorage;
 use KompanieApp\Core\Port\HttpClient;
@@ -83,7 +84,7 @@ final class UpdateService
     public function setChannel(string $channel): void
     {
         if (!in_array($channel, UpdateList::CHANNELS, true)) {
-            throw ApiError::invalid('Unbekannter Kanal: ' . $channel);
+            throw ApiError::invalid(I18n::t('Unbekannter Kanal: {channel}', ['channel' => $channel]));
         }
         $this->settings->set(self::CHANNEL, $channel);
     }
@@ -113,7 +114,7 @@ final class UpdateService
             $res = $this->http->request('GET', $this->updatesUrl(), ['Accept' => 'application/json', 'Cache-Control' => 'no-cache'], null, 20);
             if ($res['status'] !== 200) {
                 $step = 'http_' . $res['status'];
-                throw new \RuntimeException('Die Update-Liste ist nicht erreichbar (HTTP ' . $res['status'] . ').');
+                throw new \RuntimeException(I18n::t('Die Update-Liste ist nicht erreichbar (HTTP {status}).', ['status' => $res['status']]));
             }
             $step = 'signature';
             $payload = SignedEnvelope::open($res['body'], $this->trustedKeys());
@@ -122,14 +123,14 @@ final class UpdateService
             $kompanie = (string) ($this->config['kompanie'] ?? '');
             if ($kompanie !== '' && $list->kompanie() !== $kompanie) {
                 $step = 'other_kompanie';
-                throw new \RuntimeException('Die Update-Liste gehört zu einer anderen Kompanie und wird nicht verwendet.');
+                throw new \RuntimeException(I18n::t('Die Update-Liste gehört zu einer anderen Kompanie und wird nicht verwendet.'));
             }
             // Nie eine ältere Liste als die zuletzt gesehene annehmen (Schutz vor dem Unterschieben
             // einer alten, ebenfalls signierten Liste, z. B. mit einer zurückgezogenen Version).
             $previous = (array) ($this->settings->get(self::STATE, [])['list'] ?? []);
             if ($list->serial() < (int) ($previous['serial'] ?? 0)) {
                 $step = 'older_list';
-                throw new \RuntimeException('Die Update-Liste ist älter als die zuletzt geladene und wird nicht verwendet.');
+                throw new \RuntimeException(I18n::t('Die Update-Liste ist älter als die zuletzt geladene und wird nicht verwendet.'));
             }
             $state['list'] = $list->toArray();
         } catch (\RuntimeException $e) {
@@ -162,6 +163,11 @@ final class UpdateService
             'major' => false,
             'withdrawn' => false,
             'fallback' => null,
+            'maintenance' => null,
+            'maintenanceEnded' => false,
+            // Wartungsvertrag laut Cockpit (Antwort auf die Statusmeldung): Verlängerung mit Betrag oder Ablauf.
+            'contract' => StatusReporter::contract($this->settings),
+            'contractEnded' => false,
             'skipped' => false,
             'autoAllowed' => $this->target?->autoUpdateAllowed() ?? false,
             'problems' => [],
@@ -182,11 +188,17 @@ final class UpdateService
                 $out['progress']['done'] = is_file($path) ? (int) filesize($path) : null;
             }
         }
+        $contract = $out['contract'];
+        $out['contractEnded'] = $contract !== null && $contract['renewal'] === null
+            && strcmp(gmdate('Y-m-d', $this->time->timestamp()), $contract['until']) > 0;
         if (!is_array($state['list'] ?? null) || !$this->configured()) {
             return $out;
         }
         $list = UpdateList::fromPayload($state['list']);
         $out['withdrawn'] = $list->isWithdrawn($this->currentVersion);
+        // Wartungsabo laut Liste: danach gibt es keine neuen Versionen mehr (die App läuft weiter).
+        $out['maintenance'] = $list->maintenance();
+        $out['maintenanceEnded'] = $list->maintenanceEnded(gmdate('Y-m-d', $this->time->timestamp()));
         // Updates innerhalb der eigenen Hauptversion, auch wenn der Kanal schon auf eine neuere zeigt.
         $latest = $list->latestFor(Version::major($this->currentVersion), $this->channel());
         if ($out['withdrawn'] && $latest !== null && $latest !== $this->currentVersion) {
@@ -251,6 +263,77 @@ final class UpdateService
      */
     public function install(string $version, string $kind = 'manual', bool $allowMajor = false, bool $withoutDrive = false): void
     {
+        $this->installVersion($version, $kind, $allowMajor, $withoutDrive, null);
+    }
+
+    /**
+     * Hochgeladenes Paket (UpdateUpload) erkennen: Es muss genau so (SHA-256 und Größe) für diese Installation in der
+     * signierten Update-Liste stehen. Vorher wird die Liste neu geladen, damit auch eine gerade erschienene Version
+     * erkannt wird; ist sie nicht erreichbar, gilt die zuletzt geprüfte.
+     *
+     * @return array{version: string, current: string, major: bool, older: bool, released: bool}
+     */
+    public function identifyUpload(string $path): array
+    {
+        $this->requireConfigured();
+        try {
+            $list = $this->check();
+        } catch (ApiError $e) {
+            $state = (array) $this->settings->get(self::STATE, []);
+            if (!is_array($state['list'] ?? null)) {
+                throw $e;
+            }
+            $list = UpdateList::fromPayload($state['list']);
+        }
+        clearstatcache(true, $path);
+        $hash = (string) hash_file('sha256', $path);
+        $size = (int) filesize($path);
+        $variant = $this->target->variant();
+        $version = null;
+        foreach ($list->toArray()['versions'] as $e) {
+            $file = is_array($e) ? ($e['files'][$variant] ?? null) : null;
+            if (is_array($file) && hash_equals((string) ($file['sha256'] ?? ''), $hash) && (!isset($file['size']) || (int) $file['size'] === $size)) {
+                $version = (string) $e['version'];
+                break;
+            }
+        }
+        if ($version === null) {
+            throw ApiError::invalid(I18n::t(
+                'Diese Datei ist kein Update-Paket für diese Installation: Sie steht nicht in der signierten Update-Liste. Bitte das Paket „{file}“ aus den Releases dieser Kompanie nehmen, unverändert.',
+                ['file' => "kompanie-app-$variant.zip"],
+            ));
+        }
+        if ($list->isWithdrawn($version)) {
+            throw ApiError::invalid(I18n::t('Version {version} wurde zurückgezogen und wird nicht eingespielt.', ['version' => $version]));
+        }
+        if ($version === $this->currentVersion) {
+            throw ApiError::invalid(I18n::t('Version {version} ist schon installiert.', ['version' => $version]));
+        }
+        return [
+            'version' => $version,
+            'current' => $this->currentVersion,
+            'major' => Version::major($version) > Version::major($this->currentVersion),
+            'older' => Version::compare($version, $this->currentVersion) < 0,
+            'released' => $list->wasStable($version),
+        ];
+    }
+
+    /**
+     * Hochgeladenes Paket einspielen (wie install(), auch eine noch nicht freigegebene oder ältere Version). Die Datei
+     * bleibt liegen; der Aufrufer löscht sie (bei 409 drive_backup_failed erst nach der Rückfrage).
+     *
+     * @return string eingespielte Version
+     */
+    public function installUpload(string $path, bool $allowMajor = false, bool $withoutDrive = false): string
+    {
+        $info = $this->identifyUpload($path);
+        $this->installVersion($info['version'], $info['older'] ? 'rollback' : 'manual', $allowMajor, $withoutDrive, $path);
+        return $info['version'];
+    }
+
+    /** @param string|null $localZip hochgeladenes, schon erkanntes Paket statt Download (dann jeder Kanal) */
+    private function installVersion(string $version, string $kind, bool $allowMajor, bool $withoutDrive, ?string $localZip): void
+    {
         $this->requireConfigured();
         $state = (array) $this->settings->get(self::STATE, []);
         if (!is_array($state['list'] ?? null)) {
@@ -260,16 +343,16 @@ final class UpdateService
         $list = UpdateList::fromPayload($state['list']);
         $entry = $list->entry($version);
         if ($entry === null || $list->isWithdrawn($version)) {
-            throw ApiError::invalid("Version $version ist nicht verfügbar.");
+            throw ApiError::invalid(I18n::t('Version {version} ist nicht verfügbar.', ['version' => $version]));
         }
-        if ($this->channel() === 'stable' && !$list->wasStable($version)) {
-            throw ApiError::invalid("Version $version ist noch nicht für alle freigegeben.");
+        if ($localZip === null && $this->channel() === 'stable' && !$list->wasStable($version)) {
+            throw ApiError::invalid(I18n::t('Version {version} ist noch nicht für alle freigegeben.', ['version' => $version]));
         }
         if (Version::major($version) > Version::major($this->currentVersion) && !$allowMajor) {
-            throw ApiError::invalid('Eine neue Hauptversion wird nur auf ausdrückliche Bestätigung eingespielt.');
+            throw ApiError::invalid(I18n::t('Eine neue Hauptversion wird nur auf ausdrückliche Bestätigung eingespielt.'));
         }
         if (Version::major($version) < Version::major($this->currentVersion)) {
-            throw ApiError::invalid('Über eine Hauptversion zurück geht es nur mit der Sicherung vor dem Update.');
+            throw ApiError::invalid(I18n::t('Über eine Hauptversion zurück geht es nur mit der Sicherung vor dem Update.'));
         }
         if ($problems = $this->problems($entry)) {
             throw ApiError::invalid(implode(' ', $problems));
@@ -277,7 +360,7 @@ final class UpdateService
         $file = $entry['files'][$this->target->variant()] ?? null;
         // Nur https (für Tests auch http auf dem eigenen Rechner).
         if (!is_array($file) || !preg_match('#^(https://|http://(127\.0\.0\.1|localhost)[:/])#', (string) ($file['url'] ?? ''))) {
-            throw ApiError::invalid('Für diese Installation gibt es in dieser Version kein Paket.');
+            throw ApiError::invalid(I18n::t('Für diese Installation gibt es in dieser Version kein Paket.'));
         }
         if (function_exists('set_time_limit')) {
             @set_time_limit(300);
@@ -290,11 +373,11 @@ final class UpdateService
         // Kann das Dateisystem keine Sperren (manche Netzlaufwerke), geht es ohne weiter.
         $lock = @fopen($this->lockPath(), 'c');
         if ($lock === false) {
-            throw new ApiError(500, 'update_lock', 'Die Sperrdatei für Updates lässt sich nicht anlegen (Schreibrechte im Datenverzeichnis?).');
+            throw new ApiError(500, 'update_lock', I18n::t('Die Sperrdatei für Updates lässt sich nicht anlegen (Schreibrechte im Datenverzeichnis?).'));
         }
         if (!flock($lock, LOCK_EX | LOCK_NB, $wouldBlock)) {
             if ($wouldBlock) {
-                throw new ApiError(409, 'update_running', 'Gerade läuft schon ein Update. Bitte in ein paar Minuten den Zustand neu laden.');
+                throw new ApiError(409, 'update_running', I18n::t('Gerade läuft schon ein Update. Bitte in ein paar Minuten den Zustand neu laden.'));
             }
             $lock = null;
         }
@@ -303,6 +386,7 @@ final class UpdateService
         class_exists(Version::class);
         class_exists(Code::class);
         class_exists(Detail::class);
+        class_exists(I18n::class); // Meldungen bei einem Fehlschlag
         class_exists(StatusReporter::class); // für Telemetry::record (Zustimmung) nach dem Austausch
         $record = ['from' => $this->currentVersion, 'to' => $version, 'kind' => $kind, 'at' => $this->time->timestamp(), 'ok' => false, 'error' => ''];
         // Schritte für die Fortschrittsanzeige (status()['progress']), solange die Sperre gehalten wird.
@@ -313,7 +397,7 @@ final class UpdateService
         $step = 'download';
         try {
             $progress($step);
-            $zip = $this->download($file);
+            $zip = $localZip ?? $this->download($file);
             try {
                 $step = 'backup';
                 // Größe der letzten Sicherung als Schätzung; geschrieben ist, was schon in der Datei steht (status()).
@@ -330,7 +414,7 @@ final class UpdateService
                 $this->settings->delete(App::PLAN_SETTING);
                 $this->target->install($zip, $version);
             } finally {
-                @unlink($zip);
+                $localZip === null && @unlink($zip);
             }
         } catch (\RuntimeException $e) {
             $this->settings->delete(self::PROGRESS);
@@ -342,7 +426,7 @@ final class UpdateService
                 $this->settings->set(self::HELD, ['version' => $version, 'kind' => $kind, 'at' => $this->time->timestamp(), 'error' => $e->getMessage()]);
             }
             $this->telemetry?->record(Code::UpdateFailed, Detail::of($step, Detail::fromMessage($e->getMessage())), $this->currentVersion . ' → ' . $version . ': ' . $e->getMessage());
-            throw $e instanceof ApiError ? $e : ApiError::upstream('Das Update hat nicht geklappt; die bisherige Version läuft weiter. ' . $e->getMessage());
+            throw $e instanceof ApiError ? $e : ApiError::upstream(I18n::t('Das Update hat nicht geklappt; die bisherige Version läuft weiter. {error}', ['error' => $e->getMessage()]));
         }
         $this->settings->delete(self::PROGRESS);
         $lock && flock($lock, LOCK_UN);
@@ -382,7 +466,7 @@ final class UpdateService
     public function rollback(string $version, bool $withoutDrive = false): void
     {
         if (!Version::valid($version) || Version::compare($version, $this->currentVersion) >= 0) {
-            throw ApiError::invalid('Bitte eine ältere Version wählen.');
+            throw ApiError::invalid(I18n::t('Bitte eine ältere Version wählen.'));
         }
         $this->install($version, 'rollback', false, $withoutDrive);
     }
@@ -392,7 +476,7 @@ final class UpdateService
     {
         $held = $this->held();
         if ($held === null) {
-            throw ApiError::invalid('Es gibt kein zurückgestelltes Update.');
+            throw ApiError::invalid(I18n::t('Es gibt kein zurückgestelltes Update.'));
         }
         $this->install($held['version'], $held['kind'], false, true);
     }
@@ -421,11 +505,11 @@ final class UpdateService
         $problems = [];
         $minPhp = (string) ($entry['minPhp'] ?? '8.1');
         if (version_compare(PHP_VERSION, $minPhp, '<')) {
-            $problems[] = "Die neue Version braucht PHP $minPhp; auf dem Server läuft PHP " . PHP_VERSION . '. Die PHP-Version lässt sich meist im Kundenmenü des Hosters umstellen.';
+            $problems[] = I18n::t('Die neue Version braucht PHP {min}; auf dem Server läuft PHP {version}. Die PHP-Version lässt sich meist im Kundenmenü des Hosters umstellen.', ['min' => $minPhp, 'version' => PHP_VERSION]);
         }
         $missing = array_values(array_filter((array) ($entry['extensions'] ?? []), static fn ($ext): bool => is_string($ext) && !extension_loaded($ext)));
         if ($missing) {
-            $problems[] = 'Auf dem Server fehlen PHP-Erweiterungen: ' . implode(', ', $missing) . '. Sie lassen sich meist im Kundenmenü des Hosters einschalten.';
+            $problems[] = I18n::t('Auf dem Server fehlen PHP-Erweiterungen: {extensions}. Sie lassen sich meist im Kundenmenü des Hosters einschalten.', ['extensions' => implode(', ', $missing)]);
         }
         return [...$problems, ...($this->target?->problems($entry) ?? [])];
     }
@@ -436,17 +520,17 @@ final class UpdateService
         try {
             $res = $this->http->request('GET', (string) $file['url'], ['Accept' => 'application/octet-stream'], null, 120);
         } catch (\RuntimeException $e) {
-            throw new \RuntimeException('Das Paket ließ sich nicht laden: ' . $e->getMessage());
+            throw new \RuntimeException(I18n::t('Das Paket ließ sich nicht laden: {error}', ['error' => $e->getMessage()]));
         }
         if ($res['status'] !== 200) {
-            throw new \RuntimeException('Das Paket ließ sich nicht laden (HTTP ' . $res['status'] . ').');
+            throw new \RuntimeException(I18n::t('Das Paket ließ sich nicht laden (HTTP {status}).', ['status' => $res['status']]));
         }
         if (!hash_equals((string) $file['sha256'], hash('sha256', $res['body'])) || (isset($file['size']) && (int) $file['size'] !== strlen($res['body']))) {
-            throw new \RuntimeException('Das geladene Paket stimmt nicht mit der signierten Liste überein und wird nicht verwendet.');
+            throw new \RuntimeException(I18n::t('Das geladene Paket stimmt nicht mit der signierten Liste überein und wird nicht verwendet.'));
         }
         $path = $this->files->tempFile();
         if (file_put_contents($path, $res['body']) === false) {
-            throw new \RuntimeException('Das Paket kann nicht zwischengespeichert werden (Speicherplatz?).');
+            throw new \RuntimeException(I18n::t('Das Paket kann nicht zwischengespeichert werden (Speicherplatz?).'));
         }
         return $path;
     }
@@ -487,7 +571,7 @@ final class UpdateService
         }
         $out = @fopen($tmp, 'wb');
         if ($out === false) {
-            throw new \RuntimeException('Die Sicherung vor dem Update ließ sich nicht schreiben (Schreibrechte?). Das Update wurde nicht eingespielt.');
+            throw new \RuntimeException(I18n::t('Die Sicherung vor dem Update ließ sich nicht schreiben (Schreibrechte?). Das Update wurde nicht eingespielt.'));
         }
         @chmod($tmp, 0600);
         if ($started !== null) {
@@ -497,18 +581,18 @@ final class UpdateService
         try {
             $this->backup->exportTo($out);
             if (!fflush($out)) {
-                throw new \RuntimeException('Die Sicherung ließ sich nicht schreiben (Speicherplatz?).');
+                throw new \RuntimeException(I18n::t('Die Sicherung ließ sich nicht schreiben (Speicherplatz?).'));
             }
         } catch (\Throwable $e) {
             fclose($out);
             @unlink($tmp);
-            $reason = $e instanceof \JsonException ? 'Die Sicherung ließ sich nicht erstellen (' . $e->getMessage() . ').' : rtrim($e->getMessage(), '.') . '.';
-            throw new \RuntimeException('Sicherung vor dem Update: ' . $reason . ' Das Update wurde nicht eingespielt.', 0, $e);
+            $reason = $e instanceof \JsonException ? I18n::t('Die Sicherung ließ sich nicht erstellen ({error}).', ['error' => $e->getMessage()]) : rtrim($e->getMessage(), '.') . '.';
+            throw new \RuntimeException(I18n::t('Sicherung vor dem Update: {reason} Das Update wurde nicht eingespielt.', ['reason' => $reason]), 0, $e);
         }
         fclose($out);
         if (!@rename($tmp, $path)) {
             @unlink($tmp);
-            throw new \RuntimeException('Die Sicherung vor dem Update ließ sich nicht schreiben (Speicherplatz?). Das Update wurde nicht eingespielt.');
+            throw new \RuntimeException(I18n::t('Die Sicherung vor dem Update ließ sich nicht schreiben (Speicherplatz?). Das Update wurde nicht eingespielt.'));
         }
         $numbered = glob($dir . '/vor-update-[0-9][0-9][0-9][0-9][0-9][0-9]-*.json') ?: [];
         sort($numbered);
@@ -534,8 +618,10 @@ final class UpdateService
         try {
             $this->offsite?->storeBeforeUpdate($path, $this->currentVersion, $onProgress);
         } catch (\RuntimeException $e) {
-            throw new ApiError(409, self::DRIVE_FAILED, 'Die Sicherung in Google Drive vor dem Update hat nicht geklappt: ' . rtrim($e->getMessage(), '.')
-                . '. Das Update wurde nicht eingespielt; die Sicherung auf dem Server ist da.');
+            throw new ApiError(409, self::DRIVE_FAILED, I18n::t(
+                'Die Sicherung in Google Drive vor dem Update hat nicht geklappt: {error}. Das Update wurde nicht eingespielt; die Sicherung auf dem Server ist da.',
+                ['error' => rtrim($e->getMessage(), '.')],
+            ));
         }
     }
 
@@ -559,7 +645,7 @@ final class UpdateService
     private function requireConfigured(): void
     {
         if (!$this->configured()) {
-            throw new ApiError(503, 'not_configured', 'Updates sind für diese Installation nicht eingerichtet.');
+            throw new ApiError(503, 'not_configured', I18n::t('Updates sind für diese Installation nicht eingerichtet.'));
         }
     }
 }

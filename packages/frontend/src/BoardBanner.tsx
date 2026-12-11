@@ -4,6 +4,7 @@ import { canPostBoard, dismiss, useBoard } from './board';
 import { formatShortTime } from './format';
 import brand from './generated/brand';
 import { navigate } from './router';
+import { t } from './i18n';
 
 const sec = brand.labels.sections;
 
@@ -12,8 +13,8 @@ export function BoardMeta({ item }: { item: BoardMessage }) {
   const edited = item.updated_at !== item.created_at;
   return (
     <span className="board-meta">
-      {item.author_name ?? 'Unbekannt'} · {formatShortTime(edited ? item.updated_at : item.created_at)}
-      {edited && ' (geändert)'}
+      {item.author_name ?? t('Unbekannt')} · {formatShortTime(edited ? item.updated_at : item.created_at)}
+      {edited && ` ${t('(geändert)')}`}
     </span>
   );
 }
@@ -29,12 +30,13 @@ export function BoardTitle({ item }: { item: BoardMessage }) {
 
 /** Umfrage im Banner bzw. am Brett: Frage, Ende und der Weg zur Umfrage. */
 export function pollEndText(poll: { ends_at: string | null }): string {
-  return poll.ends_at ? `läuft bis ${formatShortTime(poll.ends_at)}` : 'läuft, bis sie beendet wird';
+  return poll.ends_at ? t('läuft bis {time}', { time: formatShortTime(poll.ends_at) }) : t('läuft, bis sie beendet wird');
 }
 
 /**
  * Banner oben auf jeder Seite (Issue #5): die neueste gültige Nachricht mit ihrem Titel (Issue #172; ein Klick öffnet sie
- * am Brett), weitere aufklappbar („+N weitere“). Dazu für
+ * am Brett), weitere aufklappbar („+N weitere“). Kompakt (Issue #347): je Eintrag eine Zeile nur mit dem Titel, ohne
+ * Bereichsname, Verfasser und Uhrzeit. Dazu für
  * Mitglieder laufende Umfragen, die sie noch nicht beantwortet haben (Issue #4; beantwortete stehen nur auf der Seite
  * des Bretts). „×“ blendet einen Eintrag auf diesem Gerät aus, bis er geändert wird. Sind alle ausgeblendet, bleibt eine
  * schmale Zeile mit dem Weg zum Brett, solange es gültige Einträge gibt. Unbekannte Arten überspringt das Banner.
@@ -46,13 +48,13 @@ export default function BoardBanner() {
   const polls = items.filter((i): i is BoardPoll => i.kind === 'poll' && !i.has_voted);
   const shown = [...messages, ...polls].filter((i) => !dismissed(i));
   const hidden = messages.length + polls.length - shown.length;
-  const openLabel = canPostBoard() ? 'Brett öffnen und bearbeiten' : 'Brett öffnen';
+  const openLabel = canPostBoard() ? t('Brett öffnen und bearbeiten') : t('Brett öffnen');
   if (shown.length === 0) {
     if (hidden === 0) return null;
     return (
       <section className="board-banner board-banner-collapsed" aria-label={sec.board}>
         <span>
-          <strong>{sec.board}</strong> · {hidden} ausgeblendet
+          <strong>{sec.board}</strong> · {t('{count} ausgeblendet', { count: hidden })}
         </span>
         <button className="btn btn-link board-open" onClick={() => navigate('brett')}>
           {openLabel}
@@ -67,27 +69,24 @@ export default function BoardBanner() {
         item.kind === 'message' ? (
           <article className="board-entry" key={`${item.kind}-${item.id}`}>
             <div className="board-entry-body">
-              <div className="board-entry-head">
-                <strong>{sec.board}</strong> <BoardMeta item={item} />
-              </div>
               <BoardTitle item={item} />
             </div>
-            <button className="btn btn-link board-dismiss" onClick={() => dismiss(item)} aria-label="Nachricht ausblenden">
+            <button className="btn btn-link board-dismiss" onClick={() => dismiss(item)} aria-label={t('Nachricht ausblenden')}>
               ×
             </button>
           </article>
         ) : (
           <article className="board-entry board-entry-poll" key={`${item.kind}-${item.id}`}>
             <div className="board-entry-body">
-              <div className="board-entry-head">
-                <strong>{sec.polls}</strong> <span className="board-meta">{pollEndText(item)}</span>
-              </div>
-              <p className="board-text">{item.title}</p>
+              <p className="board-text" title={`${item.title} (${pollEndText(item)})`}>
+                <span className="visually-hidden">{sec.polls}: </span>
+                {item.title}
+              </p>
               <button className="btn btn-small board-poll-open" onClick={() => navigate(`umfragen/${item.id}`)}>
-                Teilnehmen
+                {t('Teilnehmen')}
               </button>
             </div>
-            <button className="btn btn-link board-dismiss" onClick={() => dismiss(item)} aria-label="Umfrage ausblenden">
+            <button className="btn btn-link board-dismiss" onClick={() => dismiss(item)} aria-label={t('Umfrage ausblenden')}>
               ×
             </button>
           </article>
@@ -96,7 +95,7 @@ export default function BoardBanner() {
       <div className="board-banner-foot">
         {shown.length > 1 && (
           <button className="btn btn-link board-more" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-            {expanded ? 'Weniger anzeigen' : `+${shown.length - 1} weitere`}
+            {expanded ? t('Weniger anzeigen') : t('+{count} weitere', { count: shown.length - 1 })}
           </button>
         )}
         <button className="btn btn-link board-open" onClick={() => navigate('brett')}>

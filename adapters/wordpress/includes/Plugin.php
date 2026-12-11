@@ -59,7 +59,7 @@ final class Plugin
                 files: $files,
                 images: new WpImageResizer(),
                 scheduler: new WpScheduler(),
-                news: new WpNewsSource(),
+                news: new WpNewsSource(static fn (): ?string => self::app()->contentTranslations()->current()),
                 clock: new \KompanieApp\Core\Infra\SystemClock(wp_timezone()),
                 env: $env,
                 authContext: $users,
@@ -102,8 +102,26 @@ final class Plugin
         // Erst auf init: Dann hat auch das Theme seine Filter (z. B. upload_dir) gesetzt.
         add_action('init', [self::class, 'upgrade'], 1);
         add_action('rest_api_init', static fn () => RestBridge::register(self::app()));
+        // Anfragen-Protokoll für Admins (Einstellungen → Zustand): nur, wenn eingeschaltet
+        WpRequestLog::register(static fn (): ?App => WpUpdateTarget::$installed ? null : self::app());
+        // Metadaten für die Anmeldung per OAuth an der Wurzel der Domain (/.well-known/…, Plan „MCP-Server“)
+        add_action('parse_request', static fn () => RestBridge::wellKnown(self::app()), 0);
         // Nach einem Update im selben Aufruf keine weiteren Aufgaben: Im Speicher ist noch der alte Code.
         add_filter('cron_schedules', [WpScheduler::class, 'schedules']);
+        // News im Editor von WordPress schreiben: Wer in der App „News schreiben“ hat, bekommt die Rechte für Beiträge.
+        add_filter('user_has_cap', static function ($allcaps, $caps, $args, $user) {
+            // Vor init ist die App noch nicht bereit (Plugin::upgrade); danach erst, wenn ein Recht für Beiträge gefragt ist.
+            if (!is_array($allcaps) || !is_array($caps) || !$user instanceof \WP_User || WpUpdateTarget::$installed || !did_action('init')) {
+                return $allcaps;
+            }
+            return WpNewsSource::grant(
+                $allcaps,
+                array_values(array_filter($caps, 'is_string')),
+                (int) $user->ID,
+                static fn (int $id): ?\KompanieApp\Core\Auth\User => self::app()->users->find($id),
+                static fn (\KompanieApp\Core\Auth\User $u): bool => self::app()->newsService()->canEditSite($u),
+            );
+        }, 10, 4);
         // Hintergrundaufgaben laufen als System, nicht als die Person, deren Seitenaufruf WP-Cron gerade auslöst
         // (ALTERNATE_WP_CRON, wp cron event run --user=…): Sonst gälten ihre Rechte, z. B. beim Löschen nach Ablauf der
         // Aufbewahrungsfrist (WpUsers::guardAccount).
@@ -114,7 +132,14 @@ final class Plugin
             $user = get_current_user_id();
             wp_set_current_user(0);
             try {
-                self::app()->runTask($task);
+                $run = static fn () => self::app()->runTask($task);
+                // Benachrichtigungen und Mails laufen auch nach der Antwort einer Anfrage (WpScheduler::runAfterResponse):
+                // nie zweimal gleichzeitig. Läuft die Aufgabe gerade, kommt sie mit dem nächsten Cron-Lauf.
+                if (!in_array($task, WpScheduler::AFTER_RESPONSE, true)) {
+                    $run();
+                } elseif (!WpScheduler::exclusive($task, $run)) {
+                    (new WpScheduler())->runSoon($task);
+                }
             } finally {
                 wp_set_current_user($user);
             }
@@ -143,6 +168,7 @@ final class Plugin
         if (is_admin()) {
             SettingsPage::init();
             ProfileField::init();
+            UserAdminLog::init();
         }
         add_action('init', static fn () => Shortcodes::init(self::app()));
     }
@@ -172,6 +198,8 @@ final class Plugin
                 WpUsers::splitLegacyNames();
                 update_option(WpSettings::PREFIX . 'names_split', '1', false);
             }
+            // Datei für „App schneller laden“ auf den Stand dieser Version bringen (auch nach einem Update über die App).
+            FastLoad::install();
             update_option(WpSettings::PREFIX . 'roles_version', KOMPANIE_APP_VERSION, true);
         }
     }
@@ -213,6 +241,7 @@ final class Plugin
         self::app()->scheduleTasks();
         AppPage::addRewriteRules();
         flush_rewrite_rules();
+        FastLoad::install();
     }
 
     public static function deactivate(): void
@@ -222,5 +251,6 @@ final class Plugin
         }
         AppPage::removeRewriteRules();
         flush_rewrite_rules();
+        FastLoad::remove();
     }
 }

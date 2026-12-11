@@ -47,6 +47,8 @@ fi
 
 ln -sfn "$ROOT/adapters/wordpress" "$DIR/wp/wp-content/plugins/kompanie-app"
 $WP plugin activate kompanie-app
+# „App schneller laden“ an: Die E2E-Tests laufen so, wie es eingeschaltet bei Kompanien läuft.
+$WP eval 'KompanieApp\WordPress\FastLoad::save( true, array() ); KompanieApp\WordPress\FastLoad::install() || exit( 1 );'
 
 for u in Verwalter Mitglied1 Mitglied2; do
   login=$(echo "$u" | tr '[:upper:]' '[:lower:]')
@@ -94,7 +96,7 @@ $app = KompanieApp\WordPress\Plugin::app();
 // Alle Bereiche an (eine neue Installation hat keine; sonst wählt sie der Admin in der Einrichtung).
 $app->features()->update( array_fill_keys( KompanieApp\Core\Domain\Features::keys(), true ) );
 // Eigene Rolle wie die Leitung einer Kompanie (Punkte, Kasse, Termine) für die Testperson „verwalter“.
-$spiess = $app->roles()->create( array( "label" => "Spieß", "capabilities" => KompanieApp\Core\Auth\Roles::expandLegacy( array( "member", "manage_points", "manage_penalties", "manage_events" ) ) ) );
+$spiess = $app->roles()->create( array( "label" => "Spieß", "capabilities" => array_merge( KompanieApp\Core\Auth\Roles::expandLegacy( array( "member", "view_points", "manage_points", "view_penalties", "manage_penalties", "manage_events" ) ), KompanieApp\Core\Auth\Roles::ADDED_VIEW ) ) );
 $app->users->setRole( get_user_by( "login", "verwalter" )->ID, $spiess["key"] );
 $key = openssl_pkey_new( array( "private_key_bits" => 2048, "private_key_type" => OPENSSL_KEYTYPE_RSA ) );
 openssl_pkey_export( $key, $pem );

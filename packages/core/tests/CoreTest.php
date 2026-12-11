@@ -61,6 +61,19 @@ final class CoreTest extends TestCase
         $this->assertNull(Input::integer('1e3'));
         $this->assertSame('https://a.de/x', Input::url('https://a.de/x', 'f'));
         $this->assertSame('https://bürger-verein.de/schützenfest', Input::url('https://bürger-verein.de/schützenfest', 'f'));
+        $this->assertSame('https://a.de/x', Input::httpsUrl('a.de/x', 'f'), 'https:// ergänzt');
+        $this->assertSame('https://a.de:8443/x', Input::httpsUrl('//a.de:8443/x', 'f'), 'Port ist kein Schema');
+        $this->assertSame('https://A.de/x?b=1#c', Input::httpsUrl('HTTPS://A.de/x?b=1#c', 'f'));
+        $this->assertSame('https://bürger-verein.de/fest', Input::httpsUrl('bürger-verein.de/fest', 'f'));
+        $this->assertSame('', Input::httpsUrl('  ', 'f'));
+        foreach (['http://a.de', 'a', 'https://1.2.3.4', 'https://-a.de', 'https://a..de', 'https://u@a.de', 'mailto:x@a.de', 'javascript:alert(1)', 'a.de/<x>', 'https://a.de:abc', 'a.de/' . str_repeat('x', 250)] as $bad) {
+            try {
+                Input::httpsUrl($bad, 'f');
+                $this->fail("angenommen: $bad");
+            } catch (\KompanieApp\Core\Http\ApiError) {
+                $this->addToAssertionCount(1);
+            }
+        }
         $this->assertTrue(Input::bool('true'));
         $this->assertFalse(Input::bool('false'));
         $this->expectException(\KompanieApp\Core\Http\ApiError::class);
@@ -181,6 +194,13 @@ final class CoreTest extends TestCase
         $app = TestApp::create(TestApp::connection(), $users);
         $users->current = $id = $users->add('m', Roles::MEMBER);
         $users->setPassword($id, 'richtig-123');
+        // Die Versuche zählen in festen 15-Minuten-Fenstern (Cache::increment). Läge eine Fenstergrenze mitten in den sechs
+        // Anfragen, finge die Zählung neu an und der Test schlüge fehl (so geschehen um 00:00 UTC). Kurz vor einer Grenze
+        // deshalb bis zum nächsten Fenster warten.
+        $left = 900 - time() % 900;
+        if ($left < 10) {
+            sleep($left);
+        }
         $try = static fn (string $cur) => $app->api()->handle(new Request('POST', '/me/password', [], ['current_password' => $cur, 'new_password' => 'ganz-neu-456']))->status;
         for ($i = 0; $i < 5; $i++) {
             $this->assertSame(400, $try('falsch'));

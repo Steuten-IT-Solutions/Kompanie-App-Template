@@ -53,7 +53,7 @@ final class ExtraRolesTest extends TestCase
         $res = $this->setRoles($m, ['penalties', 'events']);
         $this->assertSame(200, $res->status, json_encode($res->data) ?: '');
         $this->assertSame(['id' => $m, 'level' => Roles::MEMBER, 'extra_roles' => ['events', 'penalties']], $res->data, 'Reihenfolge der Rollen, level bleibt die Grundrolle');
-        $this->assertEqualsCanonicalizing(TestApp::caps(['member', 'manage_penalties', 'manage_events']), $this->caps($m));
+        $this->assertEqualsCanonicalizing(TestApp::caps(['member', 'view_penalties', 'manage_penalties', 'manage_events']), $this->caps($m));
 
         $list = array_column($this->call('GET', '/members')->data, null, 'id');
         $this->assertSame(['events', 'penalties'], $list[$m]['extra_roles']);
@@ -84,6 +84,20 @@ final class ExtraRolesTest extends TestCase
         $this->assertSame(0, $roles['points']['extra_users']);
         $this->assertTrue(array_column($config['roles'], 'extra', 'key')['events']);
         $this->assertFalse(array_column($config['roles'], 'extra', 'key')[Roles::MEMBER]);
+    }
+
+    public function testDetailShowsExtraRolesOnlyToThoseWhoAssignRoles(): void
+    {
+        $m = $this->users->add('kassenwart', Roles::MEMBER);
+        $this->setRoles($m, ['penalties']);
+        $viewer = $this->users->add('punktewart', 'points');
+        $this->users->current = $viewer;
+        $res = $this->call('GET', "/members/$m");
+        $this->assertSame(200, $res->status, json_encode($res->data) ?: '');
+        $this->assertSame([], $res->data['extra_roles'], 'ohne promote_users keine Zusatzrollen (Issue #349)');
+        $this->assertNull($res->data['rights']);
+        $this->users->current = $this->admin;
+        $this->assertSame(['penalties'], $this->call('GET', "/members/$m")->data['extra_roles']);
     }
 
     public function testOnlyOwnRolesOnTopOfAMemberBaseRole(): void
@@ -144,7 +158,7 @@ final class ExtraRolesTest extends TestCase
 
     public function testNonAdminsAssignOnlyRolesTheyCouldGiveAsBaseRole(): void
     {
-        $this->app->roles()->create(['label' => 'Schriftführer', 'capabilities' => TestApp::caps(['member', 'promote_users', 'manage_points', 'manage_events'])]);
+        $this->app->roles()->create(['label' => 'Schriftführer', 'capabilities' => TestApp::caps(['member', 'view_accounts', 'promote_users', 'view_points', 'manage_points', 'manage_events'])]);
         $schrift = $this->users->add('schrift', 'r1');
         $m = $this->users->add('m', Roles::MEMBER);
         $kasse = $this->users->add('kasse', Roles::MEMBER);
@@ -164,7 +178,7 @@ final class ExtraRolesTest extends TestCase
     public function testDeletingARoleReplacesOrDropsItAsExtraRole(): void
     {
         $r1 = $this->app->roles()->create(['label' => 'Fahnenträger', 'capabilities' => TestApp::caps(['member', 'manage_events'])])['key'];
-        $r2 = $this->app->roles()->create(['label' => 'Ersatz', 'capabilities' => TestApp::caps(['member', 'manage_documents'])])['key'];
+        $r2 = $this->app->roles()->create(['label' => 'Ersatz', 'capabilities' => TestApp::caps(['member', 'view_restricted_documents', 'manage_documents'])])['key'];
         $a = $this->users->add('a', Roles::MEMBER);
         $b = $this->users->add('b', $r2);
         $this->setRoles($a, [$r1]);

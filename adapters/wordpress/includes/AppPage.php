@@ -6,8 +6,11 @@ namespace KompanieApp\WordPress;
 
 use KompanieApp\Core\App;
 use KompanieApp\Core\Auth\Preview;
+use KompanieApp\Core\Domain\LoginProblemLog;
+use KompanieApp\Core\Http\DeviceReset;
 use KompanieApp\Core\Http\FileCache;
 use KompanieApp\Core\Http\ManifestIcons;
+use KompanieApp\Core\I18n\I18n;
 
 /**
  * Liefert die PWA unter /app/ aus.
@@ -16,13 +19,17 @@ use KompanieApp\Core\Http\ManifestIcons;
  * /app/manifest.webmanifest  → Web-App-Manifest
  * /app/sw.js                 → Service Worker (Bereich /app/)
  * /app/foto/<id>/<größe>     → Galeriebild (interne nur für Mitglieder)
- * /app/foto/<id>/video       → Galerievideo in Ausschnitten aus Drive (Range; interne nur für Mitglieder)
+ * /app/foto/<id>/video       → Galerievideo in Ausschnitten aus Drive oder der eigenen Ablage (Range; interne nur für Mitglieder)
+ * /app/foto/<id>/einreichung → Video einer offenen Einreichung zum Prüfen (view_submissions, Issue #350)
  * /app/dokument/<id>?v=…     → Dokument (nur für Mitglieder, die es sehen dürfen)
  * /app/abzeichen/<id>?v=…&s=… → Abzeichen eines Dienstgrads (angemeldet mit Mitgliederbereich oder Kalender)
  * /app/mitgliedsfoto/<id>?v=…&s=… → Foto eines Mitglieds (die Person selbst und wer Mitglieder verwaltet)
+ * /app/sponsorlogo/<id>?v=…  → Logo eines Sponsors (wer die Sponsoren sehen darf, anfangs auch ohne Anmeldung)
+ * /app/kompanielogo/<id>?v=… → Logo einer Kompanie (wer die Kompanien sehen darf, anfangs auch ohne Anmeldung)
  * /app/bild/<kennung>        → Bild in formatiertem Inhalt (Signatur, Schwarzes Brett; wer den Inhalt sehen darf)
  * /app/anhang/<kennung>      → Dateianhang (Schwarzes Brett, E-Mails; wer den Inhalt sehen darf), immer als Download
- * /app/sicherung             → Datensicherung herunterladen (nur Admins), Stück für Stück geschrieben
+ * /app/sicherung             → Datensicherung herunterladen (nur Admins), Stück für Stück geschrieben;
+ *                              ?datei=<Name>: eine Sicherung, die auf dem Server liegt
  * /app/csrf                  → neues CSRF-Token (REST-Nonce) für angemeldete Benutzer
  * /app/<anderes>             → App (z. B. /app/installieren/ zum Weitergeben)
  *
@@ -31,6 +38,9 @@ use KompanieApp\Core\Http\ManifestIcons;
 final class AppPage
 {
     public const QUERY_VAR = 'kompanie_app';
+
+    /** Daten der App auf dem Gerät zurücksetzen (Http\DeviceReset) */
+    public const RESET_PATH = 'zuruecksetzen';
 
     public static function init(): void
     {
@@ -59,13 +69,13 @@ final class AppPage
             return;
         }
         $path = self::earlyPath();
-        if ($path === null || !preg_match('#^foto/(\d+)/(thumb|large|original|video/?)$#', $path, $m)) {
+        if ($path === null || !preg_match('#^foto/(\d+)/(thumb|large|original|video/?|einreichung/?)$#', $path, $m)) {
             return;
         }
         $app = Plugin::app();
         self::beginPreview($app);
-        if (str_starts_with($m[2], 'video')) {
-            self::sendVideo($app, (int) $m[1]);
+        if (str_starts_with($m[2], 'video') || str_starts_with($m[2], 'einreichung')) {
+            self::sendVideo($app, (int) $m[1], str_starts_with($m[2], 'einreichung'));
         } else {
             self::sendPhoto($app, (int) $m[1], $m[2]);
         }
@@ -132,7 +142,7 @@ final class AppPage
         if ($path === '') {
             return;
         }
-        if (preg_match('#^(foto|dokument|abzeichen|mitgliedsfoto|bild)/#', $path)) {
+        if (preg_match('#^(foto|dokument|abzeichen|mitgliedsfoto|sponsorlogo|kompanielogo|bild)/#', $path)) {
             self::beginPreview($app);
         }
         if ($path === 'manifest.webmanifest') {
@@ -141,20 +151,29 @@ final class AppPage
             self::sendServiceWorker($app);
         } elseif ($path === 'csrf') {
             self::sendCsrf($app);
+        } elseif ($path === self::RESET_PATH) {
+            self::sendReset($app);
         } elseif (preg_match('#^foto/(\d+)/(thumb|large|original)$#', $path, $m)) {
             self::sendPhoto($app, (int) $m[1], $m[2]);
-        } elseif (preg_match('#^foto/(\d+)/video/?$#', $path, $m)) {
-            self::sendVideo($app, (int) $m[1]);
+        } elseif (preg_match('#^foto/(\d+)/(video|einreichung)/?$#', $path, $m)) {
+            self::sendVideo($app, (int) $m[1], $m[2] === 'einreichung');
         } elseif (preg_match('#^dokument/(\d+)/?$#', $path, $m)) {
             self::sendDocument($app, (int) $m[1]);
         } elseif (preg_match('#^abzeichen/(\d+)/?$#', $path, $m)) {
             self::sendBadge($app, (int) $m[1]);
         } elseif (preg_match('#^mitgliedsfoto/(\d+)/?$#', $path, $m)) {
             self::sendMemberPhoto($app, (int) $m[1]);
+        } elseif (preg_match('#^sponsorlogo/(\d+)/?$#', $path, $m)) {
+            self::sendBody(self::sponsorLogoResponse($app, (int) $m[1]));
+        } elseif (preg_match('#^kompanielogo/(\d+)/?$#', $path, $m)) {
+            self::sendBody(self::companyLogoResponse($app, (int) $m[1]));
         } elseif (preg_match('#^bild/([a-f0-9]{32})/?$#', $path, $m)) {
             self::sendBody($app->richImages()->forDelivery($app->authContext->currentUser(), $m[1]));
+        } elseif (preg_match('#^kalender/(kcf_[A-Za-z0-9_-]{1,80})\.ics/?$#', $path, $m)) {
+            // Kalender-Abo (Issue #571): ohne Anmeldung, das Token in der Adresse ist der Zugang
+            self::sendBody($app->calendarFeed()->forDelivery($m[1]));
         } elseif ($path === 'sicherung') {
-            self::sendBody($app->backupDownload()->forDelivery($app->authContext->currentUser(), ($_GET['verschluesselt'] ?? '') === '1'));
+            self::sendBody($app->backupDownload()->forDelivery($app->authContext->currentUser(), ($_GET['verschluesselt'] ?? '') === '1', is_string($_GET['datei'] ?? null) ? $_GET['datei'] : null));
         } elseif (preg_match('#^anhang/([a-f0-9]{32})/?$#', $path, $m)) {
             self::sendBody($app->attachments()->forDelivery($app->authContext->currentUser(), $m[1]));
         } else {
@@ -217,10 +236,84 @@ final class AppPage
         header('Content-Type: application/json; charset=utf-8');
         if (!is_user_logged_in()) {
             status_header(401);
-            echo wp_json_encode(['code' => 'not_logged_in', 'message' => 'Bitte melde dich an.']);
+            echo wp_json_encode(['code' => 'not_logged_in', 'message' => I18n::t('Bitte melde dich an.')]);
             return;
         }
-        echo wp_json_encode(['token' => $app->authenticator->csrfToken()]);
+        echo wp_json_encode(['token' => $app->authenticator->csrfToken(), 'expiresAt' => $app->authenticator->csrfExpiresAt()]);
+    }
+
+    /**
+     * Daten der App auf dem Gerät zurücksetzen (Http\DeviceReset): Clear-Site-Data, dazu die Anmelde-Cookies von
+     * WordPress ausdrücklich ablaufen lassen (für Browser, die den Header nicht kennen). Hier sieht WordPress die
+     * Anmeldung am Cookie, anders als in der REST-API ohne Nonce.
+     */
+    private static function sendReset(App $app): void
+    {
+        if (!defined('DONOTCACHEPAGE')) {
+            define('DONOTCACHEPAGE', true);
+        }
+        nocache_headers();
+        header('Content-Type: application/json; charset=utf-8');
+        $method = isset($_SERVER['REQUEST_METHOD']) && is_string($_SERVER['REQUEST_METHOD']) ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_METHOD'])) : 'GET';
+        $site = isset($_SERVER['HTTP_SEC_FETCH_SITE']) && is_string($_SERVER['HTTP_SEC_FETCH_SITE']) ? sanitize_text_field(wp_unslash($_SERVER['HTTP_SEC_FETCH_SITE'])) : null;
+        $in = DeviceReset::parse((string) file_get_contents('php://input'));
+        $loggedIn = is_user_logged_in();
+        // Grund festhalten (Domain\LoginProblemLog), bevor das Zurücksetzen die Cookies löscht.
+        if (DeviceReset::fromOwnPage($method, $site) && !$loggedIn) {
+            [$facts, $userId] = self::loginCookieFacts();
+            $agent = isset($_SERVER['HTTP_USER_AGENT']) && is_string($_SERVER['HTTP_USER_AGENT']) ? sanitize_text_field(wp_unslash($_SERVER['HTTP_USER_AGENT'])) : '';
+            (new LoginProblemLog($app))->note($in['step'], $in['client'], $facts, $userId, $agent);
+        }
+        $reset = DeviceReset::allowed($method, $site, $loggedIn, $in['step']);
+        if ($reset) {
+            header('Clear-Site-Data: ' . DeviceReset::HEADER_VALUE);
+            wp_clear_auth_cookie();
+        }
+        echo wp_json_encode(['reset' => $reset]);
+    }
+
+    /**
+     * Was am Anmelde-Cookie von WordPress ankam: wie oft mit dem erwarteten Namen (mehrere = ein altes überdeckt evtl. das
+     * neue; PHP nimmt nur das erste), wie oft mit ähnlichem Namen (Cookie einer anderen Adresse der Seite), warum WordPress
+     * das erste ablehnt (Aktionen auth_cookie_*) und welches Konto darin steht.
+     *
+     * @return array{0: array{sent: int, other: int, reason: ?string}, 1: ?int}
+     */
+    private static function loginCookieFacts(): array
+    {
+        // Nur die Namen der Cookies, nicht ihre Werte
+        $raw = isset($_SERVER['HTTP_COOKIE']) && is_string($_SERVER['HTTP_COOKIE']) ? wp_unslash($_SERVER['HTTP_COOKIE']) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+        $sent = 0;
+        $other = 0;
+        foreach (explode(';', $raw) as $pair) {
+            $name = trim(explode('=', $pair, 2)[0]);
+            if ($name === LOGGED_IN_COOKIE) {
+                $sent++;
+            } elseif (str_starts_with($name, 'wordpress_logged_in_')) {
+                $other++;
+            }
+        }
+        if ($sent === 0) {
+            return [['sent' => 0, 'other' => $other, 'reason' => null], null];
+        }
+        $reason = 'unknown';
+        $listeners = [];
+        foreach (['malformed', 'expired', 'bad_username', 'bad_hash', 'bad_session_token'] as $why) {
+            $listeners[$why] = static function () use (&$reason, $why): void {
+                $reason = $why;
+            };
+            add_action('auth_cookie_' . $why, $listeners[$why]);
+        }
+        $valid = wp_validate_auth_cookie('', 'logged_in');
+        foreach ($listeners as $why => $listener) {
+            remove_action('auth_cookie_' . $why, $listener);
+        }
+        if ($valid !== false) {
+            $reason = 'valid';
+        }
+        $parsed = wp_parse_auth_cookie('', 'logged_in');
+        $user = is_array($parsed) && $parsed['username'] !== '' ? get_user_by('login', $parsed['username']) : false;
+        return [['sent' => $sent, 'other' => $other, 'reason' => $reason], $user ? (int) $user->ID : null];
     }
 
     private static function sendPhoto(App $app, int $id, string $size): void
@@ -259,8 +352,11 @@ final class AppPage
         readfile($res['file']);
     }
 
-    /** Galerievideo (Issue #182): Ausschnitt aus Drive, Status und Bereich wie im Kern festgelegt. */
-    private static function sendVideo(App $app, int $id): void
+    /**
+     * Galerievideo (Issue #182): Ausschnitt aus Drive oder der eigenen Ablage, Status und Bereich wie im Kern
+     * festgelegt; mit $submission das Video einer offenen Einreichung (nur für Prüfende, Issue #350).
+     */
+    private static function sendVideo(App $app, int $id, bool $submission = false): void
     {
         if (!defined('DONOTCACHEPAGE')) {
             define('DONOTCACHEPAGE', true);
@@ -291,10 +387,11 @@ final class AppPage
                 flush();
             },
             static function (string $chunk): bool {
-                echo $chunk; // phpcs:ignore WordPress.Security.EscapeOutput -- Videodaten aus Drive
+                echo $chunk; // phpcs:ignore WordPress.Security.EscapeOutput -- Videodaten
                 flush();
                 return connection_aborted() === 0;
             },
+            $submission,
         );
         if (!empty($res['sent'])) {
             return;
@@ -319,20 +416,19 @@ final class AppPage
      * @param (\Closure(string): bool)|null $write
      * @return array{status: int, body?: string, sent?: bool, length?: int, contentRange?: string, mime?: string, etag?: string, intern?: bool, retryAfter?: int}
      */
-    public static function videoResponse(App $app, int $id, ?\Closure $begin = null, ?\Closure $write = null): array
+    public static function videoResponse(App $app, int $id, ?\Closure $begin = null, ?\Closure $write = null, bool $submission = false): array
     {
         // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- nur „bytes=a-b“, der Kern prüft das Format
         $range = isset($_SERVER['HTTP_RANGE']) && is_string($_SERVER['HTTP_RANGE']) ? wp_unslash($_SERVER['HTTP_RANGE']) : null;
-        return $app->gallery()->deliverVideo(
-            $id,
-            $range,
-            static function () use ($app): array {
-                $user = $app->authContext->currentUser();
-                return [$app->can(\KompanieApp\Core\Auth\Capability::ViewGalleryInternal), $user !== null];
-            },
-            $begin,
-            $write,
-        );
+        $access = static function () use ($app, $submission): array {
+            $user = $app->authContext->currentUser();
+            $cap = $submission ? \KompanieApp\Core\Auth\Capability::ViewSubmissions : \KompanieApp\Core\Auth\Capability::ViewGalleryInternal;
+            return [$app->can($cap), $user !== null];
+        };
+        if ($submission) {
+            return $app->gallerySubmissions()->deliverVideo($id, $range, $access, $begin, $write);
+        }
+        return $app->gallery()->deliverVideo($id, $range, $access, $begin, $write);
     }
 
     /**
@@ -460,6 +556,30 @@ final class AppPage
         return $app->memberPhotos()->forDelivery($app->authContext->currentUser(), $id, $v, $s);
     }
 
+    /**
+     * Logo eines Sponsors (Issue #279): Status, Header und Inhalt wie im Kern festgelegt (SVG mit strenger CSP).
+     *
+     * @return array{status: int, headers: array<string, string>, body?: string}
+     */
+    public static function sponsorLogoResponse(App $app, int $id): array
+    {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nur lesend, Rechte prüft der Kern
+        $v = isset($_GET['v']) && is_string($_GET['v']) ? $_GET['v'] : null;
+        return $app->sponsors()->logoForDelivery($app->authContext->currentUser(), $id, $v);
+    }
+
+    /**
+     * Logo einer Kompanie (Issue #280), wie sponsorLogoResponse.
+     *
+     * @return array{status: int, headers: array<string, string>, body?: string}
+     */
+    public static function companyLogoResponse(App $app, int $id): array
+    {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nur lesend, Rechte prüft der Kern
+        $v = isset($_GET['v']) && is_string($_GET['v']) ? $_GET['v'] : null;
+        return $app->companies()->logoForDelivery($app->authContext->currentUser(), $id, $v);
+    }
+
     private static function sendMemberPhoto(App $app, int $id): void
     {
         self::sendBody(self::memberPhotoResponse($app, $id));
@@ -488,7 +608,7 @@ final class AppPage
         }
         if ($res['status'] === 200 && isset($res['body'])) {
             header('Content-Length: ' . strlen($res['body']));
-            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JPEG bzw. PNG, vom Kern neu erzeugt
+            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JPEG, PNG bzw. bereinigtes SVG, vom Kern erzeugt
             echo $res['body'];
         } elseif ($res['status'] === 200 && isset($res['path'])) {
             // Dateianhang: immer als Download (Content-Disposition attachment, nosniff, CSP sandbox; AttachmentService)
@@ -520,7 +640,7 @@ final class AppPage
         $file = self::distDir() . 'index.html';
         if (!is_readable($file)) {
             status_header(500);
-            echo 'Die App wurde noch nicht gebaut (app/index.html fehlt).';
+            echo esc_html(I18n::t('Die App wurde noch nicht gebaut (app/index.html fehlt).'));
             return;
         }
         // Wer die App öffnet, bleibt angemeldet: Anmeldung bei Bedarf verlängern.

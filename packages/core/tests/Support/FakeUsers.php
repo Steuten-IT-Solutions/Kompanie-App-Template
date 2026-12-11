@@ -115,6 +115,13 @@ final class FakeUsers implements UserDirectory, AuthContext, Authenticator
         return $id;
     }
 
+    public function createWithPasswordHash(string $firstName, string $lastName, string $login, string $email, string $passwordHash, string $role = Roles::MEMBER): int
+    {
+        $id = $this->create($firstName, $lastName, $login, $email, '', $role);
+        $this->users[$id]['password'] = $passwordHash;
+        return $id;
+    }
+
     public function canAssignAdmin(): bool
     {
         return $this->adminsAssignable;
@@ -138,6 +145,14 @@ final class FakeUsers implements UserDirectory, AuthContext, Authenticator
     public function setPassword(int $id, string $password): void
     {
         $this->users[$id]['password'] = password_hash($password, PASSWORD_DEFAULT);
+    }
+
+    public function setPasswordHash(int $id, string $passwordHash): void
+    {
+        if (password_get_info($passwordHash)['algo'] === null) {
+            throw new \DomainException('Ungültiger Passwort-Hash.');
+        }
+        $this->users[$id]['password'] = $passwordHash;
     }
 
     public function loginExists(string $login): bool
@@ -198,6 +213,14 @@ final class FakeUsers implements UserDirectory, AuthContext, Authenticator
         return $this->current ? $this->session . '-' . $this->current : '';
     }
 
+    /** Ablauf des Tokens; ein Test kann ihn setzen (sonst wie bei der eigenständigen Version: keiner). */
+    public ?int $csrfExpiresAt = null;
+
+    public function csrfExpiresAt(): ?int
+    {
+        return $this->current ? $this->csrfExpiresAt : null;
+    }
+
     public function csrfRefreshUrl(): string
     {
         return 'https://example.org/api/v1/auth/csrf';
@@ -211,7 +234,7 @@ final class FakeUsers implements UserDirectory, AuthContext, Authenticator
                 return $this->user($id);
             }
         }
-        throw ApiError::invalid('Benutzername oder Passwort ist falsch.');
+        throw new ApiError(400, 'login_failed', 'Benutzername oder Passwort ist falsch.');
     }
 
     public function logout(): void

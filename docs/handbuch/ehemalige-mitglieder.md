@@ -1,9 +1,9 @@
 ---
 titel: Ehemalige
 reihenfolge: 74
-rechte: [create_users]
+rechte: [manage_former]
 ---
-Wer austritt, verstirbt oder sonst ausscheidet, muss nicht gelöscht werden. Als ehemalig eingetragen bleibt das Konto mit allen Daten erhalten: {bereich.points}, {bereich.penalties}, Anwesenheit, {begriff.rank} mit Verlauf, {bereich.titles}, {bereich.offices}, Geburtstag und Foto. Unter **Ehemalige** findest du alle diese Personen.
+Wer austritt, verstirbt oder sonst ausscheidet, muss nicht gelöscht werden. Als ehemalig eingetragen bleibt das Konto mit allen Daten erhalten: {bereich.points}, {bereich.penalties}, Anwesenheit, {begriff.rank} mit Verlauf, {bereich.titles}, {bereich.offices}, Geburtstag und Foto. Unter **Ehemalige** findest du alle diese Personen. Alles auf dieser Seite darf, wer das Recht **Ehemalige verwalten** hat.
 
 ![Liste der Ehemaligen in der Verwaltung](bild:ehemalige-mitglieder)
 
@@ -54,6 +54,8 @@ Personenbezogene Daten sollen nicht länger gespeichert werden als nötig. Unten
 Gelöscht werden die persönlichen Angaben: Adresse, Handynummer, E-Mail-Adresse, Anmeldung (Benutzername und Passwort), Geburtstag, Strafen, Anwesenheiten, Antworten in {bereich.polls}, Benachrichtigungen, Signatur, Einstellungen, Entwürfe und die Nutzungsauswertung. Das lässt sich nicht rückgängig machen. Für die Chronik bleiben Name, der Eintrag als ehemalig (Grund, Eintritt, Ausscheiden, Gründungsmitglied), Ämter, Punkte, Dienstgrad mit Verlauf, Titel, Foto und Eintrittsjahr. Die Frist gilt für alle Ehemaligen gleich, auch für Gründungsmitglieder und Verstorbene. Trägst du danach wieder Adresse, Handynummer, Geburtstag oder Ähnliches ein, löscht die App sie beim nächsten Lauf erneut. Eine neu eingetragene E-Mail-Adresse oder Anmeldung bleibt (z. B. um die Person wieder aufzunehmen). In WordPress bleibt der Benutzer der Webseite (Anmeldung, E-Mail-Adresse) bestehen; ihn ändert oder löscht ein Administrator der Webseite unter **Benutzer**. Nimmst du so jemanden später wieder auf, trage unter **Angaben ändern** Benutzername und E-Mail-Adresse neu ein; das Passwort setzt die Person dann über **Passwort vergessen**. Stichtag ist **Ausgeschieden am** (nur ein Jahr: der 31.12.), ohne Datum der Tag, an dem die Person als ehemalig eingetragen wurde; gelöscht wird ab dem Tag, nachdem die Frist abgelaufen ist. Die Frist gilt auch für Ehemalige, die du später einträgst oder importierst: Liegt deren Ausscheiden schon länger als die Frist zurück, löscht der nächste Lauf ihre persönlichen Angaben. Die Frist gehört zu dieser Installation und kommt nicht aus einer Sicherung: Nach einem Umzug stellst du sie neu ein (wieder mit Vorschau); beim Wiederherstellen hier bleibt sie eingestellt. Willst du persönliche Angaben von Ehemaligen aus einer Sicherung zurückholen, deren Frist schon abgelaufen ist, schalte sie vorher aus, sonst löscht der nächste Lauf sie wieder. Welche Frist für eure {kompanie.name} angemessen ist (z. B. wegen einer Chronik), klärt ihr am besten mit eurer bzw. eurem Datenschutzbeauftragten.
 
 ## Gut zu wissen
+- Hat die Person noch Ausrüstung aus dem {bereich.inventory}, steht beim Eintragen ein Hinweis, z. B. „Hat noch 4 Teile Ausrüstung.“ Eintragen geht trotzdem; zurücknehmen kannst du sie im {bereich.inventory}.
+- Bei Verstorbenen ist **ausgeschieden** bzw. **Verstorben am** der Todestag.
 - Danach hat die Person keine Rolle mehr: Sie steht nicht mehr in der Mitgliederliste, nicht in der öffentlichen Liste der {rolle.member}, bekommt keine Benachrichtigungen, nimmt nicht an {bereich.polls} teil und taucht bei den {bereich.birthdays} nicht mehr auf. Sie wird auf allen Geräten abgemeldet und kann sich nicht mehr anmelden.
 - Sind noch {bereich.penalties} offen, weist die App vorher darauf hin. Sie bleiben offen und stehen auch in der Liste der Ehemaligen.
 - Laufende {bereich.offices} enden mit dem Ausscheiden, auch solche mit dem Haken **Ehrung**. Ende ist das Jahr von **Ausgeschieden am**; ist es leer, das aktuelle Jahr. Liegt das Ausscheiden vor dem Beginn einer Amtszeit, endet sie im Jahr ihres Beginns. Einzelne Jahre und schon beendete Amtszeiten bleiben, wie sie sind. Nichts wird gelöscht: Die Amtszeiten bleiben mit der Person im Zeitstrahl.
@@ -62,11 +64,13 @@ Gelöscht werden die persönlichen Angaben: Adresse, Handynummer, E-Mail-Adresse
 - Änderst du später **Ausgeschieden am**, ziehen die beim Eintragen beendeten Amtszeiten mit: Sie enden dann mit dem neuen Jahr. Das gilt nicht für Amtszeiten, die inzwischen jemand unter {bereich.offices} von Hand geändert hat.
 - **Wieder aufnehmen** öffnet beendete Amtszeiten nicht wieder. Hat die Person ein Amt weiter inne, trage unter {bereich.offices} eine neue Amtszeit ein oder entferne dort das Ende.
 - Beim Wiederaufnehmen bekommt die Person ihre Rolle von vorher zurück, dazu ihre Zusatzrollen, soweit es sie noch gibt und du sie vergeben darfst. Ausnahmen bei den Rechten stellt nur ein {rolle.admin} wieder her. Gibt es die Rolle nicht mehr, wird sie {rolle.member}.
+- Wer kein {rolle.admin} ist, trägt nur Personen als ehemalig ein (und nimmt nur solche wieder auf), die keine weiteren Rechte als er selbst haben und weder Konten sehen, Mitglieder anlegen, Ehemalige verwalten noch Rollen vergeben dürfen.
+- Persönliche Angaben Ehemaliger (Adresse, Handynummer, E-Mail-Adresse, Geburtsdatum) siehst und änderst du wie bei Mitgliedern nur mit **Persönliche Angaben sehen** bzw. **Persönliche Angaben pflegen**. Das Foto einer ehemaligen Person änderst du mit **Ehemalige verwalten**.
 - Konten von {rolle.admin}s tragen nur {rolle.admin}s als ehemalig ein. Das eigene Konto kannst du nicht als ehemalig eintragen.
 - Import: **eintritt** und **ausgeschieden** als TT.MM.JJJJ, nur das Jahr oder leer; „Gründer“ als Eintritt trägt ein Gründungsmitglied ohne Datum ein. **grund**: ausgetreten (auch leer), verstorben oder sonstiges. Eine Kopfzeile mit genau diesen Spaltennamen ist erlaubt. Höchstens 500 Zeilen auf einmal.
 - Für jede importierte Person entsteht ein Konto ohne Anmeldung, das gleich als ehemalig eingetragen ist. Wer schon ein Konto mit genau diesem Vor- und Nachnamen hat, wird übersprungen; ein zweiter Import legt also niemanden doppelt an. Zwei Personen mit gleichem Namen in der Tabelle sind ein Fehler: Mach sie unterscheidbar, z. B. mit „I“ und „II“ am Nachnamen.
 - Steht eine importierte Person in den {bereich.offices} bisher nur mit ihrem Namen, verknüpft der Import diesen Eintrag mit ihrem neuen Konto, wenn der Name genau passt (Groß- und Kleinschreibung egal). Die Vorschau sagt vorher, wie viele Einträge verknüpft werden.
-- Aktive und Ehemalige aus einer gemeinsamen Liste übernimmst du unter [Mitglieder importieren](seite:mitglieder-import).
+- Aktive und Ehemalige aus einer gemeinsamen Liste übernimmst du unter **Mitglieder importieren** (mit dem Recht **Mitglieder anlegen**).
 
 > **Für Fortgeschrittene:** In der WordPress-Version bleibt der Benutzer der Webseite bestehen, hat in der App aber keine Rolle mehr. Das gilt auch, wenn die Aufbewahrungsfrist die Person löscht: Name und E-Mail-Adresse löscht ein Administrator der Webseite im WordPress-Backend unter **Benutzer**.
 

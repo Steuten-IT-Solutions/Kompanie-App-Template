@@ -14,7 +14,7 @@ Tippe unten auf **{bereich.events}** und dann oben auf **Öffentliche Termine ve
 ## Was du hier siehst
 - **‹ Zu den Terminen**: zurück zu **{bereich.events}**.
 - **+ Öffentlichen Termin anlegen**: öffnet das Formular für einen neuen Termin.
-- **Kommende öffentliche Termine**: alle kommenden Termine mit Datum, Uhrzeit und Ort, jeder mit **Bearbeiten** und **Löschen**.
+- **Kommend und öffentlich**: alle kommenden Termine mit Datum, Uhrzeit und Ort, jeder mit den runden Symbolen **Bearbeiten** (Stift) und **Löschen** (Mülleimer).
 
 ## So gehst du vor
 ### Einen Termin anlegen
@@ -32,6 +32,11 @@ Tippe unten auf **{bereich.events}** und dann oben auf **Öffentliche Termine ve
 2. Ändere die Angaben.
 3. Tippe auf **Speichern**. Mit **Abbrechen** bleibt alles, wie es war.
 
+### Einen Termin auch auf Englisch eintragen
+Hat der Admin unter **Einstellungen → Sprachen** Englisch eingeschaltet, trägt ein Admin Titel, Ort und Beschreibung auf Englisch dort im Abschnitt **Übersetzungen** in der Gruppe **Kommende Termine** ein. Im Formular steht dazu nur ein Hinweis mit Link dorthin. Die Gruppe zeigt Termine ab heute; vergangene fallen weg.
+
+Wer die App auf Englisch nutzt, sieht den Termin in dieser Fassung, auch in der Benachrichtigung. Was leer bleibt, erscheint auf Deutsch, mit dem Hinweis *Teilweise nur auf Deutsch verfügbar* beim aufgeklappten Termin. Datum, Uhrzeit und Link gelten für alle Sprachen. Hier im Formular bearbeitest du immer die deutsche Fassung, auch wenn du die App selbst auf Englisch benutzt.
+
 ### Einen Termin löschen
 1. Tippe beim Termin auf **Löschen**.
 2. Bestätige die Rückfrage. Der Termin ist sofort weg.
@@ -39,7 +44,7 @@ Tippe unten auf **{bereich.events}** und dann oben auf **Öffentliche Termine ve
 ## Gut zu wissen
 - Vergangene Termine verschwinden von selbst aus der Liste.
 - Nutzt die {kompanie.name} auch ihren internen Kalender, sehen angemeldete {rolle.member} und Personen mit dem internen Kalender (z. B. Anwärter) unter **{bereich.events}** stattdessen diesen Kalender. Trag öffentliche Termine, die auch sie sehen sollen, deshalb zusätzlich dort ein. Die internen Termine kommen nicht von hier, sondern aus diesem Kalender.
-- Wer Benachrichtigungen für {bereich.events} eingeschaltet hat und die öffentlichen Termine sieht (z. B. Gäste), bekommt bei einem neuen Termin „Neuer Termin“. Änderst du später Datum, Uhrzeit oder Ort, kommt „Termin geändert“. Änderungen nur am Titel oder an der Beschreibung lösen keine Benachrichtigung aus, und für vergangene Termine kommt nichts.
+- Wer Benachrichtigungen für {bereich.events} eingeschaltet hat und die öffentlichen Termine sieht (z. B. Gäste), bekommt bei einem neuen Termin „{bereich.events}: neu“. Änderst du später Datum, Uhrzeit oder Ort, kommt „{bereich.events}: geändert“. Änderungen nur am Titel oder an der Beschreibung lösen keine Benachrichtigung aus, und für vergangene Termine kommt nichts.
 
 > **Für Fortgeschrittene:** Läuft die App über eine WordPress-Webseite, zeigt der Shortcode `[kompanie_termine]` die öffentlichen Termine auch auf der Webseite.
 

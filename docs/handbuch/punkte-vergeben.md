@@ -12,7 +12,7 @@ Hier trägst du {bereich.points} für ein oder mehrere Mitglieder auf einmal ein
 Tippe unten auf **Verwaltung** und dann auf den Knopf **{bereich.points} +**. Mit **‹ Verwaltung** kommst du zurück zur Startseite der Verwaltung.
 
 ## Was du hier siehst
-- **Vorlage aus dem Katalog**: häufige Anlässe mit fester Punktzahl, in der Reihenfolge aus dem [{bereich.points}katalog](seite:punktekatalog). „– freie Eingabe –“ heißt: ohne Vorlage.
+- **Vorlage aus dem Katalog**: häufige Anlässe mit fester Punktzahl, in der Reihenfolge aus dem [{bereich.catalog}](seite:punktekatalog). „– freie Eingabe –“ heißt: ohne Vorlage.
 - **{bereich.points}**: die Punktzahl, eine ganze Zahl. Für einen Abzug schreibst du ein Minus davor.
 - **Datum**: heute ist vorausgewählt.
 - **Grund**: steht später beim Mitglied im Verlauf.
@@ -47,8 +47,9 @@ Wer zusätzlich die {bereich.attendance} erfasst, kann aus einer {bereich.attend
 - **{bereich.points}faktor**: Manche Rollen haben einen Faktor, z. B. ×0,5 für junge Mitglieder. Er steht in der Auswahl hinter dem Namen, z. B. „×0,5“. Mit Häkchen bei **{bereich.points}faktor der Rolle anwenden** zählt der Eintrag entsprechend weniger (oder mehr); ohne Häkchen zählt er für alle voll. Hat jemand mehrere Rollen, gilt der kleinste Faktor. Den Faktor legt ein {rolle.admin} bei den Rollen in den Einstellungen fest.
 - Wer Benachrichtigungen eingeschaltet hat, bekommt eine Nachricht mit Wert und Grund.
 - Einen falschen Eintrag stornierst du auf der Seite des Mitglieds.
+- **Ohne Internet** (oder wenn der Server gestört ist, nicht nach 20 Sekunden antwortet oder deine Anmeldung abgelaufen ist): Die App speichert die Buchung auf dem Gerät und bucht sie von selbst, sobald die Verbindung wieder klappt. Lehnt der Server sie dann ab, steht oben in der App **Nicht übertragen**, bis du es wegtippst. Bis dahin steht im Formular „1 Buchung noch nicht übertragen“. Ging nur die Antwort unterwegs verloren, bucht der Server beim erneuten Senden nicht doppelt.
 
 ## Siehe auch
-- [{bereich.points}katalog](seite:punktekatalog)
+- [{bereich.catalog}](seite:punktekatalog)
 - [{bereich.points} eines Mitglieds](seite:mitglied-punkte)
 - [Benachrichtigungen](seite:benachrichtigungen)

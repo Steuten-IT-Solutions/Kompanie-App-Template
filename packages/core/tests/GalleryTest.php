@@ -114,6 +114,9 @@ final class GalleryTest extends TestCase
         $this->assertSame(1, $this->drive->tokens);
         $this->assertTrue($this->drive->paged, 'Paging von files.list wird verfolgt');
         $this->assertSame(['albums' => 3, 'photos' => 5, 'new' => 5, 'pending' => 5], $stats, 'Lose Datei ignoriert');
+        // Ordner einer Ebene gesammelt abfragen: Wurzel, Jahre, Alben, intern (+ zweite Seite) statt einer Anfrage je Ordner
+        $this->assertLessThanOrEqual(5, count($this->drive->listQueries), json_encode($this->drive->listQueries));
+        $this->assertGreaterThan(1, max(array_map('count', $this->drive->listQueries)), 'mehrere Ordner in einer Abfrage');
 
         $guest = $this->titles(false);
         $member = $this->titles(true);
@@ -245,6 +248,45 @@ final class GalleryTest extends TestCase
         $this->assertSame(1, $this->drive->tokens, 'Zugriffstoken wird zwischengespeichert');
     }
 
+    /** „Abgleichen“ (POST /admin/gallery/sync): Aufbereiten nur im Rest des Zeitbudgets, Übriges als geplante Aufgabe. */
+    public function testListChildrenOfManySplitsLongQueriesAndKeepsEmptyFolders(): void
+    {
+        $this->app->drive()->saveServiceAccount($this->drive->serviceAccountJson());
+        $ids = array_merge(['A1', "it's"], array_map(static fn (int $i): string => 'LEER' . $i, range(1, 43)));
+        $map = $this->app->drive()->listChildrenOfMany($ids);
+        $this->assertSame($ids, array_keys($map), 'jeder Ordner als Schlüssel, auch leere');
+        $this->assertSame(['IMG1', 'IMG2', 'I1'], array_column($map['A1'], 'id'));
+        $this->assertArrayNotHasKey('parents', $map['A1'][0]);
+        $this->assertSame([], $map['LEER1']);
+        // 45 Ordner = zwei Abfragen; die erste hat zwei Seiten (A1 im Mock)
+        $this->assertSame([40, 40, 5], array_map('count', $this->drive->listQueries), 'höchstens 40 Ordner je Abfrage');
+    }
+
+    public function testManualSyncLeavesTheRestToTheTask(): void
+    {
+        $gallery = $this->app->gallery();
+        $this->app->drive()->saveServiceAccount($this->drive->serviceAccountJson());
+        $gallery->setRoot('ROOT');
+        $scheduler = $this->app->scheduler;
+        $this->assertInstanceOf(Support\NullScheduler::class, $scheduler);
+        $scheduler->schedule(GalleryService::PROCESS_TASK, 3600);
+
+        // Läuft die Aufbereitung gerade anderswo (Cron), bereitet diese Anfrage nichts auf: Die Aufgabe macht weiter.
+        $lock = fopen($this->app->files->path('.aufbereitung.lock', false), 'c');
+        $this->assertNotFalse($lock);
+        flock($lock, LOCK_EX);
+        $r = $this->app->settingsService()->syncGallery(false);
+        flock($lock, LOCK_UN);
+        fclose($lock);
+        $this->assertSame([5, 0, 5], [$r['photos'], $r['processed'], $r['pending']]);
+        $this->assertSame([GalleryService::PROCESS_TASK], $scheduler->soon, 'Rest als geplante Aufgabe vorgezogen');
+
+        $scheduler->soon = [];
+        $r = $this->app->settingsService()->syncGallery(true);
+        $this->assertSame([5, 0], [$r['processed'], $r['pending']]);
+        $this->assertSame([], $scheduler->soon, 'Nichts mehr übrig: keine Aufgabe vorgezogen');
+    }
+
     public function testSyncErrorIsStoredAndTaskSchedules(): void
     {
         $gallery = $this->app->gallery();
@@ -286,7 +328,7 @@ final class GalleryTest extends TestCase
         $this->assertSame([], $pdo->writes(), 'Abgleich ohne Änderungen schreibt nichts in die Datenbank');
         $this->assertSame([], $pdo->transactions, 'und öffnet keine Transaktion (SQLite: keine Schreibsperre)');
         $this->assertSame(3, count(preg_grep('/FROM kompanie_photos WHERE drive_file_id IN/', $pdo->log)), 'eine Abfrage je Album für die vorhandenen Bilder');
-        $this->assertSame(['SELECT * FROM kompanie_albums'], array_values(preg_grep('/FROM kompanie_albums/', $pdo->log)), 'alle Alben mit einer Abfrage');
+        $this->assertSame(["SELECT * FROM kompanie_albums WHERE source = 'drive'"], array_values(preg_grep('/FROM kompanie_albums/', $pdo->log)), 'alle Alben aus Drive mit einer Abfrage');
         // gemessen: 3 Alben → 7 Abfragen (vorher 10 und 4 Transaktionen; bei 23 Alben 27 statt 50 und 24)
         $this->assertCount(7, $pdo->log);
 

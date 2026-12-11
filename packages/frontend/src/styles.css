@@ -7,6 +7,13 @@
   --tabbar-h: 66px;
   --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --warn-deep: color-mix(in srgb, var(--warn-surface) 78%, black);
+  /* Abstandsstufen (Issue #344): zwischen Zeilen in einer Karte 1–2, zwischen Elementen 3, zwischen Karten und im
+     Rand einer Karte 4, zwischen Abschnitten 5. Neue Abstände bitte nur mit diesen Stufen. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -38,6 +45,26 @@ select {
   color: inherit;
 }
 
+/* Lange Wörter in Überschriften, Kacheln und Titeln nach deutschen Regeln trennen (lang="de"), statt sie an
+   beliebiger Stelle umzubrechen (overflow-wrap: anywhere greift erst, wenn keine Trennstelle passt). Knöpfe nicht:
+   siehe .btn. */
+h1,
+h2,
+h3,
+.row-title,
+.event-title,
+.page-tile,
+.member-tile-label,
+.sheet-title,
+.album-title,
+.news-headline,
+.office-title,
+.joint-term-title,
+.rank-card-title {
+  hyphens: auto;
+  -webkit-hyphens: auto;
+}
+
 /* ------------------------------------------------------------------ */
 /* Rahmen                                                              */
 /* ------------------------------------------------------------------ */
@@ -45,6 +72,9 @@ select {
 .app {
   /* --kompanie-zoom: Ausgleich für die Desktop-Ansicht im Handy-Browser (viewport.ts) */
   min-height: calc(100vh / var(--kompanie-zoom, 1));
+  /* svh: sichtbare Höhe bei eingeblendeter Adressleiste. 100vh ist im Handy-Browser höher als der sichtbare Bereich,
+   * dann ließe sich eine Seite mit wenig Inhalt (z. B. leere Galerie) trotzdem ein Stück scrollen. */
+  min-height: calc(100svh / var(--kompanie-zoom, 1));
   padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
 }
 
@@ -109,7 +139,8 @@ select {
   /* Teilen, Hilfe, Darstellung und „Login“ nebeneinander: Platz für den Titel lassen */
   .topbar .topbar-help,
   .topbar .topbar-share,
-  .topbar .topbar-theme {
+  .topbar .topbar-theme,
+  .topbar .topbar-lang {
     width: 30px;
     height: 30px;
   }
@@ -156,6 +187,82 @@ select {
   border: 1px solid var(--on-primary-soft);
   border-radius: 50%;
 }
+.topbar .topbar-lang {
+  width: 32px;
+  height: 32px;
+  min-height: 0;
+  padding: 0;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--on-primary-soft);
+  border-radius: 50%;
+}
+.topbar .topbar-lang .flag {
+  width: 20px;
+  height: 14px;
+}
+/* Sprachwahl: Auswahl unter der Flagge */
+.lang-menu-wrap {
+  position: relative;
+  flex: none;
+}
+.flag {
+  width: 24px;
+  height: 16px;
+  flex: none;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 15%);
+  vertical-align: middle;
+}
+.lang-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 20;
+  min-width: 180px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 25%);
+}
+.lang-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.lang-menu button:hover,
+.lang-menu button:focus-visible {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.lang-menu button[aria-checked='true'] {
+  font-weight: 700;
+}
+.lang-check {
+  margin-left: auto;
+  color: var(--accent);
+}
+.lang-choice button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
 .topbar .topbar-help.active {
   background: var(--accent);
   color: var(--on-accent);
@@ -166,6 +273,13 @@ select {
   max-width: 640px;
   margin: 0 auto;
   padding: 18px 16px 24px;
+}
+/* Seiten mit Kacheln (tiles.tsx) sind am Computer breiter: Das Raster erreicht 872 px und damit 5 Spalten
+   (columnsForWidth). Handy quer hat ohnehin die ganze Breite. */
+@media (min-width: 900px) and ((orientation: portrait) or (min-height: 521px)) {
+  .content:has(.tile-grid) {
+    max-width: 904px;
+  }
 }
 
 .tabbar {
@@ -226,6 +340,12 @@ select {
   color: #5a3a06;
   border-bottom: 1px solid var(--line-strong);
 }
+/* Höchstens zwei Hinweise übereinander (Issue #347): Steht schon das Brett oder der Wartungsmodus oben, wartet der
+   Hinweis zum Installieren, bis sie weg sind. */
+.board-banner ~ .install-hint,
+.maintenance-banner ~ .install-hint {
+  display: none;
+}
 .install-hint {
   display: flex;
   gap: 10px;
@@ -265,6 +385,42 @@ select {
   color: inherit;
   padding: 4px;
   font-size: 1.1rem;
+}
+/* Neue Version: Neustart anbieten (UpdateBanner) */
+.update-hint {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px 10px 14px;
+  background: color-mix(in srgb, var(--accent) 16%, var(--card));
+  color: var(--hint-text);
+  border-bottom: 1px solid var(--line-strong);
+}
+.update-hint-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 0.85rem;
+  line-height: 1.3;
+}
+.update-hint-text strong {
+  color: var(--hint-strong);
+  font-size: 1rem;
+}
+.update-hint-btn {
+  flex: none;
+  font-size: 0.85rem;
+  padding: 9px 12px;
+}
+.update-hint .update-hint-close {
+  color: inherit;
+  padding: 4px;
+  font-size: 1.1rem;
+}
+/* Fenster nach der Anmeldung: Benachrichtigungen einschalten (PushHint); Abstände über .stack */
+.push-hint p {
+  margin: 0;
 }
 
 /* ------------------------------------------------------------------ */
@@ -415,6 +571,13 @@ select {
   gap: 6px;
   margin-top: 10px;
 }
+/* Vorlage im Punktekatalog: Wert rechts neben dem Titel, damit beide Knöpfe darunter in eine Reihe passen */
+.catalog-row-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
 .pos {
   color: var(--good);
 }
@@ -427,6 +590,20 @@ select {
 .small {
   font-size: 0.85rem;
   margin: 0;
+}
+/* Erklärtext (klein, ohne eigenen Rand) direkt vor einer Liste, einem Umschalter oder einer Karte: Abstand wie
+   zwischen zwei Elementen, damit der Text nicht an der ersten Karte klebt (Issue #344). */
+p.small + :is(.card-list, .card, .segmented, .poll-list, .empty, .btn-block),
+p.small + p.small:not(.muted) {
+  margin-top: var(--space-3);
+}
+/* Badges (Titel, Rolle) im Titel einer Zeile sind höher als Text: die Zeile darunter etwas absetzen. */
+.row-title:has(.badge) + .row-sub {
+  margin-top: var(--space-1);
+}
+/* Art eines Punkts (z. B. „Eigene Seite“) hinter dem Namen in derselben Zeile: nicht direkt an den Namen kleben. */
+.row-title + .row-kind {
+  margin-left: var(--space-2);
 }
 .chevron {
   color: var(--accent-dark);
@@ -550,6 +727,15 @@ select {
   margin-left: 6px;
   vertical-align: 2px;
 }
+.badge-no-access {
+  background: var(--line);
+  color: var(--ink-2);
+  margin-left: 6px;
+  vertical-align: 2px;
+}
+.no-access-panel {
+  margin-top: 12px;
+}
 .badge-level-guest {
   background: var(--line);
   color: var(--ink-2);
@@ -574,12 +760,24 @@ select {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   font-size: 0.95rem;
+  /* Wörter in Knöpfen nicht trennen, sondern ganz in die nächste Zeile schieben („Bilder und Videos einreichen“),
+     auch nicht von einer Kachel oder Überschrift geerbt. Höchstens so breit wie der Platz, damit ein zu langes Wort
+     im Knopf überläuft; das erkennt buttonWords.ts und erlaubt dann die Trennung (data-hyphenate). */
+  max-width: 100%;
+  hyphens: manual;
+  -webkit-hyphens: manual;
   box-shadow:
     inset 0 -2px 0 rgb(0 0 0 / 18%),
     0 1px 2px color-mix(in srgb, var(--primary-ink) 20%, transparent);
   transition:
     transform 0.08s ease,
     filter 0.15s ease;
+}
+/* Ein Wort passt allein nicht in den Knopf: nach deutschen Regeln trennen, notfalls an beliebiger Stelle */
+.btn[data-hyphenate] {
+  hyphens: auto;
+  -webkit-hyphens: auto;
+  overflow-wrap: anywhere;
 }
 .btn:active {
   transform: translateY(1px);
@@ -634,6 +832,15 @@ select {
   font-weight: 600;
   font-size: 0.95rem;
 }
+/*
+ * Titel als Link in einer Kartenzeile (z. B. Ämter): .btn zentriert den Inhalt. Solange der Titel in eine Zeile passt,
+ * ist der Knopf nur so breit wie der Text und steht links; bricht ein langer Titel um, füllt der Knopf die Zeile und
+ * der Text stünde mittig. Daher linksbündig wie die übrigen Titel.
+ */
+.btn-link.row-title {
+  justify-content: flex-start;
+  text-align: left;
+}
 .btn-small {
   padding: 6px 11px;
   font-size: 0.78rem;
@@ -647,6 +854,15 @@ select {
   grid-template-columns: 1fr 1fr;
   gap: 10px;
   margin: 14px 0;
+}
+/* Knöpfe dürfen schmaler als ihr längstes Wort werden (Trennung statt Überlauf über den Rand) */
+.button-row > * {
+  min-width: 0;
+}
+/* Ein einzelner Knopf in der Reihe (bzw. der letzte bei ungerader Zahl) nimmt die ganze Breite, statt in der halben
+ * Spalte links zu stehen und umzubrechen */
+.button-row > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 /* Gerüst der Seite beim Laden (skeleton.tsx): ohne eigene Box, damit es im Raster bzw. Flex des Bereichs genauso
@@ -726,6 +942,16 @@ select {
   padding: 14px 16px;
   margin: 0 0 14px;
   color: var(--ink-2);
+}
+/* Hinweiskarten über dem Inhalt („Einrichtung starten“, „Anmelden“): Innenabstand und Abstand zu dem, was darunter folgt */
+.setup-hint,
+.login-first {
+  padding: 14px 16px;
+  margin: 0 0 14px;
+}
+.setup-hint p,
+.login-first p {
+  margin: 0 0 12px;
 }
 .toast {
   position: fixed;
@@ -851,6 +1077,36 @@ select {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+}
+/* Terminart am Termin (z. B. Versammlung) und ihre Auswahl für alle, die Termine pflegen */
+.event-kind {
+  background: var(--line);
+  color: var(--ink-2);
+  margin-left: 6px;
+  vertical-align: 2px;
+}
+.event-kind-picker {
+  margin: 0 0 12px;
+}
+.event-kind-picker .field {
+  margin-bottom: 4px;
+}
+/* Terminarten ankreuzen (am Termin und an der Anwesenheitsliste), mehrere möglich */
+.event-kind-checks {
+  border: 0;
+  padding: 0;
+  margin-left: 0;
+  margin-right: 0;
+}
+.event-kind-checks .toggle {
+  margin-bottom: 8px;
+}
+/* Am Termin eingeklappt: Knopf „Terminarten ›“, darunter nur die gewählten Arten */
+.event-kind-toggle {
+  padding-left: 0;
+}
+.event-kind-summary {
+  margin: 0 0 8px;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1008,6 +1264,68 @@ button.member-date {
 .member-offices .section-title {
   margin-top: 18px;
 }
+/* Profil (Mitglied in der Verwaltung, Meins → Übersicht): Spalten erst am Computer, auf dem Handy wie ohne Hülle */
+.member-columns,
+.member-col {
+  display: contents;
+}
+/* Mitgliedsdetails: Anwesenheit mit Zeitraum (memberAttendance.tsx); drei Zahlen nebeneinander, auch auf schmalen Handys */
+.member-attendance {
+  margin-bottom: 12px;
+}
+.member-attendance .section-title {
+  margin-top: 18px;
+}
+.member-attendance-period {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  color: var(--muted);
+}
+.member-attendance-period select {
+  width: auto;
+  min-width: 7.5em;
+}
+.member-attendance-tile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 12px 10px 12px 12px;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.member-attendance-cell {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.member-attendance-count {
+  min-width: 2.4em;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 1.35rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.member-attendance-label {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 0.82rem;
+  color: var(--muted);
+  text-align: center;
+}
+.member-attendance-note {
+  margin: 6px 2px 0;
+}
 .member-dates {
   margin: 0 0 12px;
   padding: 0;
@@ -1029,19 +1347,30 @@ button.member-date {
   display: flex;
   align-items: flex-end;
   justify-content: center;
+  /* Seite dahinter abgedunkelt und unscharf: Das Fenster hebt sich klar ab (Issue #342) */
   background: rgb(0 0 0 / 55%);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+/* Rückfragen (ask.tsx) liegen über allem, auch über der vergrößerten Bildansicht (.lightbox, z-index 50). */
+.sheet-backdrop.sheet-top {
+  z-index: 60;
 }
 .sheet {
   display: flex;
   flex-direction: column;
   width: 100%;
   max-width: 640px;
-  max-height: calc(92vh / var(--kompanie-zoom, 1));
+  /* Oben bleibt immer ein Streifen der Seite sichtbar: ein Fenster, keine neue Seite */
+  max-height: calc(85vh / var(--kompanie-zoom, 1));
   border-radius: 18px 18px 0 0;
-  border-top: 2px solid var(--accent);
+  border-top: 3px solid var(--accent);
+  /* Seitenfarbe, damit Karten im Fenster sich abheben; der Kopf ist abgesetzt */
   background: var(--bg);
   color: var(--ink);
-  box-shadow: 0 -8px 30px rgb(0 0 0 / 35%);
+  box-shadow:
+    0 -10px 40px rgb(0 0 0 / 45%),
+    0 0 0 1px rgb(0 0 0 / 8%);
 }
 .sheet-head {
   display: flex;
@@ -1049,6 +1378,8 @@ button.member-date {
   gap: 12px;
   padding: 14px 14px 10px 18px;
   border-bottom: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 18px 18px 0 0;
 }
 .sheet-title {
   flex: 1;
@@ -1063,7 +1394,7 @@ button.member-date {
   height: 40px;
   border: 0;
   border-radius: 999px;
-  background: var(--card);
+  background: var(--bg);
   color: var(--ink);
   font-size: 1.2rem;
   cursor: pointer;
@@ -1087,6 +1418,34 @@ button.member-date {
     border: 2px solid var(--accent);
   }
 }
+@media (prefers-reduced-transparency: reduce) {
+  .sheet-backdrop {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgb(0 0 0 / 65%);
+  }
+}
+/* Rückfragen der App (ask.tsx) statt der Fenster des Browsers */
+.ask-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ask-message {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: break-word;
+}
+.ask-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.btn-danger-solid {
+  background: var(--danger);
+  color: #fff;
+}
 /* Foto ersetzen und entfernen in der vergrößerten Ansicht, unter dem Bild */
 .member-photo-zoom .member-photo {
   justify-content: center;
@@ -1094,6 +1453,8 @@ button.member-date {
 }
 .back {
   margin-bottom: 4px;
+  /* In Formularen (Flex-Spalte) nicht über die ganze Breite gezogen und dadurch mittig, sondern links wie überall */
+  align-self: flex-start;
 }
 /* Mitglied in der Verwaltung bzw. Seite einer Person im Tab „Mitglieder“: zurück zur Liste, daneben vorheriges und
    nächstes (auch per Wischen). */
@@ -1236,6 +1597,48 @@ button.member-date {
   display: flex;
   gap: 10px;
 }
+/* Eingabefelder nebeneinander auf einer Höhe, auch wenn eine Beschriftung zweizeilig umbricht */
+/* Hinweise unter einem Feld (span.small/.muted) sind keine Beschriftung: nicht fett und nicht in Großbuchstaben */
+.field > span.small,
+.field > span.muted,
+.field > span.form-error {
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.field > span.small {
+  font-size: 0.85rem;
+}
+.field > span.muted {
+  color: var(--muted);
+}
+.field > span.form-error {
+  color: var(--danger);
+  font-weight: 600;
+}
+/* Datei-Auswahl (ui.tsx, FileInput): Knopf und Dateiname nebeneinander */
+.field > span.file-input,
+.file-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 1rem;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--ink);
+  position: relative;
+}
+.file-input-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.field-row > .field > span:first-child {
+  flex: 1;
+}
 .field.narrow {
   flex: 0 0 96px;
 }
@@ -1247,6 +1650,7 @@ input[type='search'],
 input[type='email'],
 input[type='password'],
 input[type='tel'],
+input:not([type]),
 select {
   width: 100%;
   padding: 10px 12px;
@@ -1506,6 +1910,12 @@ input[aria-invalid='true'] {
 .push-types {
   margin-top: 12px;
 }
+/* Bericht: Haken der Bereiche (am Computer in Spalten, Block „Breite Ansicht“) */
+.toggle-grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
 .push-card .btn + .btn {
   margin-top: 8px;
 }
@@ -1563,6 +1973,15 @@ code {
 }
 .more {
   margin-top: 14px;
+}
+/* Titelbild beim Schreiben im Format der Karte in der Liste (Issue #351) */
+.news-cover-preview {
+  overflow: hidden;
+  max-width: 420px;
+  margin: 4px 0 8px;
+}
+.news-cover-preview .news-image {
+  border-bottom: 0;
 }
 .news-article .news-hero {
   width: 100%;
@@ -1786,6 +2205,9 @@ code {
   align-items: center;
   justify-content: center;
   transition: transform 0.22s ease-out;
+  /* Mitte zwischen den Knöpfen oben und der Leiste unten (Galerie.tsx misst beide) */
+  padding: var(--lb-top, 0) 0 var(--lb-bottom, 0);
+  box-sizing: border-box;
 }
 .lb-track.peeking {
   will-change: transform;
@@ -1800,6 +2222,8 @@ code {
   align-items: center;
   justify-content: center;
   pointer-events: none;
+  padding: var(--lb-top, 0) 0 var(--lb-bottom, 0);
+  box-sizing: border-box;
 }
 .lb-peek-prev {
   right: calc(100% + 32px);
@@ -1809,7 +2233,7 @@ code {
 }
 .lightbox img {
   max-width: calc(100vw / var(--kompanie-zoom, 1));
-  max-height: calc(86vh / var(--kompanie-zoom, 1));
+  max-height: var(--lb-space, calc(86vh / var(--kompanie-zoom, 1)));
   object-fit: contain;
   transition: transform 0.15s ease-out;
 }
@@ -1828,7 +2252,7 @@ code {
 }
 .lightbox video {
   max-width: calc(100vw / var(--kompanie-zoom, 1));
-  max-height: calc(80vh / var(--kompanie-zoom, 1));
+  max-height: var(--lb-space, calc(80vh / var(--kompanie-zoom, 1)));
   background: #000;
 }
 .lb-error {
@@ -1851,6 +2275,34 @@ code {
   top: calc(14px + env(safe-area-inset-top));
   right: 14px;
 }
+.lb-download {
+  top: calc(14px + env(safe-area-inset-top));
+  right: 70px;
+  display: grid;
+  place-items: center;
+}
+.lb-share {
+  top: calc(14px + env(safe-area-inset-top));
+  right: 70px;
+  display: grid;
+  place-items: center;
+}
+.lb-download ~ .lb-share {
+  right: 126px;
+}
+.lightbox .lb-download-busy {
+  width: 22px;
+  height: 22px;
+}
+.lb-save-error {
+  position: absolute;
+  top: calc(70px + env(safe-area-inset-top));
+  left: 14px;
+  right: 14px;
+  margin: 0;
+  text-align: center;
+  color: #fff;
+}
 .lb-prev {
   left: 10px;
 }
@@ -1866,6 +2318,14 @@ code {
   color: var(--accent-light);
   font-family: var(--font-head);
   letter-spacing: 0.08em;
+}
+.lb-count .lb-intern {
+  margin-left: 0.75em;
+  border: 0;
+  background: rgb(255 255 255 / 14%);
+  color: #fff;
+  letter-spacing: normal;
+  font-family: inherit;
 }
 @media (min-width: 560px) {
   .album-grid {
@@ -1990,6 +2450,24 @@ code {
 }
 .install-foot {
   margin-top: 16px;
+}
+/* Android: „Klappt es nicht?“ und die Schritte im eigenen Browser (Installieren.tsx) */
+.install-trouble {
+  margin-top: 16px;
+  padding: 16px;
+}
+.install-trouble h3 {
+  margin: 0;
+}
+.install-trouble ul {
+  margin: 0;
+  padding-left: 1.2em;
+}
+.install-trouble li + li {
+  margin-top: 8px;
+}
+.install-other-steps {
+  margin: 12px 0 0;
 }
 .install-share {
   padding: 16px;
@@ -2134,10 +2612,59 @@ code {
   display: grid;
   gap: 6px;
 }
+/* Änderungsprotokoll (Verwaltung → Änderungen): Felder eines Eintrags mit altem und neuem Wert, Frist */
+.change-fields {
+  margin: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+.change-field dt {
+  font-weight: 600;
+}
+.change-field dd {
+  margin: var(--space-1) 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.change-entry {
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-3);
+}
+.change-entry:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.change-entry-title {
+  margin: 0 0 var(--space-2);
+  font-size: 1rem;
+}
+.change-keep {
+  display: grid;
+  gap: var(--space-2);
+}
+@media (min-width: 600px) {
+  .change-keep {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+}
 
 .error-log {
   list-style: none;
   margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+/* Lange Adressen ohne Leerzeichen (z. B. im Anfragen-Protokoll) umbrechen: Sonst wird die Seite am Handy breiter als
+   der Bildschirm und lässt sich herauszoomen. min-width: 0, weil ein Rasterelement sonst nicht schmaler als sein Inhalt wird. */
+.error-log > li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.server-backups {
+  list-style: none;
+  margin: 0;
   padding: 0;
   display: grid;
   gap: 10px;
@@ -2217,7 +2744,7 @@ code {
   box-shadow: inset 3px 0 0 var(--accent);
 }
 
-/* Startseite der Verwaltung: je Bereich ein Knopf mit Symbol */
+/* Startseite der Verwaltung: je Bereich ein Knopf mit Symbol; die Spaltenzahl (2 bis 5) setzt tiles.tsx */
 .admin-tiles {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2225,11 +2752,6 @@ code {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-@media (min-width: 560px) {
-  .admin-tiles {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 }
 .admin-tiles li {
   display: flex;
@@ -2251,7 +2773,10 @@ code {
   font-size: 0.92rem;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  overflow-wrap: anywhere;
+  /* Lange Wörter nach deutschen Regeln trennen (lang="de"), nicht an beliebiger Stelle („Punktekatalo-g“) */
+  hyphens: auto;
+  -webkit-hyphens: auto;
+  overflow-wrap: break-word;
   transition: transform 0.08s ease;
 }
 .admin-tile:active {
@@ -2261,14 +2786,152 @@ code {
   flex: none;
   color: var(--accent-text);
 }
+/* Kachelraster mit persönlicher Anordnung (tiles.tsx): Spalten und Lage setzt die App; breite Kacheln zeigen Symbol und
+   Text nebeneinander */
+.tile-grid > li {
+  position: relative;
+  min-width: 0;
+}
+.tile-grid > li > .tile-body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+.tile-grid > li.wide .admin-tile {
+  flex-direction: row;
+  gap: 14px;
+}
+/* Eine Kachel wird nie breiter als ihr Feld, auch wenn ein Wort nicht passt (sonst ragte z. B. „Fehlermeldungen“ am
+   Computer ohne Trenn-Wörterbuch in die Nachbarkachel). Passt ein Wort trotz Trennung nicht, macht tileFit.ts die Schrift
+   dieser Kachel kleiner und bricht erst zuletzt an beliebiger Stelle um (.tile-label-break). */
+.tile-grid .admin-tile {
+  min-width: 0;
+}
+.admin-tile > .tile-label {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: normal;
+}
+.admin-tile > .tile-label.tile-label-break {
+  overflow-wrap: anywhere;
+}
+/* Knopf „Kacheln anordnen“ unter dem Raster, rechts */
+.tile-arrange-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin: var(--space-2) 0 0;
+}
+/* Bearbeiten-Modus: Hinweis, Zurücksetzen und Fertig über dem Raster */
+.tile-arrange {
+  padding: 14px 16px 2px;
+  margin: 0 0 12px;
+}
+.tile-arrange-hint {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+.tile-arrange-note,
+.tile-arrange .form-error {
+  margin: 10px 0 0;
+  font-size: 0.92rem;
+}
+/* Vorgabe für alle (nur wer Einstellungen ändern darf): direkt unter Zurücksetzen und Fertig */
+.tile-arrange .button-row.tile-arrange-default {
+  margin-top: -4px;
+}
+/* Freie Felder: gestrichelt, so hoch wie eine Kachel */
+.tile-grid-editing > li.tile-slot {
+  min-height: 56px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--radius);
+}
+.admin-tiles.tile-grid-editing > li.tile-slot {
+  min-height: 112px;
+}
+.tile-grid-editing > li > .tile-body {
+  opacity: 0.92;
+}
+/* Platz für − und + unter dem Inhalt der Kachel */
+.tile-grid-editing > li > .tile-body > .card {
+  padding-bottom: 48px;
+}
+/* Griff über der ganzen Kachel: ziehen (Finger: kurz halten, damit die Seite weiter scrollt), Tastatur: Pfeile, + und − */
+.tile-edit {
+  position: absolute;
+  inset: 0;
+}
+.tile-handle {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0;
+  border: 2px dashed var(--accent-text);
+  border-radius: var(--radius);
+  background: transparent;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.tile-handle:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.tile-dragging .tile-handle {
+  cursor: grabbing;
+  border-style: solid;
+  background: color-mix(in srgb, var(--accent-text) 10%, transparent);
+}
+.tile-dragging > .tile-body {
+  transform: scale(1.03);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.18);
+  border-radius: var(--radius);
+}
+/* Breite: − und + unten rechts in der Kachel */
+.tile-size {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: flex;
+  gap: 6px;
+}
+.tile-size button {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1.5px solid var(--line-strong);
+  background: var(--card);
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 700;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.tile-size button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.tile-size button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 /* Kleine Zahl im Kreis an der oberen rechten Ecke einer Kachel (z. B. Mitglieder, die zur Beförderung bereit sind) */
 .admin-tile {
   position: relative;
 }
-.count-badge {
+/* Mehrere Kreise (z. B. Aufnahmen: bald erfüllt, dann erfüllt) nebeneinander an der Ecke */
+.count-badges {
   position: absolute;
   top: -7px;
   right: -7px;
+  display: flex;
+  gap: 4px;
+}
+.count-badge {
   min-width: 24px;
   height: 24px;
   padding: 0 7px;
@@ -2283,6 +2946,11 @@ code {
   line-height: 24px;
   text-align: center;
   text-transform: none;
+}
+/* Was bald ansteht (Anwärter kurz vor der Aufnahme): Akzentfarbe statt Rot */
+.count-badge-soon {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 /* Hinweis in der Verwaltung, z. B. neu erreichte Beförderungsschwellen nach dem Vergeben von Punkten */
@@ -2316,6 +2984,44 @@ code {
 .settings-chevron {
   font-size: 1.4rem;
   color: var(--accent-text);
+}
+/* Übersicht als Kacheln je Gruppe (Issue #348) */
+.settings-group + .settings-group {
+  margin-top: var(--space-5);
+}
+.settings-group-title {
+  margin: 0 0 var(--space-2);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.settings-tiles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
+  gap: var(--space-2);
+}
+.settings-tiles > li {
+  display: flex;
+}
+.settings-tile {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 56px;
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  cursor: pointer;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+}
+.settings-tile .row-title {
+  overflow-wrap: break-word;
 }
 /* Kacheln der Einstellungen: Innenabstand und Abstand untereinander (auch ohne .form) */
 .settings-section {
@@ -2464,6 +3170,29 @@ fieldset.rights-tree legend {
 }
 .rights-group-hint {
   margin: 0 0 10px;
+}
+/* Ein Bereich mit Leserecht und Schreibrecht in einer Zeile (rightsTree.tsx): Name, daneben bzw. darunter die zwei Haken */
+.rights-pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 6px 0;
+}
+.rights-pair-label {
+  flex: 1 1 12rem;
+  color: var(--ink);
+}
+.rights-pair-boxes {
+  display: flex;
+  gap: 16px;
+}
+.rights-pair-box input {
+  flex: none;
+}
+.rights-pair-desc {
+  flex: 1 1 100%;
+  margin: 0;
 }
 /* Übersicht „Wer sieht was“ (RechteMatrix.tsx): waagerecht scrollbar, erste Spalte bleibt stehen */
 .rights-matrix-scroll {
@@ -2615,12 +3344,67 @@ fieldset.rights-tree legend {
 }
 
 /* Was ist neu (Changelog) */
+.changelog-version > summary {
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.changelog-title {
+  font-weight: 600;
+  font-size: 1.05rem;
+}
 .changelog-text h4 {
   font-size: 0.95rem;
   margin: 14px 0 2px;
 }
 .changelog-text h4:first-child {
   margin-top: 6px;
+}
+/* Einträge mit dem Knopf „Link zu diesem Eintrag“ rechts daneben; der verlinkte Eintrag ist kurz hervorgehoben */
+.changelog-entry {
+  border-radius: 6px;
+  transition: background-color 0.3s;
+}
+.changelog-entry-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+.changelog-entry-row > span {
+  flex: 1;
+  min-width: 0;
+}
+.changelog-entry.focused {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.changelog-link {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  /* Fingergroße Fläche (44 px) wie bei den anderen Symbol-Knöpfen; der negative Rand hält die Zeile so hoch wie der Text */
+  width: 44px;
+  height: 44px;
+  margin: -10px -10px -10px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.changelog-link svg {
+  width: 16px;
+  height: 16px;
+}
+.changelog-link:hover {
+  color: var(--accent-text);
+  background: color-mix(in srgb, var(--accent-text) 10%, transparent);
+}
+.changelog-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* Fehler melden (Issue #64) */
@@ -2687,6 +3471,50 @@ fieldset.rights-tree legend {
 }
 .report-done {
   padding: 16px;
+}
+/* Eigene Meldungen unter dem Formular und Eingang der Admins (Verwaltung → Fehlermeldungen) */
+.my-reports {
+  margin-top: 16px;
+  padding: 16px;
+}
+.my-reports ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.report-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  margin: 6px 0;
+}
+.report-review .report-meta {
+  margin: 8px 0;
+}
+.report-review .report-meta dl {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+}
+.report-review .report-meta dt {
+  font-weight: 700;
+  color: var(--ink-2);
+  margin-top: 6px;
+}
+.report-review .report-meta dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.report-shot-full {
+  display: block;
+  max-width: 100%;
+  margin: 8px 0;
+  border-radius: 6px;
+  border: 1px solid var(--line-strong);
+}
+.reports-review h3.section-title {
+  margin-top: 20px;
 }
 
 /* Dienstgrade: eigener Dienstgrad als Karte mit Akzentlinie und Fortschrittsbalken */
@@ -2791,6 +3619,16 @@ fieldset.rights-tree legend {
   width: 128px;
   height: 128px;
   font-size: 2.2rem;
+}
+/* Foto beim Anlegen (Mitglied, ehemalige Person): Foto und Knöpfe mittig untereinander */
+.new-member-photo .photo-picker {
+  flex-direction: column;
+}
+.new-member-photo .photo-picker .button-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: 0;
 }
 .member-photo,
 .photo-picker {
@@ -3014,10 +3852,17 @@ fieldset.rights-tree legend {
   font-weight: 650;
   color: var(--ink-2);
 }
-.attendance-groups {
-  list-style: none;
-  margin: 0 2px 12px;
-  padding: 0;
+/* Offline gespeichert, noch nicht übertragen (attendanceSync.ts): Farben wie der Hinweis „Offline“ oben */
+.attendance-pending {
+  margin: 6px 0 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f6dfb6;
+  color: #5a3a06;
+}
+.attendance-pending .inline-link {
+  color: inherit;
+  text-decoration: underline;
 }
 .attendance-list {
   max-height: none;
@@ -3115,6 +3960,12 @@ fieldset.rights-tree legend {
   background: #a3301a;
   border-color: #a3301a;
 }
+/* Kommender Termin: anwesend/fehlt gesperrt (gestrichelt, blass). */
+.attendance-check:disabled {
+  cursor: not-allowed;
+  border-style: dashed;
+  opacity: 0.35;
+}
 .attendance-check:focus-visible {
   outline: 3px solid var(--primary);
   outline-offset: 2px;
@@ -3123,6 +3974,33 @@ fieldset.rights-tree legend {
   font-size: 0.78rem;
   color: var(--good);
   font-weight: 650;
+}
+/* Zu- oder Absage der Person zum Termin (Liste aus dem Kalender); mit offener Frist als Auswahl zum Eintragen */
+.attendance-response {
+  align-self: flex-start;
+  margin-top: 2px;
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--muted);
+}
+select.attendance-response {
+  width: auto;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 2px 8px;
+}
+.attendance-response-yes {
+  color: var(--good);
+}
+.attendance-response-no {
+  color: var(--danger);
+}
+.attendance-response-note {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.attendance-declines {
+  margin-bottom: 10px;
 }
 .attendance-save,
 .attendance-book {
@@ -3334,13 +4212,82 @@ fieldset.rights-tree legend {
     letter-spacing: 0.02em;
   }
 }
+/* Beliebig viele Punkte (Issue #362): ab 8 Tabs Schrift und Symbol in Stufen kleiner (Klassen aus App.tsx tabbarClass).
+ * Nicht in der Leiste am linken Rand (Querformat, flach): Dort stehen die Tabs untereinander und lassen sich rollen. */
+@media (orientation: portrait), (min-height: 521px) {
+  .tabbar.tabs-8 button {
+    flex: 1 1 0;
+    gap: 2px;
+    font-size: 0.52rem;
+    letter-spacing: 0;
+  }
+  .tabbar.tabs-8 button svg {
+    width: 20px;
+    height: 20px;
+  }
+  .tabbar.tabs-10 button {
+    font-size: 0.48rem;
+  }
+  .tabbar.tabs-10 button svg {
+    width: 18px;
+    height: 18px;
+  }
+  .tabbar.tabs-12 button {
+    font-size: 0.44rem;
+  }
+  .tabbar.tabs-12 button svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+/* Breiter Bildschirm: genug Platz für die Schrift von sieben Tabs, nur die Symbole bleiben etwas kleiner. */
+@media (min-width: 900px) and ((orientation: portrait) or (min-height: 521px)) {
+  .tabbar.tabs-8 button {
+    font-size: 0.58rem;
+  }
+}
+/* Nur Symbole (Einstellungen → Navigation): Der Name steht weiter als aria-label am Knopf. */
+.tabbar.tabbar-icons button span {
+  display: none;
+}
+.tabbar.tabbar-icons button svg {
+  width: 24px;
+  height: 24px;
+}
+.tabbar.tabbar-icons.tabs-12 button svg {
+  width: 20px;
+  height: 20px;
+}
+/* Einstellungen → Navigation: Umbenennen je Bereich */
+.nav-rename {
+  margin-top: 6px;
+}
+.nav-rename summary {
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+.nav-rename .field {
+  margin-top: 8px;
+}
 
 /* Konten (Issue #24): Zugangsdaten, mehrere anlegen, Druckzettel */
 .credentials-url {
   overflow-wrap: anywhere;
 }
 .bulk-row {
-  margin-bottom: 12px;
+  /* Felder einer Person mit demselben Abstand wie im übrigen Formular (Issue #344) */
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.bulk-row > legend {
+  padding: 0 var(--space-2);
+  font-weight: 650;
 }
 .bulk-link {
   margin-bottom: 14px;
@@ -3384,6 +4331,12 @@ fieldset.rights-tree legend {
 .install-chrome {
   margin: 12px 0;
   text-decoration: none;
+}
+.install-chrome-get {
+  margin: 0;
+}
+.install-wait {
+  margin: 12px 0 0;
 }
 .credentials-text {
   width: 100%;
@@ -3483,6 +4436,8 @@ fieldset.rights-tree legend {
   gap: 8px;
   justify-content: flex-end;
   margin-left: auto;
+  /* Rutschen die Knöpfe unter den Text, nehmen sie die ganze Zeile und stehen nebeneinander statt untereinander */
+  flex: 1 0 auto;
 }
 
 /* ------------------------------------------------------------------ */
@@ -3490,7 +4445,8 @@ fieldset.rights-tree legend {
 /* ------------------------------------------------------------------ */
 
 .board-banner {
-  padding: 8px 16px 4px;
+  /* Kompakt (Issue #347): je Eintrag eine Zeile mit Titel und ×, darunter nur bei mehreren „+N weitere“ */
+  padding: 2px 8px 2px 16px;
   background: var(--warn-surface);
   color: var(--on-warn);
   border-bottom: 1px solid var(--warn-deep);
@@ -3498,23 +4454,32 @@ fieldset.rights-tree legend {
 }
 .board-entry {
   display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  padding: 4px 0;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 40px;
 }
 .board-entry + .board-entry {
   border-top: 1px solid color-mix(in srgb, var(--on-warn) 30%, transparent);
-  padding-top: 8px;
 }
 .board-entry-body {
   flex: 1;
   min-width: 0;
-}
-.board-entry-head {
   display: flex;
-  flex-wrap: wrap;
-  gap: 2px 8px;
-  align-items: baseline;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.board-entry-body > .board-banner-title,
+.board-entry-body > .board-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+.board-poll-open {
+  flex: none;
 }
 .board-banner .board-meta {
   font-size: 0.8rem;
@@ -3540,7 +4505,12 @@ fieldset.rights-tree legend {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 4px 12px;
+  gap: 0 var(--space-3);
+  padding-right: var(--space-2);
+}
+/* Mit nur einem Eintrag bleibt das Banner eine Zeile: Der Titel führt schon zum Brett. */
+.board-banner:not(:has(.board-more)) .board-banner-foot {
+  display: none;
 }
 .board-banner-foot .btn-link,
 .board-banner-collapsed .btn-link {
@@ -3560,6 +4530,36 @@ fieldset.rights-tree legend {
 .board-page-title {
   margin: 18px 0 10px;
   font-size: 1rem;
+}
+/* Karten am Brett und Umfragen mit Innenrand (Issue #344/#347) */
+.board-card {
+  padding: var(--space-4);
+}
+.board-card > :first-child {
+  margin-top: 0;
+}
+.board-card > :last-child {
+  margin-bottom: 0;
+}
+/* Abschnitt innerhalb eines Formulars, z. B. „Sichtbarkeit und Versand“ am Brett */
+.form-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+.form-section > h4 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.form-section .toggle + .toggle {
+  margin-top: calc(-1 * var(--space-2));
+}
+/* Titel der Nachricht als große, klare Eingabe */
+.board-title-input {
+  font-size: 1.15rem;
+  font-weight: 600;
 }
 .board-card .board-meta {
   font-size: 0.85rem;
@@ -3585,6 +4585,18 @@ fieldset.rights-tree legend {
 }
 .board-card .rich-text {
   white-space: normal;
+}
+/* Lesebestätigung (Issue #576): Namen unter „Gelesen von … von …“ */
+.board-readers {
+  margin-top: 4px;
+}
+.board-readers h4 {
+  margin: 0 0 4px;
+  font-size: 0.9rem;
+}
+.board-readers ul {
+  margin: 0;
+  padding-left: 1.2em;
 }
 .board-history {
   margin-top: 8px;
@@ -3629,6 +4641,27 @@ fieldset.rights-tree legend {
 .board-ended {
   margin-top: 12px;
 }
+/* Sichtbar für: Kompanien bzw. Personen auswählen */
+fieldset.board-targets {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+fieldset.board-targets legend {
+  padding: 0;
+  margin-bottom: 4px;
+}
+.board-targets-search {
+  margin-bottom: 6px;
+}
+.board-targets-list {
+  max-height: 240px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
 
 /* ------------------------------------------------------------------ */
 /* Formatierte Inhalte und Editor (Issue #172)                         */
@@ -3657,8 +4690,9 @@ fieldset.rights-tree legend {
   padding: 2px 6px;
   vertical-align: top;
 }
+/* accent-text ist in hell und dunkel auf Karten lesbar (mindestens 4,5 : 1, packages/branding/theme.mjs). */
 .rich-text a {
-  color: var(--primary-ink, var(--primary));
+  color: var(--accent-text);
   text-decoration: underline;
 }
 .rich-text hr {
@@ -3891,6 +4925,43 @@ fieldset.rights-tree legend {
 .poll-manage-link {
   margin-bottom: 10px;
 }
+/* Umfragen untereinander mit Abstand; „Umfragen verwalten“: Karten mit Innenrand (Issue #344) */
+.poll-list,
+.poll-admin {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.poll-list > h2,
+.poll-admin > h2 {
+  margin: var(--space-3) 0 0;
+}
+.poll-card {
+  padding: var(--space-4);
+}
+.poll-card > :first-child {
+  margin-top: 0;
+}
+.poll-card > :last-child {
+  margin-bottom: 0;
+}
+.poll-admin > .form.card {
+  margin-bottom: 0;
+}
+/* Fieldset ohne eigene Klasse im Formular: Felder darin mit demselben Abstand wie im Formular */
+.form fieldset:not([class]) {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.form fieldset:not([class]) > legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+}
 .poll-option-edit {
   display: flex;
   gap: 6px;
@@ -3904,12 +4975,9 @@ fieldset.rights-tree legend {
 .poll-add-option {
   align-self: flex-start;
 }
-@media (min-width: 900px) {
-  .poll-page,
-  .poll-admin,
-  .poll-list {
-    max-width: 720px;
-  }
+/* Terminart in Einstellungen → Kalender: Name und darunter der Haken „Als Schild am Termin zeigen“ */
+.event-kind-edit .toggle {
+  margin: 0 2px 10px;
 }
 
 /* Geburtstage (Issue #1): Karte „Anstehende Geburtstage“, Eingabe Tag/Monat/Jahr */
@@ -4147,12 +5215,6 @@ fieldset.rights-tree legend {
     transition: none;
   }
 }
-@media (min-width: 900px) {
-  .inventory-page,
-  .inventory-history {
-    max-width: 760px;
-  }
-}
 
 /* Zusatzrollen (Issue #66): Filter der Mitgliederliste, Ankreuzen im Mitglied */
 .role-filter {
@@ -4208,7 +5270,7 @@ fieldset.rights-tree legend {
 .year-grid-wrap {
   --yg-years: 3.5rem;
   --yg-col: 6.5rem;
-  --yg-row: 1.6rem;
+  --yg-row: 1.6rem; /* Mindesthöhe: ein Jahr mit zweizeiligem Namen wird höher */
   margin-top: 12px;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -4271,6 +5333,10 @@ fieldset.rights-tree legend {
   display: flex;
   align-items: flex-end;
   border-bottom: 1px solid var(--line);
+}
+.yg-office span {
+  /* sonst bricht die Bezeichnung im Flex-Kasten nicht um und läuft über die Nachbarspalte */
+  min-width: 0;
 }
 .yg-group.empty {
   border-bottom-color: transparent;
@@ -4524,13 +5590,15 @@ fieldset.rights-tree legend {
   background: color-mix(in srgb, var(--primary-text) 3%, var(--card));
 }
 
-/* „Im Amt“: die aktuellen Inhaber auf der Kompaniefarbe, wie die Kopfleiste */
+/* „Im Amt“: die aktuellen Inhaber hervorgehoben. Hell auf einer zarten Tönung der Kompaniefarbe (die volle Farbe wirkte
+   in der hellen Karte zu schwer), dunkel auf der Kompaniefarbe wie die Kopfleiste; unten immer der Strich in der
+   Akzentfarbe. */
 .spotlight {
   position: relative;
   padding: 14px 14px 16px;
-  background: radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--accent) 22%, transparent) 0%, transparent 55%),
-    linear-gradient(160deg, var(--primary) 0%, var(--primary-deep) 100%);
-  color: var(--on-primary);
+  background: radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--accent) 14%, transparent) 0%, transparent 55%),
+    color-mix(in srgb, var(--primary-text) 8%, var(--card));
+  color: var(--ink);
   border-bottom: 3px solid var(--accent);
 }
 .spotlight-label {
@@ -4539,7 +5607,7 @@ fieldset.rights-tree legend {
   font-size: 0.75rem;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--accent-on-primary);
+  color: var(--accent-text);
   margin-bottom: 10px;
 }
 .spotlight-list {
@@ -4556,9 +5624,9 @@ fieldset.rights-tree legend {
   gap: 12px;
   width: 100%;
   padding: 8px 10px;
-  border: 1px solid color-mix(in srgb, var(--on-primary) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primary-text) 18%, transparent);
   border-radius: 12px;
-  background: color-mix(in srgb, var(--on-primary) 8%, transparent);
+  background: var(--card);
   color: inherit;
   font: inherit;
   text-align: left;
@@ -4568,7 +5636,25 @@ button.spotlight-person {
 }
 button.spotlight-person:hover,
 button.spotlight-person:focus-visible {
-  background: color-mix(in srgb, var(--on-primary) 16%, transparent);
+  background: color-mix(in srgb, var(--primary-text) 8%, var(--card));
+}
+@media (prefers-color-scheme: dark) {
+  .spotlight {
+    background: radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--accent) 22%, transparent) 0%, transparent 55%),
+      linear-gradient(160deg, var(--primary) 0%, var(--primary-deep) 100%);
+    color: var(--on-primary);
+  }
+  .spotlight-label {
+    color: var(--accent-on-primary);
+  }
+  .spotlight-person {
+    border-color: color-mix(in srgb, var(--on-primary) 18%, transparent);
+    background: color-mix(in srgb, var(--on-primary) 8%, transparent);
+  }
+  button.spotlight-person:hover,
+  button.spotlight-person:focus-visible {
+    background: color-mix(in srgb, var(--on-primary) 16%, transparent);
+  }
 }
 .spotlight-avatar {
   flex: none;
@@ -4797,6 +5883,39 @@ button.spotlight-person:focus-visible {
 .holder-chip-link:focus-visible {
   background: color-mix(in srgb, var(--primary-text) 12%, transparent);
 }
+/* Inhaber mit Begleitpersonen: eigene Zeile, darunter abgesetzt „mit …“ */
+.timeline-holders li.with-companions {
+  flex-basis: 100%;
+}
+.holder-companions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 4px 0 2px 16px;
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
+}
+.holder-companions-label {
+  font-size: 0.8rem;
+  font-style: italic;
+  color: var(--muted);
+}
+.holder-companions .holder-chip {
+  font-size: 0.86rem;
+  font-weight: 400;
+}
+.holder-companions .holder-chip .member-avatar {
+  width: 24px;
+  height: 24px;
+  font-size: 0.6rem;
+}
+.spotlight-with {
+  font-size: 0.86rem;
+  font-style: italic;
+  opacity: 0.9;
+  overflow-wrap: anywhere;
+}
 .timeline-note {
   margin-top: 6px;
   font-size: 0.86rem;
@@ -4827,8 +5946,15 @@ button.spotlight-person:focus-visible {
     text-align: right;
   }
   .tl-left .tl-meta,
-  .tl-left .timeline-holders {
+  .tl-left .timeline-holders,
+  .tl-left .holder-companions {
     justify-content: flex-end;
+  }
+  .tl-left .holder-companions {
+    margin: 4px 16px 2px 0;
+    padding: 0 10px 0 0;
+    border-left: 0;
+    border-right: 2px solid var(--line);
   }
   .tl-left .tl-when {
     grid-column: 3;
@@ -4912,6 +6038,25 @@ button.spotlight-person:focus-visible {
   flex: 1 1 140px;
   min-width: 0;
   margin: 0;
+}
+/* Begleitpersonen eines Inhabers: eingerückt unter seiner Zeile */
+.office-holder {
+  margin-bottom: 8px;
+}
+.office-holder > .office-holder-row {
+  margin-bottom: 4px;
+}
+.office-companions {
+  margin-left: 16px;
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
+}
+.office-companions legend {
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+.office-companion-add {
+  padding-left: 0;
 }
 .office-import textarea {
   width: 100%;
@@ -5421,17 +6566,99 @@ button.spotlight-person:focus-visible {
 }
 
 /* ------------------------------------------------------------------ */
-/* Handy quer: Navigation als Leiste links, flache Kopfleiste und      */
-/* Banner, Inhalt über die ganze Breite (Listen und Formulare zwei-    */
-/* spaltig, Lesetexte begrenzt). Tablets und Computer sind höher und   */
-/* bleiben, wie sie sind.                                              */
+/* Handy quer: flache Kopfleiste und Banner. Die Navigation links und  */
+/* den Inhalt über die ganze Breite teilt es sich mit dem Computer     */
+/* (Blöcke darunter).                                                  */
 /* ------------------------------------------------------------------ */
 @media (orientation: landscape) and (max-height: 520px) {
+  :root {
+    --content-pad-r: max(16px, env(safe-area-inset-right));
+  }
+  /* Kopfleiste einzeilig und nicht fest: Sie scrollt mit weg, der Inhalt bekommt die Höhe. */
+  .topbar {
+    /* relative statt sticky: scrollt mit weg, die Zierlinie (::after) bleibt an der Leiste */
+    position: relative;
+    gap: 10px;
+    padding: calc(6px + env(safe-area-inset-top)) var(--content-pad-r) 8px 16px;
+  }
+  .topbar .logo {
+    height: 32px;
+  }
+  .topbar-text {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .topbar-title {
+    flex: none;
+    max-width: 60%;
+    font-size: 1.1rem;
+  }
+  .topbar-sub {
+    min-width: 0;
+  }
+  /* Banner einzeilig: Titel und Weg zum Brett nebeneinander, das × rechts */
+  .board-banner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 16px;
+    align-items: center;
+    padding: 2px var(--content-pad-r) 2px 16px;
+  }
+  .board-banner > .board-entry {
+    grid-column: 1;
+    align-items: center;
+    padding: 0;
+  }
+  .board-entry {
+    min-height: 0;
+  }
+  .board-banner:not(:has(.board-more)) .board-banner-foot {
+    display: flex;
+  }
+  .board-dismiss {
+    min-height: 32px;
+  }
+  .board-banner-foot {
+    grid-column: 2;
+    grid-row: 1 / span 20;
+    flex-wrap: nowrap;
+  }
+  .board-banner-collapsed {
+    padding-right: var(--content-pad-r);
+  }
+  .install-hint {
+    padding: 4px var(--content-pad-r) 4px 16px;
+  }
+  .install-hint-logo {
+    height: 28px;
+    max-width: 42px;
+  }
+  .install-hint-text span {
+    display: none;
+  }
+  .offline {
+    padding: 6px var(--content-pad-r) 6px 16px;
+  }
+  /* Fenster (Sheet): ganz auf den niedrigen Bildschirm */
+  .sheet-backdrop {
+    padding: 8px;
+  }
+  .sheet {
+    max-height: calc(100vh / var(--kompanie-zoom, 1) - 16px);
+    max-height: calc(100dvh / var(--kompanie-zoom, 1) - 16px);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Navigation als Leiste links: Handy quer und Computer (ab 900 px     */
+/* breit), dort ist die Höhe knapp und die Breite reichlich.           */
+/* ------------------------------------------------------------------ */
+@media (orientation: landscape) and (max-height: 520px), (min-width: 900px) and ((orientation: portrait) or (min-height: 521px)) {
   :root {
     /* Die Tab-Leiste steht links; unten braucht nichts mehr Platz (.app, .toast, .list-save, Jahresübersicht). */
     --tabbar-h: 0px;
     --rail-w: 76px;
-    --content-pad-r: max(16px, env(safe-area-inset-right));
   }
   .app {
     padding-left: calc(var(--rail-w) + env(safe-area-inset-left));
@@ -5477,96 +6704,6 @@ button.spotlight-person:focus-visible {
     height: auto;
     border-radius: 3px 0 0 3px;
   }
-  /* Kopfleiste einzeilig und nicht fest: Sie scrollt mit weg, der Inhalt bekommt die Höhe. */
-  .topbar {
-    /* relative statt sticky: scrollt mit weg, die Zierlinie (::after) bleibt an der Leiste */
-    position: relative;
-    gap: 10px;
-    padding: calc(6px + env(safe-area-inset-top)) var(--content-pad-r) 8px 16px;
-  }
-  .topbar .logo {
-    height: 32px;
-  }
-  .topbar-text {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-  }
-  .topbar-title {
-    flex: none;
-    max-width: 60%;
-    font-size: 1.1rem;
-  }
-  .topbar-sub {
-    min-width: 0;
-  }
-  /* Banner einzeilig: Titel und Weg zum Brett nebeneinander, das × rechts */
-  .board-banner {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: 16px;
-    align-items: center;
-    padding: 2px var(--content-pad-r) 2px 16px;
-  }
-  .board-banner > .board-entry {
-    grid-column: 1;
-    align-items: center;
-    padding: 0;
-  }
-  .board-entry + .board-entry {
-    padding-top: 2px;
-  }
-  .board-entry-body {
-    display: flex;
-    align-items: center;
-    gap: 4px 12px;
-  }
-  .board-entry-head {
-    flex: none;
-    flex-wrap: nowrap;
-  }
-  .board-entry-body > .board-banner-title,
-  .board-entry-body > .board-text {
-    flex: 1;
-    min-width: 0;
-    margin: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-  .board-poll-open {
-    flex: none;
-  }
-  /* Auf kleinen Handys hat der Titel Vorrang vor Name und Uhrzeit */
-  @media (max-width: 760px) {
-    .board-banner .board-entry-head .board-meta {
-      display: none;
-    }
-  }
-  .board-dismiss {
-    min-height: 32px;
-  }
-  .board-banner-foot {
-    grid-column: 2;
-    grid-row: 1 / span 20;
-    flex-wrap: nowrap;
-  }
-  .board-banner-collapsed {
-    padding-right: var(--content-pad-r);
-  }
-  .install-hint {
-    padding: 4px var(--content-pad-r) 4px 16px;
-  }
-  .install-hint-logo {
-    height: 28px;
-    max-width: 42px;
-  }
-  .install-hint-text span {
-    display: none;
-  }
-  .offline {
-    padding: 6px var(--content-pad-r) 6px 16px;
-  }
   /* Fest positionierte Hinweise mittig über dem Inhalt, nicht über der Leiste */
   .toast,
   .yg-detail {
@@ -5575,15 +6712,38 @@ button.spotlight-person:focus-visible {
   .yg-detail {
     width: min(760px, calc(100% - var(--rail-w) - env(safe-area-inset-left) - 32px));
   }
-  /* Fenster (Sheet): ganz auf den niedrigen Bildschirm */
-  .sheet-backdrop {
-    padding: 8px;
+}
+/* Am Computer ist die Leiste hoch genug: Punkte oben untereinander statt über die ganze Höhe verteilt, etwas breiter
+   und mit größerer Schrift. */
+@media (min-width: 900px) and ((orientation: portrait) or (min-height: 521px)) {
+  :root {
+    --rail-w: 88px;
   }
-  .sheet {
-    max-height: calc(100vh / var(--kompanie-zoom, 1) - 16px);
-    max-height: calc(100dvh / var(--kompanie-zoom, 1) - 16px);
+  .tabbar {
+    justify-content: flex-start;
   }
+  .app .tabbar button,
+  .app .tabbar button:first-child:nth-last-child(n + 6),
+  .app .tabbar button:first-child:nth-last-child(n + 6) ~ button,
+  .app .tabbar button:first-child:nth-last-child(n + 7),
+  .app .tabbar button:first-child:nth-last-child(n + 7) ~ button {
+    flex: none;
+    min-height: 72px;
+    gap: 4px;
+    font-size: 0.62rem;
+  }
+  .app .tabbar button svg {
+    width: 24px;
+    height: 24px;
+  }
+}
 
+/* ------------------------------------------------------------------ */
+/* Breite Ansicht: Handy quer sowie Tablet und Computer ab 900 px      */
+/* (dieselbe Grenze wie die Kachel-Seiten oben). Inhalt über die ganze */
+/* Breite, Listen in Spalten, Lesetexte und Listen zum Ziehen begrenzt.*/
+/* ------------------------------------------------------------------ */
+@media (orientation: landscape) and (max-height: 520px), (min-width: 900px) and ((orientation: portrait) or (min-height: 521px)) {
   /* Inhalt über die ganze Breite */
   .content {
     max-width: none;
@@ -5630,10 +6790,6 @@ button.spotlight-person:focus-visible {
   .office-group > .office-card.open {
     grid-column: 1 / -1;
   }
-  .admin-tiles {
-    /* so viele Spalten, wie lange Wörter („Beförderungen“) ungebrochen passen; bei 844 px vier */
-    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-  }
   .album-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -5669,6 +6825,99 @@ button.spotlight-person:focus-visible {
     max-width: 760px;
     margin-inline: auto;
   }
+
+  /* Haken-Listen (Bereiche, Bericht, Benachrichtigungen, Zusatzrollen) in Spalten statt einer langen Spalte */
+  .feature-list,
+  .push-types,
+  .toggle-grid,
+  .extra-roles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+    column-gap: 24px;
+    align-items: start;
+  }
+  .toggle-grid {
+    row-gap: var(--space-3);
+  }
+  .extra-roles > :not(.toggle) {
+    grid-column: 1 / -1;
+  }
+  /* Änderungen: Auswahl (Zeitraum, Wer, Bereich) in einer Zeile */
+  .changes .settings-section:has(> .usage-range) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+    gap: 0 16px;
+    align-items: start;
+  }
+  .changes .settings-section:has(> .usage-range) > :not(.field, .usage-range) {
+    grid-column: 1 / -1;
+  }
+  .changes .settings-section > .usage-range {
+    display: contents;
+  }
+  .changes .settings-section > .field select {
+    width: 100%;
+  }
+  /* Nutzung: vier Kennzahlen in einer Reihe */
+  .usage-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  /* Was ist neu: die ganze Karte so breit wie der Lesetext, mittig */
+  .changelog-version {
+    max-width: 760px;
+    margin-inline: auto;
+  }
+  /* Profil zweispaltig; die erste Überschrift rechts ohne Abstand nach oben, damit beide Spalten oben bündig sind */
+  .member-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
+    align-items: start;
+  }
+  .member-col {
+    display: block;
+    min-width: 0;
+  }
+  .member-col > :first-child > .section-title:first-child {
+    margin-top: 0;
+  }
+
+  /* Listen zum Ziehen (dragSort.tsx) bleiben einspaltig; damit Name und Wert nah beieinander stehen, höchstens 960 px
+     und mittig, ebenso Einstellungen, die nur aus so einer Liste bestehen (Navigation, Rollen). */
+  .card-list:has(.drag-handle),
+  .settings-section:has(.card-list .drag-handle) {
+    width: 100%;
+    max-width: 960px;
+    margin-inline: auto;
+  }
+}
+
+/* Nur Tablet und Computer: etwas mehr Rand, Formulare mit drei oder vier kurzen Feldern je Zeile, Alben und Bilder
+   nach der Breite. */
+@media (min-width: 900px) and ((orientation: portrait) or (min-height: 521px)) {
+  :root {
+    --content-pad-r: 24px;
+  }
+  .content {
+    padding: 18px 24px 24px;
+  }
+  /* Neben der Leiste links bleiben bei 1440 px noch vier Karten je Zeile */
+  .card-list,
+  .poll-list,
+  .install-steps,
+  .status-list,
+  .office-group {
+    grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  }
+  .form {
+    grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  }
+  .album-grid {
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  }
+  .photo-grid {
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  }
 }
 
 /* Postanschrift (AddressFields): Straße und Nr., PLZ und Ort nebeneinander; Nr. und PLZ schmal */
@@ -5703,4 +6952,1988 @@ button.spotlight-person:focus-visible {
 .bulk-address summary {
   cursor: pointer;
   padding: 4px 0;
+}
+
+/* Sponsoren (Issue #279): Logos auf hellen Kacheln, damit dunkle Logos auch im dunklen Modus lesbar bleiben. */
+.sponsor-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+}
+.sponsor-card {
+  background: #fff;
+  color: #1d1d1f;
+  aspect-ratio: 3 / 2;
+  display: flex;
+  overflow: hidden;
+}
+.sponsor-card > a,
+.sponsor-card > .sponsor-logo,
+.sponsor-card > .sponsor-name {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.sponsor-card .sponsor-logo {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.sponsor-card > a > .sponsor-logo {
+  width: 100%;
+  height: 100%;
+}
+.sponsor-name {
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.sponsor-card > img.sponsor-logo {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+}
+.sponsor-admin-logo {
+  flex: 0 0 72px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  color: #1d1d1f;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  font-size: 0.75rem;
+  overflow: hidden;
+}
+.sponsor-admin-logo .sponsor-logo {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.sponsor-admin-logo .sponsor-name {
+  padding: 2px 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Kompanien (Issue #280): Karten mit Logo, Antippen öffnet die Seite der Kompanie. Logos ohne eigenen Grund, damit
+   transparente Logos auf der Karte stehen (hell wie dunkel); nur der Kurzname ohne Logo steht in einem Kasten. */
+.company-card {
+  padding: 0;
+}
+.company-card.inactive,
+.company-page.inactive .company-page-head {
+  opacity: 0.75;
+}
+.company-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.company-summary .chevron {
+  margin-left: auto;
+}
+.company-logo-box,
+.company-admin-logo {
+  flex: 0 0 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.company-admin-logo {
+  flex-basis: 48px;
+  height: 48px;
+}
+.company-logo {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  /* Ohne Rundung: Logos erscheinen so, wie sie hochgeladen sind */
+}
+.company-logo-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 0.8rem;
+  text-align: center;
+  padding: 2px;
+  overflow: hidden;
+}
+.company-head {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.company-head .row-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+/* Seite einer Kompanie: großes Logo neben Name und Angaben */
+.company-page-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 4px 0 12px;
+}
+.company-page-logo {
+  flex-basis: 88px;
+  height: 88px;
+  padding: 4px;
+}
+.company-page-head .member-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.company-page-head .row-sub {
+  margin: 4px 0 0;
+}
+/* Webseite und App der Kompanie als Knöpfe im Stil der App (wie „Mehr Infos“ bei Terminen). */
+.company-links {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 12px 0 0;
+}
+.company-members {
+  margin-top: 8px;
+}
+.company-member-options {
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+/* Gemeinsame Amtszeiten einer Ämtergruppe (Vorstand mit Gruppenbild) */
+.joint-terms {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.joint-term {
+  padding: 0;
+  overflow: hidden;
+}
+.joint-term.current {
+  border-color: var(--accent);
+}
+.joint-term-image {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+  object-fit: cover;
+  background: var(--line);
+}
+.joint-term-body {
+  padding: 12px 14px;
+}
+/* Kopf einer gemeinsamen Amtszeit: klappt die Karte auf und zu (wie .office-head) */
+.joint-term-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 14px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+.joint-term-head-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.joint-term-head[aria-expanded='true'] .office-arrow {
+  transform: rotate(90deg);
+}
+.joint-term-names {
+  overflow-wrap: anywhere;
+}
+.joint-term-content {
+  border-top: 1px solid var(--line);
+}
+.joint-term-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: 1.05rem;
+}
+.joint-term-offices {
+  margin: 0;
+  display: grid;
+  /* Bezeichnungen so breit wie die längste (höchstens 45 %, die Namen brauchen auch Platz), damit „Ordonnanzoffizier*in“ möglichst in eine Zeile
+     passt; alle Zeilen teilen sich die Spalten (subgrid), die Namen stehen also bündig */
+  grid-template-columns: fit-content(45%) 1fr;
+  /* Abstand und feine Linie zwischen den Ämtern, damit eine zweizeilige Bezeichnung nicht an der nächsten klebt */
+  gap: 10px 8px;
+}
+.joint-term-offices > div {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+.joint-term-offices > div + div {
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+}
+@supports not (grid-template-columns: subgrid) {
+  .joint-term-offices > div {
+    grid-template-columns: minmax(110px, 40%) 1fr;
+    gap: 8px;
+  }
+}
+.joint-term-offices dt {
+  color: var(--muted);
+  /* Lange Bezeichnungen brechen an den Stellen aus titleBreaks um (nach „/“, vor „*in“), nicht mitten im Wort; die
+     Spalte ist nie schmaler als das längste Stück (break-word zählt nicht zur Mindestbreite, anders als anywhere) */
+  overflow-wrap: break-word;
+}
+.joint-term-offices dd {
+  margin: 0;
+}
+.joint-admin {
+  margin: 8px 0 16px;
+}
+/* Abstand zwischen der letzten Karte und „Neue gemeinsame Amtszeit“ (die Liste ist leer, wenn es noch keine gibt) */
+.joint-admin > .card-list:not(:empty) + .btn {
+  margin-top: 16px;
+}
+.joint-admin-image {
+  flex: 0 0 64px;
+  width: 64px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.joint-term-form-image {
+  display: block;
+  max-width: 100%;
+  max-height: 220px;
+  margin: 6px 0;
+  border-radius: 8px;
+}
+
+/* Foto eines freien Namens in einer Amtszeit (Issue #283) */
+.office-holder-photo {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Alben und eigene Bilder in Einstellungen → Galerie (Issue #285) */
+.gallery-album-list,
+.gallery-upload-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+.gallery-album-item {
+  border-top: 1px solid var(--line);
+}
+.gallery-album-head {
+  display: block;
+  width: 100%;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.gallery-album-body {
+  display: grid;
+  gap: 10px;
+  padding: 0 0 12px;
+}
+.gallery-upload {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+}
+.gallery-upload img {
+  flex: 0 0 56px;
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 6px;
+  background: var(--line);
+}
+/* Video (Issue #350): Standbild mit ▶ darüber, ohne Standbild nur ▶ */
+.gallery-upload-video {
+  position: relative;
+  flex: 0 0 56px;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 6px;
+  background: var(--line);
+  color: var(--muted);
+  font-size: 1.1rem;
+}
+.gallery-upload-video img {
+  position: absolute;
+  inset: 0;
+}
+.gallery-upload-video img + span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding-left: 2px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 0.8rem;
+}
+.gallery-upload .small {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* Zuletzt freigegeben: Vorschau links, rechts Name und darunter Haken und Knopf, damit der Name die volle Breite hat */
+.gallery-approved {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  column-gap: 10px;
+  row-gap: 6px;
+  padding: 8px 0;
+}
+.gallery-approved + .gallery-approved {
+  border-top: 1px solid var(--line);
+}
+.gallery-approved > img,
+.gallery-approved > .gallery-upload-video {
+  grid-row: span 2;
+  align-self: start;
+}
+/* auch ohne Vorschau (kein Standbild) rechts */
+.gallery-approved > .small,
+.gallery-approved-actions {
+  grid-column: 2;
+}
+.gallery-approved-actions .toggle {
+  margin: 0;
+}
+section.settings-section > .gallery-upload-list:last-child {
+  margin-bottom: 0;
+}
+.gallery-approved-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+/* Einreichungen der Galerie (Issue #286) */
+.gallery-actions {
+  margin-bottom: 12px;
+}
+/* Knopf „Album herunterladen“ in der Reihe neben Einreichen: beim Laden dreht sich darin ein Ring, nicht abgeblendet */
+.album-download-btn {
+  position: relative;
+}
+.icon-btn.album-download-btn:disabled {
+  opacity: 1;
+}
+.album-download-btn .album-download-busy {
+  width: 22px;
+  height: 22px;
+}
+.album-download-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.album-download-progress p {
+  margin: 0;
+}
+.gallery-review-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.gallery-review-item video {
+  display: block;
+  width: 100%;
+  max-height: 360px;
+  border-radius: 8px;
+  background: #000;
+}
+.gallery-review-item img {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
+/* Eigene Seiten (Issue #287): Kacheln je Seite, darunter die Seite mit ihrem Text */
+.page-tiles {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
+}
+.page-tile {
+  width: 100%;
+  min-height: 88px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 6px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.page-tile .badge {
+  margin-left: 0;
+}
+.page-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 0;
+}
+.page-meta .badge {
+  margin-left: 0;
+}
+
+/* Zugang beantragen (Issue #314) */
+.registration-hint {
+  margin: 4px 0 12px;
+  text-align: center;
+}
+.registration-card .registration-message {
+  white-space: pre-line;
+}
+.registration-card-actions {
+  justify-content: center;
+}
+.registration-footnote {
+  margin-top: 14px;
+}
+/* „Kompanie zuordnen“ einklappbar: Knopf als Überschrift, eingeklappt nur die gewählten Kompanien */
+.registration-companies h3 {
+  margin: 0;
+}
+.registration-companies-toggle {
+  font-size: inherit;
+  font-weight: inherit;
+  color: inherit;
+  padding-left: 0;
+}
+.registration-companies-summary {
+  margin: 0 0 8px;
+}
+/* Tag der Anfrage mittig unter dem Namen */
+.registration-date {
+  text-align: center;
+}
+.registration-result {
+  margin: 0;
+}
+.settings-link-code {
+  display: block;
+  overflow-wrap: anywhere;
+  margin: 4px 0 8px;
+}
+
+/* Blöcke auf eigenen Seiten: Countdown und Bearbeiten */
+.page-article {
+  padding: 16px;
+}
+fieldset.block-source {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+fieldset.block-source legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.blocks {
+  display: grid;
+  gap: 16px;
+}
+.block-badge {
+  margin: 0 0 6px;
+}
+.block-countdown {
+  /* In der Spalte der Blöcke nie breiter als die Seite (vier Kästen, lange Datumsangaben) */
+  min-width: 0;
+  text-align: center;
+  padding: 16px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line));
+}
+.form.card .block-countdown-title,
+.block-countdown-title {
+  margin: 0 0 10px;
+  font-family: var(--font-head);
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--ink);
+}
+.block-countdown-parts {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.block-countdown-part {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 72px;
+}
+.block-countdown-value {
+  font-family: var(--font-head);
+  font-size: 2.6rem;
+  line-height: 1.1;
+  font-weight: 700;
+  color: var(--primary-text);
+}
+.block-countdown-unit {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.block-countdown-when {
+  margin: 10px 0 0;
+}
+.block-countdown-text {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+/* Countdown-Designs (Feld design): card ist das Aussehen oben; die anderen ändern nur, was sie brauchen. */
+.block-countdown-boxes,
+.block-countdown-sheet,
+.block-countdown-line {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.block-countdown-boxes .block-countdown-parts {
+  gap: var(--space-2);
+}
+/* Bis zu vier Kästen nebeneinander, auch auf schmalen Handys */
+.block-countdown-boxes .block-countdown-part {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 120px;
+  padding: 12px 4px 10px;
+  border-radius: var(--radius);
+  background: var(--primary);
+  box-shadow: inset 0 -4px 0 var(--accent);
+}
+.block-countdown-boxes .block-countdown-value {
+  font-size: clamp(1.6rem, 8vw, 2.6rem);
+  line-height: 1;
+  color: var(--on-primary);
+}
+.block-countdown-boxes .block-countdown-unit {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 4px;
+  font-size: clamp(0.6rem, 2.7vw, 0.75rem);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--on-primary-soft);
+}
+/* Kalenderblatt: Blatt links, Titel und Datum rechts; zwei Blätter darunter angedeutet */
+.block-countdown.block-countdown-sheet {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  text-align: left;
+}
+.block-countdown-leaf {
+  display: flex;
+  flex: 0 0 128px;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--card);
+  text-align: center;
+  box-shadow:
+    0 3px 0 -1px var(--card),
+    0 3px 0 0 var(--line-strong),
+    0 6px 0 -1px var(--card),
+    0 6px 0 0 var(--line-strong);
+}
+.block-countdown-sheet-head {
+  align-self: stretch;
+  padding: 10px 0 6px;
+  border-bottom: 3px solid var(--accent);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.block-countdown-leaf .block-countdown-value {
+  margin-top: 6px;
+  font-size: 2.9rem;
+}
+.block-countdown-leaf .block-countdown-unit {
+  color: var(--ink-2);
+}
+.block-countdown-sheet-more {
+  padding: 2px 6px 10px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.block-countdown-side {
+  min-width: 0;
+}
+.block-countdown-side .block-countdown-title {
+  margin: 0;
+}
+.block-countdown-side .block-countdown-when {
+  margin-top: 6px;
+}
+/* Eine Zeile: Satz mit Akzentstrich links, für News und Schwarzes Brett */
+.block-countdown.block-countdown-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 12px 14px;
+  border-left: 4px solid var(--accent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--card));
+  text-align: left;
+}
+.block-countdown-icon {
+  flex: none;
+  color: var(--accent-text);
+}
+.block-countdown-sentence {
+  margin: 0;
+  line-height: 1.45;
+}
+.block-countdown-sentence b {
+  color: var(--primary-text);
+}
+.block-countdown-line .block-countdown-when {
+  margin: 2px 0 0;
+}
+.block-countdown-line .block-countdown-text {
+  font-size: 1rem;
+}
+/* Klappzahlen: jede Ziffer auf einem dunklen Fallblatt mit Trennlinie in der Mitte */
+.block-countdown-flip {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.block-countdown-flip .block-countdown-parts {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.block-countdown-flip .block-countdown-part {
+  min-width: 0;
+}
+.block-countdown-digits {
+  display: flex;
+  gap: 3px;
+  perspective: 300px;
+}
+.block-countdown-digit {
+  position: relative;
+  display: inline-block;
+  width: 1.45em;
+  height: 2.2em;
+  border-radius: 5px;
+  background: linear-gradient(#2b2e33 50%, #202326 50%);
+  box-shadow: 0 2px 3px rgb(0 0 0 / 30%);
+  color: #f4f4f2;
+  font-family: var(--font-head);
+  /* Neun Ziffern (Tage bis Sekunden) passen auch auf ein schmales Handy */
+  font-size: clamp(1rem, 4.6vw, 1.6rem);
+  font-weight: 700;
+  line-height: 2.2em;
+  text-align: center;
+  transform-origin: 50% 50%;
+}
+.block-countdown-digit::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: rgb(0 0 0 / 55%);
+}
+.block-countdown-flip .block-countdown-unit {
+  margin-top: 5px;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+/* Kreise: je Angabe ein Ring, der sich bis zum Ziel leert (oder einer für alles) */
+.block-countdown-rings {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.block-countdown-rings .block-countdown-parts {
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.block-countdown-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  /* Bis zu vier Kreise nebeneinander, auch auf schmalen Handys */
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 108px;
+  aspect-ratio: 1;
+}
+.block-countdown-ring-one {
+  width: 180px;
+  max-width: none;
+  margin: 0 auto;
+}
+.block-countdown-ring-one .block-countdown-ring-center {
+  align-items: flex-start;
+}
+.block-countdown-ring-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.block-countdown-ring-track {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 7;
+}
+.block-countdown-ring-fill {
+  fill: none;
+  stroke: var(--primary-text);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+.block-countdown-ring-center {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.block-countdown-rings .block-countdown-value {
+  font-size: clamp(1.2rem, 5.5vw, 1.9rem);
+  line-height: 1;
+  color: var(--ink);
+}
+.block-countdown-ring-one .block-countdown-value {
+  font-size: 1.5rem;
+}
+.block-countdown-ring-line {
+  white-space: nowrap;
+}
+.block-countdown-rings .block-countdown-unit {
+  font-size: clamp(0.6rem, 2.6vw, 0.78rem);
+}
+/* Banner: Foto (oder ohne Foto die Hauptfarbe) mit dunklem Schleier, alles darauf in Weiß */
+.block-countdown.block-countdown-banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 28px 16px 20px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.block-countdown-banner.has-photo {
+  color: #fff;
+}
+.block-countdown-photo {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.block-countdown-banner.has-photo::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(rgb(0 0 0 / 25%), rgb(0 0 0 / 60%));
+}
+.form.card .block-countdown-banner .block-countdown-title,
+.block-countdown-banner .block-countdown-title,
+.block-countdown-banner .block-countdown-value,
+.block-countdown-banner .block-countdown-text {
+  color: inherit;
+}
+.block-countdown-banner .block-countdown-unit,
+.block-countdown-banner .block-countdown-when {
+  color: var(--on-primary-soft);
+}
+.block-countdown-banner.has-photo :is(.block-countdown-title, .block-countdown-value, .block-countdown-text) {
+  text-shadow: 0 1px 3px rgb(0 0 0 / 40%);
+}
+.block-countdown-banner.has-photo :is(.block-countdown-unit, .block-countdown-when) {
+  color: rgb(255 255 255 / 85%);
+}
+/* Bis zu vier Angaben nebeneinander, auch auf schmalen Handys */
+.block-countdown-banner .block-countdown-parts {
+  gap: var(--space-2);
+}
+.block-countdown-banner .block-countdown-part {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 120px;
+}
+.block-countdown-banner .block-countdown-value {
+  font-size: clamp(1.8rem, 9vw, 2.6rem);
+}
+.block-countdown-banner .block-countdown-unit {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: clamp(0.7rem, 3vw, 0.9rem);
+}
+/* Auswahl des Fotos aus der Galerie */
+/* Radios nebeneinander, Album, Fotos und Hinweis darunter je in voller Breite */
+fieldset.countdown-banner-photo > :not(legend, .toggle) {
+  flex-basis: 100%;
+}
+.countdown-banner-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: var(--space-2);
+  max-height: 280px;
+  overflow-y: auto;
+}
+.countdown-banner-choice {
+  position: relative;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--line);
+  aspect-ratio: 1;
+  cursor: pointer;
+}
+.countdown-banner-choice img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.countdown-banner-choice.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.countdown-banner-intern {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  background: rgb(0 0 0 / 60%);
+  color: #fff;
+}
+/* Bewegung beim Umspringen: Die Zahl kommt neu (key mit Wert) und läuft herein; nicht bei „Bewegung reduzieren“ */
+@media (prefers-reduced-motion: no-preference) {
+  .block-countdown .block-countdown-value,
+  .block-countdown-sentence b {
+    animation: countdown-roll 0.35s ease-out;
+  }
+  .block-countdown-digit {
+    animation: countdown-flip 0.45s ease-out;
+  }
+  .block-countdown-ring-fill {
+    transition: stroke-dashoffset 0.6s ease-out;
+  }
+}
+@keyframes countdown-roll {
+  from {
+    opacity: 0.2;
+    transform: translateY(-30%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes countdown-flip {
+  from {
+    transform: rotateX(-90deg);
+  }
+  to {
+    transform: none;
+  }
+}
+/* Auswahl des Designs im Editor: Kacheln mit kleiner echter Vorschau */
+.countdown-designs,
+.countdown-units {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.countdown-designs legend,
+.countdown-units legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.countdown-design-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+@media (min-width: 900px) {
+  .countdown-design-options {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.countdown-design-option {
+  position: relative;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  cursor: pointer;
+}
+.countdown-design-option.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.countdown-design-option:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.countdown-design-sample {
+  display: block;
+  overflow: hidden;
+  height: 92px;
+  pointer-events: none;
+}
+.countdown-design-sample .block-countdown {
+  zoom: 0.5;
+}
+.countdown-design-name {
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: center;
+}
+.countdown-unit-checks {
+  display: grid;
+  gap: var(--space-1);
+  padding-left: 28px;
+}
+.countdown-unit-checks .toggle {
+  margin-bottom: 4px;
+}
+.blocks-editor {
+  display: grid;
+  gap: 12px;
+}
+.block-edit {
+  display: grid;
+  gap: 10px;
+}
+.block-edit-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.block-edit-head select {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.block-edit-actions {
+  display: flex;
+  gap: 6px;
+}
+.block-insert-btn {
+  width: 100%;
+}
+/* Fenster „Block einfügen“: Blockarten in Gruppen mit Überschrift, je Art eine Kachel mit Symbol, Name und Erklärung;
+   ab 560 px zwei Spalten */
+.block-kind-groups {
+  display: grid;
+  gap: var(--space-4);
+}
+.block-kind-group {
+  display: grid;
+  gap: var(--space-2);
+}
+.block-kind-group-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.block-kinds {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.block-kind {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  height: 100%;
+  padding: var(--space-3);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.block-kind:hover,
+.block-kind:focus-visible {
+  border-color: var(--accent);
+}
+.block-kind:active {
+  background: color-mix(in srgb, var(--accent) 10%, var(--card));
+}
+.block-kind-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 16%, var(--card));
+  color: var(--accent-text);
+}
+.block-kind-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+@media (min-width: 560px) {
+  .block-kinds {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.block-preview {
+  display: grid;
+  gap: 4px;
+}
+
+/* Blöcke „Knopf mit Link“ und „Nächste Termine“ */
+.block-button {
+  margin: 12px 0;
+}
+.block-events h3 {
+  margin: 0 0 8px;
+}
+.block-events-list {
+  list-style: none;
+  margin: 0 0 4px;
+  padding: 0;
+}
+.block-events-list li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.block-events-list li:last-child {
+  border-bottom: 0;
+}
+.block-events-when {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+/* Blöcke „Ansprechpartner“, „Hinweis-Kasten“ und „Trennlinie“ */
+.block-contacts h3 {
+  margin: 0 0 8px;
+}
+.block-contacts-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+.block-contact {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.block-contact-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.block-notice {
+  margin: 12px 0;
+  padding: 12px 16px;
+  border-radius: 10px;
+  border-left: 4px solid var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, var(--card));
+}
+.block-notice p {
+  margin: 0;
+  white-space: pre-line;
+}
+.block-notice-title {
+  display: block;
+  margin-bottom: 4px;
+}
+.block-notice-warning {
+  border-left-color: var(--warn-deep);
+  background: color-mix(in srgb, var(--warn-surface) 30%, var(--card));
+}
+.block-notice-success {
+  border-left-color: #2e7d32;
+  background: color-mix(in srgb, #2e7d32 12%, var(--card));
+}
+.block-divider {
+  border: 0;
+  border-top: 1px solid var(--line-strong);
+  margin: 20px 0;
+}
+.block-space {
+  height: 24px;
+}
+.block-offices {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Blöcke „Ablauf“ und „Zahlen und Fakten“ */
+.block-schedule h3,
+.block-facts h3 {
+  margin: 0 0 8px;
+}
+.block-schedule-list {
+  margin: 0;
+}
+.block-schedule-item {
+  display: grid;
+  grid-template-columns: minmax(4.5em, max-content) 1fr;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.block-schedule-item:last-child {
+  border-bottom: 0;
+}
+.block-schedule-item dt {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.block-schedule-item dd {
+  margin: 0;
+}
+.block-facts-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px;
+  text-align: center;
+}
+.block-facts-value {
+  display: block;
+  font-family: var(--font-head);
+  font-size: 2rem;
+  line-height: 1.1;
+  color: var(--primary-text);
+}
+.block-facts-label {
+  color: var(--muted);
+}
+/* Blöcke „Umfrage“ und „Album“ */
+.block-poll {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+.block-poll-title {
+  font-size: 1.1rem;
+}
+.block-album h3 {
+  margin: 0 0 8px;
+}
+.block-album-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 6px;
+}
+.block-album-grid img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--radius-sm, 6px);
+  display: block;
+}
+/* Blöcke „Dokument“ und „Sponsoren“ */
+.block-document {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.block-sponsors h3 {
+  margin: 0 0 8px;
+}
+.block-sponsors-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+}
+.block-sponsors-list .sponsor-logo {
+  display: block;
+  max-height: 64px;
+  max-width: 160px;
+  width: auto;
+  height: auto;
+}
+/* Block „Karte zur Anfahrt“ */
+.block-map {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+.block-map h3,
+.block-map-place {
+  margin: 0;
+}
+.block-map-place {
+  white-space: pre-line;
+}
+.block-image {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.block-image img,
+.block-image-preview {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+.block-image-small img {
+  max-width: min(100%, 240px);
+}
+.block-image-medium img {
+  max-width: min(100%, 480px);
+}
+.block-image figcaption {
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-align: center;
+}
+.block-image-preview {
+  max-height: 240px;
+  width: auto;
+}
+.block-image-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.block-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+.block-row {
+  width: 100%;
+  align-items: flex-end;
+}
+.block-row-short {
+  flex: 0 0 7em;
+}
+
+/*
+ * Bausteine untereinander: Bereiche, die ihre Teile im normalen Fluss stapeln (kein Flex oder Grid mit gap), halten
+ * zwischen zwei Bausteinen den Abstand zwischen Elementen (--space-3). Sonst klebt z. B. ein Knopf, eine Zwischenzeile
+ * oder ein Feld an der Karte darüber, weil .card-list, .small, .btn und .toggle keinen eigenen Rand oben haben.
+ * Steht am Ende der Datei und wiegt so viel wie eine Klasse (:where): Es gewinnt gegen die allgemeinen „margin: 0“ der
+ * Bausteine, Regeln für ein bestimmtes Paar (z. B. .card-list + .form.card) gehen weiter vor. Ränder fallen im Fluss
+ * zusammen, ein größerer Rand unten am Baustein darüber bleibt. Überschriften behalten ihren eigenen Abstand.
+ * Gilt für alle Einstellungen ohne Formular-Raster, für Untermenüs der Navigation und für Bereiche mit .stack.
+ */
+:where(section.settings-section:not(.form), .nav-menu, .stack) > :not(:first-child, h1, h2, h3, h4, h5, h6) {
+  margin-top: var(--space-3);
+}
+/* Zwischenüberschrift einer Liste (z. B. „Einrichtungen“ in der Navigation): etwas weiter weg von der Liste darüber als
+   von der eigenen, damit sie sichtbar zur Liste darunter gehört. */
+.settings-section > p.nav-order-title {
+  margin-top: var(--space-4);
+}
+
+/* Galerie verwalten (manage_gallery): Alben, Bilder und Videos auswählen */
+.gallery-select-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.gallery-select-bar .button-row {
+  flex-wrap: wrap;
+}
+.album-card.selected,
+.photo.selected {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+.album-card:disabled,
+.photo-grid.selecting .photo:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.photo-grid.selecting .photo {
+  cursor: pointer;
+}
+.photo-check {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.photo.selected .photo-check {
+  background: var(--accent);
+}
+/* Zahl und Knöpfe der Großansicht: auf schmalen Handys umbrechen mit Abstand statt aneinander zu kleben */
+.lb-count {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px 12px;
+}
+/* Anzahl allein in der ersten Zeile, die Knöpfe darunter */
+.lb-count-text {
+  flex-basis: 100%;
+}
+.lb-count .lb-intern {
+  margin-left: 0;
+}
+/* Runde Knöpfe nur mit Symbol in der Galerie (Name als aria-label und Tooltip) */
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1.5px solid var(--line-strong);
+  background: transparent;
+  color: var(--accent-text);
+  cursor: pointer;
+}
+.icon-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent-text) 10%, transparent);
+}
+.icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.icon-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.icon-btn-danger {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+}
+.icon-btn-danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+/* Aufgeklappt (z. B. Verlauf einer Nachricht): Knopf bleibt hinterlegt */
+.icon-btn[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--accent-text) 14%, transparent);
+}
+/* Reihe von Symbol-Knöpfen (Bearbeiten, Löschen, …) außerhalb der Galerie */
+.icon-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+/* Steht die Reihe für sich (nicht in einer Listenzeile unter deren Text), mittig */
+.icon-row:not(.row-actions) {
+  justify-content: center;
+}
+/* Knopf mit Symbol vor kurzem Text (z. B. Herunterladen als PDF) */
+.btn-icon-text {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.btn-icon-text svg {
+  flex: none;
+}
+.lb-count .icon-btn-lb,
+.lb-count .icon-btn-lb-danger {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: rgb(255 255 255 / 14%);
+  color: #fff;
+}
+.lb-count .icon-btn-lb-danger {
+  background: rgb(190 40 40 / 75%);
+}
+/* Gewähltes Titelbild: Knopf hervorgehoben (nochmal tippen: wieder automatisch) */
+.lb-count .icon-btn-lb.lb-active {
+  background: var(--accent-light);
+  color: #000;
+}
+.gallery-actions,
+.gallery-select-bar .button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gallery-select-bar .button-row {
+  margin: 0;
+}
+/* Langes Drücken beginnt das Auswählen: dabei kein Markieren von Text und kein Menü „Bild sichern“ (iOS) */
+.gallery-manage .photo,
+.gallery-manage .album-card {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Umfrage verwalten: Bearbeiten und Löschen als Symbole, „Beenden“ als Text dahinter */
+.poll-manage-actions {
+  margin: 14px 0 0;
+}
+.poll-manage-actions .poll-close {
+  order: 1;
+}
+/* Umfrage ansehen: zurück zum Brett und zur Liste als Verweise */
+.poll-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin: 10px 0;
+}
+.board-item-actions {
+  margin: 14px 0;
+}
+.news-article-actions {
+  margin: 14px 0;
+}
+/* In Zeilen mit kleinen Text-Knöpfen (.btn-small) etwas kleiner, damit die Reihe nicht höher wird als nötig */
+.row-actions .icon-btn {
+  width: 38px;
+  height: 38px;
+}
+.row-actions {
+  align-items: center;
+}
+/* Liste bearbeiten: „Mitglieder aktualisieren“ über die ganze Breite, darunter „+ Zeile“ und „+ 5 Zeilen“ */
+.list-row-buttons > :first-child {
+  grid-column: 1 / -1;
+}
+/* Liste ausgeben: PDF und CSV mit Symbol und kurzem Text, Drucken nur als Symbol */
+.list-output-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0;
+}
+.list-output-buttons .btn {
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* Feld mit Knopf „Kopieren“ (Symbol) rechts daneben */
+.copy-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.copy-field input {
+  flex: 1;
+  min-width: 0;
+}
+/* Ämter verwalten: zuerst der Schalter „Amtszeiten gemeinsam“ in eigener Zeile, darunter die Symbole für Bearbeiten
+ * und Löschen nebeneinander */
+.row-actions .joint-toggle {
+  order: -1;
+  flex-basis: 100%;
+}
+/* Bei „Mitglieder aktualisieren“ über die ganze Breite stehen „+ Zeile“ und „+ 5 Zeilen“ darunter nebeneinander */
+.list-row-buttons > :last-child:nth-child(odd) {
+  grid-column: auto;
+}
+/* „Erneut versuchen“ in Fehlermeldungen mittig */
+.error > .btn {
+  display: block;
+  margin: 0 auto;
+}
+
+/* Zu- und Absagen bei Terminen des internen Kalenders (eventResponses.tsx): unter dem Kopf, eingerückt wie der Text */
+.event-responses {
+  padding: 0 14px 12px 82px;
+}
+.event-responses:empty {
+  display: none;
+}
+.event-response-row {
+  display: flex;
+  gap: 8px;
+}
+.event-response {
+  flex: 1 1 0;
+  min-width: 0;
+  background: var(--card);
+  color: var(--ink);
+  border: 1.5px solid var(--line-strong);
+}
+.event-response-yes.chosen {
+  background: #1f6b3a;
+  border-color: #1f6b3a;
+  color: #fff;
+}
+.event-response-no.chosen {
+  background: #a3301a;
+  border-color: #a3301a;
+  color: #fff;
+}
+.event-response-counts,
+.event-response-closed,
+.event-response-pending {
+  margin: 6px 0 0;
+}
+/* Offline vorgemerkte Antwort (responseOutbox.ts) */
+.event-response-pending {
+  color: var(--ink-2);
+  font-style: italic;
+}
+.event-response-closed {
+  margin-top: 0;
+  color: var(--ink-2);
+}
+/* Hinweis und Rückmeldungen stapeln ihre Teile mit .stack (Abstand zwischen Feld, Knopf und Fehlermeldung); die Knöpfe
+   nehmen wie andere Text-Knöpfe die volle Breite (.btn-block). */
+.event-response-note,
+.event-response-list {
+  margin-bottom: 12px;
+}
+.event-response-group h4 {
+  margin: 10px 0 4px;
+  font-size: 0.92rem;
+}
+.event-response-group ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+/* Passive: Bemerkung mit Zeilenumbrüchen; Hinweise in der Vorschau des Imports */
+.passive-note {
+  white-space: pre-line;
+}
+.passive-import-warning {
+  margin: 0.15rem 0 0;
+  color: var(--muted);
+}
+
+/* Karte zum Blättern (browseCard.tsx: Passive, Anfragen auf einen Zugang): Abschnitte als eigene Karten */
+.browse-card .card {
+  margin-top: var(--space-3);
+  padding: 14px 16px;
+}
+.browse-card h3 {
+  margin: 0 0 8px;
+}
+.passive-payment-years {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.passive-payment-years > li + li {
+  margin-top: 6px;
+}
+.passive-payment-other {
+  margin-top: var(--space-3);
+  align-items: end;
+}
+/* Aufgeklappter Filter der Passiven und der Anfragen: Abstand zur Liste darunter (wie die Suche darüber) */
+.passive-filters,
+.registration-filters {
+  margin-bottom: 14px;
+}
+.passive-card-actions {
+  justify-content: center;
+}
+
+/* Abgelehnte offline vorgemerkte Änderungen (OfflineRejectedBanner): wie der Hinweis auf ein Update, in Warnfarbe */
+.update-hint.offline-rejected {
+  background: var(--warn-surface);
+  color: var(--on-warn);
+  border-bottom-color: var(--warn-deep);
+}
+.offline-rejected .update-hint-text strong {
+  color: inherit;
+}
+.offline-rejected-more summary {
+  cursor: pointer;
+}
+.offline-rejected-more ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.offline-rejected-hint {
+  margin-top: 4px;
+  opacity: 0.9;
+}
+
+/* Voraussetzung für die Aufnahme als Baum (admissionRule.tsx): Gruppen mit UND/ODER, beliebig tief. Jede Ebene rückt
+   nur wenig ein und bekommt eine Linie am Rand, damit auch tiefe Gruppen auf 360 px Breite passen. */
+.rule-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rule-group .rule-group {
+  margin-left: 0.5rem;
+  padding-left: 8px;
+  border-left: 2px solid var(--accent);
+}
+.rule-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rule-group-head .segmented {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-bottom: 0;
+}
+/* Beide Wahlen gleich breit und umbrechend: Auf schmalen Handys passt „Alle müssen erfüllt sein“ sonst nicht. */
+.rule-group-head .segmented button {
+  flex: 1 1 0;
+  white-space: normal;
+}
+/* Ein fieldset ist sonst mindestens so breit wie sein Inhalt und schöbe den Editor über den Rand. */
+.role-admission {
+  min-width: 0;
+}
+.rule-condition {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+}
+.rule-fields {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rule-fields .field {
+  flex: 1 1 10rem;
+  min-width: 0;
+  margin: 0;
+}
+.rule-joiner {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-align: center;
+  list-style: none;
+}
+.rule-add {
+  margin: 0;
+}
+.rule-sentence {
+  margin: 0;
+}
+.rule-result-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rule-result-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.rule-result-group {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-left: 8px;
+  border-left: 2px solid var(--line-strong);
+}
+.rule-mark {
+  flex: 0 0 1.2em;
+  text-align: center;
+  color: var(--muted);
+}
+.rule-fulfilled > .rule-mark {
+  color: var(--good);
+}
+.rule-result-list .rule-joiner {
+  text-align: left;
+  padding-left: calc(1.2em + 8px);
+}
+
+/* „Einrichten auf“ (Einrichten je Sprache): oben auf Seiten mit eigenen Namen */
+.edit-lang {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+}
+.edit-lang p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* Einstellungen → Sprachen → Übersetzungen: je Art ein aufklappbarer Abschnitt, je Name Basissprache und Feld */
+.translation-group {
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-2);
+}
+.translation-group > summary {
+  cursor: pointer;
+  padding: var(--space-2) 0;
+}
+.translation-row {
+  margin-top: var(--space-2);
+}
+@media (min-width: 900px) {
+  .translation-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-3);
+  }
+}
+/* Seiten und Nachrichten am Brett: je Inhalt Titel, Stand und Knopf; geöffnet das Formular Block für Block */
+.translation-blocks {
+  margin-top: var(--space-3);
+}
+.translation-blocks-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.translation-blocks-head .btn {
+  margin-left: auto;
+}
+.translation-blocks .blocks-translation {
+  margin-top: var(--space-2);
+}
+
+/* Inhalte je Sprache (PR 9b): Hinweis „Nur auf Deutsch verfügbar“ und Blöcke in einer weiteren Sprache schreiben */
+.untranslated-note {
+  margin: 0 0 0.75rem;
+  font-style: italic;
+}
+.blocks-translator {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.block-translate .row-sub {
+  margin-bottom: 0.5rem;
+}
+.block-german {
+  margin-bottom: 0.5rem;
+}
+.block-german > summary {
+  cursor: pointer;
+}
+/* Schwarzes Brett (PR 9c): Fassung in einer weiteren Sprache, aufklappbar unter dem Inhalt */
+.board-translation {
+  margin: 0 0 1rem;
+}
+.board-translation > summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+
+/* Listen zum Ausfüllen (Issue #572, views/Listen.tsx): je Zeile eine Karte mit den Feldern zum Eintragen */
+.fill-row-own {
+  border-left: 4px solid var(--accent);
+}
+.fill-cells {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 8px;
+}
+.fill-cells .fill-cell {
+  flex: 1 1 180px;
+  margin: 0;
+}
+.fill-cells .toggle.fill-cell {
+  align-self: flex-end;
+}
+
+/* Arbeitsdienste: Beschreibung mit Zeilenumbrüchen, Namen der Personen als schlichte Liste, Stand je Person in der Verwaltung */
+.work-duty-desc {
+  white-space: pre-line;
+  margin: 0;
+}
+.work-duty-people {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.work-duty-people > li + li {
+  margin-top: 6px;
+}
+.work-duty-person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.work-duty-person select {
+  width: auto;
+}
+
+/* KI-Assistent verbinden: Bereiche anhaken */
+fieldset.ai-consent-areas {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+fieldset.ai-consent-areas legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.ai-consent-area-actions {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 4px;
 }

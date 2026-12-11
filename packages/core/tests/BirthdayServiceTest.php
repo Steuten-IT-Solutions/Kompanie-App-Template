@@ -53,7 +53,7 @@ final class BirthdayServiceTest extends TestCase
         $this->cand = $this->users->add('anwaerter', TestApp::candidateRole($this->app));
         $this->guest = $this->users->add('gast', Roles::GUEST);
         // Eigene Rolle mit „Mitglieder anlegen“ und den persönlichen Angaben (Geburtsdatum anderer; ohne sie: PersonalInfoTest)
-        $role = $this->app->roles()->create(['label' => 'Anleger', 'capabilities' => TestApp::caps(['member', 'create_users', 'view_personal', 'manage_personal'])]);
+        $role = $this->app->roles()->create(['label' => 'Anleger', 'capabilities' => TestApp::caps(['member', 'view_accounts', 'create_users', 'view_personal', 'manage_personal'])]);
         $this->creator = $this->users->add('anleger', $role['key']);
         $this->users->current = $this->admin;
     }
@@ -186,7 +186,7 @@ final class BirthdayServiceTest extends TestCase
         $this->assertNull($this->call('GET', "/members/{$this->m3}")->data['birthday']);
 
         // Wer Mitgliedsdetails nur wegen anderer Rechte sieht (hier Punkte), bekommt kein Geburtsdatum
-        $pointsRole = $this->app->roles()->create(['label' => 'Punktewart', 'capabilities' => TestApp::caps(['member', 'manage_points'])]);
+        $pointsRole = $this->app->roles()->create(['label' => 'Punktewart', 'capabilities' => TestApp::caps(['member', 'view_points', 'manage_points'])]);
         $pointsManager = $this->users->add('punktewart', $pointsRole['key']);
         $res = $this->as($pointsManager)->call('GET', "/members/{$this->m}");
         $this->assertSame(200, $res->status);
@@ -564,10 +564,10 @@ final class BirthdayServiceTest extends TestCase
         $this->subscribe($this->m, 'm');
         $this->subscribe($this->cand, 'a');
         $types = fn (): array => array_column($this->app->push()->repository()->all(), 'types', 'endpoint');
-        $this->assertSame(['events', 'reminder'], $types()['https://fcm.googleapis.com/fcm/send/m']);
+        $this->assertSame(['reports', 'events', 'reminder'], $types()['https://fcm.googleapis.com/fcm/send/m']);
         $this->app->features()->update(['birthdays' => true]);
-        $this->assertSame(['birthdays', 'events', 'reminder'], $types()['https://fcm.googleapis.com/fcm/send/m']);
-        $this->assertSame(['events', 'reminder'], $types()['https://fcm.googleapis.com/fcm/send/a'], 'Anwärter nicht');
+        $this->assertSame(['birthdays', 'reports', 'events', 'reminder'], $types()['https://fcm.googleapis.com/fcm/send/m']);
+        $this->assertSame(['reports', 'events', 'reminder'], $types()['https://fcm.googleapis.com/fcm/send/a'], 'Anwärter nicht');
         $this->app->push()->update($this->users->find($this->m), 'https://fcm.googleapis.com/fcm/send/m', null, ['events'], null);
         $this->app->features()->update(['birthdays' => false]);
         $this->app->features()->update(['birthdays' => true]);

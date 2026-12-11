@@ -5,6 +5,7 @@ import {
   config,
   inBackground,
   isMember,
+  storedFirst,
   type AttendanceEvent,
   type AttendanceSummary,
   type CalendarEvent,
@@ -42,6 +43,10 @@ export const sources = {
   news: (page: number) => source('news', () => api.news(page), [page]),
   gallery: source('galerie', api.gallery),
   album: (id: number) => source('galerie-album', () => api.galleryAlbum(id), [id]),
+  sponsors: source('sponsors', api.sponsors),
+  pages: source('pages', api.pages),
+  page: (id: number) => source('page', () => api.page(id), [id]),
+  companies: source('companies', api.companies),
   documents: source('documents', api.documents),
   directory: source('directory', api.directory),
   directoryCounts: source('directory-counts', api.directoryCounts),
@@ -68,14 +73,26 @@ export const sources = {
   catalogAll: source('catalog-all', () => api.catalog(true)),
   ranksAll: source('ranks-all', () => api.ranks(true)),
   promotions: source('promotions', api.promotions),
+  admissions: source('admissions', api.admissions),
+  jubilees: source('jubilees', () => api.jubilees()),
   titles: source('titles', api.titles),
   attendanceOverview: source('attendance-overview', loadAttendanceOverview),
   polls: source('polls', () => api.polls()),
   inventory: source('inventory', api.inventory),
   inventoryLocations: source('inventory-locations', api.inventoryLocations),
+  inventoryIssues: source('inventory-issues', api.inventoryIssues),
   lists: source('lists', api.lists),
   list: (id: number) => source('list', () => api.list(id), [id]),
+  // Listen zum Ausfüllen (Issue #572)
+  fillLists: source('fill-lists', api.fillLists),
+  fillList: (id: number) => source('fill-list', () => api.fillList(id), [id]),
+  // Arbeitsdienste: kommende unter Intern, alle in der Verwaltung, ein einzelner Dienst
+  workDuties: source('work-duties', api.workDuties),
+  workDutiesManage: source('work-duties-manage', api.workDutiesManage),
+  workDuty: (id: number) => source('work-duty', () => api.workDuty(id), [id]),
   events: source('events', api.events),
+  eventsSource: source('events-source', api.eventsSource),
+  calendarEntries: source('calendar-entries', api.calendarEntries),
   // Einstellungen (/admin/…: nur im Speicher der App, nie im Service Worker)
   settings: source('settings', () => api.settings()),
   features: source('features', () => api.features()),
@@ -116,12 +133,18 @@ export function menuSources(menu: 'meins' | 'verwaltung' | 'einstellungen', id: 
       katalog: [s.catalogAll],
       dienstgrade: [s.ranksAll],
       befoerderungen: [s.promotions],
+      aufnahmen: [s.admissions],
+      jubilaeen: [s.jubilees],
       titel: [s.titles],
       aemter: [s.offices],
+      sponsoren: [s.sponsors],
+      seiten: [s.pages],
+      kompanien: [s.companies],
       anwesenheit: [s.attendanceOverview],
       umfragen: [s.polls],
-      inventar: [s.inventory, s.inventoryLocations],
+      inventar: [s.inventory, s.inventoryLocations, s.inventoryIssues],
       listen: [s.lists],
+      arbeitsdienste: [s.workDutiesManage],
       einstellungen: [s.settings],
     },
     einstellungen: {
@@ -188,11 +211,16 @@ export type TabId =
   | 'termine'
   | 'news'
   | 'galerie'
+  | 'kompanien'
+  | 'sponsoren'
+  | 'seiten'
   | 'dokumente'
   | 'mitglieder'
   | 'brett'
   | 'dienstgrade'
   | 'punktekatalog'
+  | 'listen'
+  | 'arbeitsdienste'
   | 'meins'
   | 'verwaltung';
 
@@ -200,8 +228,10 @@ export type TabId =
  * Was die Startseite eines Tabs beim Öffnen lädt, mit denselben Bedingungen wie die Ansicht. Ob die Person den Tab sehen
  * darf, prüft App.tsx (allowed). Die Verwaltung zeigt zuerst nur ihr Menü; ihre Daten (/admin/…) lädt die App nicht vorab.
  */
-export function tabSources(tab: TabId): Source[] {
+export function tabSources(tab: TabId | `seiten/${number}`): Source[] {
   const f = config?.features;
+  // Eigene Seite als Punkt der Navigation (Issue #287)
+  if (tab.startsWith('seiten/')) return [sources.page(Number(tab.slice(7)))];
   switch (tab) {
     case 'termine':
       // wie Termine.tsx: Termine und die Karte „Anstehende Geburtstage“
@@ -210,6 +240,12 @@ export function tabSources(tab: TabId): Source[] {
       return [sources.news(1)];
     case 'galerie':
       return [sources.gallery];
+    case 'kompanien':
+      return [sources.companies];
+    case 'sponsoren':
+      return [sources.sponsors];
+    case 'seiten':
+      return [sources.pages];
     case 'dokumente':
       return [sources.documents];
     case 'mitglieder': {
@@ -230,6 +266,10 @@ export function tabSources(tab: TabId): Source[] {
       return [sources.ranks, ...(config?.user ? [sources.me] : [])];
     case 'punktekatalog':
       return [sources.catalog];
+    case 'listen':
+      return [sources.fillLists];
+    case 'arbeitsdienste':
+      return [sources.workDuties];
     case 'meins': {
       // wie Meins.tsx: Mitglieder sehen zuerst die Übersicht, alle anderen Angemeldeten ihr Konto (lädt nichts vorab)
       if (!isMember()) return [];
@@ -243,6 +283,7 @@ export function tabSources(tab: TabId): Source[] {
     case 'verwaltung':
       return [];
   }
+  return [];
 }
 
 /**
@@ -254,6 +295,7 @@ export const prefetcher = createPrefetcher({
   idleOk: () => idleNetworkOk(navigator as NetworkInfo),
   prefetch,
   inBackground,
+  storedFirst,
 });
 
 /** Beim Antippen eines Albums so viele Vorschaubilder vorladen (die erste Bildschirmseite und etwas mehr). */

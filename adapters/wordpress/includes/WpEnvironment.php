@@ -80,6 +80,18 @@ final class WpEnvironment implements Environment
         return $url . (str_contains($url, '?') ? '&' : '?') . 'v=' . rawurlencode($version) . '&s=' . $size;
     }
 
+    public function sponsorLogoUrl(int $id, string $version): string
+    {
+        $url = $this->appUrl('sponsorlogo/' . $id);
+        return $url . (str_contains($url, '?') ? '&' : '?') . 'v=' . rawurlencode($version);
+    }
+
+    public function companyLogoUrl(int $id, string $version): string
+    {
+        $url = $this->appUrl('kompanielogo/' . $id);
+        return $url . (str_contains($url, '?') ? '&' : '?') . 'v=' . rawurlencode($version);
+    }
+
     public function memberPhotoUrl(int $userId, string $version, int $size): string
     {
         $url = $this->appUrl('mitgliedsfoto/' . $userId);
@@ -99,5 +111,15 @@ final class WpEnvironment implements Environment
     public function backupUrl(): string
     {
         return $this->appUrl('sicherung');
+    }
+
+    public function calendarFeedUrl(string $token): string
+    {
+        return $this->appUrl('kalender/' . $token . '.ics');
+    }
+
+    public function resetUrl(): string
+    {
+        return $this->appUrl(AppPage::RESET_PATH);
     }
 }

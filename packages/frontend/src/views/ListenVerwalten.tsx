@@ -1,8 +1,19 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { api, type ListColumn, type ListField, type ListRow, type ListSyncResult, type PrintList, type PrintListInput } from '../api';
+import {
+  api,
+  can,
+  type ListColumn,
+  type ListField,
+  type ListInput,
+  type ListRow,
+  type ListSyncResult,
+  type ListVisibility,
+  type PrintList,
+  type PrintListInput,
+} from '../api';
 import { useDragSort } from '../dragSort';
-import { formatDate, formatEuro, todayYmd } from '../format';
+import { formatDate, formatEuro, fromLocalInput, toLocalInput, todayYmd } from '../format';
 import brand from '../generated/brand';
 import logoUrl from '../generated/logo-small.webp';
 import type { ListPdfInput } from '../listPdf';
@@ -11,33 +22,37 @@ import { sortRowsByName, splitName } from '../memberSort';
 import { goBack, navigate } from '../router';
 import { Empty, ErrorBox, Loading, useAsync } from '../ui';
 import { sources } from '../viewData';
+import { confirmAsk } from '../ask';
+import { Icon, IconButton } from '../icons';
+import { localeTag, t, tc, tn } from '../i18n';
 
 const sec = brand.labels.sections;
 
 type Toast = (msg: string) => void;
 
 const COLUMNS_MAX = 20;
+const CHOICES_MAX = 20;
 const ROWS_MAX = 500;
 
 /** Standardbezeichnungen der Datenspalten (Überschrift, wenn die Spalte keine eigene hat). */
 const FIELD_LABELS: Record<ListField, string> = {
-  nr: 'Nr.',
-  name: 'Name',
-  first_name: 'Vorname',
-  last_name: 'Nachname',
-  role: 'Rolle',
+  nr: t('Nr.'),
+  name: t('Name'),
+  first_name: t('Vorname'),
+  last_name: t('Nachname'),
+  role: t('Rolle'),
   rank: brand.labels.rank,
   titles: sec.titles,
-  birthday: 'Geburtstag',
-  address: 'Adresse',
-  street: 'Straße und Nr.',
-  postal_code: 'PLZ',
-  city: 'Ort',
-  country: 'Land',
-  phone: 'Handynummer',
-  email: 'E-Mail',
+  birthday: t('Geburtstag'),
+  address: t('Adresse'),
+  street: t('Straße und Nr.'),
+  postal_code: t('PLZ'),
+  city: tc('Adresse', 'Ort'),
+  country: t('Land'),
+  phone: t('Handynummer'),
+  email: t('E-Mail'),
   points: sec.points,
-  penalties: `${sec.penalties} (offen)`,
+  penalties: t('{penalties} (offen)', { penalties: sec.penalties }),
 };
 
 /** Breite einer neuen Datenspalte (sonst normal) */
@@ -48,24 +63,52 @@ const FIELD_WIDTHS: Partial<Record<ListField, ListColumn['width']>> = {
   email: 'wide',
 };
 
-const WIDTH_LABELS: Record<ListColumn['width'], string> = { narrow: 'schmal', normal: 'normal', wide: 'breit', auto: 'automatisch' };
+const WIDTH_LABELS: Record<ListColumn['width'], string> = {
+  narrow: t('schmal'),
+  normal: t('normal'),
+  wide: t('breit'),
+  auto: t('automatisch'),
+};
 /** Anteil an der Breite der Tabelle (automatisch: nur, wenn der Platz für den Inhalt nicht reicht, siehe columnWidths) */
 const WIDTH_WEIGHT: Record<ListColumn['width'], number> = { narrow: 1, normal: 2.5, wide: 5, auto: 2.5 };
 
 export const columnLabel = (c: Pick<ListColumn, 'kind' | 'field' | 'label'>): string =>
   c.label.trim() !== '' ? c.label : c.kind === 'field' && c.field ? FIELD_LABELS[c.field] : '';
 
-/** Zeile im Entwurf: dazu ein Schlüssel für React, da Zeilen keine eigene ID haben. */
-type DraftRow = ListRow & { key: number };
+/** Arten der Spalten zum Eintragen in der App (Issue #572); '' = auf Papier */
+export const INPUT_LABELS: Record<ListInput, string> = {
+  '': t('auf Papier'),
+  text: t('Text'),
+  check: t('Haken'),
+  number: t('Zahl'),
+  choice: t('Auswahl'),
+};
+
+/**
+ * Zeile im Entwurf: dazu ein Schlüssel für React (rk). Die feste Kennung vom Server (key) haben neue Zeilen noch nicht.
+ */
+type DraftRow = ListRow & { rk: number };
 let nextKey = 1;
-const withKey = (r: ListRow): DraftRow => ({ ...r, key: nextKey++ });
+const withKey = (r: ListRow): DraftRow => ({ ...r, rk: nextKey++ });
+
+/** Leere Spalte ohne Eintrag in der App oder mit Haken: Im Ausdruck steht dort nichts bzw. ein Kästchen. */
+const paperOnly = (c: ListColumn): boolean => c.kind === 'blank' && (!c.input || c.input === 'check');
+/** Kästchen im Ausdruck: zum Abhaken auf Papier oder Haken aus der App */
+const boxed = (c: ListColumn): boolean => c.kind === 'blank' && (c.input === 'check' || (!c.input && c.checkbox));
+/** Haken aus der App gesetzt */
+const checked = (c: ListColumn, r: ListRow): boolean => c.input === 'check' && !!c.key && r.cells?.[c.key] === '1';
 
 /**
  * Wert einer Zelle: Zahl (für CSV, in der Tabelle formatiert) oder Text; leer bei leeren Spalten, freien Zeilen ohne
- * passenden Wert, gelöschten Konten und Spalten, deren Werte die Person nicht sieht.
+ * passenden Wert, gelöschten Konten und Spalten, deren Werte die Person nicht sieht. In Spalten zum Eintragen (Issue
+ * #572) der eingetragene Wert, ein Haken als „x“.
  */
 function cell(c: ListColumn, r: ListRow, index: number): string | number {
-  if (c.kind === 'blank' || c.field === null) return '';
+  if (c.kind === 'blank' || c.field === null) {
+    if (!c.input || !c.key) return '';
+    const v = r.cells?.[c.key] ?? '';
+    return c.input === 'check' ? (v === '1' ? 'x' : '') : v;
+  }
   if (c.field === 'nr') return index + 1;
   if (c.available === false) return '';
   if (r.kind === 'free') {
@@ -97,7 +140,7 @@ function sortValue(c: ListColumn, r: ListRow, index: number): SortValue {
 function cellText(c: ListColumn, r: ListRow, index: number): string {
   const v = cell(c, r, index);
   if (typeof v !== 'number') return v;
-  return c.field === 'penalties' ? formatEuro(Math.round(v * 100)) : v.toLocaleString('de-DE');
+  return c.field === 'penalties' ? formatEuro(Math.round(v * 100)) : v.toLocaleString(localeTag());
 }
 
 /**
@@ -110,6 +153,8 @@ export function ListAdmin({ path, onToast }: { path: string[]; onToast: Toast })
 }
 
 function ListOverview({ onToast }: { onToast: Toast }) {
+  // Nur sehen (view_lists): öffnen, drucken und als CSV laden; anlegen, kopieren und löschen mit manage_lists
+  const editable = can('manage_lists');
   const { data, error, loading, reload } = useAsync(sources.lists.load, sources.lists.deps, sources.lists.key);
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
@@ -133,7 +178,7 @@ function ListOverview({ onToast }: { onToast: Toast }) {
 
   async function add(e: FormEvent) {
     e.preventDefault();
-    const list = await run(() => api.createList({ title: title.trim() }), 'Liste angelegt');
+    const list = await run(() => api.createList({ title: title.trim() }), t('Liste angelegt'));
     if (list) navigate(`verwaltung/listen/${list.id}`);
   }
 
@@ -143,17 +188,13 @@ function ListOverview({ onToast }: { onToast: Toast }) {
 
   return (
     <div>
-      <p className="muted small">
-        Listen zum Ausdrucken oder als CSV für Excel, z. B. Unterschriften- oder Teilnehmerlisten. Titel und Spalten wählst du selbst; die
-        Mitglieder kommen mit „Mitglieder aktualisieren“ in die Liste.
-      </p>
       {formError && (
         <p className="form-error" role="alert">
           {formError}
         </p>
       )}
       {lists.length === 0 ? (
-        <Empty>Noch keine {sec.lists}.</Empty>
+        <Empty>{t('Noch keine {lists}.', { lists: sec.lists })}</Empty>
       ) : (
         <ul className="card-list">
           {lists.map((l) => (
@@ -163,30 +204,37 @@ function ListOverview({ onToast }: { onToast: Toast }) {
                 <div className="row-sub">
                   {[
                     l.date ? formatDate(l.date) : null,
-                    `${l.rows} ${l.rows === 1 ? 'Zeile' : 'Zeilen'}`,
-                    l.updated_by_name ? `zuletzt: ${l.updated_by_name}` : null,
+                    tn('{count} Zeile', '{count} Zeilen', l.rows),
+                    l.updated_by_name ? t('zuletzt: {name}', { name: l.updated_by_name }) : null,
                   ]
                     .filter(Boolean)
                     .join(' · ')}
                 </div>
                 <div className="row-actions" onClick={(e) => e.stopPropagation()}>
                   <button className="btn btn-small btn-secondary" disabled={busy} onClick={() => navigate(`verwaltung/listen/${l.id}`)}>
-                    Öffnen
+                    {t('Öffnen')}
                   </button>
-                  <button
-                    className="btn btn-small btn-secondary"
-                    disabled={busy}
-                    onClick={() => run(() => api.copyList(l.id), 'Liste kopiert')}
-                  >
-                    Kopieren
-                  </button>
-                  <button
-                    className="btn btn-small btn-danger"
-                    disabled={busy}
-                    onClick={() => window.confirm(`Liste „${l.title}“ löschen?`) && run(() => api.deleteList(l.id), 'Gelöscht')}
-                  >
-                    Löschen
-                  </button>
+                  {editable && (
+                    <button
+                      className="btn btn-small btn-secondary"
+                      disabled={busy}
+                      onClick={() => run(() => api.copyList(l.id), t('Liste kopiert'))}
+                    >
+                      {t('Kopieren')}
+                    </button>
+                  )}
+                  {editable && (
+                    <IconButton
+                      icon="delete"
+                      label={t('Löschen')}
+                      variant="danger"
+                      disabled={busy}
+                      onClick={async () =>
+                        (await confirmAsk(t('Liste „{title}“ löschen?', { title: l.title }))) &&
+                        run(() => api.deleteList(l.id), t('Gelöscht'))
+                      }
+                    />
+                  )}
                 </div>
               </div>
             </li>
@@ -194,23 +242,25 @@ function ListOverview({ onToast }: { onToast: Toast }) {
         </ul>
       )}
 
-      <form className="form card" onSubmit={add}>
-        <h3>Neue Liste</h3>
-        <label className="field">
-          <span>Titel</span>
-          <input
-            type="text"
-            maxLength={120}
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="z. B. Ausflug – Anmeldung"
-            required
-          />
-        </label>
-        <button className="btn btn-block" type="submit" disabled={busy}>
-          Anlegen
-        </button>
-      </form>
+      {editable && (
+        <form className="form card" onSubmit={add}>
+          <h3>{t('Neue Liste')}</h3>
+          <label className="field">
+            <span>{t('Titel')}</span>
+            <input
+              type="text"
+              maxLength={120}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder={t('z. B. Ausflug – Anmeldung')}
+              required
+            />
+          </label>
+          <button className="btn btn-block" type="submit" disabled={busy}>
+            {t('Anlegen')}
+          </button>
+        </form>
+      )}
     </div>
   );
 }
@@ -233,6 +283,10 @@ interface Draft {
   groups: string[];
   columns: ListColumn[];
   rows: DraftRow[];
+  /** Zum Ausfüllen (Issue #572): freigegeben, Sichtbarkeit, Ausfüllschluss als Wert für datetime-local */
+  shared: boolean;
+  visibility: ListVisibility;
+  fillUntil: string;
 }
 
 const toDraft = (l: PrintList): Draft => ({
@@ -243,6 +297,9 @@ const toDraft = (l: PrintList): Draft => ({
   groups: l.groups,
   columns: l.columns,
   rows: l.rows.map(withKey),
+  shared: l.shared ?? false,
+  visibility: l.visibility ?? 'all',
+  fillUntil: toLocalInput(l.fill_until ?? null),
 });
 
 const toInput = (d: Draft): PrintListInput => ({
@@ -251,11 +308,30 @@ const toInput = (d: Draft): PrintListInput => ({
   date: d.date || null,
   orientation: d.orientation,
   groups: d.groups,
-  columns: d.columns.map(({ kind, field, label, width, checkbox }) => ({ kind, field, label, width, checkbox })),
-  rows: d.rows.map((r) => (r.kind === 'free' ? { kind: 'free', name: r.name } : { kind: 'member', user_id: r.user_id })),
+  // Mit Kennung (key), damit eingetragene Werte bei ihrer Spalte und Zeile bleiben (Issue #572)
+  columns: d.columns.map(({ key, kind, field, label, width, checkbox, input, choices }) => ({
+    ...(key ? { key } : {}),
+    kind,
+    field,
+    label,
+    width,
+    checkbox,
+    input: kind === 'blank' ? (input ?? '') : '',
+    ...(kind === 'blank' && input === 'choice' ? { choices: choices ?? [] } : {}),
+  })),
+  rows: d.rows.map((r) =>
+    r.kind === 'free'
+      ? { kind: 'free', name: r.name, ...(r.key ? { key: r.key } : {}) }
+      : { kind: 'member', user_id: r.user_id, ...(r.key ? { key: r.key } : {}) },
+  ),
+  shared: d.shared,
+  visibility: d.visibility,
+  fill_until: fromLocalInput(d.fillUntil),
 });
 
 function ListEditor({ list, onSaved, onToast }: { list: PrintList; onSaved: (l: PrintList) => void; onToast: Toast }) {
+  // Nur sehen (view_lists): Vorschau, PDF, CSV und Drucken, ohne die Felder zum Bearbeiten
+  const editable = can('manage_lists');
   const [draft, setDraft] = useState<Draft>(() => toDraft(list));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -288,7 +364,7 @@ function ListEditor({ list, onSaved, onToast }: { list: PrintList; onSaved: (l: 
   async function save(): Promise<boolean> {
     const result = await run(() => api.saveList(list.id, { ...toInput(draft), updated_at: basis }));
     if (!result) return false;
-    onToast('Gespeichert');
+    onToast(t('Gespeichert'));
     adopt(result);
     return true;
   }
@@ -298,7 +374,7 @@ function ListEditor({ list, onSaved, onToast }: { list: PrintList; onSaved: (l: 
     if (dirty && !(await save())) return;
     const result = await run(() => api.syncListMembers(list.id, false));
     if (!result) return;
-    if (result.added.length === 0 && result.removed.length === 0) onToast('Die Liste ist aktuell');
+    if (result.added.length === 0 && result.removed.length === 0) onToast(t('Die Liste ist aktuell'));
     else setSync(result);
   }
 
@@ -308,11 +384,11 @@ function ListEditor({ list, onSaved, onToast }: { list: PrintList; onSaved: (l: 
     const result = await run(() => api.syncListMembers(list.id, true));
     setSync(null);
     if (result?.list) {
-      onToast('Mitglieder aktualisiert');
+      onToast(t('Mitglieder aktualisiert'));
       adopt(result.list);
     } else if (result) {
       // Inzwischen schon aktualisiert (z. B. von jemand anderem)
-      onToast('Die Liste ist aktuell');
+      onToast(t('Die Liste ist aktuell'));
     }
   }
 
@@ -325,14 +401,14 @@ function ListEditor({ list, onSaved, onToast }: { list: PrintList; onSaved: (l: 
       const { downloadListPdf } = await import('../listPdf');
       await downloadListPdf(pdfInput(draft));
     } catch (e) {
-      setError(`Das PDF ließ sich nicht erstellen: ${(e as Error).message}`);
+      setError(t('Das PDF ließ sich nicht erstellen: {error}', { error: (e as Error).message }));
     } finally {
       setPdfBusy(false);
     }
   }
 
-  function leave() {
-    if (!dirty || window.confirm('Änderungen verwerfen?')) goBack('verwaltung/listen');
+  async function leave() {
+    if (!dirty || (await confirmAsk(t('Änderungen verwerfen?')))) goBack('verwaltung/listen');
   }
 
   const deleted = draft.rows.filter((r) => r.kind === 'member' && r.deleted).length;
@@ -341,82 +417,110 @@ function ListEditor({ list, onSaved, onToast }: { list: PrintList; onSaved: (l: 
   return (
     <div className="list-editor">
       <button className="btn btn-link no-print" onClick={leave}>
-        ‹ Alle {sec.lists}
+        ‹ {t('Alle {lists}', { lists: sec.lists })}
       </button>
 
-      <section className="card form">
-        <h3>Liste</h3>
-        <label className="field">
-          <span>Titel</span>
-          <input type="text" maxLength={120} value={draft.title} onChange={(e) => update({ title: e.target.value })} required />
-        </label>
-        <label className="field">
-          <span>Untertitel / Hinweis (optional)</span>
-          <input type="text" maxLength={200} value={draft.subtitle} onChange={(e) => update({ subtitle: e.target.value })} />
-        </label>
-        <div className="field-row">
+      {!editable && <h2>{draft.title}</h2>}
+      {editable && (
+        <section className="card form">
+          <h3>{t('Liste')}</h3>
           <label className="field">
-            <span>Datum (optional)</span>
-            <input type="date" value={draft.date} onChange={(e) => update({ date: e.target.value })} />
+            <span>{t('Titel')}</span>
+            <input type="text" maxLength={120} value={draft.title} onChange={(e) => update({ title: e.target.value })} required />
           </label>
           <label className="field">
-            <span>Druck</span>
-            <select value={draft.orientation} onChange={(e) => update({ orientation: e.target.value as Draft['orientation'] })}>
-              <option value="portrait">Hochformat</option>
-              <option value="landscape">Querformat</option>
-            </select>
+            <span>{t('Untertitel / Hinweis (optional)')}</span>
+            <input type="text" maxLength={200} value={draft.subtitle} onChange={(e) => update({ subtitle: e.target.value })} />
           </label>
+          <div className="field-row">
+            <label className="field">
+              <span>{t('Datum (optional)')}</span>
+              <input type="date" value={draft.date} onChange={(e) => update({ date: e.target.value })} />
+            </label>
+            <label className="field">
+              <span>{t('Druck')}</span>
+              <select value={draft.orientation} onChange={(e) => update({ orientation: e.target.value as Draft['orientation'] })}>
+                <option value="portrait">{t('Hochformat')}</option>
+                <option value="landscape">{t('Querformat')}</option>
+              </select>
+            </label>
+          </div>
+        </section>
+      )}
+
+      {editable && <ColumnEditor columns={draft.columns} fields={list.fields} onChange={(columns) => update({ columns })} />}
+
+      {editable && (
+        <RowEditor
+          rows={draft.rows}
+          columns={draft.columns}
+          groups={draft.groups}
+          groupOptions={list.group_options}
+          onGroups={(groups) => update({ groups })}
+          deleted={deleted}
+          busy={busy}
+          sync={sync}
+          onChange={(rows) => update({ rows })}
+          onSync={startSync}
+          onApplySync={applySync}
+          onCancelSync={() => setSync(null)}
+        />
+      )}
+
+      {editable && <FillSettings draft={draft} listId={list.id} saved={list} onChange={update} />}
+      {!editable && (list.shared || can('edit_list_rows')) && (
+        <div className="button-row no-print">
+          <button type="button" className="btn btn-secondary" onClick={() => navigate(`listen/${list.id}`)}>
+            {t('Zum Ausfüllen öffnen')}
+          </button>
         </div>
-      </section>
-
-      <ColumnEditor columns={draft.columns} fields={list.fields} onChange={(columns) => update({ columns })} />
-
-      <RowEditor
-        rows={draft.rows}
-        columns={draft.columns}
-        groups={draft.groups}
-        groupOptions={list.group_options}
-        onGroups={(groups) => update({ groups })}
-        deleted={deleted}
-        busy={busy}
-        sync={sync}
-        onChange={(rows) => update({ rows })}
-        onSync={startSync}
-        onApplySync={applySync}
-        onCancelSync={() => setSync(null)}
-      />
+      )}
 
       {error && (
         <p className="form-error" role="alert">
           {error}
         </p>
       )}
-      {dirty && (
+      {editable && dirty && (
         <div className="list-save no-print">
           <button className="btn" disabled={busy || draft.title.trim() === ''} onClick={save}>
-            Speichern
+            {t('Speichern')}
           </button>
         </div>
       )}
 
       <section className="card list-output">
-        <h3>Ausgabe</h3>
+        <h3>{t('Ausgabe')}</h3>
         {hidden.length > 0 && (
-          <p className="muted small">Ohne die Rechte dazu bleiben diese Spalten leer: {hidden.map((c) => columnLabel(c)).join(', ')}.</p>
+          <p className="muted small">
+            {t('Ohne die Rechte dazu bleiben diese Spalten leer: {columns}.', { columns: hidden.map((c) => columnLabel(c)).join(', ') })}
+          </p>
         )}
-        <div className="button-row">
-          <button className="btn" disabled={pdfBusy} onClick={downloadPdf}>
-            {pdfBusy ? 'PDF wird erstellt …' : 'PDF herunterladen'}
+        {/* Symbol und kurzer Text: Herunterladen als PDF bzw. CSV, Drucken nur als Symbol (passt auf schmale Handys) */}
+        <div className="list-output-buttons">
+          <button
+            className="btn btn-icon-text"
+            disabled={pdfBusy}
+            onClick={downloadPdf}
+            aria-label={pdfBusy ? t('PDF wird erstellt') : t('PDF herunterladen')}
+            title={t('PDF herunterladen')}
+          >
+            <Icon name="download" />
+            {pdfBusy ? 'PDF …' : 'PDF'}
           </button>
-          <button className="btn btn-secondary" onClick={() => window.print()}>
-            Drucken
+          <button
+            className="btn btn-secondary btn-icon-text"
+            onClick={() => downloadCsv(draft)}
+            aria-label={t('CSV herunterladen')}
+            title={t('CSV herunterladen')}
+          >
+            <Icon name="download" />
+            CSV
           </button>
-          <button className="btn btn-secondary" onClick={() => downloadCsv(draft)}>
-            CSV herunterladen
-          </button>
+          <IconButton icon="print" label={t('Drucken')} onClick={() => window.print()} />
         </div>
-        <p className="muted small">Die Liste enthält personenbezogene Daten. Bitte nach Gebrauch vernichten bzw. löschen.</p>
-        <div className="list-preview" aria-label="Vorschau">
+        <p className="muted small">{t('Die Liste enthält personenbezogene Daten. Bitte nach Gebrauch vernichten bzw. löschen.')}</p>
+        <div className="list-preview" aria-label={t('Vorschau')}>
           <PrintSheet draft={draft} />
         </div>
       </section>
@@ -429,7 +533,7 @@ function ListEditor({ list, onSaved, onToast }: { list: PrintList; onSaved: (l: 
 /** Liste für das PDF: dieselben Spalten und Texte wie im Ausdruck. */
 function pdfInput(d: Draft): ListPdfInput {
   return {
-    title: d.title || 'Ohne Titel',
+    title: d.title || t('Ohne Titel'),
     subtitle: d.subtitle,
     metaLeft: brand.name,
     metaRight: metaText(d),
@@ -442,20 +546,22 @@ function pdfInput(d: Draft): ListPdfInput {
       auto: c.width === 'auto',
       name: c.kind === 'field' && c.field !== null && NAME_FIELDS.has(c.field),
       rotated: rotated(c),
-      blank: c.kind === 'blank',
-      checkbox: c.kind === 'blank' && c.checkbox,
+      blank: paperOnly(c),
+      checkbox: boxed(c),
     })),
     rows: d.rows.map((r, i) =>
       d.columns.map((c) => ({
-        text: c.kind === 'blank' ? '' : cellText(c, r, i),
-        num: c.field === 'nr' || typeof cell(c, r, i) === 'number',
+        text: paperOnly(c) ? '' : cellText(c, r, i),
+        num: c.field === 'nr' || typeof cell(c, r, i) === 'number' || c.input === 'number',
+        checked: checked(c, r),
       })),
     ),
   };
 }
 
 /** Unter dem Balken rechts: Datum der Liste und Stand (heute) */
-const metaText = (d: Draft): string => [d.date ? formatDate(d.date) : null, `Stand: ${formatDate(todayYmd())}`].filter(Boolean).join(' · ');
+const metaText = (d: Draft): string =>
+  [d.date ? formatDate(d.date) : null, t('Stand: {date}', { date: formatDate(todayYmd()) })].filter(Boolean).join(' · ');
 
 function downloadCsv(d: Draft) {
   const header = d.columns.map((c) => columnLabel(c));
@@ -473,6 +579,81 @@ function downloadCsv(d: Draft) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/**
+ * Zum Ausfüllen (Issue #572): für die Personen der Liste freigeben, was sie dabei sehen, Ausfüllschluss; dazu, wie viele
+ * Zeilen schon ausgefüllt sind (gespeicherter Stand), und der Weg zur Ansicht zum Ausfüllen.
+ */
+function FillSettings({
+  draft,
+  listId,
+  saved,
+  onChange,
+}: {
+  draft: Draft;
+  listId: number;
+  saved: PrintList;
+  onChange: (patch: Partial<Draft>) => void;
+}) {
+  const inputs = draft.columns.filter((c) => c.kind === 'blank' && c.input).length;
+  const savedInputs = saved.columns.filter((c) => c.kind === 'blank' && c.input && c.key).map((c) => c.key as string);
+  const filled = saved.rows.filter((r) => savedInputs.some((k) => (r.cells?.[k] ?? '') !== '')).length;
+  return (
+    <section className="card form">
+      <h3>{t('Zum Ausfüllen')}</h3>
+      <p className="muted small">
+        {t(
+          'Freigegeben tragen sich die Personen der Liste unter {lists} selbst ein: in ihre eigene Zeile oder, wenn sie keine haben, in eine leere freie Zeile, die sie damit übernehmen.',
+          { lists: sec.lists },
+        )}
+      </p>
+      {inputs === 0 && (
+        <p className="muted small">
+          {t('Dafür braucht die Liste mindestens eine leere Spalte zum Eintragen in der App (bei den Spalten unter „Ausfüllen“).')}
+        </p>
+      )}
+      <label className="toggle">
+        <input
+          type="checkbox"
+          checked={draft.shared}
+          disabled={inputs === 0 && !draft.shared}
+          onChange={(e) => onChange({ shared: e.target.checked })}
+        />
+        <span>{t('Zum Ausfüllen freigeben')}</span>
+      </label>
+      <div className="field-row">
+        <label className="field">
+          <span>{t('Beim Ausfüllen sichtbar')}</span>
+          <select value={draft.visibility} onChange={(e) => onChange({ visibility: e.target.value as ListVisibility })}>
+            <option value="all">{t('die ganze Liste')}</option>
+            <option value="own">{t('nur die eigene Zeile')}</option>
+          </select>
+        </label>
+        <label className="field">
+          <span>{t('Ausfüllschluss (optional)')}</span>
+          <input type="datetime-local" value={draft.fillUntil} onChange={(e) => onChange({ fillUntil: e.target.value })} />
+        </label>
+      </div>
+      <p className="muted small">
+        {t(
+          'Nach dem Ausfüllschluss tragen nur noch die ein, die Listen verwalten. 24 Stunden vorher erinnert die App alle, die sich noch nicht eingetragen haben.',
+        )}
+      </p>
+      {savedInputs.length > 0 && saved.rows.length > 0 && (
+        <p className="small">
+          {tn('{filled} von {count} Zeile ausgefüllt', '{filled} von {count} Zeilen ausgefüllt', saved.rows.length, { filled })}
+        </p>
+      )}
+      {(saved.shared || can('edit_list_rows')) && (
+        <div className="button-row no-print">
+          <button type="button" className="btn btn-secondary" onClick={() => navigate(`listen/${listId}`)}>
+            {t('Zum Ausfüllen öffnen')}
+          </button>
+        </div>
+      )}
+    </section>
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -493,33 +674,33 @@ function ColumnEditor({
 
   return (
     <section className="card form">
-      <h3>Spalten</h3>
-      <p className="muted small">
-        Datenspalten füllt die App mit den Angaben der Mitglieder, leere Spalten bleiben zum Ausfüllen auf Papier. Zum Umsortieren eine
-        Spalte am Griff ziehen.
-      </p>
+      <h3>{t('Spalten')}</h3>
       <ul className="card-list list-columns">
         {columns.map((c, i) => (
           <li key={i} {...sort.itemProps(i, 'card row list-column')}>
-            {columns.length > 1 && sort.handle(i, columnLabel(c) || 'Spalte')}
+            {columns.length > 1 && sort.handle(i, columnLabel(c) || t('Spalte'))}
             <div className="row-main">
               <div className="row-sub">
-                {c.kind === 'field' ? `Datenspalte: ${c.field ? FIELD_LABELS[c.field] : ''}` : 'Leere Spalte'}
-                {c.available === false && ' (für dich nicht sichtbar)'}
+                {c.kind === 'field'
+                  ? t('Datenspalte: {field}', { field: c.field ? FIELD_LABELS[c.field] : '' })
+                  : c.input
+                    ? t('Zum Eintragen in der App: {kind}', { kind: INPUT_LABELS[c.input] })
+                    : t('Leere Spalte')}
+                {c.available === false && ` ${t('(für dich nicht sichtbar)')}`}
               </div>
               <div className="field-row">
                 <label className="field">
-                  <span>Überschrift</span>
+                  <span>{t('Überschrift')}</span>
                   <input
                     type="text"
                     maxLength={60}
                     value={c.label}
-                    placeholder={c.kind === 'field' && c.field ? FIELD_LABELS[c.field] : 'ohne Überschrift'}
+                    placeholder={c.kind === 'field' && c.field ? FIELD_LABELS[c.field] : t('ohne Überschrift')}
                     onChange={(e) => set(i, { label: e.target.value })}
                   />
                 </label>
                 <label className="field narrow">
-                  <span>Breite</span>
+                  <span>{t('Breite')}</span>
                   <select value={c.width} onChange={(e) => set(i, { width: e.target.value as ListColumn['width'] })}>
                     {(Object.keys(WIDTH_LABELS) as ListColumn['width'][]).map((w) => (
                       <option key={w} value={w}>
@@ -529,16 +710,45 @@ function ColumnEditor({
                   </select>
                 </label>
               </div>
+              {c.kind === 'blank' && (
+                // Issue #572: leere Spalten auf Papier oder zum Eintragen in der App (Listen zum Ausfüllen)
+                <label className="field">
+                  <span>{t('Ausfüllen')}</span>
+                  <select
+                    value={c.input ?? ''}
+                    onChange={(e) => {
+                      const input = e.target.value as ListInput;
+                      set(i, { input, checkbox: input === '' ? c.checkbox : false, choices: input === 'choice' ? (c.choices ?? []) : [] });
+                    }}
+                  >
+                    {(Object.keys(INPUT_LABELS) as ListInput[]).map((k) => (
+                      <option key={k} value={k}>
+                        {k === '' ? INPUT_LABELS[k] : t('in der App: {kind}', { kind: INPUT_LABELS[k] })}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {c.kind === 'blank' && c.input === 'choice' && (
+                <label className="field">
+                  <span>{t('Möglichkeiten (je Zeile eine, höchstens {max})', { max: CHOICES_MAX })}</span>
+                  <textarea
+                    rows={Math.min(8, Math.max(3, (c.choices?.length ?? 0) + 1))}
+                    value={(c.choices ?? []).join('\n')}
+                    onChange={(e) => set(i, { choices: e.target.value.split('\n').slice(0, CHOICES_MAX) })}
+                  />
+                </label>
+              )}
               <div className="row-actions">
-                {c.kind === 'blank' && (
+                {c.kind === 'blank' && !c.input && (
                   <label className="toggle">
                     <input type="checkbox" checked={c.checkbox} onChange={(e) => set(i, { checkbox: e.target.checked })} />
-                    <span>Kästchen zum Abhaken</span>
+                    <span>{t('Kästchen zum Abhaken')}</span>
                   </label>
                 )}
                 {columns.length > 1 && (
                   <button type="button" className="btn btn-small btn-secondary" onClick={() => onChange(columns.filter((_, j) => j !== i))}>
-                    Entfernen
+                    {t('Entfernen')}
                   </button>
                 )}
               </div>
@@ -548,7 +758,7 @@ function ColumnEditor({
       </ul>
       <div className="field-row list-add-column">
         <label className="field">
-          <span>Datenspalte</span>
+          <span>{t('Datenspalte')}</span>
           <select value={field} onChange={(e) => setField(e.target.value as ListField)}>
             {fields
               .filter((f) => f.available)
@@ -570,7 +780,7 @@ function ColumnEditor({
             ])
           }
         >
-          + Datenspalte
+          + {t('Datenspalte')}
         </button>
       </div>
       <div className="button-row">
@@ -579,13 +789,13 @@ function ColumnEditor({
           className="btn btn-secondary"
           disabled={full}
           onClick={() =>
-            onChange([...columns, { kind: 'blank', field: null, label: '', width: 'normal', checkbox: false, available: true }])
+            onChange([...columns, { kind: 'blank', field: null, label: '', width: 'normal', checkbox: false, input: '', available: true }])
           }
         >
-          + Leere Spalte
+          + {t('Leere Spalte')}
         </button>
       </div>
-      {full && <p className="muted small">Höchstens {COLUMNS_MAX} Spalten.</p>}
+      {full && <p className="muted small">{t('Höchstens {max} Spalten.', { max: COLUMNS_MAX })}</p>}
     </section>
   );
 }
@@ -643,16 +853,19 @@ function RowEditor({
 
   return (
     <section className="card form">
-      <h3>Zeilen</h3>
+      <h3>{t('Zeilen')}</h3>
       <p className="muted small">
-        {rows.length} {rows.length === 1 ? 'Zeile' : 'Zeilen'}, davon {members}{' '}
-        {onlyMembers ? (members === 1 ? 'Mitglied' : 'Mitglieder') : members === 1 ? 'Person aus der App' : 'Personen aus der App'}.
-        „Mitglieder aktualisieren“ legt Zeilen für alle an, die in die Liste gehören, und löscht die von Konten, die es nicht mehr gibt oder
-        die nicht mehr dazugehören; eigene Zeilen bleiben.
+        {tn('{count} Zeile', '{count} Zeilen', rows.length)},{' '}
+        {onlyMembers
+          ? tn('davon {count} Mitglied.', 'davon {count} Mitglieder.', members)
+          : tn('davon {count} Person aus der App.', 'davon {count} Personen aus der App.', members)}{' '}
+        {t(
+          '„Mitglieder aktualisieren“ legt Zeilen für alle an, die in die Liste gehören, und löscht die von Konten, die es nicht mehr gibt oder die nicht mehr dazugehören; eigene Zeilen bleiben.',
+        )}
       </p>
       {groupOptions.length > 1 && (
         <fieldset className="list-groups">
-          <legend>In die Liste kommen</legend>
+          <legend>{t('In die Liste kommen')}</legend>
           {groupOptions.map((o) => {
             const checked = groups.includes(o.key);
             return (
@@ -674,26 +887,29 @@ function RowEditor({
       )}
       {deleted > 0 && (
         <p className="form-error">
-          {deleted === 1 ? 'Eine Zeile gehört' : `${deleted} Zeilen gehören`} zu einem gelöschten Konto. „Mitglieder aktualisieren“ entfernt
-          sie.
+          {tn(
+            'Eine Zeile gehört zu einem gelöschten Konto. „Mitglieder aktualisieren“ entfernt sie.',
+            '{count} Zeilen gehören zu einem gelöschten Konto. „Mitglieder aktualisieren“ entfernt sie.',
+            deleted,
+          )}
         </p>
       )}
-      <div className="button-row">
+      <div className="button-row list-row-buttons">
         <button type="button" className="btn" disabled={busy} onClick={onSync}>
-          Mitglieder aktualisieren
+          {t('Mitglieder aktualisieren')}
         </button>
         <button type="button" className="btn btn-secondary" disabled={rows.length >= ROWS_MAX} onClick={() => addFree(1)}>
-          + Leere Zeile
+          + {t('Zeile')}
         </button>
         <button type="button" className="btn btn-secondary" disabled={rows.length >= ROWS_MAX} onClick={() => addFree(5)}>
-          + 5 leere Zeilen
+          + {t('5 Zeilen')}
         </button>
       </div>
       <div className="field-row list-sort">
         <label className="field">
-          <span>Sortieren nach</span>
+          <span>{t('Sortieren nach')}</span>
           <select value={String(sortBy)} onChange={(e) => setBy(e.target.value === 'name' ? 'name' : Number(e.target.value))}>
-            <option value="name">Name (Nachname, Vorname)</option>
+            <option value="name">{t('Name (Nachname, Vorname)')}</option>
             {sortable.map(({ c, i }) => (
               <option key={i} value={i}>
                 {columnLabel(c) || FIELD_LABELS[c.field as ListField]}
@@ -702,53 +918,49 @@ function RowEditor({
           </select>
         </label>
         <label className="field narrow">
-          <span>Richtung</span>
+          <span>{t('Richtung')}</span>
           <select value={dir} onChange={(e) => setDir(e.target.value as 'asc' | 'desc')}>
-            <option value="asc">aufsteigend</option>
-            <option value="desc">absteigend</option>
+            <option value="asc">{t('aufsteigend')}</option>
+            <option value="desc">{t('absteigend')}</option>
           </select>
         </label>
         <button type="button" className="btn btn-secondary" disabled={rows.length < 2} onClick={applySort}>
-          Sortieren
+          {t('Sortieren')}
         </button>
       </div>
 
       {sync && (
-        <div className="card list-sync" role="dialog" aria-label="Mitglieder aktualisieren">
+        <div className="card list-sync" role="dialog" aria-label={t('Mitglieder aktualisieren')}>
           {sync.added.length > 0 && (
             <p>
-              <strong>
-                {sync.added.length} {sync.added.length === 1 ? 'Zeile kommt' : 'Zeilen kommen'} dazu:
-              </strong>{' '}
+              <strong>{tn('{count} Zeile kommt dazu:', '{count} Zeilen kommen dazu:', sync.added.length)}</strong>{' '}
               {sync.added.map((a) => a.name).join(', ')}
             </p>
           )}
           {sync.removed.length > 0 && (
             <p>
-              <strong>
-                {sync.removed.length} {sync.removed.length === 1 ? 'Zeile wird' : 'Zeilen werden'} gelöscht:
-              </strong>{' '}
-              {sync.removed.map((r) => r.name ?? 'gelöschtes Konto').join(', ')}
+              <strong>{tn('{count} Zeile wird gelöscht:', '{count} Zeilen werden gelöscht:', sync.removed.length)}</strong>{' '}
+              {sync.removed.map((r) => r.name ?? t('gelöschtes Konto')).join(', ')}
             </p>
           )}
           <div className="button-row">
             <button type="button" className="btn" disabled={busy} onClick={onApplySync}>
-              Übernehmen
+              {t('Übernehmen')}
             </button>
             <button type="button" className="btn btn-secondary" disabled={busy} onClick={onCancelSync}>
-              Abbrechen
+              {t('Abbrechen')}
             </button>
           </div>
         </div>
       )}
 
       {rows.length === 0 ? (
-        <p className="muted small">Noch keine Zeilen.</p>
+        <p className="muted small">{t('Noch keine Zeilen.')}</p>
       ) : (
         <ol className="card-list list-rows">
           {rows.map((r, i) => (
-            <li key={r.key} {...sort.itemProps(i, 'card row list-row')}>
-              {rows.length > 1 && sort.handle(i, r.name || `Zeile ${i + 1}`)}
+            <li key={r.rk} {...sort.itemProps(i, 'card row list-row')}>
+              {rows.length > 1 && sort.handle(i, r.name || t('Zeile {nr}', { nr: i + 1 }))}
               <span className="list-row-nr">{i + 1}</span>
               <div className="row-main">
                 {r.kind === 'free' ? (
@@ -756,12 +968,12 @@ function RowEditor({
                     type="text"
                     maxLength={100}
                     value={r.name}
-                    placeholder="leer (zum Eintragen auf Papier)"
-                    aria-label={`Zeile ${i + 1}: Name`}
+                    placeholder={t('leer (zum Eintragen auf Papier)')}
+                    aria-label={t('Zeile {nr}: Name', { nr: i + 1 })}
                     onChange={(e) => onChange(rows.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
                   />
                 ) : r.deleted ? (
-                  <span className="muted">(Konto gelöscht)</span>
+                  <span className="muted">{t('(Konto gelöscht)')}</span>
                 ) : (
                   <span>{r.name}</span>
                 )}
@@ -769,7 +981,7 @@ function RowEditor({
               <button
                 type="button"
                 className="btn btn-small btn-secondary"
-                aria-label={`Zeile ${i + 1} entfernen`}
+                aria-label={t('Zeile {nr} entfernen', { nr: i + 1 })}
                 onClick={() => onChange(rows.filter((_, j) => j !== i))}
               >
                 ✕
@@ -983,11 +1195,11 @@ function PrintSheet({ draft }: { draft: Draft }) {
       ? Math.ceil(
           Math.max(
             textWidth(
-              draft.rows.map((r, i) => (c.kind === 'blank' ? '' : cellText(c, r, i))),
+              draft.rows.map((r, i) => (paperOnly(c) ? '' : cellText(c, r, i))),
               fonts.cell,
             ),
             textWidth([columnLabel(c)], fonts.head),
-            c.kind === 'blank' && c.checkbox ? 18 : 0,
+            boxed(c) ? 18 : 0,
           ),
         ) + CELL_EXTRA_PX
       : null,
@@ -1015,7 +1227,7 @@ function PrintSheet({ draft }: { draft: Draft }) {
       <header className="list-sheet-head">
         <img src={logoUrl} alt="" className="list-sheet-logo" />
         <div className="list-sheet-heading">
-          <h1 className="list-sheet-title">{draft.title || 'Ohne Titel'}</h1>
+          <h1 className="list-sheet-title">{draft.title || t('Ohne Titel')}</h1>
           {draft.subtitle.trim() !== '' && <p className="list-sheet-subtitle">{draft.subtitle}</p>}
         </div>
       </header>
@@ -1049,15 +1261,19 @@ function PrintSheet({ draft }: { draft: Draft }) {
         </thead>
         <tbody>
           {draft.rows.map((r, i) => (
-            <tr key={r.key}>
+            <tr key={r.rk}>
               {cols.map((c, j) => (
                 <td
                   key={j}
                   className={
-                    c.kind === 'blank' ? 'list-blank' : c.field === 'nr' || typeof cell(c, r, i) === 'number' ? 'list-num' : undefined
+                    paperOnly(c)
+                      ? 'list-blank'
+                      : c.field === 'nr' || typeof cell(c, r, i) === 'number' || c.input === 'number'
+                        ? 'list-num'
+                        : undefined
                   }
                 >
-                  {c.kind === 'blank' && c.checkbox ? '☐' : cellText(c, r, i)}
+                  {boxed(c) ? (checked(c, r) ? '☒' : '☐') : cellText(c, r, i)}
                 </td>
               ))}
               {sparePx > 0 && <td className="list-spare" aria-hidden="true" />}
@@ -1099,12 +1315,12 @@ function PrintPortal({ draft }: { draft: Draft }) {
     };
   }, []);
   useEffect(() => {
-    document.title = listFileBase(draft.title) || 'Liste';
+    document.title = listFileBase(draft.title) || t('Liste');
   }, [draft.title]);
   useEffect(() => {
     // Seitenzahlen unten rechts nur beim Drucken einer Liste (die Regel gibt es nur, solange die Liste offen ist)
     if (style.current)
-      style.current.textContent = `@page { size: A4 ${draft.orientation}; margin: 12mm; @bottom-right { content: 'Seite ' counter(page) ' von ' counter(pages); font-size: 8pt; } }`;
+      style.current.textContent = `@page { size: A4 ${draft.orientation}; margin: 12mm; @bottom-right { content: '${t('Seite {page} von {pages}', { page: "' counter(page) '", pages: "' counter(pages) '" })}'; font-size: 8pt; } }`;
   }, [draft.orientation, root]);
   return root ? createPortal(<PrintSheet draft={draft} />, root) : null;
 }

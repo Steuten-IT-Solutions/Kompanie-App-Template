@@ -21,7 +21,7 @@ final class RolesTest extends TestCase
         $app = TestApp::create(TestApp::connection(), features: false);
         $this->assertSame([Roles::GUEST, Roles::MEMBER, Roles::ADMIN], array_keys($app->roles()->all()), 'Anwärter legt der Admin selbst an');
         $this->assertSame(TestApp::capabilities(['member']), $app->roles()->capabilities(Roles::MEMBER), 'Mitglied sieht, was der frühere Mitgliederbereich einschloss');
-        $this->assertSame(Roles::from(Roles::PUBLIC_DEFAULTS), $app->roles()->capabilities(Roles::GUEST), 'Gast sieht das Öffentliche');
+        $this->assertSame(Roles::from(TestApp::caps([])), $app->roles()->capabilities(Roles::GUEST), 'Gast sieht das Öffentliche');
         $this->assertSame([], $app->roles()->capabilities(Roles::ORGANIZER), 'frühere Vorlage gibt es nicht');
     }
 
@@ -34,7 +34,7 @@ final class RolesTest extends TestCase
         $this->assertSame([Roles::GUEST, Roles::MEMBER, 'points', 'penalties', Roles::ADMIN], array_keys($roles), 'Kalender braucht keine Rechte');
         $this->assertSame('Punkte verwalten', $roles['points']['label']);
         $this->assertSame('Kasse verwalten', $roles['penalties']['label'], 'mit der Bezeichnung aus kompanie.json');
-        $this->assertSame(TestApp::capabilities(['member', 'manage_penalties']), $app->roles()->capabilities('penalties'), 'sieht, was Mitglieder sehen');
+        $this->assertSame(TestApp::capabilities(['member', 'view_penalties', 'manage_penalties']), $app->roles()->capabilities('penalties'), 'sieht, was Mitglieder sehen');
 
         // Ausschalten: Rolle verschwindet, wenn niemand sie hat; sonst bleibt sie.
         $users->add('kasse', 'penalties');
@@ -64,7 +64,7 @@ final class RolesTest extends TestCase
         $roles = $app->roles()->all();
         $this->assertSame([Roles::GUEST, Roles::MEMBER, Roles::ORGANIZER, Roles::MANAGER, Roles::ADMIN], array_keys($roles));
         $this->assertSame('Spieß', $roles[Roles::MANAGER]['label']);
-        $this->assertSame(TestApp::capabilities(['member', 'manage_events', 'manage_documents', 'manage_points', 'manage_penalties']), $app->roles()->capabilities(Roles::MANAGER));
+        $this->assertSame(TestApp::capabilities(['member', 'manage_events', 'view_restricted_documents', 'manage_documents', 'view_points', 'manage_points', 'view_penalties', 'manage_penalties']), $app->roles()->capabilities(Roles::MANAGER));
         // Bestehende Installationen bekommen beim Einschalten neue Standardrollen, behalten aber ihre.
         $app->features()->update(['points' => true]);
         $this->assertArrayHasKey('points', $app->roles()->all());
@@ -75,7 +75,7 @@ final class RolesTest extends TestCase
     {
         $settings = new MemorySettings([RoleService::SETTING => [['key' => 'r1', 'label' => 'Kasse', 'capabilities' => ['member', 'manage']]]]);
         $app = TestApp::create(TestApp::connection(), settings: $settings, features: false);
-        $this->assertSame(TestApp::capabilities(['member', 'manage_points', 'manage_penalties']), $app->roles()->capabilities('r1'));
+        $this->assertSame(TestApp::capabilities(['member', 'view_points', 'manage_points', 'view_penalties', 'manage_penalties']), $app->roles()->capabilities('r1'));
         $this->assertSame([Roles::GUEST, Roles::MEMBER, 'r1', Roles::ADMIN], array_keys($app->roles()->all()), 'feste Rollen ergänzt');
     }
 
@@ -95,7 +95,7 @@ final class RolesTest extends TestCase
     {
         $users = new FakeUsers();
         $app = TestApp::create(TestApp::connection(), $users);
-        $app->roles()->create(['label' => 'Schriftführer', 'capabilities' => TestApp::caps(['member', 'promote_users', 'create_users', 'manage_points'])]);
+        $app->roles()->create(['label' => 'Schriftführer', 'capabilities' => TestApp::caps(['member', 'view_accounts', 'promote_users', 'create_users', 'view_points', 'manage_points'])]);
         $schrift = $users->add('schrift', 'r1');
         $kasse = $users->add('kasse', 'penalties');
         $m = $users->add('m', Roles::MEMBER);
@@ -219,8 +219,7 @@ final class RolesTest extends TestCase
         $users->current = $admin;
         $call = static fn (string $method, string $path, array $body = []) => $app->api()->handle(new Request($method, $path, [], $body));
         $friend = $app->roles()->create(['label' => 'Freunde', 'capabilities' => ['calendar']])['key'];
-        $this->assertSame(400, $call('POST', '/users', ['name' => 'Fritz', 'level' => $friend])->status, 'nicht freigegeben');
-        $this->assertSame(400, $call('POST', '/users', ['name' => 'Fritz', 'level' => Roles::ADMIN])->status);
+        $this->assertSame(400, $call('POST', '/users', ['name' => 'Fritz', 'level' => 'gibtsnicht'])->status, 'unbekannte Rolle');
         $this->assertSame(400, $call('POST', '/admin/roles', ['label' => 'X', 'capabilities' => ['member'], 'promotable' => true])->status, 'nur ohne Mitgliederbereich');
         $this->assertSame(400, $call('POST', '/admin/roles', ['label' => 'X', 'new_accounts' => 'ja'])->status);
         $this->assertSame(400, $call('PATCH', "/admin/roles/$friend", ['promotable' => true, 'capabilities' => ['member']])->status);
@@ -233,7 +232,7 @@ final class RolesTest extends TestCase
 
         // Wer nur Mitglieder anlegen darf: freigegebene Rollen mit höchstens Mitgliederbereich bzw. Kalender, sonst nur
         // Rollen mit Rechten, die er weitergeben darf.
-        $clerk = $users->add('schrift', $app->roles()->create(['label' => 'Schriftführer', 'capabilities' => TestApp::caps(['member', 'create_users'])])['key']);
+        $clerk = $users->add('schrift', $app->roles()->create(['label' => 'Schriftführer', 'capabilities' => TestApp::caps(['member', 'view_accounts', 'create_users'])])['key']);
         $users->current = $clerk;
         $res = $call('POST', '/users', ['name' => 'Fritz', 'level' => $friend]);
         $this->assertSame([201, $friend], [$res->status, $res->data['level'] ?? null], (string) json_encode($res->data));
@@ -292,9 +291,15 @@ final class RolesTest extends TestCase
         $this->assertSame(200, $app->api()->handle(new Request('GET', '/documents'))->status);
         $users->current = $admin;
         $this->assertSame(400, $patch(Roles::MEMBER, ['capabilities' => ['view_events']])->status, 'Mitglied gehört immer zur Kompanie');
-        $this->assertSame(400, $patch(Roles::MEMBER, ['capabilities' => ['member', 'manage_points']])->status, 'nur Rechte zum Sehen');
+        $this->assertSame(200, $patch(Roles::MEMBER, ['capabilities' => ['member', 'submit_gallery']])->status, 'Mitglied: auch Rechte zum Verwalten');
+        $this->assertSame([Capability::Member, Capability::SubmitGallery], $app->roles()->capabilities(Roles::MEMBER));
+        $this->assertSame(200, $patch(Roles::GUEST, ['capabilities' => ['view_news', 'submit_gallery']])->status, 'Gast: auch Rechte zum Verwalten, ohne Mitglied');
+        $this->assertSame([Capability::ViewNews, Capability::SubmitGallery], $app->roles()->capabilities(Roles::GUEST));
+        $users->current = null;
+        $this->assertTrue($app->viewer()->can(Capability::SubmitGallery), 'gilt auch ohne Anmeldung');
+        $users->current = $admin;
+        $this->assertSame(200, $patch(Roles::GUEST, ['capabilities' => ['view_news', 'view_documents']])->status);
         $this->assertSame(400, $patch(Roles::GUEST, ['capabilities' => ['member']])->status, 'Gast gehört nicht zur Kompanie');
-        $this->assertSame(400, $patch(Roles::GUEST, ['capabilities' => ['view_own_points']])->status, 'eigene Punkte nur für Mitglieder');
         $this->assertSame(400, $patch(Roles::ADMIN, ['capabilities' => []])->status, 'Admin hat alle');
         $again = TestApp::create(TestApp::connection(), settings: $app->settings, features: false);
         $this->assertSame([Capability::ViewNews, Capability::ViewDocuments], $again->roles()->capabilities(Roles::GUEST), 'gespeichert');

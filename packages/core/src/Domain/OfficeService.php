@@ -8,6 +8,7 @@ use KompanieApp\Core\App;
 use KompanieApp\Core\Auth\Capability;
 use KompanieApp\Core\Auth\User;
 use KompanieApp\Core\Http\ApiError;
+use KompanieApp\Core\I18n\I18n;
 use KompanieApp\Core\Storage\OfficeRepository;
 
 /**
@@ -24,10 +25,18 @@ use KompanieApp\Core\Storage\OfficeRepository;
  * - Wird ein Konto gelöscht, bleiben seine Amtszeiten mit dem gespeicherten Namen stehen (UserData::purge).
  * - Scheidet jemand aus (FormerMemberService::mark), enden seine laufenden Amtszeiten mit dem Austrittsjahr (endFor,
  *   Issue #181). Teilt er die Amtszeit mit anderen, bekommt er eine eigene, beendete; die anderen laufen weiter.
+ * - Gemeinsame Amtszeiten (Issue #282): Mit dem Schalter joint_terms einer Gruppe bündeln sich die Amtszeiten ihrer Ämter
+ *   mit denselben Jahren zu einer gemeinsamen Amtszeit (z. B. „Königshaus 2025–2026“) mit Zusatz und Gruppenbild. Je Amt
+ *   bleibt eine normale Amtszeit (group_term_id), damit Chronik, Jahre, Zeitstrahl, Titel und Import weiterlaufen.
+ *   Ehrungen werden nicht gebündelt.
+ * - Begleitpersonen: Ein Inhaber kann Begleitpersonen haben (z. B. Partnerin oder Partner: „Prinz … mit …“), Konten oder
+ *   freie Namen wie die Inhaber. Sie bekleiden das Amt nicht: kein Titel, kein Ende beim Ausscheiden, nicht im Import.
  *
  * @phpstan-import-type Office from OfficeRepository
  * @phpstan-import-type Term from OfficeRepository
  * @phpstan-import-type Holder from OfficeRepository
+ * @phpstan-import-type GroupTerm from OfficeRepository
+ * @phpstan-import-type Group from OfficeRepository
  */
 final class OfficeService
 {
@@ -35,6 +44,7 @@ final class OfficeService
     public const NAME_MAX = 100;
     public const NOTE_MAX = 100;
     public const HOLDERS_MAX = 20;
+    public const COMPANIONS_MAX = 5;
     public const YEAR_MIN = 1800;
     public const KIND_PERIOD = 'period';
     public const KIND_POINT = 'point';
@@ -56,7 +66,7 @@ final class OfficeService
      * Alle Gruppen, Ämter und Amtszeiten für den Zeitstrahl, mit einer festen Zahl von Abfragen.
      * Ämter in der Reihenfolge ihrer Gruppen (ohne Gruppe zuletzt), Amtszeiten: laufende zuerst, dann nach Beginn absteigend.
      *
-     * @return array{groups: list<array{id: int, title: string}>, offices: list<array<string, mixed>>}
+     * @return array{groups: list<array{id: int, title: string, singular: string, joint_terms: bool}>, offices: list<array<string, mixed>>}
      */
     public function overview(?User $viewer): array
     {
@@ -68,8 +78,10 @@ final class OfficeService
         $userIds = [];
         foreach ($holders as $list) {
             foreach ($list as $h) {
-                if ($h['user_id'] !== null) {
-                    $userIds[$h['user_id']] = $h['user_id'];
+                foreach ([$h, ...$h['companions']] as $p) {
+                    if ($p['user_id'] !== null) {
+                        $userIds[$p['user_id']] = $p['user_id'];
+                    }
                 }
             }
         }
@@ -89,6 +101,22 @@ final class OfficeService
         foreach ($repo->terms() as $t) {
             $termsByOffice[$t['office_id']][] = $t;
         }
+        // Eine Person (Inhaber oder Begleitperson) für den Zeitstrahl
+        $person = function (array $h) use ($users, $photos, $directory, $manager, $viewer, $guest): array {
+            $user = $h['user_id'] !== null ? ($users[$h['user_id']] ?? null) : null;
+            $out = ['name' => $user !== null ? $user->name : $h['name']];
+            // Konto und Foto: für Personen, deren Foto der Betrachter sehen darf (Mitgliederliste und Ehemalige,
+            // dieselbe Regel wie beim Abrufen des Fotos: MemberPhotoService::visibility), sonst nur für die
+            // Pflege (und das eigene Konto, für „Meine Ämter“).
+            $visible = $user !== null && $directory && $this->app->memberPhotos()->visibility($viewer, $user, $guest)['visible'];
+            if ($user !== null && ($visible || $manager || $viewer?->id === $user->id)) {
+                $out['user_id'] = $user->id;
+            }
+            if ($visible) {
+                $out['photo_url'] = $photos[$user->id] ?? null;
+            }
+            return $out + ($user === null ? $this->holderPhoto($h, $manager) : []);
+        };
 
         $out = [];
         foreach ($offices as $o) {
@@ -101,46 +129,62 @@ final class OfficeService
                 // Einzahl für den Zeitstrahl einer Person: „Kompaniekönig“ statt „Kompaniekönige“; die eigene Einzahl des
                 // Amts, sonst der verknüpfte Titel, null ohne beides (dann die Bezeichnung)
                 'holder_title' => $o['singular'] !== '' ? $o['singular'] : ($titlesShown && $o['title_id'] !== null ? ($titles[$o['title_id']] ?? null) : null),
-                'terms' => array_map(function (array $t) use ($holders, $users, $photos, $directory, $manager, $viewer, $guest): array {
-                    return self::termOut($t) + ['holders' => array_map(function (array $h) use ($users, $photos, $directory, $manager, $viewer, $guest): array {
-                        $user = $h['user_id'] !== null ? ($users[$h['user_id']] ?? null) : null;
-                        $out = ['name' => $user !== null ? $user->name : $h['name']];
-                        // Konto und Foto: für Personen, deren Foto der Betrachter sehen darf (Mitgliederliste und Ehemalige,
-                        // dieselbe Regel wie beim Abrufen des Fotos: MemberPhotoService::visibility), sonst nur für die
-                        // Pflege (und das eigene Konto, für „Meine Ämter“).
-                        $visible = $user !== null && $directory && $this->app->memberPhotos()->visibility($viewer, $user, $guest)['visible'];
-                        if ($user !== null && ($visible || $manager || $viewer?->id === $user->id)) {
-                            $out['user_id'] = $user->id;
-                        }
-                        if ($visible) {
-                            $out['photo_url'] = $photos[$user->id] ?? null;
-                        }
-                        return $out;
-                    }, $holders[$t['id']] ?? [])];
-                }, $terms),
+                'terms' => array_map(static fn (array $t): array => self::termOut($t) + ['holders' => array_map(
+                    // Begleitpersonen nur, wenn es welche gibt
+                    static fn (array $h): array => $person($h) + ($h['companions'] !== [] ? ['companions' => array_map($person, $h['companions'])] : []),
+                    $holders[$t['id']] ?? [],
+                )], $terms),
             ] + ($manager ? ['title_id' => $o['title_id'], 'linked_title' => $o['title_id'] !== null ? ($titles[$o['title_id']] ?? null) : null] : []);
         }
         return [
-            'groups' => array_map(static fn (array $g): array => ['id' => $g['id'], 'title' => $g['title']], $groups),
+            'groups' => array_map(static fn (array $g): array => self::groupOut($g), $groups),
             'offices' => $out,
+            'group_terms' => array_map(fn (array $t): array => $this->groupTermOut($t, $manager), self::sortTerms($repo->groupTerms())),
         ];
     }
 
     // ---- Gruppen ----
 
-    /** @return array{id: int, title: string} */
-    public function createGroup(mixed $title): array
+    /**
+     * @param mixed $in {title, singular?} (oder nur der Titel, wie früher)
+     * @return array{id: int, title: string, singular: string, joint_terms: bool}
+     */
+    public function createGroup(mixed $in): array
     {
+        $in = is_array($in) ? $in : ['title' => $in];
         $repo = $this->repository();
-        $id = $repo->insertGroup($this->validGroupTitle($title, null), $repo->maxGroupSort() + 10);
+        $id = $repo->insertGroup($this->validGroupTitle($in['title'] ?? null, null), $repo->maxGroupSort() + 10, $this->validSingular($in['singular'] ?? ''));
         return $this->group($id);
     }
 
-    /** @return array{id: int, title: string} */
-    public function updateGroup(int $id, mixed $title): array
+    /**
+     * Umbenennen (title, singular) und gemeinsame Amtszeiten ein- oder ausschalten (joint_terms). Eingeschaltet werden
+     * vorhandene Amtszeiten mit denselben Jahren gebündelt; ausgeschaltet bleibt alles gespeichert.
+     *
+     * @param mixed $in {title?, singular?, joint_terms?} (oder nur der Titel, wie früher)
+     * @return array{id: int, title: string, singular: string, joint_terms: bool}
+     */
+    public function updateGroup(int $id, mixed $in): array
     {
-        $this->repository()->findGroup($id) ?? throw ApiError::notFound('Gruppe nicht gefunden.');
-        $this->repository()->updateGroup($id, ['title' => $this->validGroupTitle($title, $id)]);
+        $group = $this->repository()->findGroup($id) ?? throw ApiError::notFound(I18n::t('Gruppe nicht gefunden.'));
+        $in = is_array($in) ? $in : ['title' => $in];
+        $data = [];
+        if (array_key_exists('title', $in)) {
+            $data['title'] = $this->validGroupTitle($in['title'], $id);
+        }
+        if (array_key_exists('singular', $in)) {
+            $data['singular'] = $this->validSingular($in['singular']);
+        }
+        if (array_key_exists('joint_terms', $in)) {
+            if (!is_bool($in['joint_terms'])) {
+                throw ApiError::invalid(I18n::t('joint_terms muss wahr oder falsch sein.'));
+            }
+            $data['joint_terms'] = $in['joint_terms'] ? 1 : 0;
+        }
+        $this->repository()->updateGroup($id, $data);
+        if (($data['joint_terms'] ?? 0) === 1 && !$group['joint_terms']) {
+            $this->bundle($id);
+        }
         return $this->group($id);
     }
 
@@ -148,12 +192,19 @@ final class OfficeService
     public function deleteGroup(int $id): void
     {
         $repo = $this->repository();
-        $repo->findGroup($id) ?? throw ApiError::notFound('Gruppe nicht gefunden.');
+        $repo->findGroup($id) ?? throw ApiError::notFound(I18n::t('Gruppe nicht gefunden.'));
         $count = $repo->officeCountInGroup($id);
         if ($count > 0) {
-            throw ApiError::invalid(sprintf('In der Gruppe %s. Bitte erst verschieben oder löschen.', $count === 1 ? 'steht noch ein Amt' : 'stehen noch ' . $count . ' Ämter'));
+            throw ApiError::invalid(I18n::tn('In der Gruppe steht noch ein Amt. Bitte erst verschieben oder löschen.', 'In der Gruppe stehen noch {count} Ämter. Bitte erst verschieben oder löschen.', $count));
+        }
+        $images = $this->app->richImages();
+        foreach ($repo->groupTerms($id) as $t) {
+            $images->deleteOwner(RichImageService::OWNER_OFFICE_GROUP_TERM, $t['id']);
         }
         $repo->deleteGroup($id);
+        $this->app->translations()->repository()->deleteRef('office_group', (string) $id);
+        $this->pruneHolderPhotos();
+        $this->app->companies()->repository()->unlinkOfficeGroup($id);
     }
 
     /** @return list<array{id: int, title: string}> */
@@ -170,7 +221,7 @@ final class OfficeService
                 $repo->updateGroup($id, ['sort' => $sort]);
             }
         }
-        return array_map(static fn (array $g): array => ['id' => $g['id'], 'title' => $g['title']], $repo->groups());
+        return array_map(static fn (array $g): array => self::groupOut($g), $repo->groups());
     }
 
     // ---- Ämter ----
@@ -196,7 +247,7 @@ final class OfficeService
     public function updateOffice(int $id, array $in): array
     {
         $repo = $this->repository();
-        $office = $repo->findOffice($id) ?? throw ApiError::notFound('Amt nicht gefunden.');
+        $office = $repo->findOffice($id) ?? throw ApiError::notFound(I18n::t('Amt nicht gefunden.'));
         $groupId = array_key_exists('group_id', $in) ? $this->validGroupId($in['group_id']) : $office['group_id'];
         $data = [];
         if (array_key_exists('group_id', $in)) {
@@ -227,8 +278,10 @@ final class OfficeService
     public function deleteOffice(int $id): void
     {
         $repo = $this->repository();
-        $office = $repo->findOffice($id) ?? throw ApiError::notFound('Amt nicht gefunden.');
+        $office = $repo->findOffice($id) ?? throw ApiError::notFound(I18n::t('Amt nicht gefunden.'));
         $repo->deleteOffice($id);
+        $this->app->translations()->repository()->deleteRef('office', (string) $id);
+        $this->pruneHolderPhotos();
         $this->syncTitles($office['title_id'] !== null ? [$office['title_id']] : []);
     }
 
@@ -261,7 +314,7 @@ final class OfficeService
      */
     public function linkPreview(int $id, mixed $titleId): array
     {
-        $office = $this->repository()->findOffice($id) ?? throw ApiError::notFound('Amt nicht gefunden.');
+        $office = $this->repository()->findOffice($id) ?? throw ApiError::notFound(I18n::t('Amt nicht gefunden.'));
         $new = $this->validTitleLink($titleId === '' ? null : $titleId, $office['id']);
         return $this->describePlan($this->plan([$new], [$office['id'] => $new]));
     }
@@ -269,14 +322,16 @@ final class OfficeService
     // ---- Amtszeiten ----
 
     /**
-     * @param array<string, mixed> $in kind, start_year, end_year, note, honor, holders [{user_id} | {name}]
+     * @param array<string, mixed> $in kind, start_year, end_year, note, honor, holders [{user_id} | {name, image_uid?}]
      * @return array<string, mixed>
      */
-    public function createTerm(int $officeId, array $in): array
+    public function createTerm(int $officeId, array $in, ?User $actor = null): array
     {
-        $office = $this->repository()->findOffice($officeId) ?? throw ApiError::notFound('Amt nicht gefunden.');
+        $office = $this->repository()->findOffice($officeId) ?? throw ApiError::notFound(I18n::t('Amt nicht gefunden.'));
         [$term, $holders] = $this->validTerm($in);
+        $holders = $this->claimHolderPhotos($holders, $actor);
         $id = $this->repository()->saveTerm(null, $officeId, $term, $holders);
+        $this->bundleOf($office['group_id']);
         $this->syncTitles($office['title_id'] !== null ? [$office['title_id']] : []);
         return $this->term($id);
     }
@@ -287,24 +342,32 @@ final class OfficeService
      * @param array<string, mixed> $in
      * @return array<string, mixed>
      */
-    public function updateTerm(int $id, array $in): array
+    public function updateTerm(int $id, array $in, ?User $actor = null): array
     {
         $repo = $this->repository();
-        $current = $repo->findTerm($id) ?? throw ApiError::notFound('Amtszeit nicht gefunden.');
+        $current = $repo->findTerm($id) ?? throw ApiError::notFound(I18n::t('Amtszeit nicht gefunden.'));
         $merged = $in + [
             'kind' => $current['kind'],
             'start_year' => $current['start_year'],
             'end_year' => $current['end_year'],
             'note' => $current['note'],
             'honor' => $current['honor'],
-            'holders' => array_map(static fn (array $h): array => $h['user_id'] !== null ? ['user_id' => $h['user_id'], 'name' => $h['name']] : ['name' => $h['name']], $repo->holdersOf($id)),
+            'holders' => array_map(self::stored(...), $repo->holdersOf($id)),
         ];
         [$term, $holders] = $this->validTerm($merged);
+        $holders = $this->claimHolderPhotos($holders, $actor);
         $repo->saveTerm($id, $current['office_id'], $term, $holders);
+        $this->pruneHolderPhotos();
         if ($current['ended_for'] !== null) {
             $repo->releaseEnd($id); // von Hand geändert: Ein neues Austrittsdatum zieht das Ende nicht mehr nach
         }
+        // Andere Jahre (oder jetzt eine Ehrung): gehört nicht mehr zur gemeinsamen Amtszeit, ggf. zu einer anderen
+        $joint = $current['group_term_id'] !== null ? $repo->findGroupTerm($current['group_term_id']) : null;
+        if ($current['group_term_id'] !== null && ($joint === null || $term['honor'] || !self::sameYears($term, $joint))) {
+            $repo->setGroupTerm($id, null);
+        }
         $office = $repo->findOffice($current['office_id']);
+        $this->bundleOf($office['group_id'] ?? null);
         $this->syncTitles($office !== null && $office['title_id'] !== null ? [$office['title_id']] : []);
         return $this->term($id);
     }
@@ -312,10 +375,364 @@ final class OfficeService
     public function deleteTerm(int $id): void
     {
         $repo = $this->repository();
-        $term = $repo->findTerm($id) ?? throw ApiError::notFound('Amtszeit nicht gefunden.');
+        $term = $repo->findTerm($id) ?? throw ApiError::notFound(I18n::t('Amtszeit nicht gefunden.'));
         $repo->deleteTerm($id);
+        $this->pruneHolderPhotos();
         $office = $repo->findOffice($term['office_id']);
         $this->syncTitles($office !== null && $office['title_id'] !== null ? [$office['title_id']] : []);
+    }
+
+    // ---- Gemeinsame Amtszeiten (Issue #282) ----
+
+    /**
+     * Gemeinsame Amtszeit anlegen: Jahre, Zusatz, Gruppenbild (image_uid aus POST /rich-images) und je Amt der Gruppe die
+     * Personen (offices: [{office_id, holders}], Ämter ohne Personen bekommen keine Amtszeit).
+     *
+     * @param array<string, mixed> $in
+     * @return array<string, mixed>
+     */
+    public function createGroupTerm(int $groupId, array $in, User $actor): array
+    {
+        $repo = $this->repository();
+        $group = $repo->findGroup($groupId) ?? throw ApiError::notFound(I18n::t('Gruppe nicht gefunden.'));
+        if (!$group['joint_terms']) {
+            throw ApiError::invalid(I18n::t('Für diese Gruppe sind gemeinsame Amtszeiten ausgeschaltet.'));
+        }
+        $term = $this->validYears($in);
+        $members = array_map(fn (array $h): array => $this->claimHolderPhotos($h, $actor), $this->validMembers($groupId, $in['offices'] ?? null, $term, true));
+        $id = (int) $this->app->db->transaction(function () use ($repo, $groupId, $term, $members, $in, $actor): int {
+            $id = $repo->insertGroupTerm($groupId, $term);
+            foreach (array_filter($members) as $officeId => $holders) {
+                $repo->setGroupTerm($repo->saveTerm(null, $officeId, $term + ['honor' => false], $holders), $id);
+            }
+            $this->setGroupImage($id, $in['image_uid'] ?? null, $actor);
+            return $id;
+        });
+        $this->syncTitles($this->titlesOf(array_keys($members)));
+        return $this->groupTerm($id);
+    }
+
+    /**
+     * Gemeinsame Amtszeit ändern (fehlende Felder bleiben): Die Jahre gelten für alle Ämter darin. Mit offices werden die
+     * Personen je Amt der Gruppe ersetzt (ohne Personen: Amtszeit dieses Amts weg).
+     *
+     * @param array<string, mixed> $in
+     * @return array<string, mixed>
+     */
+    public function updateGroupTerm(int $id, array $in, User $actor): array
+    {
+        $repo = $this->repository();
+        $current = $repo->findGroupTerm($id) ?? throw ApiError::notFound(I18n::t('Gemeinsame Amtszeit nicht gefunden.'));
+        $term = $this->validYears($in + ['kind' => $current['kind'], 'start_year' => $current['start_year'], 'end_year' => $current['end_year'], 'note' => $current['note']]);
+        $members = array_key_exists('offices', $in) ? array_map(fn (array $h): array => $this->claimHolderPhotos($h, $actor), $this->validMembers($current['group_id'], $in['offices'], $term, false)) : null;
+        $linked = [];
+        foreach ($repo->terms() as $t) {
+            if ($t['group_term_id'] === $id) {
+                $linked[$t['office_id']] = $t;
+            }
+        }
+        $affected = array_keys($linked + ($members ?? []));
+        $this->app->db->transaction(function () use ($repo, $id, $term, $members, $linked, $in, $actor): void {
+            $repo->updateGroupTerm($id, $term);
+            foreach ($linked as $officeId => $t) {
+                if ($members !== null && array_key_exists($officeId, $members) && $members[$officeId] === []) {
+                    $repo->deleteTerm($t['id']);
+                    continue;
+                }
+                $holders = $members[$officeId] ?? array_map(self::stored(...), $repo->holdersOf($t['id']));
+                $repo->saveTerm($t['id'], $officeId, $term + ['honor' => false], $holders);
+                if ($t['ended_for'] !== null) {
+                    $repo->releaseEnd($t['id']);
+                }
+            }
+            foreach ($members ?? [] as $officeId => $holders) {
+                if (!isset($linked[$officeId]) && $holders !== []) {
+                    $repo->setGroupTerm($repo->saveTerm(null, $officeId, $term + ['honor' => false], $holders), $id);
+                }
+            }
+            if (array_key_exists('image_uid', $in)) {
+                $this->setGroupImage($id, $in['image_uid'], $actor);
+            }
+        });
+        $this->syncTitles($this->titlesOf($affected));
+        return $this->groupTerm($id);
+    }
+
+    /** Gemeinsame Amtszeit samt den Amtszeiten der Ämter darin und dem Gruppenbild löschen. */
+    public function deleteGroupTerm(int $id): void
+    {
+        $repo = $this->repository();
+        $repo->findGroupTerm($id) ?? throw ApiError::notFound(I18n::t('Gemeinsame Amtszeit nicht gefunden.'));
+        $offices = [];
+        foreach ($repo->terms() as $t) {
+            if ($t['group_term_id'] === $id) {
+                $offices[] = $t['office_id'];
+            }
+        }
+        $repo->deleteGroupTerm($id);
+        $this->app->richImages()->deleteOwner(RichImageService::OWNER_OFFICE_GROUP_TERM, $id);
+        $this->pruneHolderPhotos();
+        $this->syncTitles($this->titlesOf($offices));
+    }
+
+    /**
+     * Amtszeiten der Ämter einer Gruppe mit gemeinsamen Amtszeiten bündeln: ohne Bündelung (und keine Ehrung) mit
+     * denselben Jahren wie eine gemeinsame Amtszeit, deren Amt dort noch fehlt, kommt dazu; sonst entsteht eine neue.
+     *
+     * @return int neu angelegte gemeinsame Amtszeiten
+     */
+    public function bundle(int $groupId): int
+    {
+        $repo = $this->repository();
+        $officeIds = [];
+        foreach ($repo->offices() as $o) {
+            if ($o['group_id'] === $groupId) {
+                $officeIds[$o['id']] = true;
+            }
+        }
+        $joint = [];
+        foreach ($repo->groupTerms($groupId) as $g) {
+            $joint[self::yearsKey($g)][] = ['id' => $g['id'], 'offices' => []];
+        }
+        $terms = $repo->terms();
+        $index = [];
+        foreach ($joint as $key => $list) {
+            foreach ($list as $i => $g) {
+                $index[$g['id']] = [$key, $i];
+            }
+        }
+        foreach ($terms as $t) {
+            if ($t['group_term_id'] !== null && isset($index[$t['group_term_id']])) {
+                [$key, $i] = $index[$t['group_term_id']];
+                $joint[$key][$i]['offices'][$t['office_id']] = true;
+            }
+        }
+        $created = 0;
+        $this->app->db->transaction(function () use ($repo, $terms, $officeIds, $groupId, &$joint, &$created): void {
+            foreach ($terms as $t) {
+                if ($t['group_term_id'] !== null || $t['honor'] || !isset($officeIds[$t['office_id']])) {
+                    continue;
+                }
+                $key = self::yearsKey($t);
+                $target = null;
+                foreach ($joint[$key] ?? [] as $i => $g) {
+                    if (!isset($g['offices'][$t['office_id']])) {
+                        $target = $i;
+                        break;
+                    }
+                }
+                if ($target === null) {
+                    $id = $repo->insertGroupTerm($groupId, ['kind' => $t['kind'], 'start_year' => $t['start_year'], 'end_year' => $t['end_year'], 'note' => '']);
+                    $joint[$key][] = ['id' => $id, 'offices' => []];
+                    $target = array_key_last($joint[$key]);
+                    $created++;
+                }
+                $joint[$key][$target]['offices'][$t['office_id']] = true;
+                $repo->setGroupTerm($t['id'], $joint[$key][$target]['id']);
+            }
+        });
+        return $created;
+    }
+
+    /** Bündeln, wenn die Gruppe gemeinsame Amtszeiten hat. */
+    private function bundleOf(?int $groupId): void
+    {
+        $group = $groupId !== null ? $this->repository()->findGroup($groupId) : null;
+        if ($group !== null && $group['joint_terms']) {
+            $this->bundle($group['id']);
+        }
+    }
+
+    /**
+     * Gruppenbild setzen (Kennung aus POST /rich-images) oder mit null/'' entfernen; das bisherige wird gelöscht.
+     */
+    /**
+     * Fotos freier Namen (Issue #283) in den gemeinsamen Bestand übernehmen: eigene Entwürfe werden umgehängt, schon
+     * vorhandene Fotos bleiben (auch dasselbe Foto in mehreren Amtszeiten). Ohne Konto (z. B. Tests) zählen nur Fotos,
+     * die schon im Bestand sind.
+     *
+     * @param list<array{user_id: int|null, name: string, image_uid?: string|null, companions?: list<array<string, mixed>>}> $holders auch Begleitpersonen
+     * @return list<array{user_id: int|null, name: string, image_uid?: string|null, companions?: list<array<string, mixed>>}>
+     */
+    private function claimHolderPhotos(array $holders, ?User $actor): array
+    {
+        $images = $this->app->richImages();
+        foreach ($holders as $i => $h) {
+            if (($h['companions'] ?? []) !== []) {
+                $holders[$i]['companions'] = $this->claimHolderPhotos($h['companions'], $actor);
+            }
+            $uid = $h['image_uid'] ?? null;
+            if ($h['user_id'] !== null || $uid === null) {
+                continue;
+            }
+            $html = $images->claim($actor ?? $this->app->anonymous(), '<img data-image="' . $uid . '">', RichImageService::OWNER_OFFICE_HOLDER, 0);
+            $claimed = RichText::imageUids($html)[0] ?? null;
+            if ($claimed === null) {
+                throw ApiError::invalid(I18n::t('Das Foto von „{name}“ ist nicht mehr da. Bitte noch einmal hochladen.', ['name' => $h['name']]));
+            }
+            $holders[$i]['image_uid'] = $claimed;
+        }
+        return $holders;
+    }
+
+    /** Fotos freier Namen löschen, die in keiner Amtszeit mehr stehen. */
+    private function pruneHolderPhotos(): void
+    {
+        $this->app->richImages()->prune(RichImageService::OWNER_OFFICE_HOLDER, 0, $this->repository()->holderImageUids());
+    }
+
+    /**
+     * Foto eines freien Namens für die Ausgabe: photo_url, für die Pflege auch image_uid.
+     *
+     * @param array{user_id: int|null, image_uid: string|null} $h
+     * @return array<string, string>
+     */
+    private function holderPhoto(array $h, bool $manager): array
+    {
+        if ($h['user_id'] !== null || $h['image_uid'] === null) {
+            return [];
+        }
+        return ['photo_url' => $this->app->env->richImageUrl($h['image_uid'])] + ($manager ? ['image_uid' => $h['image_uid']] : []);
+    }
+
+    private function setGroupImage(int $id, mixed $uid, User $actor): void
+    {
+        $images = $this->app->richImages();
+        if ($uid === null || $uid === '') {
+            $images->deleteOwner(RichImageService::OWNER_OFFICE_GROUP_TERM, $id);
+            $this->repository()->updateGroupTerm($id, ['image_uid' => null]);
+            return;
+        }
+        if (!is_string($uid) || preg_match(RichText::IMAGE_UID, strtolower($uid)) !== 1) {
+            throw ApiError::invalid(I18n::t('Unbekanntes Bild.'));
+        }
+        $html = $images->claim($actor, '<img data-image="' . strtolower($uid) . '">', RichImageService::OWNER_OFFICE_GROUP_TERM, $id, true);
+        $claimed = RichText::imageUids($html)[0] ?? null;
+        if ($claimed === null) {
+            throw ApiError::invalid(I18n::t('Unbekanntes Bild. Bitte das Bild noch einmal hochladen.'));
+        }
+        $this->repository()->updateGroupTerm($id, ['image_uid' => $claimed]);
+    }
+
+    /**
+     * @param array<string, mixed> $in
+     * @return array{kind: string, start_year: int, end_year: int|null, note: string}
+     */
+    private function validYears(array $in): array
+    {
+        [$term] = $this->validTerm(['holders' => [['name' => '-']], 'honor' => false] + $in);
+        unset($term['honor']);
+        return $term;
+    }
+
+    /**
+     * Personen je Amt der Gruppe.
+     *
+     * @param array{kind: string, start_year: int, end_year: int|null, note: string} $term
+     * @return array<int, list<array{user_id: int|null, name: string}>> Amt-ID => Personen (leer: keine Amtszeit)
+     */
+    private function validMembers(int $groupId, mixed $raw, array $term, bool $required): array
+    {
+        if (!is_array($raw)) {
+            throw ApiError::invalid(I18n::t('Bitte je Amt die Personen angeben.'));
+        }
+        $inGroup = [];
+        foreach ($this->repository()->offices() as $o) {
+            if ($o['group_id'] === $groupId) {
+                $inGroup[$o['id']] = true;
+            }
+        }
+        $out = [];
+        foreach ($raw as $m) {
+            $officeId = is_array($m) ? Input::integer($m['office_id'] ?? null) : null;
+            if ($officeId === null || !isset($inGroup[$officeId])) {
+                throw ApiError::invalid(I18n::t('Unbekanntes Amt in dieser Gruppe.'));
+            }
+            if (isset($out[$officeId])) {
+                throw ApiError::invalid(I18n::t('Ein Amt steht doppelt in der gemeinsamen Amtszeit.'));
+            }
+            $holders = $m['holders'] ?? [];
+            $out[$officeId] = is_array($holders) && $holders === [] ? [] : $this->validTerm(['holders' => $holders] + $term)[1];
+        }
+        if ($required && array_filter($out) === []) {
+            throw ApiError::invalid(I18n::t('Bitte bei mindestens einem Amt eine Person angeben.'));
+        }
+        return $out;
+    }
+
+    /**
+     * @param list<int> $officeIds
+     * @return list<int>
+     */
+    private function titlesOf(array $officeIds): array
+    {
+        $ids = array_flip($officeIds);
+        $out = [];
+        foreach ($this->repository()->offices() as $o) {
+            if (isset($ids[$o['id']]) && $o['title_id'] !== null) {
+                $out[] = $o['title_id'];
+            }
+        }
+        return $out;
+    }
+
+    /** @return array<string, mixed> */
+    private function groupTerm(int $id): array
+    {
+        $repo = $this->repository();
+        $g = $repo->findGroupTerm($id) ?? throw ApiError::notFound(I18n::t('Gemeinsame Amtszeit nicht gefunden.'));
+        $terms = [];
+        foreach ($repo->terms() as $t) {
+            if ($t['group_term_id'] === $id) {
+                $terms[] = ['id' => $t['id'], 'office_id' => $t['office_id'], 'holders' => array_map(static fn (array $h): array => ['name' => $h['name'], 'user_id' => $h['user_id']] + ($h['companions'] !== [] ? ['companions' => array_map(static fn (array $c): array => ['name' => $c['name'], 'user_id' => $c['user_id']], $h['companions'])] : []), $repo->holdersOf($t['id']))];
+            }
+        }
+        return $this->groupTermOut($g, true) + ['terms' => $terms];
+    }
+
+    /**
+     * @param GroupTerm $g
+     * @return array<string, mixed>
+     */
+    private function groupTermOut(array $g, bool $manager): array
+    {
+        return [
+            'id' => $g['id'],
+            'group_id' => $g['group_id'],
+            'kind' => $g['kind'],
+            'start_year' => $g['start_year'],
+            'end_year' => $g['end_year'],
+            'note' => $g['note'],
+            'current' => self::current($g),
+            'image_url' => $g['image_uid'] !== null ? $this->app->env->richImageUrl($g['image_uid']) : null,
+        ] + ($manager ? ['image_uid' => $g['image_uid']] : []);
+    }
+
+    /** @param array{kind: string, start_year: int, end_year: int|null} $a */
+    private static function yearsKey(array $a): string
+    {
+        return $a['kind'] . ':' . $a['start_year'] . ':' . ($a['end_year'] ?? '');
+    }
+
+    /**
+     * @param array{kind: string, start_year: int, end_year: int|null} $a
+     * @param array{kind: string, start_year: int, end_year: int|null} $b
+     */
+    private static function sameYears(array $a, array $b): bool
+    {
+        return self::yearsKey($a) === self::yearsKey($b);
+    }
+
+    /**
+     * Mit der Einzahl (singular, z. B. „Königshaus“ zu „Königshäuser“) für eine einzelne gemeinsame Amtszeit; leer ohne
+     * eigene (dann die Bezeichnung).
+     *
+     * @param Group $g
+     * @return array{id: int, title: string, singular: string, joint_terms: bool}
+     */
+    private static function groupOut(array $g): array
+    {
+        return ['id' => $g['id'], 'title' => $g['title'], 'singular' => $g['singular'], 'joint_terms' => $g['joint_terms']];
     }
 
     // ---- Ausscheiden (Issue #181) ----
@@ -374,7 +791,7 @@ final class OfficeService
                     }
                 }
                 $data = ['kind' => $t['kind'], 'start_year' => $t['start_year'], 'end_year' => null, 'note' => $t['note'], 'honor' => $t['honor']];
-                $keep = static fn (array $list): array => array_map(static fn (array $h): array => ['user_id' => $h['user_id'], 'name' => $h['name']], $list);
+                $keep = static fn (array $list): array => array_map(self::stored(...), $list); // Begleitpersonen gehen mit
                 $repo->saveTerm($t['id'], $t['office_id'], $data, $keep($others));
                 $repo->setEnd($repo->saveTerm(null, $t['office_id'], $data, $keep($mine)), $end, $userId);
             }
@@ -482,16 +899,17 @@ final class OfficeService
      * - personen mit „&“ getrennt; wer genau so heißt wie genau ein Konto, wird damit verknüpft (link).
      * - Gruppen und Ämter werden nach Namen gefunden oder angelegt; eine Amtszeit, die es genau so schon gibt, wird
      *   übersprungen. Ohne apply nur die Vorschau; mit apply alles in einer Transaktion (bei einem Fehler nichts).
+     *   Danach werden in Gruppen mit gemeinsamen Amtszeiten Zeilen mit denselben Jahren gebündelt (bundle).
      *
      * @return array{rows: list<array<string, mixed>>, groups_new: int, offices_new: int, terms_new: int, applied: bool}
      */
     public function import(mixed $csv, bool $link, bool $apply): array
     {
         if (!is_string($csv) || trim($csv) === '') {
-            throw ApiError::invalid('Bitte die Tabelle einfügen oder eine Datei wählen.');
+            throw ApiError::invalid(I18n::t('Bitte die Tabelle einfügen oder eine Datei wählen.'));
         }
         if (strlen($csv) > self::IMPORT_MAX_BYTES) {
-            throw ApiError::invalid('Die Tabelle ist zu groß (höchstens 200 KB).');
+            throw ApiError::invalid(I18n::t('Die Tabelle ist zu groß (höchstens 200 KB).'));
         }
         $csv = (string) preg_replace('/^\xEF\xBB\xBF/', '', $csv);
         $lines = preg_split('/\r\n|\r|\n/', $csv) ?: [];
@@ -530,7 +948,7 @@ final class OfficeService
                 continue; // Kopfzeile
             }
             if (++$count > self::IMPORT_MAX_ROWS) {
-                throw ApiError::invalid(sprintf('Höchstens %d Zeilen auf einmal.', self::IMPORT_MAX_ROWS));
+                throw ApiError::invalid(I18n::t('Höchstens {max} Zeilen auf einmal.', ['max' => self::IMPORT_MAX_ROWS]));
             }
             $row = ['line' => $i + 1];
             try {
@@ -567,11 +985,11 @@ final class OfficeService
             $rows[] = $row;
         }
         if ($rows === []) {
-            throw ApiError::invalid('Die Tabelle enthält keine Zeilen.');
+            throw ApiError::invalid(I18n::t('Die Tabelle enthält keine Zeilen.'));
         }
         $errors = array_values(array_filter($rows, static fn (array $r): bool => isset($r['error'])));
         if ($apply && $errors !== []) {
-            throw ApiError::invalid(sprintf('Zeile %d: %s', $errors[0]['line'], $errors[0]['error']) . (count($errors) > 1 ? sprintf(' (und %d weitere Fehler)', count($errors) - 1) : ''));
+            throw ApiError::invalid(I18n::t('Zeile {line}: {error}', ['line' => $errors[0]['line'], 'error' => $errors[0]['error']]) . (count($errors) > 1 ? ' ' . I18n::tn('(und {count} weiterer Fehler)', '(und {count} weitere Fehler)', count($errors) - 1) : ''));
         }
         $result = ['rows' => $rows, 'groups_new' => count($newGroups), 'offices_new' => count($newOffices), 'terms_new' => count($plannedTerms), 'applied' => false];
         if (!$apply) {
@@ -592,15 +1010,21 @@ final class OfficeService
                 $repo->saveTerm(null, $offices[$officeKey], $term, $holders);
             }
         });
+        // Gruppen mit gemeinsamen Amtszeiten: dieselben Jahre bündeln (Issue #282)
+        foreach ($repo->groups() as $g) {
+            if ($g['joint_terms']) {
+                $this->bundle($g['id']);
+            }
+        }
         $this->syncTitles(array_keys($this->linkedTitles()));
         $result['applied'] = true;
         return $result;
     }
 
     /**
-     * Freie Namen in Amtszeiten mit Konten verknüpfen (nach dem Import ehemaliger Mitglieder): Ein Inhaber ohne Konto,
-     * dessen Name (ohne Unterschied in Groß- und Kleinschreibung und bei Leerzeichen) einem der Konten entspricht, bekommt
-     * dieses Konto; der gespeicherte Name bleibt. Steht die Person in der Amtszeit schon, bleibt der Eintrag frei. Fehlt
+     * Freie Namen in Amtszeiten mit Konten verknüpfen (nach dem Import ehemaliger Mitglieder): Ein Inhaber oder eine
+     * Begleitperson ohne Konto, deren Name (ohne Unterschied in Groß- und Kleinschreibung und bei Leerzeichen) einem der
+     * Konten entspricht, bekommt dieses Konto; der gespeicherte Name bleibt. Steht die Person in der Amtszeit schon, bleibt der Eintrag frei. Fehlt
      * die Tabelle (ältere Version), gibt es nichts zu verknüpfen. Ohne $apply nur zählen.
      *
      * @param array<string, int|null> $accounts Name (klein) => Benutzer-ID (null: noch nicht angelegt, nur zählen)
@@ -618,9 +1042,14 @@ final class OfficeService
         }
         $count = 0;
         foreach ($holders as $termHolders) {
-            $inTerm = array_filter(array_column($termHolders, 'user_id'));
-            $named = [];
+            // Inhaber und Begleitpersonen der Amtszeit
+            $people = [];
             foreach ($termHolders as $h) {
+                $people = [...$people, $h, ...$h['companions']];
+            }
+            $inTerm = array_filter(array_column($people, 'user_id'));
+            $named = [];
+            foreach ($people as $h) {
                 $key = mb_strtolower(Text::line($h['name']));
                 if ($h['user_id'] !== null || !array_key_exists($key, $accounts) || isset($named[$key])) {
                     continue;
@@ -640,6 +1069,116 @@ final class OfficeService
         return $count;
     }
 
+    /**
+     * Vorschläge zum Verknüpfen: freie Namen in Amtszeiten (Inhaber und Begleitpersonen), die zu Mitgliedern, Personen der
+     * Mitgliederliste ohne Mitgliederbereich (z. B. Anwärter) oder Ehemaligen passen (MemberService::nameMatch). Je Name
+     * (ohne Unterschied in Groß- und Kleinschreibung und bei Leerzeichen, wie linkNames) die Amtszeiten und die passenden
+     * Personen, die besten zuerst. Verknüpft wird erst mit linkName().
+     *
+     * @return list<array{name: string, entries: int, terms: list<string>, candidates: list<array{id: int, name: string, match: string, former: bool}>}>
+     */
+    public function linkSuggestions(): array
+    {
+        $repo = $this->repository();
+        try {
+            $holders = $repo->holders();
+        } catch (\RuntimeException) {
+            return [];
+        }
+        $offices = [];
+        foreach ($repo->offices() as $o) {
+            $offices[$o['id']] = $o['title'];
+        }
+        $terms = [];
+        foreach ($repo->terms() as $t) {
+            $terms[$t['id']] = $t;
+        }
+        $names = [];
+        foreach ($holders as $termId => $termHolders) {
+            foreach ($termHolders as $h) {
+                foreach ([$h, ...$h['companions']] as $p) {
+                    $name = Text::line($p['name']);
+                    if ($p['user_id'] !== null || $name === '') {
+                        continue;
+                    }
+                    $key = mb_strtolower($name);
+                    $names[$key] ??= ['name' => $name, 'entries' => 0, 'terms' => []];
+                    $names[$key]['entries']++;
+                    $t = $terms[$termId] ?? null;
+                    if ($t !== null && count($names[$key]['terms']) < 5) {
+                        $names[$key]['terms'][] = trim(($offices[$t['office_id']] ?? '') . ' ' . self::yearsLabel($t));
+                    }
+                }
+            }
+        }
+        if ($names === []) {
+            return [];
+        }
+        $former = array_flip($this->app->formerMembers()->ids());
+        $people = array_filter($this->app->users->list(false), static fn (User $u): bool => MemberService::inDirectory($u));
+        foreach ($this->app->users->findMany(array_keys($former)) as $u) {
+            $people[] = $u;
+        }
+        $out = [];
+        foreach ($names as $n) {
+            [$first, $last] = PersonName::split($n['name']);
+            $candidates = [];
+            $seen = [];
+            foreach ($people as $u) {
+                $match = isset($seen[$u->id]) ? null : MemberService::nameMatch($first, $last, $u);
+                if ($match !== null) {
+                    $seen[$u->id] = true;
+                    $candidates[] = ['id' => $u->id, 'name' => $u->name, 'match' => $match, 'former' => isset($former[$u->id])];
+                }
+            }
+            if ($candidates !== []) {
+                $out[] = $n + ['candidates' => MemberService::sortMatches($candidates)];
+            }
+        }
+        usort($out, static fn (array $a, array $b): int => strcasecmp($a['name'], $b['name']));
+        return $out;
+    }
+
+    /**
+     * Einen freien Namen in allen Amtszeiten mit diesem Konto verknüpfen (Mitglied, Person der Mitgliederliste oder
+     * Ehemaliger), wie linkNames; der gespeicherte Name bleibt, im Zeitstrahl stehen dann Konto und Foto des Mitglieds.
+     * Steht die Person in einer Amtszeit schon, bleibt dort der Eintrag frei. Danach werden verknüpfte Titel abgeglichen.
+     *
+     * @return array{linked: int}
+     */
+    public function linkName(mixed $name, mixed $userId): array
+    {
+        $name = Text::line($name);
+        $id = Input::integer($userId);
+        if ($name === '' || $id === null) {
+            throw ApiError::invalid(I18n::t('Bitte den freien Namen und die Person angeben.'));
+        }
+        $user = $this->app->users->find($id);
+        $former = $user !== null && $this->app->formerMembers()->previousRole($user) !== null;
+        if ($user === null || (!MemberService::inDirectory($user) && !$former)) {
+            throw ApiError::invalid(I18n::t('Verknüpfen lässt sich nur mit Mitgliedern, Personen der Mitgliederliste oder Ehemaligen.'));
+        }
+        $linked = $this->linkNames([mb_strtolower($name) => $id], true);
+        if ($linked === 0) {
+            throw ApiError::notFound(I18n::t('Diesen freien Namen gibt es in keiner Amtszeit (mehr), oder die Person steht dort schon.'));
+        }
+        $this->syncTitles(array_keys($this->linkedTitles()));
+        return ['linked' => $linked];
+    }
+
+    /**
+     * Jahre einer Amtszeit für Vorschläge: „1999“, „1999–2003“ oder „seit 2020“.
+     *
+     * @param Term $t
+     */
+    private static function yearsLabel(array $t): string
+    {
+        if ($t['kind'] === self::KIND_POINT) {
+            return (string) $t['start_year'];
+        }
+        return $t['end_year'] === null ? 'seit ' . $t['start_year'] : ($t['end_year'] === $t['start_year'] ? (string) $t['start_year'] : $t['start_year'] . '–' . $t['end_year']);
+    }
+
     // ---- intern ----
 
     /**
@@ -652,23 +1191,23 @@ final class OfficeService
         $groupTitle = Text::line($cells[0] ?? '', self::TITLE_MAX + 1);
         $officeTitle = Text::line($cells[1] ?? '', self::TITLE_MAX + 1);
         if ($officeTitle === '') {
-            throw ApiError::invalid('Das Amt fehlt (2. Spalte).');
+            throw ApiError::invalid(I18n::t('Das Amt fehlt (2. Spalte).'));
         }
         if (mb_strlen($groupTitle) > self::TITLE_MAX || mb_strlen($officeTitle) > self::TITLE_MAX) {
-            throw ApiError::invalid(sprintf('Gruppe und Amt dürfen höchstens %d Zeichen lang sein.', self::TITLE_MAX));
+            throw ApiError::invalid(I18n::t('Gruppe und Amt dürfen höchstens {max} Zeichen lang sein.', ['max' => self::TITLE_MAX]));
         }
         $end = mb_strtolower(trim($cells[3] ?? ''));
         $kind = match (mb_strtolower(trim($cells[4] ?? ''))) {
             '' => $end === '' ? self::KIND_POINT : self::KIND_PERIOD,
             'zeitraum' => self::KIND_PERIOD,
             'zeitpunkt' => self::KIND_POINT,
-            default => throw ApiError::invalid('Art „zeitraum“ oder „zeitpunkt“ (oder leer) erwartet.'),
+            default => throw ApiError::invalid(I18n::t('Art „zeitraum“ oder „zeitpunkt“ (oder leer) erwartet.')),
         };
         // Ehrung nur mit der 8. Spalte; ältere Tabellen mit 7 Spalten ergeben keine Ehrungen (auch nicht bei zeitpunkt).
         $honor = match (mb_strtolower(trim($cells[7] ?? ''))) {
             '', 'nein' => false,
             'ja' => true,
-            default => throw ApiError::invalid('Spalte „ehrung“: „ja“, „nein“ oder leer erwartet.'),
+            default => throw ApiError::invalid(I18n::t('Spalte „ehrung“: „ja“, „nein“ oder leer erwartet.')),
         };
         $names = array_values(array_filter(array_map('trim', explode('&', $cells[5] ?? '')), static fn (string $n): bool => $n !== ''));
         $holders = [];
@@ -694,77 +1233,100 @@ final class OfficeService
     }
 
     /**
-     * Prüft Angaben und Inhaber einer Amtszeit. Konten werden mit ihrem aktuellen Namen gespeichert.
+     * Prüft Angaben und Inhaber einer Amtszeit (mit ihren Begleitpersonen). Konten werden mit ihrem aktuellen Namen
+     * gespeichert.
      *
      * @param array<string, mixed> $in
-     * @return array{0: array{kind: string, start_year: int, end_year: int|null, note: string, honor: bool}, 1: list<array{user_id: int|null, name: string}>}
+     * @return array{0: array{kind: string, start_year: int, end_year: int|null, note: string, honor: bool}, 1: list<array{user_id: int|null, name: string, image_uid?: string|null, companions?: list<array{user_id: int|null, name: string, image_uid?: string|null}>}>}
      */
     private function validTerm(array $in): array
     {
         $kind = $in['kind'] ?? self::KIND_PERIOD;
         if (!in_array($kind, [self::KIND_PERIOD, self::KIND_POINT], true)) {
-            throw ApiError::invalid('Ungültige Art der Amtszeit.');
+            throw ApiError::invalid(I18n::t('Ungültige Art der Amtszeit.'));
         }
         $maxYear = (int) $this->app->time()->today()->format('Y') + 10;
         $start = Input::integer($in['start_year'] ?? null);
         if ($start === null || $start < self::YEAR_MIN || $start > $maxYear) {
-            throw ApiError::invalid(sprintf('Bitte ein Jahr zwischen %d und %d als Beginn angeben.', self::YEAR_MIN, $maxYear));
+            throw ApiError::invalid(I18n::t('Bitte ein Jahr zwischen {min} und {max} als Beginn angeben.', ['min' => self::YEAR_MIN, 'max' => $maxYear]));
         }
         $endRaw = $in['end_year'] ?? null;
         $end = $endRaw === null || $endRaw === '' ? null : Input::integer($endRaw);
         if ($endRaw !== null && $endRaw !== '' && $end === null) {
-            throw ApiError::invalid('Ungültiges Jahr als Ende.');
+            throw ApiError::invalid(I18n::t('Ungültiges Jahr als Ende.'));
         }
         if ($kind === self::KIND_POINT && $end !== null) {
-            throw ApiError::invalid('Ein einzelnes Jahr hat kein Ende.');
+            throw ApiError::invalid(I18n::t('Ein einzelnes Jahr hat kein Ende.'));
         }
         if ($end !== null && ($end < $start || $end > $maxYear)) {
-            throw ApiError::invalid(sprintf('Das Ende muss zwischen %d und %d liegen.', $start, $maxYear));
+            throw ApiError::invalid(I18n::t('Das Ende muss zwischen {min} und {max} liegen.', ['min' => $start, 'max' => $maxYear]));
         }
         $note = Text::line($in['note'] ?? '', self::NOTE_MAX + 1);
         if (mb_strlen($note) > self::NOTE_MAX) {
-            throw ApiError::invalid(sprintf('Der Zusatz darf höchstens %d Zeichen lang sein.', self::NOTE_MAX));
+            throw ApiError::invalid(I18n::t('Der Zusatz darf höchstens {max} Zeichen lang sein.', ['max' => self::NOTE_MAX]));
         }
         $raw = $in['holders'] ?? null;
         if (!is_array($raw) || $raw === []) {
-            throw ApiError::invalid('Bitte mindestens eine Person angeben.');
+            throw ApiError::invalid(I18n::t('Bitte mindestens eine Person angeben.'));
         }
         if (count($raw) > self::HOLDERS_MAX) {
-            throw ApiError::invalid(sprintf('Höchstens %d Personen je Amtszeit.', self::HOLDERS_MAX));
+            throw ApiError::invalid(I18n::t('Höchstens {max} Personen je Amtszeit.', ['max' => self::HOLDERS_MAX]));
         }
+        // Konten aller Inhaber und Begleitpersonen in einer Abfrage
         $ids = [];
         foreach ($raw as $h) {
-            $id = is_array($h) ? Input::integer($h['user_id'] ?? null) : null;
-            if ($id !== null) {
-                $ids[] = $id;
+            foreach (is_array($h) ? [$h, ...(is_array($h['companions'] ?? null) ? $h['companions'] : [])] : [] as $p) {
+                $id = is_array($p) ? Input::integer($p['user_id'] ?? null) : null;
+                if ($id !== null) {
+                    $ids[] = $id;
+                }
             }
         }
-        $users = $ids === [] ? [] : $this->app->users->findMany($ids);
+        $users = $ids === [] ? [] : $this->app->users->findMany(array_values(array_unique($ids)));
         $holders = [];
         $seen = [];
-        foreach (array_values($raw) as $h) {
+        // Jede Person nur einmal je Amtszeit, ob als Inhaber oder als Begleitperson
+        $person = function (mixed $h) use ($users, &$seen): array {
             if (!is_array($h)) {
-                throw ApiError::invalid('Ungültige Angabe zu einer Person.');
+                throw ApiError::invalid(I18n::t('Ungültige Angabe zu einer Person.'));
             }
             $id = Input::integer($h['user_id'] ?? null);
             if ($id !== null) {
-                $user = $users[$id] ?? throw ApiError::invalid('Unbekanntes Konto.');
+                $user = $users[$id] ?? throw ApiError::invalid(I18n::t('Unbekanntes Konto.'));
                 $holder = ['user_id' => $id, 'name' => mb_substr($user->name, 0, self::NAME_MAX)];
             } else {
                 $name = Text::line($h['name'] ?? '', self::NAME_MAX + 1);
                 if ($name === '') {
-                    throw ApiError::invalid('Bitte für jede Person einen Namen angeben oder ein Konto wählen.');
+                    throw ApiError::invalid(I18n::t('Bitte für jede Person einen Namen angeben oder ein Konto wählen.'));
                 }
                 if (mb_strlen($name) > self::NAME_MAX) {
-                    throw ApiError::invalid(sprintf('Ein Name darf höchstens %d Zeichen lang sein.', self::NAME_MAX));
+                    throw ApiError::invalid(I18n::t('Ein Name darf höchstens {max} Zeichen lang sein.', ['max' => self::NAME_MAX]));
                 }
-                $holder = ['user_id' => null, 'name' => $name];
+                $uid = $h['image_uid'] ?? null;
+                if ($uid !== null && $uid !== '' && (!is_string($uid) || preg_match(RichText::IMAGE_UID, strtolower($uid)) !== 1)) {
+                    throw ApiError::invalid(I18n::t('Unbekanntes Foto.'));
+                }
+                $holder = ['user_id' => null, 'name' => $name, 'image_uid' => is_string($uid) && $uid !== '' ? strtolower($uid) : null];
             }
             $key = $holder['user_id'] !== null ? 'u' . $holder['user_id'] : 'n' . mb_strtolower($holder['name']);
             if (isset($seen[$key])) {
-                throw ApiError::invalid(sprintf('„%s“ steht doppelt in der Amtszeit.', $holder['name']));
+                throw ApiError::invalid(I18n::t('„{name}“ steht doppelt in der Amtszeit.', ['name' => $holder['name']]));
             }
             $seen[$key] = true;
+            return $holder;
+        };
+        foreach (array_values($raw) as $h) {
+            $holder = $person($h);
+            $companions = $h['companions'] ?? [];
+            if (!is_array($companions)) {
+                throw ApiError::invalid(I18n::t('Ungültige Angabe zu den Begleitpersonen.'));
+            }
+            if (count($companions) > self::COMPANIONS_MAX) {
+                throw ApiError::invalid(I18n::t('Höchstens {max} Begleitpersonen je Person.', ['max' => self::COMPANIONS_MAX]));
+            }
+            if ($companions !== []) {
+                $holder['companions'] = array_map($person, array_values($companions));
+            }
             $holders[] = $holder;
         }
         return [['kind' => $kind, 'start_year' => $start, 'end_year' => $end, 'note' => $note, 'honor' => Input::bool($in['honor'] ?? false)], $holders];
@@ -887,7 +1449,19 @@ final class OfficeService
      */
     private static function termOut(array $t): array
     {
-        return ['id' => $t['id'], 'kind' => $t['kind'], 'start_year' => $t['start_year'], 'end_year' => $t['end_year'], 'note' => $t['note'], 'honor' => $t['honor'], 'current' => self::current($t)];
+        return ['id' => $t['id'], 'kind' => $t['kind'], 'start_year' => $t['start_year'], 'end_year' => $t['end_year'], 'note' => $t['note'], 'honor' => $t['honor'], 'current' => self::current($t), 'group_term_id' => $t['group_term_id']];
+    }
+
+    /**
+     * Gespeicherter Inhaber als Eingabe für saveTerm bzw. validTerm, mit seinen Begleitpersonen.
+     *
+     * @param Holder $h
+     * @return array{user_id: int|null, name: string, image_uid: string|null, companions: list<array{user_id: int|null, name: string, image_uid: string|null}>}
+     */
+    private static function stored(array $h): array
+    {
+        $one = static fn (array $p): array => ['user_id' => $p['user_id'], 'name' => $p['name'], 'image_uid' => $p['image_uid']];
+        return $one($h) + ['companions' => array_map($one, $h['companions'])];
     }
 
     /**
@@ -920,22 +1494,21 @@ final class OfficeService
         sort($given);
         sort($known);
         if ($given !== $known) {
-            throw ApiError::invalid('Bitte die Reihenfolge aller Einträge angeben.');
+            throw ApiError::invalid(I18n::t('Bitte die Reihenfolge aller Einträge angeben.'));
         }
         return array_map('intval', $order);
     }
 
-    /** @return array{id: int, title: string} */
+    /** @return array{id: int, title: string, singular: string, joint_terms: bool} */
     private function group(int $id): array
     {
-        $g = $this->repository()->findGroup($id) ?? throw ApiError::notFound('Gruppe nicht gefunden.');
-        return ['id' => $g['id'], 'title' => $g['title']];
+        return self::groupOut($this->repository()->findGroup($id) ?? throw ApiError::notFound(I18n::t('Gruppe nicht gefunden.')));
     }
 
     /** @return array<string, mixed> */
     private function office(int $id): array
     {
-        return $this->officeOut($this->repository()->findOffice($id) ?? throw ApiError::notFound('Amt nicht gefunden.'));
+        return $this->officeOut($this->repository()->findOffice($id) ?? throw ApiError::notFound(I18n::t('Amt nicht gefunden.')));
     }
 
     /**
@@ -951,16 +1524,17 @@ final class OfficeService
     private function term(int $id): array
     {
         $repo = $this->repository();
-        $t = $repo->findTerm($id) ?? throw ApiError::notFound('Amtszeit nicht gefunden.');
-        return self::termOut($t) + ['office_id' => $t['office_id'], 'holders' => array_map(static fn (array $h): array => ['name' => $h['name'], 'user_id' => $h['user_id']], $repo->holdersOf($id))];
+        $t = $repo->findTerm($id) ?? throw ApiError::notFound(I18n::t('Amtszeit nicht gefunden.'));
+        $person = fn (array $h): array => ['name' => $h['name'], 'user_id' => $h['user_id']] + $this->holderPhoto($h, true);
+        return self::termOut($t) + ['office_id' => $t['office_id'], 'holders' => array_map(static fn (array $h): array => $person($h) + ($h['companions'] !== [] ? ['companions' => array_map($person, $h['companions'])] : []), $repo->holdersOf($id))];
     }
 
     private function validGroupTitle(mixed $raw, ?int $id): string
     {
-        $title = $this->validName($raw, 'Bitte eine Bezeichnung für die Gruppe angeben.');
+        $title = $this->validName($raw, I18n::t('Bitte eine Bezeichnung für die Gruppe angeben.'));
         foreach ($this->repository()->groups() as $g) {
             if ($g['id'] !== $id && mb_strtolower($g['title']) === mb_strtolower($title)) {
-                throw ApiError::invalid(sprintf('Die Gruppe „%s“ gibt es schon.', $g['title']));
+                throw ApiError::invalid(I18n::t('Die Gruppe „{name}“ gibt es schon.', ['name' => $g['title']]));
             }
         }
         return $title;
@@ -968,21 +1542,21 @@ final class OfficeService
 
     private function validOfficeTitle(mixed $raw, ?int $groupId, ?int $id): string
     {
-        $title = $this->validName($raw, 'Bitte eine Bezeichnung für das Amt angeben.');
+        $title = $this->validName($raw, I18n::t('Bitte eine Bezeichnung für das Amt angeben.'));
         foreach ($this->repository()->offices() as $o) {
             if ($o['id'] !== $id && $o['group_id'] === $groupId && mb_strtolower($o['title']) === mb_strtolower($title)) {
-                throw ApiError::invalid(sprintf('Das Amt „%s“ gibt es in dieser Gruppe schon.', $o['title']));
+                throw ApiError::invalid(I18n::t('Das Amt „{name}“ gibt es in dieser Gruppe schon.', ['name' => $o['title']]));
             }
         }
         return $title;
     }
 
-    /** Einzahl des Amts (optional, z. B. „Kapitän“ zu „Kapitäne“). */
+    /** Einzahl eines Amts oder einer Gruppe (optional, z. B. „Kapitän“ zu „Kapitäne“). */
     private function validSingular(mixed $raw): string
     {
         $singular = Text::line(is_string($raw) ? $raw : '', self::TITLE_MAX + 1);
         if (mb_strlen($singular) > self::TITLE_MAX) {
-            throw ApiError::invalid(sprintf('Die Einzahl darf höchstens %d Zeichen lang sein.', self::TITLE_MAX));
+            throw ApiError::invalid(I18n::t('Die Einzahl darf höchstens {max} Zeichen lang sein.', ['max' => self::TITLE_MAX]));
         }
         return $singular;
     }
@@ -994,7 +1568,7 @@ final class OfficeService
             throw ApiError::invalid($missing);
         }
         if (mb_strlen($title) > self::TITLE_MAX) {
-            throw ApiError::invalid(sprintf('Die Bezeichnung darf höchstens %d Zeichen lang sein.', self::TITLE_MAX));
+            throw ApiError::invalid(I18n::t('Die Bezeichnung darf höchstens {max} Zeichen lang sein.', ['max' => self::TITLE_MAX]));
         }
         return $title;
     }
@@ -1006,7 +1580,7 @@ final class OfficeService
         }
         $id = Input::integer($raw);
         if ($id === null || $this->repository()->findGroup($id) === null) {
-            throw ApiError::invalid('Unbekannte Gruppe.');
+            throw ApiError::invalid(I18n::t('Unbekannte Gruppe.'));
         }
         return $id;
     }
@@ -1019,11 +1593,11 @@ final class OfficeService
         }
         $id = Input::integer($raw);
         if ($id === null || $this->app->titles()->repository()->find($id) === null) {
-            throw ApiError::invalid('Unbekannter Titel.');
+            throw ApiError::invalid(I18n::t('Unbekannter Titel.'));
         }
         foreach ($this->repository()->offices() as $o) {
             if ($o['title_id'] === $id && $o['id'] !== $officeId) {
-                throw ApiError::invalid(sprintf('Der Titel ist schon mit dem Amt „%s“ verknüpft.', $o['title']));
+                throw ApiError::invalid(I18n::t('Der Titel ist schon mit dem Amt „{office}“ verknüpft.', ['office' => $o['title']]));
             }
         }
         return $id;

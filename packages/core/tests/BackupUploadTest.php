@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KompanieApp\Core\Tests;
 
 use KompanieApp\Core\App;
+use KompanieApp\Core\Domain\BackupEncryptionService;
 use KompanieApp\Core\Domain\BackupUploadService;
 use KompanieApp\Core\Domain\DriveClient;
 use KompanieApp\Core\Domain\StatusService;
@@ -36,6 +37,12 @@ final class BackupUploadTest extends TestCase
     private array $folders = [];
     /** Antwort beim Hochladen der Daten (z. B. 507, wenn der Speicher voll ist). */
     private int $putStatus = 200;
+    /** So viele der nächsten Stücke beantwortet Google mit HTTP 502 (Daten nicht oder nur teilweise angekommen). */
+    private int $badGateways = 0;
+    /** Beim 502 kommt so viel vom Stück trotzdem an (Bytes). */
+    private int $partialOnBadGateway = 0;
+    /** @var int[] Wartezeiten zwischen den Versuchen */
+    private array $pauses = [];
     private int $ids = 0;
     /** Content-Range je Hochladen der Daten (null: in einem Stück) */
     private array $puts = [];
@@ -81,7 +88,7 @@ final class BackupUploadTest extends TestCase
 
     private static function decrypt(string $content): string
     {
-        return Crypt::string($content, self::PASS);
+        return BackupEncryptionService::unpack(Crypt::string($content, self::PASS)); // in Google Drive gepackt (gzip), dann verschlüsselt
     }
 
     private function http(): FakeHttpClient
@@ -95,7 +102,25 @@ final class BackupUploadTest extends TestCase
                     return ['status' => $this->putStatus, 'body' => '{"error":{"message":"The user\'s Drive storage quota has been exceeded."}}'];
                 }
                 $id = substr($url, strlen('https://upload.example/session/'));
+                // Nachfrage nach dem Stand (Content-Range: bytes */<Größe>): 308 mit Range, oder fertig
+                if (preg_match('#^bytes \*/(\d+)$#', $headers['Content-Range'] ?? '', $m) === 1) {
+                    if (($headers['Content-Length'] ?? null) !== '0') {
+                        return ['status' => 411, 'body' => '<html><title>Error 411 (Length Required)!!1</title></html>'];
+                    }
+                    $have = strlen($this->drive[$id]['content']);
+                    if ($have === (int) $m[1]) {
+                        return ['status' => 200, 'body' => (string) json_encode(['id' => $id])];
+                    }
+                    return ['status' => 308, 'headers' => $have > 0 ? ['range' => 'bytes=0-' . ($have - 1)] : [], 'body' => ''];
+                }
                 $this->puts[] = $headers['Content-Range'] ?? null;
+                if ($this->badGateways > 0) {
+                    $this->badGateways--;
+                    if (isset($headers['Content-Range']) && preg_match('#^bytes (\d+)-#', $headers['Content-Range'], $m) === 1 && (int) $m[1] === strlen($this->drive[$id]['content'])) {
+                        $this->drive[$id]['content'] .= substr((string) $body, 0, $this->partialOnBadGateway);
+                    }
+                    return ['status' => 502, 'body' => '<html><title>Error 502 (Server Error)!!1</title></html>'];
+                }
                 // In Stücken (Content-Range): anhängen, 308 bis zum letzten Stück
                 if (isset($headers['Content-Range']) && preg_match('#^bytes (\d+)-(\d+)/(\d+)$#', $headers['Content-Range'], $m) === 1) {
                     if ((int) $m[1] !== strlen($this->drive[$id]['content']) || (int) $m[2] - (int) $m[1] + 1 !== strlen((string) $body)) {
@@ -271,6 +296,129 @@ final class BackupUploadTest extends TestCase
         $this->assertSame(['bytes 0-262143/614400', 'bytes 262144-524287/614400', 'bytes 524288-614399/614400'], $this->puts);
         $this->assertSame(['0/614400', '262144/614400', '524288/614400'], $seen, 'Fortschritt nach jedem angenommenen Stück');
         $this->assertSame($content, $this->drive[$id]['content']);
+        $stats = $this->app->drive()->lastUploadStats();
+        $this->assertNotNull($stats);
+        $this->assertSame(614400, $stats['bytes']);
+        $this->assertSame(3, $stats['chunks'], 'Messung: drei Stücke');
+        $this->assertGreaterThanOrEqual($stats['slowest_seconds'], $stats['send_seconds']);
+        $this->assertGreaterThanOrEqual($stats['send_seconds'] + $stats['start_seconds'], $stats['total_seconds'] + 0.002);
+    }
+
+    public function testTemporaryErrorsAreRetriedFromTheConfirmedPosition(): void
+    {
+        $this->connect();
+        $this->api('PUT', '/admin/backup/drive', ['enabled' => true]);
+        $drive = $this->app->drive();
+        $drive->pauseWith(function (int $seconds): void {
+            $this->pauses[] = $seconds;
+        });
+        $file = tempnam(sys_get_temp_dir(), 'gross');
+        $content = random_bytes(600 * 1024);
+        file_put_contents($file, $content);
+
+        // Zweites Stück: zweimal HTTP 502, jedes Mal kommen 100 KB davon trotzdem an. Weiter ab dem bestätigten Stand.
+        $this->partialOnBadGateway = 100 * 1024;
+        $seen = [];
+        $first = true;
+        $id = $drive->uploadFile('ORDNER', 'gross.bin', $file, 'application/octet-stream', 256 * 1024, function (int $done) use (&$seen, &$first): void {
+            $seen[] = $done;
+            if ($done === 262144 && $first) {
+                $first = false;
+                $this->badGateways = 2;
+            }
+        });
+        $this->assertSame($content, $this->drive[$id]['content'], 'Datei vollständig und ohne doppelte Bytes');
+        $this->assertSame([
+            'bytes 0-262143/614400',
+            'bytes 262144-524287/614400', // 502, 100 KB angekommen
+            'bytes 364544-614399/614400', // ab dem bestätigten Stand: wieder 502, 100 KB angekommen
+            'bytes 466944-614399/614400',
+        ], $this->puts);
+        $this->assertSame([2, 5], $this->pauses, 'wartet zwischen den Versuchen länger');
+        $this->assertSame(2, $drive->lastUploadStats()['retries'] ?? null);
+
+        // Bleibt der Fehler, gibt die App nach allen Wartezeiten auf
+        $this->puts = [];
+        $this->pauses = [];
+        $this->badGateways = 99;
+        $this->partialOnBadGateway = 0;
+        try {
+            $drive->uploadFile('ORDNER', 'gross.bin', $file, 'application/octet-stream', 256 * 1024);
+            $this->fail('Hochladen hätte scheitern müssen');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('Google Drive: Das Hochladen ist fehlgeschlagen: HTTP 502 (5 Versuche)', $e->getMessage());
+        }
+        $this->assertSame(DriveClient::RETRY_WAIT, $this->pauses);
+        $this->assertCount(5, $this->puts);
+
+        // Andere Fehler (z. B. Speicher voll) ohne neuen Versuch
+        $this->pauses = [];
+        $this->badGateways = 0;
+        $this->putStatus = 403;
+        try {
+            $drive->uploadFile('ORDNER', 'gross.bin', $file, 'application/octet-stream', 256 * 1024);
+            $this->fail('Hochladen hätte scheitern müssen');
+        } catch (\RuntimeException) {
+        }
+        $this->assertSame([], $this->pauses);
+        @unlink($file);
+    }
+
+    public function testDurationOfTheLastUploadIsShown(): void
+    {
+        $this->connect();
+        $this->api('PUT', '/admin/backup/drive', ['enabled' => true]);
+        $this->assertNull($this->app->backupUpload()->status()['last_upload'], 'vor dem ersten Hochladen keine Messung');
+        [$s, $r] = $this->api('POST', '/admin/backup/drive/upload');
+        $this->assertSame(200, $s, (string) json_encode($r));
+        $stats = $r['last_upload'];
+        $this->assertSame(strlen(array_values($this->drive)[0]['content']), $stats['bytes']);
+        $this->assertSame(1, $stats['chunks'], 'klein: ein Stück');
+        foreach (['start_seconds', 'read_seconds', 'send_seconds', 'slowest_seconds', 'total_seconds'] as $k) {
+            // JSON ohne Nachkommastellen bei ganzen Zahlen (0.0 → 0)
+            $this->assertTrue(is_int($stats[$k]) || is_float($stats[$k]), $k);
+            $this->assertGreaterThanOrEqual(0, $stats[$k], $k);
+        }
+
+        // Scheitert das nächste Hochladen, bleibt die Messung des letzten erfolgreichen stehen.
+        $this->putStatus = 403;
+        $this->api('POST', '/admin/backup/drive/upload');
+        $this->assertEquals($stats, $this->app->backupUpload()->status()['last_upload']);
+    }
+
+    /** Gepackt (gzip) nach Drive; Wiederherstellen liest die Dateien aus Drive wie ungepackte; alte .json wechseln mit durch. */
+    public function testDriveBackupsArePackedAndCanBeRestored(): void
+    {
+        $this->connect();
+        $this->api('PUT', '/admin/backup/drive', ['enabled' => true]);
+        $tables = (new Backup($this->app->db))->dump(Backup::CORE_TABLES);
+        $this->app->backupUpload()->upload();
+        $encrypted = array_values($this->drive)[0]['content'];
+        $inner = Crypt::string($encrypted, self::PASS);
+        $this->assertStringStartsWith(BackupEncryptionService::GZIP_MAGIC, $inner, 'erst gepackt, dann verschlüsselt');
+        $json = $this->app->backupEncryption()->readUpload(base64_encode($encrypted), self::PASS);
+        $this->assertSame($tables, json_decode($json, true)['tables'], 'Wiederherstellen entpackt nach dem Entschlüsseln');
+        $this->assertGreaterThan(strlen($inner), strlen($json));
+
+        // Ohne Passwort: .json.gz, Wiederherstellen als Datei (Base64) ohne Passwort; ungepackte gehen weiter.
+        $this->app->settings->delete(BackupCrypto::SETTING);
+        $this->drive = [];
+        $this->drive['ALT'] = ['name' => 'sicherung-2026-01-01-120000.json', 'parent' => $this->folders[0], 'content' => '{}'];
+        for ($i = 1; $i <= BackupUploadService::KEEP; $i++) {
+            $this->clock->at = (new \DateTimeImmutable('2026-10-20 12:00:00 UTC'))->modify('+' . (7 * $i) . ' days');
+            $this->app->backupUpload()->upload();
+        }
+        $this->assertArrayNotHasKey('ALT', $this->drive, 'die alte, ungepackte wechselt mit durch');
+        $packed = array_values($this->drive)[0];
+        $this->assertStringEndsWith('.json.gz', $packed['name']);
+        $this->assertSame($tables, json_decode($this->app->backupEncryption()->readUpload(base64_encode($packed['content']), null), true)['tables']);
+        $this->assertSame('{"a":1}', $this->app->backupEncryption()->readUpload(base64_encode('{"a":1}'), null), 'ungepackt wie bisher');
+        try {
+            $this->app->backupEncryption()->readUpload(base64_encode(substr($packed['content'], 0, 40)), null);
+            $this->fail('abgeschnittene gzip-Datei');
+        } catch (\KompanieApp\Core\Http\ApiError $e) {
+            $this->assertStringContainsString('beschädigt', $e->getMessage());
+        }
     }
 
     public function testDownloadAsFileOnlyForAdminsAndNotInPreview(): void
@@ -379,14 +527,17 @@ final class BackupUploadTest extends TestCase
         $names = array_column($this->drive, 'name');
         $this->assertCount(8, $names, 'die letzten acht');
         foreach ($names as $n) {
-            $this->assertMatchesRegularExpression('/^sicherung-[\d-]+\.json$/', $n);
+            $this->assertMatchesRegularExpression('/^sicherung-[\d-]+\.json\.gz$/', $n, 'gepackt');
         }
+        $packed = array_values($this->drive)[0]['content'];
+        $this->assertStringStartsWith(BackupEncryptionService::GZIP_MAGIC, $packed);
+        $this->assertSame(Backup::FORMAT, json_decode((string) gzdecode($packed), true)['format'] ?? null, 'gzip mit der Sicherung');
         $this->assertSame('ok', $this->backupItem()['level'], 'keine Warnung ohne Passwort');
         $local = $this->app->files->tempFile();
         file_put_contents($local, '{"format":"kompanie-app-backup"}');
         $offsite->storeBeforeUpdate($local, '1.2.3');
         @unlink($local);
-        $this->assertContains('{"format":"kompanie-app-backup"}', array_column(array_filter($this->drive, static fn (array $f): bool => str_starts_with($f['name'], 'vor-update-') && str_ends_with($f['name'], '-1.2.3.json')), 'content'), 'vor dem Update unverschlüsselt');
+        $this->assertContains('{"format":"kompanie-app-backup"}', array_map(static fn (string $c): string => (string) gzdecode($c), array_column(array_filter($this->drive, static fn (array $f): bool => str_starts_with($f['name'], 'vor-update-') && str_ends_with($f['name'], '-1.2.3.json.gz')), 'content')), 'vor dem Update unverschlüsselt, gepackt');
 
         // Passwort einrichten (Mindestlänge, beide gleich), dann verschlüsselt.
         $this->assertSame(400, $this->api('PUT', '/admin/backup/encryption', ['passphrase' => 'kurz', 'passphrase_confirm' => 'kurz'])[0]);

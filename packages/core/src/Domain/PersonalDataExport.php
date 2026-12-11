@@ -8,6 +8,7 @@ use KompanieApp\Core\App;
 use KompanieApp\Core\Auth\Capability;
 use KompanieApp\Core\Auth\User;
 use KompanieApp\Core\Http\ApiError;
+use KompanieApp\Core\I18n\I18n;
 use KompanieApp\Core\Storage\Sql\Schema;
 use KompanieApp\Core\Storage\UserData;
 
@@ -28,6 +29,8 @@ use KompanieApp\Core\Storage\UserData;
  * - Antworten in anonymen Umfragen und Entwürfe (Bilder, Anhänge) nur beim eigenen Export: Sonst sähe die Verwaltung,
  *   wer was geantwortet hat, und was in der App nur die Person selbst sieht.
  * - Nutzungsauswertung (activity*) nur beim eigenen Export und für Admins mit view_activity, die sie ohnehin sehen.
+ * - Änderungsprotokoll (change_log) nur beim eigenen Export und mit view_changes: Einträge über die Person mit Werten,
+ *   Einträge von ihr ohne Werte.
  * Was die Person für andere eingetragen hat (created_by, updated_by), gehört nicht dazu.
  */
 final class PersonalDataExport
@@ -38,16 +41,16 @@ final class PersonalDataExport
      * Spalten je Tabelle, die nie in die Auskunft gehören (Schlüssel, Pseudonyme, Bildschirmfotos); je Tabelle, damit eine
      * gleich benannte Spalte anderswo nicht still fehlt. member_photos steht ganz unter person.photo.
      */
-    private const DROP_COLUMNS = ['poll_answers' => ['vote_ref'], 'push_subscriptions' => ['p256dh', 'auth'], 'bug_reports' => ['screenshot'], 'attachments' => ['file']];
+    private const DROP_COLUMNS = ['poll_answers' => ['vote_ref'], 'push_subscriptions' => ['p256dh', 'auth'], 'bug_reports' => ['screenshot'], 'report_inbox' => ['screenshot'], 'attachments' => ['file'], 'gallery_submissions' => ['file_key', 'md5']];
     private const ACTIVITY_TABLES = ['activity', 'activity_last'];
     /**
      * Rechte für die Auskunft über andere: Sie enthält Punkte, Strafen, Dienstgrade, Titel, Anwesenheit, namentliche
-     * Umfragen, E-Mails, Listen, Änderungen am Schwarzen Brett und Ämter; wer davon etwas in der App nicht sehen darf, bekommt es auch so nicht (in der Regel: Admins).
+     * Umfragen, E-Mails, Listen, Änderungen am Schwarzen Brett, Ämter und Zu- und Absagen bei Terminen; wer davon etwas in der App nicht sehen darf, bekommt es auch so nicht (in der Regel: Admins).
      */
     public const OTHERS_REQUIRE = [
-        Capability::CreateUsers, Capability::ViewPersonal, Capability::ManagePoints, Capability::ManagePenalties,
-        Capability::ManageRanks, Capability::ManageTitles, Capability::ManageAttendance, Capability::ManagePolls, Capability::SendMail,
-        Capability::ManageLists, Capability::PostBoard, Capability::ViewOffices,
+        Capability::ViewAccounts, Capability::ManageFormer, Capability::ViewPersonal, Capability::ViewPoints, Capability::ViewPenalties,
+        Capability::ViewPromotions, Capability::ViewTitles, Capability::ViewAttendance, Capability::ViewPollResults, Capability::ViewMail,
+        Capability::ViewLists, Capability::ViewBoardHistory, Capability::ViewOffices, Capability::ViewResponses, Capability::ViewWorkDuties,
     ];
 
     public function __construct(private readonly App $app)
@@ -58,13 +61,13 @@ final class PersonalDataExport
     public function export(User $actor, int $userId): array
     {
         if ($actor->preview) {
-            throw ApiError::forbidden('In der Vorschau gibt es keinen Export.');
+            throw ApiError::forbidden(I18n::t('In der Vorschau gibt es keinen Export.'));
         }
         $self = $actor->id === $userId;
         if (!self::mayExport($actor, $userId)) {
-            throw ApiError::forbidden('Die Auskunft über andere enthält alle Bereiche (Punkte, Strafen, Anwesenheit, Umfragen, E-Mails, persönliche Angaben); dafür fehlen dir Rechte.');
+            throw ApiError::forbidden(I18n::t('Die Auskunft über andere enthält alle Bereiche (Punkte, Strafen, Anwesenheit, Umfragen, E-Mails, persönliche Angaben); dafür fehlen dir Rechte.'));
         }
-        $target = $this->app->users->find($userId) ?? throw ApiError::notFound('Mitglied nicht gefunden.');
+        $target = $this->app->users->find($userId) ?? throw ApiError::notFound(I18n::t('Mitglied nicht gefunden.'));
         // Prüft für andere guardAccount (z. B. Konten von Admins nur für Admins).
         $profile = $this->app->members()->profile($userId, $actor);
         unset($profile['can_change_login'], $profile['can_export']);
@@ -85,7 +88,7 @@ final class PersonalDataExport
                 // bekommt sie.
                 $rows = [...$rows, ...$this->rows('poll_answers', 'SELECT * FROM {poll_answers} WHERE vote_ref = ? AND user_id IS NULL', [PollService::pseudonym($secret, $userId)])];
             }
-            if ($table === 'bug_reports' && !$self) {
+            if (($table === 'bug_reports' || $table === 'report_inbox') && !$self) {
                 // Wartende Fehlermeldungen sieht in der App niemand (sie gehen an die Betreuer); ihr Text kann Daten anderer
                 // enthalten: für andere nur, dass es sie gibt.
                 $rows = array_map(static fn (array $r): array => array_diff_key($r, ['report' => 1]), $rows);
@@ -101,7 +104,11 @@ final class PersonalDataExport
             'office_terms' => 'SELECT * FROM {office_terms} WHERE ended_for = ?',
             // Noch nicht zugestellte Benachrichtigungen an ihre Geräte: nur in der eigenen Auskunft (wie die Push-Adresse)
             ...($self ? ['push_queue' => 'SELECT q.* FROM {push_queue} q JOIN {push_subscriptions} s ON s.id = q.subscription_id WHERE s.user_id = ?'] : []),
-            'list_rows' => 'SELECT * FROM {list_rows} WHERE user_id = ?',
+            // Zeilen in Listen: die eigene und übernommene freie (Issue #572) mit den Einträgen darin
+            'list_rows' => 'SELECT * FROM {list_rows} WHERE ? IN (user_id, owner_id)',
+            'list_values' => 'SELECT v.* FROM {list_values} v JOIN {list_rows} r ON r.list_id = v.list_id AND r.uid = v.row_uid WHERE ? IN (r.user_id, r.owner_id)',
+            // Ausrüstung (Issue #575): für sich selbst immer, über andere nur mit dem Recht, das Inventar zu sehen
+            ...($self || $actor->can(Capability::ViewInventory) ? ['inventory_issues' => 'SELECT * FROM {inventory_issues} WHERE user_id = ?'] : []),
             // Änderungen am Schwarzen Brett, die sie gemacht hat (bleiben beim Löschen als Verlauf der Nachricht)
             'board_message_revisions' => 'SELECT * FROM {board_message_revisions} WHERE user_id = ?',
             // Entwürfe (Bilder, Anhänge) sieht in der App nur die Person selbst (RichImageService, AttachmentService::canView):
@@ -129,6 +136,19 @@ final class PersonalDataExport
             $seen = $this->app->db->select('SELECT area, at FROM {activity_seen} WHERE token = ? ORDER BY area', [ActivityService::token($activitySecret, $userId)]);
             if ($seen !== []) {
                 $data['activity_seen'] = $seen;
+            }
+        }
+
+        // Änderungsprotokoll: Einträge über die Person mit Werten, Einträge von ihr ohne Werte (darin stehen Angaben anderer);
+        // für sie selbst und wer das Protokoll ohnehin sieht.
+        if ($self || $actor->can(Capability::ViewChanges)) {
+            try {
+                $changes = $this->app->changeLog()->export($userId);
+                if ($changes['about'] !== [] || $changes['by'] !== []) {
+                    $data['change_log'] = $changes;
+                }
+            } catch (\RuntimeException $e) {
+                error_log('Kompanie-App: Änderungsprotokoll nicht in der Auskunft: ' . $e->getMessage());
             }
         }
 

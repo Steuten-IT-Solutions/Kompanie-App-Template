@@ -18,9 +18,11 @@ import { api, type RichImageLimits } from '../api';
 import { formatBytes } from '../format';
 import { Indent } from './indent';
 import { cleanPastedHtml, isOfficeHtml, rtfImages } from './wordPaste';
+import { alertAsk, promptAsk } from '../ask';
+import { t, tn } from '../i18n';
 
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
-/** Anfangsbreite eingefügter Bilder (nur die Anzeige; gespeichert wird das Bild in Originalgröße, die Breite ist änderbar). */
+/** Anfangsbreite eingefügter Bilder (nur die Anzeige; gespeichert wird das Bild mit höchstens 2048 Pixeln an der längeren Kante, die Breite ist änderbar). */
 const IMAGE_WIDTH = 480;
 
 /** Bild mit der Kennung aus dem Bildspeicher (data-image); nur solche Bilder behält der Server. */
@@ -38,7 +40,7 @@ const RichImage = Image.extend({
 });
 
 const FONTS = [
-  ['', 'Schriftart'],
+  ['', t('Schriftart')],
   ['Arial, Helvetica, sans-serif', 'Arial'],
   ['Calibri, Carlito, sans-serif', 'Calibri'],
   ['Verdana, Geneva, sans-serif', 'Verdana'],
@@ -88,6 +90,8 @@ interface Props {
   signature?: SignatureAction;
   /** Kennung für Tests und Verweise */
   id?: string;
+  /** false: ohne Bilder (z. B. Beschreibung einer Kompanie, Issue #280: öffentlich ohne Bildauslieferung) */
+  images?: boolean;
 }
 
 function Button({
@@ -123,12 +127,13 @@ function Button({
   );
 }
 
-function Toolbar({ editor, onImage, signature }: { editor: Editor; onImage: () => void; signature?: SignatureAction }) {
+function Toolbar({ editor, onImage, signature }: { editor: Editor; onImage: (() => void) | null; signature?: SignatureAction }) {
   const style = editor.getAttributes('textStyle') as { fontFamily?: string; fontSize?: string; color?: string; backgroundColor?: string };
   const inTable = editor.isActive('table');
-  const setLink = () => {
+  const [more, setMore] = useState(false);
+  const setLink = async () => {
     const current = (editor.getAttributes('link').href as string | undefined) ?? '';
-    const input = window.prompt('Adresse des Links (https://…, E-Mail-Adresse oder Telefonnummer). Leer entfernt den Link.', current);
+    const input = await promptAsk(t('Adresse des Links (https://…, E-Mail-Adresse oder Telefonnummer). Leer entfernt den Link.'), current);
     if (input === null) return;
     if (input.trim() === '') {
       editor.chain().focus().extendMarkRange('link').unsetLink().run();
@@ -136,7 +141,7 @@ function Toolbar({ editor, onImage, signature }: { editor: Editor; onImage: () =
     }
     const href = normalizeLink(input);
     if (href === null) {
-      window.alert('Erlaubt sind Adressen mit https://, E-Mail-Adressen und Telefonnummern.');
+      await alertAsk(t('Erlaubt sind Adressen mit https://, E-Mail-Adressen und Telefonnummern.'));
       return;
     }
     if (editor.state.selection.empty && !editor.isActive('link')) {
@@ -150,109 +155,43 @@ function Toolbar({ editor, onImage, signature }: { editor: Editor; onImage: () =
     }
   };
   return (
-    <div className="rich-toolbar" role="toolbar" aria-label="Formatierung">
+    <div className="rich-toolbar" role="toolbar" aria-label={t('Formatierung')}>
       <div className="rich-group">
-        <select
-          className="rich-select"
-          aria-label="Schriftart"
-          value={FONTS.some(([v]) => v === style.fontFamily) ? style.fontFamily : ''}
-          onChange={(e) =>
-            e.target.value ? editor.chain().focus().setFontFamily(e.target.value).run() : editor.chain().focus().unsetFontFamily().run()
-          }
-        >
-          {FONTS.map(([v, l]) => (
-            <option key={l} value={v}>
-              {l}
-            </option>
-          ))}
-        </select>
-        <select
-          className="rich-select rich-size"
-          aria-label="Schriftgröße"
-          value={SIZES.includes(style.fontSize ?? '') ? style.fontSize : ''}
-          onChange={(e) =>
-            e.target.value ? editor.chain().focus().setFontSize(e.target.value).run() : editor.chain().focus().unsetFontSize().run()
-          }
-        >
-          <option value="">Größe</option>
-          {SIZES.map((s) => (
-            <option key={s} value={s}>
-              {s.replace('pt', '')}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="rich-group">
-        <Button editor={editor} label="Fett" active={editor.isActive('bold')} onClick={(e) => e.chain().focus().toggleBold().run()}>
-          <b>F</b>
-        </Button>
-        <Button editor={editor} label="Kursiv" active={editor.isActive('italic')} onClick={(e) => e.chain().focus().toggleItalic().run()}>
-          <i>K</i>
+        <Button editor={editor} label={t('Fett')} active={editor.isActive('bold')} onClick={(e) => e.chain().focus().toggleBold().run()}>
+          <b>{t('F')}</b>
         </Button>
         <Button
           editor={editor}
-          label="Unterstrichen"
+          label={t('Kursiv')}
+          active={editor.isActive('italic')}
+          onClick={(e) => e.chain().focus().toggleItalic().run()}
+        >
+          <i>{t('K')}</i>
+        </Button>
+        <Button
+          editor={editor}
+          label={t('Unterstrichen')}
           active={editor.isActive('underline')}
           onClick={(e) => e.chain().focus().toggleUnderline().run()}
         >
           <u>U</u>
         </Button>
-        <Button
-          editor={editor}
-          label="Durchgestrichen"
-          active={editor.isActive('strike')}
-          onClick={(e) => e.chain().focus().toggleStrike().run()}
-        >
-          <s>S</s>
-        </Button>
-        <label className="rich-tool rich-color" title="Textfarbe">
+        <label className="rich-tool rich-color" title={t('Textfarbe')}>
           <span aria-hidden="true" style={{ borderBottomColor: style.color ?? 'currentColor' }}>
             A
           </span>
           <input
             type="color"
-            aria-label="Textfarbe"
+            aria-label={t('Textfarbe')}
             value={toHex(style.color) ?? '#000000'}
             onChange={(e) => editor.chain().focus().setColor(e.target.value).run()}
           />
         </label>
-        <label className="rich-tool rich-color" title="Hintergrundfarbe (markieren)">
-          <span aria-hidden="true" className="rich-highlight" style={{ backgroundColor: style.backgroundColor ?? 'transparent' }}>
-            ab
-          </span>
-          <input
-            type="color"
-            aria-label="Hintergrundfarbe"
-            value={toHex(style.backgroundColor) ?? '#ffff00'}
-            onChange={(e) => editor.chain().focus().setBackgroundColor(e.target.value).run()}
-          />
-        </label>
-        <Button editor={editor} label="Formatierung entfernen" onClick={(e) => e.chain().focus().unsetAllMarks().unsetTextAlign().run()}>
-          ⌫
-        </Button>
       </div>
       <div className="rich-group">
-        {(
-          [
-            ['left', 'Linksbündig', '⇤'],
-            ['center', 'Zentriert', '↔'],
-            ['right', 'Rechtsbündig', '⇥'],
-            ['justify', 'Blocksatz', '≡'],
-          ] as const
-        ).map(([align, label, icon]) => (
-          <Button
-            key={align}
-            editor={editor}
-            label={label}
-            active={editor.isActive({ textAlign: align })}
-            onClick={(e) => e.chain().focus().setTextAlign(align).run()}
-          >
-            {icon}
-          </Button>
-        ))}
         <Button
           editor={editor}
-          label="Aufzählung"
+          label={t('Aufzählung')}
           active={editor.isActive('bulletList')}
           onClick={(e) => e.chain().focus().toggleBulletList().run()}
         >
@@ -260,64 +199,161 @@ function Toolbar({ editor, onImage, signature }: { editor: Editor; onImage: () =
         </Button>
         <Button
           editor={editor}
-          label="Nummerierte Liste"
+          label={t('Nummerierte Liste')}
           active={editor.isActive('orderedList')}
           onClick={(e) => e.chain().focus().toggleOrderedList().run()}
         >
           1.
         </Button>
-        <Button editor={editor} label="Einzug verkleinern" onClick={(e) => e.chain().focus().outdent().run()}>
-          ⇠
-        </Button>
-        <Button editor={editor} label="Einzug vergrößern" onClick={(e) => e.chain().focus().indent().run()}>
-          ⇢
-        </Button>
-      </div>
-      <div className="rich-group">
-        <Button editor={editor} label="Link" active={editor.isActive('link')} onClick={setLink}>
+        <Button editor={editor} label={t('Link')} active={editor.isActive('link')} onClick={setLink}>
           🔗
         </Button>
-        <Button editor={editor} label="Bild einfügen" onClick={onImage}>
-          🖼
-        </Button>
-        <Button editor={editor} label="Trennlinie" onClick={(e) => e.chain().focus().setHorizontalRule().run()}>
-          ―
-        </Button>
-        <Button
-          editor={editor}
-          label="Tabelle einfügen"
-          onClick={(e) => e.chain().focus().insertTable({ rows: 2, cols: 2, withHeaderRow: false }).run()}
-        >
-          ▦
-        </Button>
-        {inTable && (
-          <>
-            <Button editor={editor} label="Zeile darunter einfügen" onClick={(e) => e.chain().focus().addRowAfter().run()}>
-              +Z
-            </Button>
-            <Button editor={editor} label="Spalte rechts einfügen" onClick={(e) => e.chain().focus().addColumnAfter().run()}>
-              +S
-            </Button>
-            <Button editor={editor} label="Zeile löschen" onClick={(e) => e.chain().focus().deleteRow().run()}>
-              −Z
-            </Button>
-            <Button editor={editor} label="Spalte löschen" onClick={(e) => e.chain().focus().deleteColumn().run()}>
-              −S
-            </Button>
-            <Button editor={editor} label="Tabelle löschen" onClick={(e) => e.chain().focus().deleteTable().run()}>
-              ✕▦
-            </Button>
-          </>
+        {onImage && (
+          <Button editor={editor} label={t('Bild einfügen')} onClick={onImage}>
+            🖼
+          </Button>
         )}
       </div>
       <div className="rich-group">
-        <Button editor={editor} label="Rückgängig" disabled={!editor.can().undo()} onClick={(e) => e.chain().focus().undo().run()}>
+        <Button editor={editor} label={t('Rückgängig')} disabled={!editor.can().undo()} onClick={(e) => e.chain().focus().undo().run()}>
           ↶
         </Button>
-        <Button editor={editor} label="Wiederholen" disabled={!editor.can().redo()} onClick={(e) => e.chain().focus().redo().run()}>
+        <Button editor={editor} label={t('Wiederholen')} disabled={!editor.can().redo()} onClick={(e) => e.chain().focus().redo().run()}>
           ↷
         </Button>
+        <button
+          type="button"
+          className={`rich-tool rich-more${more ? ' active' : ''}`}
+          aria-label={t('Weitere Werkzeuge')}
+          title={t('Weitere Werkzeuge')}
+          aria-expanded={more}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => setMore(!more)}
+        >
+          ⋯
+        </button>
       </div>
+      {/* Seltener gebraucht (Issue #347): hinter „⋯“, damit die Leiste auf dem Handy kurz bleibt */}
+      {more && (
+        <>
+          <div className="rich-group">
+            <select
+              className="rich-select"
+              aria-label={t('Schriftart')}
+              value={FONTS.some(([v]) => v === style.fontFamily) ? style.fontFamily : ''}
+              onChange={(e) =>
+                e.target.value ? editor.chain().focus().setFontFamily(e.target.value).run() : editor.chain().focus().unsetFontFamily().run()
+              }
+            >
+              {FONTS.map(([v, l]) => (
+                <option key={l} value={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
+            <select
+              className="rich-select rich-size"
+              aria-label={t('Schriftgröße')}
+              value={SIZES.includes(style.fontSize ?? '') ? style.fontSize : ''}
+              onChange={(e) =>
+                e.target.value ? editor.chain().focus().setFontSize(e.target.value).run() : editor.chain().focus().unsetFontSize().run()
+              }
+            >
+              <option value="">{t('Größe')}</option>
+              {SIZES.map((s) => (
+                <option key={s} value={s}>
+                  {s.replace('pt', '')}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="rich-group">
+            <Button
+              editor={editor}
+              label={t('Durchgestrichen')}
+              active={editor.isActive('strike')}
+              onClick={(e) => e.chain().focus().toggleStrike().run()}
+            >
+              <s>S</s>
+            </Button>
+            <label className="rich-tool rich-color" title={t('Hintergrundfarbe (markieren)')}>
+              <span aria-hidden="true" className="rich-highlight" style={{ backgroundColor: style.backgroundColor ?? 'transparent' }}>
+                ab
+              </span>
+              <input
+                type="color"
+                aria-label={t('Hintergrundfarbe')}
+                value={toHex(style.backgroundColor) ?? '#ffff00'}
+                onChange={(e) => editor.chain().focus().setBackgroundColor(e.target.value).run()}
+              />
+            </label>
+            <Button
+              editor={editor}
+              label={t('Formatierung entfernen')}
+              onClick={(e) => e.chain().focus().unsetAllMarks().unsetTextAlign().run()}
+            >
+              ⌫
+            </Button>
+          </div>
+          <div className="rich-group">
+            {(
+              [
+                ['left', t('Linksbündig'), '⇤'],
+                ['center', t('Zentriert'), '↔'],
+                ['right', t('Rechtsbündig'), '⇥'],
+                ['justify', t('Blocksatz'), '≡'],
+              ] as const
+            ).map(([align, label, icon]) => (
+              <Button
+                key={align}
+                editor={editor}
+                label={label}
+                active={editor.isActive({ textAlign: align })}
+                onClick={(e) => e.chain().focus().setTextAlign(align).run()}
+              >
+                {icon}
+              </Button>
+            ))}
+            <Button editor={editor} label={t('Einzug verkleinern')} onClick={(e) => e.chain().focus().outdent().run()}>
+              ⇠
+            </Button>
+            <Button editor={editor} label={t('Einzug vergrößern')} onClick={(e) => e.chain().focus().indent().run()}>
+              ⇢
+            </Button>
+          </div>
+          <div className="rich-group">
+            <Button editor={editor} label={t('Trennlinie')} onClick={(e) => e.chain().focus().setHorizontalRule().run()}>
+              ―
+            </Button>
+            <Button
+              editor={editor}
+              label={t('Tabelle einfügen')}
+              onClick={(e) => e.chain().focus().insertTable({ rows: 2, cols: 2, withHeaderRow: false }).run()}
+            >
+              ▦
+            </Button>
+          </div>
+        </>
+      )}
+      {inTable && (
+        <div className="rich-group">
+          <Button editor={editor} label={t('Zeile darunter einfügen')} onClick={(e) => e.chain().focus().addRowAfter().run()}>
+            {t('+Z')}
+          </Button>
+          <Button editor={editor} label={t('Spalte rechts einfügen')} onClick={(e) => e.chain().focus().addColumnAfter().run()}>
+            {t('+S')}
+          </Button>
+          <Button editor={editor} label={t('Zeile löschen')} onClick={(e) => e.chain().focus().deleteRow().run()}>
+            {t('−Z')}
+          </Button>
+          <Button editor={editor} label={t('Spalte löschen')} onClick={(e) => e.chain().focus().deleteColumn().run()}>
+            {t('−S')}
+          </Button>
+          <Button editor={editor} label={t('Tabelle löschen')} onClick={(e) => e.chain().focus().deleteTable().run()}>
+            ✕▦
+          </Button>
+        </div>
+      )}
       {signature &&
         (signature.html !== null ? (
           <button
@@ -333,11 +369,11 @@ function Toolbar({ editor, onImage, signature }: { editor: Editor; onImage: () =
                 .run();
             }}
           >
-            Signatur einfügen
+            {t('Signatur einfügen')}
           </button>
         ) : (
           <button type="button" className="btn btn-small btn-link rich-signature" onClick={signature.onSetup}>
-            Noch keine Signatur – jetzt einrichten
+            {t('Noch keine Signatur – jetzt einrichten')}
           </button>
         ))}
     </div>
@@ -353,7 +389,7 @@ function toHex(color: string | undefined): string | null {
   return '#' + [m[1], m[2], m[3]].map((n) => Number(n).toString(16).padStart(2, '0')).join('');
 }
 
-export default function RichTextEditor({ value, onChange, label, signature, id }: Props) {
+export default function RichTextEditor({ value, onChange, label, signature, id, images = true }: Props) {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(0);
   /** Größte Bilddatei, die der Server annimmt (nach dem ersten Hochladen bekannt, zur Anzeige) */
@@ -365,8 +401,12 @@ export default function RichTextEditor({ value, onChange, label, signature, id }
 
   /** Bilder hochladen und einfügen; meldet technische Grenzen des Servers verständlich. */
   async function upload(files: File[], pos?: number): Promise<{ uid: string; url: string; width: number }[]> {
+    if (!images) {
+      setNotice(t('Bilder sind hier nicht möglich.'));
+      return [];
+    }
     const ok = files.filter((f) => IMAGE_TYPES.includes(f.type));
-    if (ok.length < files.length) setNotice('Erlaubt sind Bilder als JPG, PNG oder WebP.');
+    if (ok.length < files.length) setNotice(t('Erlaubt sind Bilder als JPG, PNG oder WebP.'));
     const out: { uid: string; url: string; width: number }[] = [];
     setBusy((n) => n + 1);
     try {
@@ -375,7 +415,11 @@ export default function RichTextEditor({ value, onChange, label, signature, id }
       for (const file of ok) {
         if (max !== null && file.size > max) {
           setNotice(
-            `„${file.name}“ ist ${formatBytes(file.size)} groß; der Server nimmt Bilder bis ${formatBytes(max)} an. Bitte ein kleineres Bild wählen.`,
+            t('„{name}“ ist {size} groß; der Server nimmt Bilder bis {max} an. Bitte ein kleineres Bild wählen.', {
+              name: file.name,
+              size: formatBytes(file.size),
+              max: formatBytes(max),
+            }),
           );
           continue;
         }
@@ -461,9 +505,11 @@ export default function RichTextEditor({ value, onChange, label, signature, id }
           editorRef.current?.chain().focus().insertContent(out).run();
           if (cleaned.missingImages > 0) {
             setNotice(
-              cleaned.missingImages === 1
-                ? 'Ein Bild konnte nicht übernommen werden. Bitte einzeln einfügen (über 🖼 oder per Kopieren nur des Bilds).'
-                : `${cleaned.missingImages} Bilder konnten nicht übernommen werden. Bitte einzeln einfügen (über 🖼 oder per Kopieren nur des Bilds).`,
+              tn(
+                'Ein Bild konnte nicht übernommen werden. Bitte einzeln einfügen (über 🖼 oder per Kopieren nur des Bilds).',
+                '{count} Bilder konnten nicht übernommen werden. Bitte einzeln einfügen (über 🖼 oder per Kopieren nur des Bilds).',
+                cleaned.missingImages,
+              ),
             );
           }
         })();
@@ -479,7 +525,7 @@ export default function RichTextEditor({ value, onChange, label, signature, id }
             dropped++;
           }
         });
-        if (dropped > 0) setNotice('Bilder aus anderen Quellen werden nicht übernommen. Bitte das Bild speichern und über 🖼 einfügen.');
+        if (dropped > 0) setNotice(t('Bilder aus anderen Quellen werden nicht übernommen. Bitte das Bild speichern und über 🖼 einfügen.'));
         return doc.body.innerHTML;
       },
     },
@@ -490,7 +536,7 @@ export default function RichTextEditor({ value, onChange, label, signature, id }
   if (!editor) return null;
   return (
     <div className="rich-editor" data-testid={id ? `${id}-editor` : undefined}>
-      <Toolbar editor={editor} onImage={() => fileInput.current?.click()} signature={signature} />
+      <Toolbar editor={editor} onImage={images ? () => fileInput.current?.click() : null} signature={signature} />
       <EditorContent editor={editor} />
       <input
         ref={fileInput}
@@ -506,7 +552,8 @@ export default function RichTextEditor({ value, onChange, label, signature, id }
       />
       {busy > 0 && (
         <p className="muted small">
-          Bild wird hochgeladen …{maxBytes !== null && ` (der Server nimmt Bilder bis ${formatBytes(maxBytes)} an)`}
+          {t('Bild wird hochgeladen …')}
+          {maxBytes !== null && ' ' + t('(der Server nimmt Bilder bis {max} an)', { max: formatBytes(maxBytes) })}
         </p>
       )}
       {notice && (

@@ -26,6 +26,9 @@ const ALL_FEATURES = [
   'offices',
   'lists',
   'mail',
+  'sponsors',
+  'companies',
+  'passive',
 ];
 /** Admin mit allen Rechten und allen Bereichen. */
 const admin: HelpContext = { boardWriter: true, can: () => true, features: Object.fromEntries(ALL_FEATURES.map((f) => [f, true])) };
@@ -57,11 +60,15 @@ function sees(slug: string, ctx: HelpContext): boolean {
 const PATHS = [
   ['termine'],
   ['termine', 'verwalten'],
+  ['termine', 'kalender'],
   ['news'],
   ['news', 'abc'],
   ['galerie'],
   ['galerie', '3'],
+  ['sponsoren'],
+  ['kompanien'],
   ['intern'],
+  ['menue', '1'],
   ['dokumente'],
   ['dokumente', '5'],
   ['dokumente', 'verwalten'],
@@ -77,6 +84,7 @@ const PATHS = [
   ['meins', 'strafen'],
   ['meins', 'dienstgrad'],
   ['meins', 'anwesenheit'],
+  ['meins', 'passive'],
   ['meins', 'konto'],
   ['meins', 'konto', 'signatur'],
   ['meins', 'aemter'],
@@ -105,6 +113,9 @@ const PATHS = [
   ['verwaltung', 'ehemalige'],
   ['verwaltung', 'ehemalige', 'import'],
   ['verwaltung', 'ehemalige', 'neu'],
+  ['verwaltung', 'anfragen'],
+  ['verwaltung', 'passive'],
+  ['verwaltung', 'bericht'],
   ...['mitglied', 'ehemalige'].flatMap((base) =>
     ['uebersicht', 'konto', 'punkte', 'strafen', 'dienstgrad', 'titel', 'aemter', 'geburtstag', 'eintritt', 'austritt'].map((s) => [
       'verwaltung',
@@ -122,13 +133,18 @@ const PATHS = [
   ['inventar', 'verlauf', '4'],
   ['konto'],
   ['anmelden'],
+  ['registrieren'],
+  ['registrieren', 'stand'],
   ['benachrichtigungen'],
   ['installieren'],
   ['einrichtung'],
   ['einstellungen'],
   ...[
     'bereiche',
+    'navigation',
+    'rechtliches',
     'rollen',
+    'zugang',
     'google',
     'kalender',
     'galerie',
@@ -160,6 +176,14 @@ test('Termine: passend zu Kalender, öffentlichen Terminen und Geburtstagen', ()
   assert.equal(helpSlug(['termine'], withRights(['member'], ['birthdays'])), 'geburtstage');
 });
 
+test('Passive: Verwaltung und Meins → Meine Passiven', () => {
+  assert.equal(helpSlug(['verwaltung', 'passive'], admin), 'passive-verwalten');
+  const caretaker = withRights(['member'], ['passive']);
+  assert.equal(helpSlug(['meins', 'passive'], caretaker), 'meine-passiven');
+  assert.ok(sees('meine-passiven', caretaker));
+  assert.ok(!sees('passive-verwalten', caretaker));
+});
+
 test('Meins: ohne Unterseite die Übersicht, sonst die Seite zur Unterseite', () => {
   const member = withRights(['member'], ['titles']);
   assert.equal(helpSlug(['meins'], member), 'meins-uebersicht');
@@ -175,6 +199,11 @@ test('Eine eigene Seite je Bildschirm', () => {
   const cases: [string[], string][] = [
     [['news', 'abc'], 'neuigkeiten-beitrag'],
     [['galerie', '3'], 'galerie-album'],
+    [['galerie', 'verwalten'], 'galerie-verwalten'],
+    [['sponsoren'], 'sponsoren'],
+    [['verwaltung', 'sponsoren'], 'sponsoren-verwalten'],
+    [['kompanien'], 'kompanien'],
+    [['verwaltung', 'kompanien'], 'kompanien-verwalten'],
     [['intern'], 'intern'],
     [['dienstgrade'], 'dienstgrade'],
     [['punktekatalog'], 'punktekatalog-ansehen'],
@@ -203,6 +232,10 @@ test('Eine eigene Seite je Bildschirm', () => {
     [['verwaltung', 'ehemalige', 'neu'], 'ehemalige-anlegen'],
     [['einstellungen', 'kalender'], 'admin-kalender'],
     [['einstellungen', 'neuerungen'], 'admin-neuerungen'],
+    [['einstellungen', 'rechtliches'], 'admin-rechtliches'],
+    [['einstellungen', 'zugang'], 'admin-zugang'],
+    [['verwaltung', 'anfragen'], 'anfragen-freigeben'],
+    [['registrieren', 'bestaetigen', 'abc'], 'zugang-beantragen'],
   ];
   for (const [p, expected] of cases) assert.equal(helpSlug(p, admin), expected, p.join('/'));
 });
@@ -210,6 +243,7 @@ test('Eine eigene Seite je Bildschirm', () => {
 test('Mitgliederliste und Seite eines Mitglieds: für jede Aufgabe, die sie öffnet, sichtbar', () => {
   const cases: [string, string][] = [
     ['create_users', ''],
+    ['manage_former', ''],
     ['promote_users', ''],
     ['manage_points', 'points'],
     ['manage_penalties', 'penalties'],
@@ -234,8 +268,9 @@ test('Mitgliederliste und Seite eines Mitglieds: für jede Aufgabe, die sie öff
     helpSlug(['verwaltung', 'mitglied', '7', 'geburtstag'], withRights(['manage_points'], ['points', 'birthdays'])),
     'mitglied-uebersicht',
   );
-  assert.equal(helpSlug(['verwaltung', 'ehemalige'], withRights(['create_users'])), 'ehemalige-mitglieder');
-  assert.equal(helpSlug(['verwaltung', 'ehemalige', 'import'], withRights(['create_users'])), 'ehemalige-mitglieder');
+  assert.equal(helpSlug(['verwaltung', 'ehemalige'], withRights(['manage_former'])), 'ehemalige-mitglieder');
+  assert.equal(helpSlug(['verwaltung', 'ehemalige', 'import'], withRights(['manage_former'])), 'ehemalige-mitglieder');
+  assert.equal(helpSlug(['verwaltung', 'ehemalige', 'neu'], withRights(['manage_former'])), 'ehemalige-anlegen');
 });
 
 test('Schwarzes Brett: lesen oder schreiben', () => {

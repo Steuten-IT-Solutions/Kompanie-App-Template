@@ -43,9 +43,14 @@ function precacheList(): Plugin {
       outDir = config.build.outDir.startsWith('/') ? config.build.outDir : join(config.root, config.build.outDir);
     },
     generateBundle(_options, bundle) {
-      // Die Bild-Dekodierer von pdf.js (selten gebraucht, groß) erst bei Bedarf speichern.
+      // Die Bild-Dekodierer von pdf.js (selten gebraucht, groß) erst bei Bedarf speichern, ebenso die Schrift des
+      // Berichts als PDF (src/reportFont.ts, gut 1 MB, nur für die Verwaltung).
+      const onDemand = (f: string) => {
+        const out = bundle[f];
+        return out.type === 'chunk' && out.moduleIds.some((id) => /\.ttf\?inline$/.test(id));
+      };
       files = Object.keys(bundle)
-        .filter((f) => f.startsWith('assets/') && !f.startsWith(`assets/${PDFJS_DIR}`))
+        .filter((f) => f.startsWith('assets/') && !f.startsWith(`assets/${PDFJS_DIR}`) && !onDemand(f))
         .sort();
     },
     closeBundle() {
@@ -60,6 +65,41 @@ function precacheList(): Plugin {
         .replace('const PRECACHE = [];', () => `const PRECACHE = ${JSON.stringify([...files, ...icons])};`);
       if (out === sw) throw new Error('sw.js: Platzhalter für den Vorab-Speicher nicht gefunden.');
       writeFileSync(file, out);
+    },
+  };
+}
+
+// Einstieg ist src/boot.ts (Sprache und ihr Katalog), die App selbst (src/main.tsx) lädt er nach. Damit der Browser die
+// App und ihr CSS trotzdem gleich mit der Seite holt (wie vorher als Einstieg), stehen sie als modulepreload und
+// stylesheet in index.html; ausgeführt wird die App erst, wenn boot.ts sie importiert.
+function preloadApp(): Plugin {
+  return {
+    name: 'kompanie-preload-app',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(_html, ctx) {
+        const bundle = ctx.bundle;
+        if (!bundle) return [];
+        // Die App ist der nachgeladene Teil, der src/main.tsx enthält (facadeModuleId fehlt, wenn Rollup Module zusammenlegt).
+        const main = Object.values(bundle).find(
+          (c) => c.type === 'chunk' && c.isDynamicEntry && c.moduleIds.some((id) => id.endsWith('/src/main.tsx')),
+        );
+        if (!main || main.type !== 'chunk') throw new Error('index.html: Teil der App (src/main.tsx) nicht gefunden.');
+        const css = [...(main.viteMetadata?.importedCss ?? [])];
+        return [
+          ...css.map((href) => ({
+            tag: 'link',
+            attrs: { rel: 'stylesheet', crossorigin: true, href: './' + href },
+            injectTo: 'head' as const,
+          })),
+          ...[main.fileName, ...main.imports.filter((f) => !(bundle[f]?.type === 'chunk' && bundle[f].isEntry))].map((href) => ({
+            tag: 'link',
+            attrs: { rel: 'modulepreload', crossorigin: true, href: './' + href },
+            injectTo: 'head' as const,
+          })),
+        ];
+      },
     },
   };
 }
@@ -123,6 +163,7 @@ export default defineConfig({
     brandHtml(),
     pdfjsDecoders(),
     precacheList(),
+    preloadApp(),
     thirdPartyLicenses({ root: fileURLToPath(new URL('../..', import.meta.url)) }),
   ],
   css: { postcss: { plugins: [themeOverride()] } },

@@ -33,6 +33,16 @@ Rechte wirken nur in eingeschalteten Bereichen. Außerdem sieht jede Rolle nur, 
 
 Siehe auch [Mitglied anlegen](seite:mitglieder-anlegen).
 
+## Jemand meldet sich an und ist danach trotzdem nicht angemeldet
+Das kam vor allem nach einem Handywechsel vor, bei dem alle Daten samt installierter App auf das neue Handy kopiert wurden. Die App erkennt das selbst: Kommt die Anmeldung nicht an, setzt sie ihre gespeicherten Daten auf diesem Gerät zurück (Einstellungen und noch nicht gesendete Änderungen bleiben) und bittet mit dem Fenster **Bitte noch einmal anmelden**, sich erneut anzumelden. Danach klappt es in der Regel.
+
+Woran es lag, steht im [Änderungsprotokoll](seite:admin-aenderungen) unter **Anmeldung kam auf einem Gerät nicht an**, z. B. ob das Anmelde-Cookie gar nicht ankam oder die Uhr am Gerät falsch geht.
+
+Erscheint stattdessen **Anmeldung klappt nicht**, liegt es am Gerät selbst. Die Person prüft dann:
+1. In den Einstellungen des Handys, ob Datum und Uhrzeit automatisch gestellt werden.
+2. Im Browser, ob Cookies für die Seite erlaubt sind.
+3. Hilft das nicht: die App vom Home-Bildschirm entfernen, sich im Browser anmelden und die App danach neu installieren (siehe [Die App aufs Handy holen](seite:app-installieren)).
+
 ## Bilder der {bereich.gallery} erscheinen grau
 Neue Bilder bereitet die App beim ersten Abruf und im Hintergrund auf. Bei vielen neuen Bildern zeigt sie für einige kurz einen grauen Platzhalter und lädt sie dann von selbst nach. Meist genügt es zu warten.
 
@@ -57,6 +67,9 @@ Läuft die Verbindung immer wieder nach 7 Tagen ab, ist das Google-Projekt noch 
 - Die Zeile **Push-Benachrichtigungen** der Ampel zeigt, ob der Server Benachrichtigungen senden kann. Fehlt dort etwas, kann das nur der Hoster nachrüsten.
 - Liegt es am Gerät (abgelehnte Nachfrage des Browsers, iPhone ohne installierte App), hilft [Benachrichtigungen](seite:benachrichtigungen).
 
+## Neues ist nach einem Update nicht zu sehen
+Eine App, die im Hintergrund weiterläuft, zeigt noch die Version, mit der sie gestartet wurde. Sobald sie die neue Version geladen hat, erscheint oben der Hinweis **Die App wurde aktualisiert** mit **Neu starten**. Wer ihn ausgeblendet hat, sieht die neue Version beim nächsten Öffnen der App. Erscheint der Hinweis nicht, schließe die App ganz und öffne sie neu.
+
 ## Updates kommen nicht an
 Unter **Verwaltung** → **Einstellungen** → **Zustand und Updates** steht unter **Updates**, was zuletzt passiert ist und warum eine neue Version nicht eingespielt werden kann. Häufige Gründe:
 - **Automatische Updates sind gesperrt** (mit WordPress z. B. in den Einstellungen der Webseite): Spiel neue Versionen dort von Hand ein.
@@ -80,5 +93,5 @@ Dann sind Dateien mit Daten aus dem Internet abrufbar. Handle sofort.
 
 ## Nichts davon hilft
 - Ist unter der Ampel bei **Hilfe** eine Kontaktadresse hinterlegt, melde dich dort.
-- Oder melde den Fehler direkt aus der App, siehe [Fehler melden](seite:fehler-melden).
+- Oder melde den Fehler direkt aus der App, siehe [Fehler melden](seite:fehler-melden). Die Meldung geht zuerst an eure Admins.
 - Haben die Statusmeldungen eure Zustimmung, sehen die Betreuer schwere Fehler oft schon von selbst.

@@ -18,14 +18,14 @@ final class GalleryRepository
     }
 
     /**
-     * Alle Alben mit einer Abfrage, für den Abgleich.
+     * Alle Alben aus Drive mit einer Abfrage, für den Abgleich (ohne Alben der App).
      *
      * @return array<string, array<string, mixed>> Drive-ID => Zeile
      */
     public function albumsByDriveId(): array
     {
         $out = [];
-        foreach ($this->db->select('SELECT * FROM {albums}') as $row) {
+        foreach ($this->db->select("SELECT * FROM {albums} WHERE source = 'drive'") as $row) {
             $out[(string) $row['drive_id']] = $row;
         }
         return $out;
@@ -121,15 +121,15 @@ final class GalleryRepository
 
     /**
      * @param int[] $keep
-     * @return array<int, array<string, mixed>> Bilder, die nicht in $keep sind
+     * @return array<int, array<string, mixed>> Bilder aus Drive, die nicht in $keep sind (hochgeladene nie)
      */
     public function photosExcept(array $keep): array
     {
         if ($keep === []) {
-            return $this->db->select('SELECT * FROM {photos}');
+            return $this->db->select("SELECT * FROM {photos} WHERE source = 'drive'");
         }
         $in = implode(', ', array_map('intval', $keep));
-        return $this->db->select("SELECT * FROM {photos} WHERE id NOT IN ($in)");
+        return $this->db->select("SELECT * FROM {photos} WHERE source = 'drive' AND id NOT IN ($in)");
     }
 
     public function deletePhoto(int $id): void
@@ -137,12 +137,78 @@ final class GalleryRepository
         $this->db->execute('DELETE FROM {photos} WHERE id = ?', [$id]);
     }
 
-    /** @param int[] $ids Alben, die es in Drive nicht mehr gibt */
+    /**
+     * Alben, die es in Drive nicht mehr gibt; Alben der App und Alben mit hochgeladenen Bildern bleiben.
+     *
+     * @param int[] $ids
+     */
     public function deleteAlbums(array $ids): void
     {
         if ($ids !== []) {
-            $this->db->execute('DELETE FROM {albums} WHERE id IN (' . implode(', ', array_map('intval', $ids)) . ')');
+            $this->db->execute(
+                "DELETE FROM {albums} WHERE id IN (" . implode(', ', array_map('intval', $ids)) . ") AND source = 'drive'
+                 AND NOT EXISTS (SELECT 1 FROM {photos} p WHERE p.album_id = {albums}.id AND p.source = 'upload')
+                 AND NOT EXISTS (SELECT 1 FROM {gallery_submissions} s WHERE s.album_id = {albums}.id AND s.status = 'pending')",
+            );
+            $this->deleteOrphanTranslations();
         }
+    }
+
+    /**
+     * Titel je Sprache gelöschter Alben entfernen (Plan „Mehrsprachigkeit“, PR 9e), damit ein neues Album mit derselben ID
+     * sie nicht erbt.
+     */
+    private function deleteOrphanTranslations(): void
+    {
+        $this->db->execute("DELETE FROM {translations} WHERE kind = 'album' AND ref NOT IN (SELECT CAST(id AS CHAR) FROM {albums})");
+    }
+
+    /**
+     * Alle Alben für die Pflege (Einstellungen → Galerie), neueste zuerst, mit Zahl der Bilder aus Drive und der
+     * hochgeladenen.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function adminAlbums(): array
+    {
+        return $this->db->select(
+            "SELECT a.id, a.year, a.title, a.source, a.sort_date,
+                SUM(CASE WHEN p.source = 'upload' THEN 1 ELSE 0 END) AS upload_cnt,
+                SUM(CASE WHEN p.source = 'drive' THEN 1 ELSE 0 END) AS drive_cnt
+             FROM {albums} a LEFT JOIN {photos} p ON p.album_id = a.id
+             GROUP BY a.id, a.year, a.title, a.source, a.sort_date
+             ORDER BY a.year DESC, a.sort_date DESC, a.id DESC",
+        );
+    }
+
+    /** @param array<string, mixed> $data */
+    public function insertAlbum(array $data): int
+    {
+        return $this->db->insert('albums', $data);
+    }
+
+    /** @param array<string, mixed> $data */
+    public function updateAlbum(int $id, array $data): void
+    {
+        $this->db->update('albums', $data, ['id' => $id]);
+    }
+
+    public function deleteAlbum(int $id): void
+    {
+        $this->db->execute('DELETE FROM {albums} WHERE id = ?', [$id]);
+        $this->deleteOrphanTranslations();
+    }
+
+    /** @return array<int, array<string, mixed>> hochgeladene Bilder eines Albums */
+    public function uploads(int $albumId): array
+    {
+        return $this->db->select("SELECT * FROM {photos} WHERE album_id = ? AND source = 'upload' ORDER BY id ASC", [$albumId]);
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    public function photosOfAlbum(int $albumId): array
+    {
+        return $this->db->select('SELECT * FROM {photos} WHERE album_id = ?', [$albumId]);
     }
 
     /** Wie viele fehlgeschlagene Bilder retryFailed erneut vormerken würde. */
@@ -205,7 +271,9 @@ final class GalleryRepository
 
     /**
      * Alben mit Anzahl sichtbarer Bilder und Videos (video_cnt) und Titelbild, in einer Abfrage (keine je Album).
-     * Titelbild: öffentlich vor intern, Bilder vor Videos, fertige zuerst, dann nach Aufnahmezeit und Name.
+     * Titelbild: das in der App gewählte (albums.cover_photo_id), wenn es ein Bild dieses Albums ist und der Betrachter
+     * es sehen darf (ein internes nie für Gäste); sonst automatisch: öffentlich vor intern, Bilder vor Videos, fertige
+     * zuerst, dann nach Aufnahmezeit und Name.
      * Ohne Fensterfunktionen (ältere MySQL-Versionen): Die ID kommt aus einer Unterabfrage je
      * Zeile, die Spalten des Titelbilds aus einem Join darauf.
      *
@@ -219,17 +287,20 @@ final class GalleryRepository
         return $this->db->select(
             "SELECT s.*, ph.file_key AS cover_file_key, ph.is_intern AS cover_is_intern, ph.album_id AS cover_album_id, ph.status AS cover_status, ph.media AS cover_media, ph.md5 AS cover_md5
              FROM (
-                SELECT a.id, a.year, a.title, a.sort_date, COUNT(p.id) AS cnt, SUM(p.is_intern) AS intern_cnt,
+                SELECT a.id, a.year, a.title, a.sort_date, a.source, COUNT(p.id) AS cnt, SUM(p.is_intern) AS intern_cnt,
                     SUM(CASE WHEN p.media = 'video' THEN 1 ELSE 0 END) AS video_cnt,
-                    (SELECT c.id FROM {photos} c WHERE c.album_id = a.id AND c.status <> ?$coverVis
-                     ORDER BY c.is_intern ASC, (c.media = 'image') DESC, (c.status = 'ready') DESC, c.taken_at ASC, c.name ASC LIMIT 1) AS cover_id
+                    COALESCE(
+                        (SELECT c.id FROM {photos} c WHERE c.id = a.cover_photo_id AND c.album_id = a.id AND c.media = 'image' AND c.status <> ?$coverVis),
+                        (SELECT c.id FROM {photos} c WHERE c.album_id = a.id AND c.status <> ?$coverVis
+                         ORDER BY c.is_intern ASC, (c.media = 'image') DESC, (c.status = 'ready') DESC, c.taken_at ASC, c.name ASC LIMIT 1)
+                    ) AS cover_id
                 FROM {albums} a JOIN {photos} p ON p.album_id = a.id
                 WHERE p.status <> ?$vis
-                GROUP BY a.id, a.year, a.title, a.sort_date
+                GROUP BY a.id, a.year, a.title, a.sort_date, a.source, a.cover_photo_id
              ) s
              LEFT JOIN {photos} ph ON ph.id = s.cover_id
              ORDER BY s.year DESC, s.sort_date DESC",
-            [self::FAILED, self::FAILED],
+            [self::FAILED, self::FAILED, self::FAILED],
         );
     }
 
@@ -250,15 +321,18 @@ final class GalleryRepository
         );
     }
 
-    /** @return array<int, array<string, mixed>> */
-    public function allPhotos(): array
+    /** @return array<int, array<string, mixed>> Bilder aus Drive */
+    public function drivePhotos(): array
     {
-        return $this->db->select('SELECT * FROM {photos}');
+        return $this->db->select("SELECT * FROM {photos} WHERE source = 'drive'");
     }
 
-    public function clear(): void
+    /** Alles aus Drive entfernen (Wechsel des Ordners); Alben der App und hochgeladene Bilder bleiben. */
+    public function clearDrive(): void
     {
-        $this->db->execute('DELETE FROM {photos}');
-        $this->db->execute('DELETE FROM {albums}');
+        $this->db->execute("DELETE FROM {photos} WHERE source = 'drive'");
+        $this->db->execute("DELETE FROM {albums} WHERE source = 'drive' AND NOT EXISTS (SELECT 1 FROM {photos} p WHERE p.album_id = {albums}.id)
+            AND NOT EXISTS (SELECT 1 FROM {gallery_submissions} s WHERE s.album_id = {albums}.id AND s.status = 'pending')");
+        $this->deleteOrphanTranslations();
     }
 }

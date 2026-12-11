@@ -91,6 +91,18 @@ final class StandaloneEnvironment implements Environment
         return $url . (str_contains($url, '?') ? '&' : '?') . 'v=' . rawurlencode($version) . '&s=' . $size;
     }
 
+    public function sponsorLogoUrl(int $id, string $version): string
+    {
+        $url = $this->route('sponsorlogo/' . $id);
+        return $url . (str_contains($url, '?') ? '&' : '?') . 'v=' . rawurlencode($version);
+    }
+
+    public function companyLogoUrl(int $id, string $version): string
+    {
+        $url = $this->route('kompanielogo/' . $id);
+        return $url . (str_contains($url, '?') ? '&' : '?') . 'v=' . rawurlencode($version);
+    }
+
     public function memberPhotoUrl(int $userId, string $version, int $size): string
     {
         $url = $this->route('mitgliedsfoto/' . $userId);
@@ -110,5 +122,15 @@ final class StandaloneEnvironment implements Environment
     public function backupUrl(): string
     {
         return $this->route('sicherung');
+    }
+
+    public function calendarFeedUrl(string $token): string
+    {
+        return $this->route('kalender/' . $token . '.ics');
+    }
+
+    public function resetUrl(): string
+    {
+        return $this->route('zuruecksetzen');
     }
 }

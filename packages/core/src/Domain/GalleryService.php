@@ -5,16 +5,22 @@ declare(strict_types=1);
 namespace KompanieApp\Core\Domain;
 
 use KompanieApp\Core\Http\FileCache;
+use KompanieApp\Core\I18n\I18n;
 use KompanieApp\Core\Port\Cache;
 use KompanieApp\Core\Port\Environment;
 use KompanieApp\Core\Port\FileStorage;
+use KompanieApp\Core\Port\GallerySource;
 use KompanieApp\Core\Port\ImageResizer;
+use KompanieApp\Core\Port\MediaStore;
 use KompanieApp\Core\Port\Scheduler;
 use KompanieApp\Core\Port\Settings;
 use KompanieApp\Core\Storage\GalleryRepository;
 
 /**
  * Galerie aus Google Drive.
+ *
+ * Die Galerie spricht nur mit den Schnittstellen GallerySource (Ordner und Dateien der Quelle, heute Google Drive über
+ * DriveClient) und MediaStore (eigene Originale, ab Issue #285), dazu FileStorage für die aufbereiteten Größen.
  *
  * Ordnerstruktur:  Galerie → Jahr → Album → Bilder und Videos
  *                                          └ intern → Bilder und Videos nur für Mitglieder
@@ -44,6 +50,28 @@ use KompanieApp\Core\Storage\GalleryRepository;
 final class GalleryService
 {
     public const ROOT_SETTING = 'gallery_root';
+    /** Quelle der Galerie (Issue #285): Google Drive (Abgleich, dazu Alben der App) oder nur der eigene Server. */
+    public const SOURCE_SETTING = 'gallery_source';
+    public const SOURCE_DRIVE = 'drive';
+    public const SOURCE_SERVER = 'server';
+    public const SOURCES = [self::SOURCE_DRIVE, self::SOURCE_SERVER];
+    /**
+     * Ablageort hochgeladener Bilder und Einreichungen: der eigene Server (MediaStore) oder, mit Drive als Quelle und
+     * vollem Drive-Zugriff, Google Drive (GalleryDriveService). Ergibt sich daraus, store(); die Einstellung bleibt für
+     * ältere Fassungen der App.
+     */
+    public const STORE_SETTING = 'gallery_store';
+    public const STORES = ['server', 'drive'];
+    /**
+     * Gerade nach Drive gebrachte Bilder: ID => Zeit. Ein Abgleich, der Drive vorher gelesen hat, löscht sie nicht als
+     * „nicht mehr in Drive“ (PUSHED_TTL Sekunden).
+     */
+    public const PUSHED_SETTING = 'gallery_drive_pushed';
+    private const PUSHED_TTL = 7200;
+    /** Knöpfe zum Herunterladen (je Bild in der Großansicht und je Album als ZIP) für alle, die die Galerie sehen. */
+    public const DOWNLOADS_SETTING = 'gallery_downloads';
+    /** Präfix von photos.drive_file_id bei hochgeladenen Bildern (die Spalte ist NOT NULL UNIQUE). */
+    public const UPLOAD_PREFIX = 'upload:';
     public const STATUS_SETTING = 'gallery_status';
     public const TASK = 'gallery_sync';
     /** Nur aufbereiten (ohne Abgleich mit Drive); läuft bei ausstehenden Bildern bald wieder. */
@@ -86,7 +114,7 @@ final class GalleryService
 
     public function __construct(
         private readonly GalleryRepository $repo,
-        private readonly DriveClient $drive,
+        private readonly GallerySource $source,
         private readonly FileStorage $files,
         private readonly ImageResizer $images,
         private readonly Settings $settings,
@@ -94,12 +122,126 @@ final class GalleryService
         private readonly Time $time,
         private readonly Scheduler $scheduler,
         private readonly Cache $cache,
+        private readonly ?MediaStore $media = null,
+        /** Namen der Alben je Sprache (Plan „Mehrsprachigkeit“, PR 9e); null in Tests ohne App */
+        private readonly ?\Closure $content = null,
     ) {
     }
 
+    /**
+     * Titel der Alben in der Sprache der Anfrage (fehlt er dort: deutsch).
+     *
+     * @param list<int> $ids
+     * @return \Closure(int, string): string
+     */
+    private function titles(array $ids): \Closure
+    {
+        $content = $this->content !== null ? ($this->content)() : null;
+        if (!$content instanceof ContentTranslations || $content->current() === null || $ids === []) {
+            return static fn (int $id, string $title): string => $title;
+        }
+        $tr = $content->ofMany(GalleryUploadService::KIND, $ids);
+        return static fn (int $id, string $title): string => $content->titleIn($tr[$id] ?? [], $title);
+    }
+
+    /**
+     * Nutzbar: mit Drive als Quelle, sobald Ordner und Zugang eingerichtet sind; mit dem eigenen Server immer (Alben
+     * der App, Issue #285).
+     */
     public function isConfigured(): bool
     {
-        return $this->root() !== '' && $this->drive->hasCredentials();
+        return $this->driveConfigured() || $this->sourceType() === self::SOURCE_SERVER;
+    }
+
+    /** Gleicht die Galerie mit Drive ab? */
+    public function driveConfigured(): bool
+    {
+        return $this->sourceType() === self::SOURCE_DRIVE && $this->root() !== '' && $this->source->hasCredentials();
+    }
+
+    public function sourceType(): string
+    {
+        $v = (string) $this->settings->get(self::SOURCE_SETTING, self::SOURCE_DRIVE);
+        return in_array($v, self::SOURCES, true) ? $v : self::SOURCE_DRIVE;
+    }
+
+    public function store(): string
+    {
+        return $this->driveConfigured() && $this->source->writeAccess() ? 'drive' : 'server';
+    }
+
+    /** Ein Bild wurde gerade nach Drive gebracht (siehe PUSHED_SETTING). */
+    public function notePushed(int $photoId): void
+    {
+        $now = $this->time->timestamp();
+        $pushed = array_filter($this->pushed(), static fn (int $t): bool => $t > $now - self::PUSHED_TTL);
+        $pushed[$photoId] = $now;
+        $this->settings->set(self::PUSHED_SETTING, $pushed);
+    }
+
+    /** @return array<int, int> */
+    private function pushed(): array
+    {
+        $raw = $this->settings->get(self::PUSHED_SETTING);
+        $out = [];
+        foreach (is_array($raw) ? $raw : [] as $id => $t) {
+            $out[(int) $id] = (int) $t;
+        }
+        return $out;
+    }
+
+    /** Zeigt die Galerie Knöpfe zum Herunterladen? Vorgabe: nein. */
+    public function downloadsEnabled(): bool
+    {
+        return (string) $this->settings->get(self::DOWNLOADS_SETTING, '0') === '1';
+    }
+
+    public function setDownloads(bool $on): void
+    {
+        $this->settings->set(self::DOWNLOADS_SETTING, $on ? '1' : '0');
+    }
+
+    /** Ablage der hochgeladenen Bilder. */
+    public function media(): MediaStore
+    {
+        return $this->media ?? throw new \RuntimeException('Keine Ablage für hochgeladene Bilder eingerichtet.');
+    }
+
+    /** Belegter Platz der hochgeladenen Bilder in Bytes (Statusseite). */
+    public function mediaBytes(): int
+    {
+        return $this->media?->bytes() ?? 0;
+    }
+
+    /** @param array<string, mixed> $photo */
+    public static function isUpload(array $photo): bool
+    {
+        return ($photo['source'] ?? 'drive') === 'upload' || str_starts_with((string) ($photo['drive_file_id'] ?? ''), self::UPLOAD_PREFIX);
+    }
+
+    /** @param array<string, mixed> $photo */
+    public static function uploadKey(array $photo): string
+    {
+        return substr((string) $photo['drive_file_id'], strlen(self::UPLOAD_PREFIX));
+    }
+
+    /**
+     * Original als temporäre Datei, die der Aufrufer löscht: hochgeladene aus der Ablage, sonst aus der Quelle.
+     *
+     * @param array<string, mixed> $photo
+     */
+    private function fetchOriginal(array $photo): string
+    {
+        if (!self::isUpload($photo)) {
+            return $this->source->download((string) $photo['drive_file_id']);
+        }
+        $path = $this->media()->path(self::uploadKey($photo)) ?? throw new \RuntimeException('Die hochgeladene Datei fehlt.');
+        $tmp = $this->files->tempFile();
+        if (!@copy($path, $tmp)) {
+            @unlink($tmp);
+            throw new \RuntimeException('Die hochgeladene Datei lässt sich nicht lesen.');
+        }
+        return $tmp;
     }
 
     public function root(): string
@@ -110,9 +252,9 @@ final class GalleryService
     /** Ordner aus einem Drive-Link setzen; leer löscht ihn. */
     public function setRoot(string $input): void
     {
-        $id = DriveClient::parseFolderId($input);
+        $id = $this->source::parseFolderId($input);
         if (trim($input) !== '' && $id === '') {
-            throw new \RuntimeException('Der Galerie-Ordner wurde nicht erkannt.');
+            throw new \RuntimeException(I18n::t('Der Galerie-Ordner wurde nicht erkannt.'));
         }
         $this->settings->set(self::ROOT_SETTING, $id);
     }
@@ -130,10 +272,12 @@ final class GalleryService
         if (!$this->isConfigured()) {
             return;
         }
-        try {
-            $this->sync();
-        } catch (\RuntimeException) {
-            // Fehler steht im Status; die Aufbereitung läuft trotzdem weiter.
+        if ($this->driveConfigured()) {
+            try {
+                $this->sync();
+            } catch (\RuntimeException) {
+                // Fehler steht im Status; die Aufbereitung läuft trotzdem weiter.
+            }
         }
         $this->processPending($budgetSeconds);
         $this->continueSoon();
@@ -165,7 +309,7 @@ final class GalleryService
     {
         $root = $this->root();
         if ($root === '') {
-            throw $this->fail('Es ist noch kein Galerie-Ordner eingetragen.');
+            throw $this->fail(I18n::t('Es ist noch kein Galerie-Ordner eingetragen.'));
         }
         try {
             $seenAlbums = [];
@@ -174,65 +318,87 @@ final class GalleryService
             // Alle Alben mit einer Abfrage statt einer je Album.
             $albumRows = $this->repo->albumsByDriveId();
 
-            foreach (array_filter($this->drive->listChildren($root), [DriveClient::class, 'isFolder']) as $year) {
-                foreach (array_filter($this->drive->listChildren($year['id']), [DriveClient::class, 'isFolder']) as $album) {
-                    $images = [];
-                    foreach ($this->drive->listChildren($album['id']) as $f) {
-                        if (self::isMedia($f)) {
-                            $images[] = [$f, 0];
-                        } elseif (DriveClient::isFolder($f) && mb_strtolower(trim((string) $f['name'])) === self::INTERN_FOLDER) {
-                            foreach (array_filter($this->drive->listChildren($f['id']), [self::class, 'isMedia']) as $img) {
-                                $images[] = [$img, 1];
-                            }
-                        }
-                    }
-                    // Dieselbe Datei kann zweimal kommen (mehrere Ordner in Drive): nur einmal anlegen.
-                    $unique = [];
-                    foreach ($images as $image) {
-                        $unique[(string) $image[0]['id']] ??= $image;
-                    }
-                    $images = array_values($unique);
-                    if ($images === []) {
-                        continue;
-                    }
-                    $albumRow = $albumRows[(string) $album['id']] ?? null;
-                    $albumData = $this->albumData($album, (string) $year['name'], $images);
-                    // Eine Abfrage für die vorhandenen Bilder des Albums (auch aus anderen Alben verschobene).
-                    $existing = $this->repo->photosByDriveIds(array_keys($unique));
-                    $plans = $albumRow !== null ? $this->planPhotos((int) $albumRow['id'], $images, $existing) : null;
-                    if ($albumRow !== null && $plans !== null && !GalleryRepository::changed($albumRow, $albumData) && !self::hasWrites($plans)) {
-                        // Nichts geändert: keine Transaktion (in SQLite holt sie die Schreibsperre).
-                        $seenAlbums[] = (int) $albumRow['id'];
-                        $stats['albums']++;
-                        foreach ($plans as $plan) {
-                            $seenPhotos[] = (int) $plan['row']['id'];
-                            $stats['photos']++;
-                        }
-                        continue;
-                    }
-                    // Je Album eine Transaktion (ein Commit statt einem je Bild); geschrieben wird nur, was sich
-                    // geändert hat. Die Anfragen an Drive liegen außerhalb, damit die Datenbank nicht lange gesperrt ist.
-                    // In der Transaktion neu gelesen: Ein gleichzeitiger zweiter Abgleich soll nichts doppelt anlegen.
-                    $this->repo->transaction(function () use ($album, $albumData, $images, $unique, &$seenAlbums, &$seenPhotos, &$stats): void {
-                        $albumRow = $this->repo->albumByDriveId((string) $album['id']);
-                        $albumId = $this->repo->saveAlbum((string) $album['id'], $albumRow, $albumData, ['synced_at' => $this->time->nowUtc()]);
-                        $seenAlbums[] = $albumId;
-                        $stats['albums']++;
-                        foreach ($this->planPhotos($albumId, $images, $this->repo->photosByDriveIds(array_keys($unique))) as $plan) {
-                            [$photoId, $isNew] = $this->applyPlan($plan);
-                            $seenPhotos[] = $photoId;
-                            $stats['photos']++;
-                            $stats['new'] += $isNew ? 1 : 0;
-                        }
-                    });
+            // Ebene für Ebene mit Sammelabfragen (Jahre, Alben, deren Inhalt, Ordner „intern“): wenige Anfragen an die
+            // Quelle statt einer je Ordner. Bei 100 Alben dauerte der Abgleich sonst gut eine Minute.
+            $years = array_values(array_filter($this->source->listChildren($root), [$this->source, 'isFolder']));
+            $albumsByYear = $this->source->listChildrenOfMany(self::ids($years));
+            $albums = [];
+            foreach ($years as $year) {
+                foreach (array_filter($albumsByYear[(string) $year['id']] ?? [], [$this->source, 'isFolder']) as $album) {
+                    $albums[] = [$year, $album];
                 }
+            }
+            $contents = $this->source->listChildrenOfMany(self::ids(array_column($albums, 1)));
+            $internFolders = [];
+            foreach ($contents as $children) {
+                foreach ($children as $f) {
+                    if ($this->source::isFolder($f) && mb_strtolower(trim((string) $f['name'])) === self::INTERN_FOLDER) {
+                        $internFolders[] = $f;
+                    }
+                }
+            }
+            $internContents = $this->source->listChildrenOfMany(self::ids($internFolders));
+            foreach ($albums as [$year, $album]) {
+                $images = [];
+                foreach ($contents[(string) $album['id']] ?? [] as $f) {
+                    if ($this->isMedia($f)) {
+                        $images[] = [$f, 0];
+                    } elseif ($this->source::isFolder($f) && mb_strtolower(trim((string) $f['name'])) === self::INTERN_FOLDER) {
+                        foreach (array_filter($internContents[(string) $f['id']] ?? [], [$this, 'isMedia']) as $img) {
+                            $images[] = [$img, 1];
+                        }
+                    }
+                }
+                // Dieselbe Datei kann zweimal kommen (mehrere Ordner in Drive): nur einmal anlegen.
+                $unique = [];
+                foreach ($images as $image) {
+                    $unique[(string) $image[0]['id']] ??= $image;
+                }
+                $images = array_values($unique);
+                // Leere Ordner nur mit Drive als Ablage (dort legt die App neue Alben an, die erst danach Bilder bekommen);
+                // die Galerie zeigt leere Alben ohnehin nicht.
+                if ($images === [] && $this->store() !== 'drive') {
+                    continue;
+                }
+                $albumRow = $albumRows[(string) $album['id']] ?? null;
+                $albumData = $this->albumData($album, (string) $year['name'], $images);
+                // Eine Abfrage für die vorhandenen Bilder des Albums (auch aus anderen Alben verschobene).
+                $existing = $this->repo->photosByDriveIds(array_keys($unique));
+                $plans = $albumRow !== null ? $this->planPhotos((int) $albumRow['id'], $images, $existing) : null;
+                if ($albumRow !== null && $plans !== null && !GalleryRepository::changed($albumRow, $albumData) && !self::hasWrites($plans)) {
+                    // Nichts geändert: keine Transaktion (in SQLite holt sie die Schreibsperre).
+                    $seenAlbums[] = (int) $albumRow['id'];
+                    $stats['albums']++;
+                    foreach ($plans as $plan) {
+                        $seenPhotos[] = (int) $plan['row']['id'];
+                        $stats['photos']++;
+                    }
+                    continue;
+                }
+                // Je Album eine Transaktion (ein Commit statt einem je Bild); geschrieben wird nur, was sich
+                // geändert hat. Die Anfragen an Drive liegen außerhalb, damit die Datenbank nicht lange gesperrt ist.
+                // In der Transaktion neu gelesen: Ein gleichzeitiger zweiter Abgleich soll nichts doppelt anlegen.
+                $this->repo->transaction(function () use ($album, $albumData, $images, $unique, &$seenAlbums, &$seenPhotos, &$stats): void {
+                    $albumRow = $this->repo->albumByDriveId((string) $album['id']);
+                    $albumId = $this->repo->saveAlbum((string) $album['id'], $albumRow, $albumData, ['synced_at' => $this->time->nowUtc()]);
+                    $seenAlbums[] = $albumId;
+                    $stats['albums']++;
+                    foreach ($this->planPhotos($albumId, $images, $this->repo->photosByDriveIds(array_keys($unique))) as $plan) {
+                        [$photoId, $isNew] = $this->applyPlan($plan);
+                        $seenPhotos[] = $photoId;
+                        $stats['photos']++;
+                        $stats['new'] += $isNew ? 1 : 0;
+                    }
+                });
             }
         } catch (\RuntimeException $e) {
             throw $this->fail($e->getMessage());
         }
 
-        // Aufräumen nur, wenn es etwas zu tun gibt: Ein Abgleich ohne Änderungen braucht keine Transaktion.
-        $gone = $this->repo->photosExcept($seenPhotos);
+        // Aufräumen nur, wenn es etwas zu tun gibt: Ein Abgleich ohne Änderungen braucht keine Transaktion. Gerade nach
+        // Drive gebrachte Bilder hat dieser Abgleich vielleicht noch nicht gesehen: die bleiben.
+        $recent = array_filter($this->pushed(), fn (int $t): bool => $t > $this->time->timestamp() - self::PUSHED_TTL);
+        $gone = array_values(array_filter($this->repo->photosExcept($seenPhotos), static fn (array $p): bool => !isset($recent[(int) $p['id']])));
         $staleAlbums = array_values(array_diff(array_map(static fn (array $a): int => (int) $a['id'], $albumRows), $seenAlbums));
         if ($gone !== [] || $staleAlbums !== [] || $this->repo->countRetryable(self::MAX_ATTEMPTS) > 0) {
             $this->repo->transaction(function () use ($gone, $staleAlbums): void {
@@ -254,10 +420,21 @@ final class GalleryService
         return $stats;
     }
 
-    /** Bild oder Video (auch nicht abspielbare: die kommen in die Liste für Admins). */
-    public static function isMedia(array $f): bool
+    /**
+     * Kennungen der Einträge, ohne doppelte.
+     *
+     * @param array<int, array<string, mixed>> $entries
+     * @return list<string>
+     */
+    private static function ids(array $entries): array
     {
-        return DriveClient::isImage($f) || DriveClient::isVideo($f);
+        return array_values(array_unique(array_map(static fn (array $e): string => (string) $e['id'], $entries)));
+    }
+
+    /** Bild oder Video (auch nicht abspielbare: die kommen in die Liste für Admins). */
+    public function isMedia(array $f): bool
+    {
+        return $this->source::isImage($f) || $this->source::isVideo($f);
     }
 
     private function fail(string $message): \RuntimeException
@@ -323,7 +500,7 @@ final class GalleryService
                 'is_intern' => $intern,
                 'taken_at' => self::driveTime($meta['time'] ?? ''),
             ];
-            $video = DriveClient::isVideo($f);
+            $video = $this->source::isVideo($f);
             if ($video) {
                 $meta = $f['videoMediaMetadata'] ?? [];
                 $data += [
@@ -336,7 +513,7 @@ final class GalleryService
                 $data['media'] = 'image';
             }
             // Nicht abspielbare Videos: gleich als fehlgeschlagen (Liste für Admins), ohne weitere Versuche.
-            $state = $video && !DriveClient::isPlayableVideo((string) $f['mimeType'])
+            $state = $video && !$this->source::isPlayableVideo((string) $f['mimeType'])
                 ? ['status' => GalleryRepository::FAILED, 'error' => self::UNSUPPORTED_VIDEO, 'attempts' => self::MAX_ATTEMPTS]
                 : ['status' => GalleryRepository::PENDING, 'error' => '', 'attempts' => 0];
             // Maße aus Drive nur für neue oder geänderte Bilder (bzw. solange keine bekannt sind):
@@ -407,7 +584,7 @@ final class GalleryService
      */
     public function failedPhotos(int $limit = self::FAILED_LIST_MAX): array
     {
-        return array_values(array_map(static fn (array $p): array => [
+        return array_values(array_map(fn (array $p): array => [
             'id' => (int) $p['id'],
             'name' => (string) $p['name'],
             'album' => trim((string) ($p['album_year'] ?? '') . ' · ' . (string) ($p['album_title'] ?? ''), ' ·'),
@@ -415,7 +592,8 @@ final class GalleryService
             'error' => (string) $p['error'],
             'attempts' => (int) $p['attempts'],
             'unsupported' => (string) $p['error'] === self::UNSUPPORTED_VIDEO,
-            'drive_url' => 'https://drive.google.com/file/d/' . rawurlencode((string) $p['drive_file_id']) . '/view',
+            // Hochgeladene Bilder liegen in keiner Quelle: keine Adresse
+            'drive_url' => self::isUpload($p) ? '' : $this->source->fileUrl((string) $p['drive_file_id']),
         ], $this->repo->failedPhotos($limit)));
     }
 
@@ -510,7 +688,7 @@ final class GalleryService
         // beim nächsten Lauf nach den anderen dran (nextPending) und hält sie nicht auf.
         $this->repo->updatePhoto((int) $photo['id'], ['attempts' => $attempts + 1]);
         try {
-            $tmp = $this->drive->download((string) $photo['drive_file_id']);
+            $tmp = $this->fetchOriginal($photo);
         } catch (\RuntimeException $e) {
             return $this->markFailed($photo, $e->getMessage());
         }
@@ -543,7 +721,10 @@ final class GalleryService
      */
     private function generateVideo(array $photo): bool
     {
-        if (!DriveClient::isPlayableVideo((string) ($photo['mime'] ?? ''))) {
+        if (self::isUpload($photo)) {
+            return $this->generateUploadedVideo($photo);
+        }
+        if (!$this->source::isPlayableVideo((string) ($photo['mime'] ?? ''))) {
             $this->repo->updatePhoto((int) $photo['id'], ['status' => GalleryRepository::FAILED, 'error' => self::UNSUPPORTED_VIDEO, 'attempts' => self::MAX_ATTEMPTS]);
             return false;
         }
@@ -554,6 +735,31 @@ final class GalleryService
             return false;
         }
         // Maße des Videos aus Drive behalten; nur ohne sie die des Vorschaubilds.
+        return $this->markReady($photo, (int) $photo['width'] > 0 ? null : $size);
+    }
+
+    /**
+     * In der App hochgeladenes Video (Issue #350): beide Größen aus dem Standbild, das der Browser beim Hochladen
+     * mitgeschickt hat. Ohne Standbild ist es gleich fertig (Kachel mit ▶); fehlt das Video selbst, gilt es als
+     * fehlgeschlagen.
+     */
+    private function generateUploadedVideo(array $photo): bool
+    {
+        $key = self::uploadKey($photo);
+        if ($this->media()->path($key) === null) {
+            return $this->markFailed($photo, 'Die hochgeladene Datei fehlt.');
+        }
+        $poster = $this->media()->posterPath($key);
+        $size = null;
+        if ($poster !== null) {
+            $this->repo->updatePhoto((int) $photo['id'], ['attempts' => (int) ($photo['attempts'] ?? 0) + 1]);
+            try {
+                $size = $this->render($photo, $poster);
+            } catch (\Throwable) {
+                $size = null; // Standbild unlesbar: ohne Vorschaubild
+            }
+        }
+        // Maße des Videos behalten (aus dem Browser); nur ohne sie die des Standbilds.
         return $this->markReady($photo, (int) $photo['width'] > 0 ? null : $size);
     }
 
@@ -587,8 +793,11 @@ final class GalleryService
     /** @return array{width: int, height: int}|null */
     private function fromDriveThumbnail(array $photo): ?array
     {
+        if (self::isUpload($photo)) {
+            return null; // hochgeladen: kein Vorschaubild einer Quelle
+        }
         try {
-            $thumb = $this->drive->thumbnail((string) $photo['drive_file_id'], self::SIZES['large']);
+            $thumb = $this->source->thumbnail((string) $photo['drive_file_id'], self::SIZES['large']);
         } catch (\RuntimeException) {
             return null;
         }
@@ -642,6 +851,36 @@ final class GalleryService
             $this->files->delete(self::relativePath($photo, $size), !(int) $photo['is_intern']);
         }
         $this->files->delete(self::markerPath($photo), false);
+    }
+
+    /**
+     * Aufbereitete Größen eines öffentlichen Bilds in das Verzeichnis eines anderen Albums umziehen (interne liegen
+     * ohne Album, da ändert sich nichts). Klappt es für eine Größe nicht, sind die schon umgezogenen wieder gelöscht:
+     * Der Aufrufer bereitet das Bild dann neu auf.
+     *
+     * @param array<string, mixed> $photo
+     */
+    public function moveFiles(array $photo, int $albumId): bool
+    {
+        if ((int) $photo['is_intern']) {
+            return true;
+        }
+        $target = ['album_id' => $albumId] + $photo;
+        $moved = [];
+        foreach ([...array_keys(self::SIZES), self::ORIGINAL] as $size) {
+            $from = $this->path($photo, $size);
+            if (!is_file($from)) {
+                continue;
+            }
+            if (!@rename($from, $this->path($target, $size))) {
+                foreach ($moved as $done) {
+                    $this->files->delete(self::relativePath($target, $done), true);
+                }
+                return false;
+            }
+            $moved[] = $size;
+        }
+        return true;
     }
 
     /** Merker für die Originalauflösung, immer im geschützten Verzeichnis (nie öffentlich abrufbar). */
@@ -780,7 +1019,27 @@ final class GalleryService
                 return ['status' => $loggedIn ? 403 : 401];
             }
         }
-        $total = (int) $photo['bytes'];
+        if (self::isUpload($photo)) {
+            // In der App hochgeladen (Issue #350): aus der eigenen Ablage
+            $file = $this->media()->path(self::uploadKey($photo));
+            if ($file === null) {
+                return ['status' => 404];
+            }
+            return $this->deliverFile($file, (string) $photo['mime'], '"v' . md5((string) $photo['md5']) . '"', $intern, $range, $begin, $write);
+        }
+        return $this->deliverDriveRange((string) $photo['drive_file_id'], (int) $photo['bytes'], (string) $photo['mime'], '"v' . md5((string) $photo['md5']) . '"', $intern, $range, $begin, $write);
+    }
+
+    /**
+     * Ausschnitt eines Videos aus Drive durchreichen (deliverVideo, auch offene Einreichungen in Drive). Antwort wie dort;
+     * die Rechte prüft der Aufrufer.
+     *
+     * @param (\Closure(array{status: int, contentRange: string, length: int, mime: string, etag: string, intern: bool}): void)|null $begin
+     * @param (\Closure(string): bool)|null $write
+     * @return array{status: int, body?: string, sent?: bool, length?: int, contentRange?: string, mime?: string, etag?: string, intern?: bool, retryAfter?: int}
+     */
+    public function deliverDriveRange(string $fileId, int $total, string $mime, string $etag, bool $intern, ?string $range, ?\Closure $begin = null, ?\Closure $write = null): array
+    {
         $span = self::byteRange($range, $total);
         if ($span === null) {
             return ['status' => 416, 'contentRange' => 'bytes */' . $total];
@@ -794,13 +1053,13 @@ final class GalleryService
         $streaming = $begin !== null && $write !== null;
         $head = null;
         $body = '';
-        $onStart = static function (int $from, int $to, int $size) use (&$head, $photo, $intern, $begin, $streaming): void {
+        $onStart = static function (int $from, int $to, int $size) use (&$head, $mime, $etag, $intern, $begin, $streaming): void {
             $head = [
                 'status' => 206,
                 'contentRange' => 'bytes ' . $from . '-' . $to . '/' . $size,
                 'length' => $to - $from + 1,
-                'mime' => (string) $photo['mime'],
-                'etag' => '"v' . md5((string) $photo['md5']) . '"',
+                'mime' => $mime,
+                'etag' => $etag,
                 'intern' => $intern,
             ];
             if ($streaming) {
@@ -812,7 +1071,7 @@ final class GalleryService
             return true;
         };
         try {
-            $this->drive->streamRange((string) $photo['drive_file_id'], $start, $end, $onStart, $onData);
+            $this->source->streamRange($fileId, $start, $end, $onStart, $onData);
         } catch (\RuntimeException) {
             if ($head === null) {
                 return ['status' => 502];
@@ -822,6 +1081,63 @@ final class GalleryService
         }
         if ($head === null) {
             return ['status' => 502];
+        }
+        return $streaming ? $head + ['sent' => true] : $head + ['body' => $body];
+    }
+
+    /**
+     * Ein Ausschnitt einer Videodatei auf dem eigenen Server (Issue #350), Antwort wie bei deliverVideo (206, höchstens
+     * VIDEO_CHUNK Bytes, 416 hinter dem Ende). Die Rechte prüft der Aufrufer.
+     *
+     * @param (\Closure(array{status: int, contentRange: string, length: int, mime: string, etag: string, intern: bool}): void)|null $begin
+     * @param (\Closure(string): bool)|null $write
+     * @return array{status: int, body?: string, sent?: bool, length?: int, contentRange?: string, mime?: string, etag?: string, intern?: bool, retryAfter?: int}
+     */
+    public function deliverFile(string $file, string $mime, string $etag, bool $intern, ?string $range, ?\Closure $begin = null, ?\Closure $write = null): array
+    {
+        $total = (int) @filesize($file);
+        if ($total < 1) {
+            return ['status' => 404];
+        }
+        $span = self::byteRange($range, $total);
+        if ($span === null) {
+            return ['status' => 416, 'contentRange' => 'bytes */' . $total];
+        }
+        [$start, $end] = $span;
+        $end = min($end, $start + self::VIDEO_CHUNK - 1);
+        $fp = @fopen($file, 'rb');
+        if ($fp === false || fseek($fp, $start) !== 0) {
+            return ['status' => 404];
+        }
+        $head = [
+            'status' => 206,
+            'contentRange' => 'bytes ' . $start . '-' . $end . '/' . $total,
+            'length' => $end - $start + 1,
+            'mime' => $mime,
+            'etag' => $etag,
+            'intern' => $intern,
+        ];
+        $streaming = $begin !== null && $write !== null;
+        $body = '';
+        try {
+            if ($streaming) {
+                $begin($head);
+            }
+            $left = $end - $start + 1;
+            while ($left > 0 && !feof($fp)) {
+                $chunk = fread($fp, min(262144, $left));
+                if ($chunk === false || $chunk === '') {
+                    break;
+                }
+                $left -= strlen($chunk);
+                if (!$streaming) {
+                    $body .= $chunk;
+                } elseif (!$write($chunk)) {
+                    break; // Der Browser hat aufgelegt.
+                }
+            }
+        } finally {
+            fclose($fp);
         }
         return $streaming ? $head + ['sent' => true] : $head + ['body' => $body];
     }
@@ -913,7 +1229,7 @@ final class GalleryService
     private function renderOriginal(array $photo, string $target): bool
     {
         try {
-            $tmp = $this->drive->download((string) $photo['drive_file_id']);
+            $tmp = $this->fetchOriginal($photo);
         } catch (\RuntimeException) {
             return false;
         }
@@ -1053,13 +1369,19 @@ final class GalleryService
     {
         $years = [];
         // Eine Abfrage für alle Alben samt Titelbild (keine je Album).
-        foreach ($this->repo->albumSummaries($member) as $r) {
+        $rows = $this->repo->albumSummaries($member);
+        $title = $this->titles(array_map(static fn (array $r): int => (int) $r['id'], $rows));
+        foreach ($rows as $r) {
             $cover = $r['cover_id'] !== null
                 ? ['id' => (int) $r['cover_id'], 'file_key' => (string) $r['cover_file_key'], 'is_intern' => (int) $r['cover_is_intern'], 'album_id' => (int) $r['cover_album_id'], 'status' => (string) $r['cover_status'], 'media' => (string) $r['cover_media'], 'md5' => (string) ($r['cover_md5'] ?? '')]
                 : null;
             $years[(string) $r['year']][] = [
                 'id' => (int) $r['id'],
-                'title' => (string) $r['title'],
+                'title' => $title((int) $r['id'], (string) $r['title']),
+                // Album der App (in der App änderbar) oder aus Drive
+                'source' => (string) ($r['source'] ?? '') === 'app' ? 'app' : 'drive',
+                // In der App änderbar: Alben der App, mit Drive als Ablage auch die aus Drive
+                'editable' => (string) ($r['source'] ?? '') === 'app' || $this->store() === 'drive',
                 // Bilder und Videos zusammen; davon Videos
                 'count' => (int) $r['cnt'],
                 'video_count' => (int) $r['video_cnt'],
@@ -1075,13 +1397,27 @@ final class GalleryService
         return $out;
     }
 
-    /** Vorschaubild; null bei einem fertigen Video ohne Vorschaubild (Drive hatte keines). */
-    private function thumbUrl(array $photo, string $size = 'thumb'): ?string
+    /** Vorschaubild; null bei einem fertigen Video ohne Vorschaubild (Drive hatte keines, kein Standbild). */
+    public function thumbUrl(array $photo, string $size = 'thumb'): ?string
     {
         if (self::isVideoRow($photo) && $photo['status'] === GalleryRepository::READY && !is_file($this->path($photo, $size))) {
             return null;
         }
         return $this->url($photo, $size);
+    }
+
+    /**
+     * Große Fassung eines Fotos als Hintergrund (Countdown-Banner): nur Bilder, keine Videos, nicht fehlgeschlagene,
+     * interne nur mit $member; sonst null.
+     */
+    public function bannerUrl(int $id, bool $member): ?string
+    {
+        $photo = $this->repo->photo($id);
+        if ($photo === null || self::isVideoRow($photo) || $photo['status'] === GalleryRepository::FAILED
+            || (!$member && (int) $photo['is_intern'] === 1)) {
+            return null;
+        }
+        return $this->url($photo, 'large');
     }
 
     /** @return array<string, mixed>|null Album mit sichtbaren Bildern und Videos */
@@ -1095,10 +1431,17 @@ final class GalleryService
         if ($photos === []) {
             return null;
         }
+        $editable = $this->store() === 'drive';
         return [
             'id' => (int) $album['id'],
-            'title' => (string) $album['title'],
+            'title' => $this->titles([(int) $album['id']])((int) $album['id'], (string) $album['title']),
             'year' => (string) $album['year'],
+            'source' => (string) $album['source'] === 'app' ? 'app' : 'drive',
+            'editable' => (string) $album['source'] === 'app' || $this->store() === 'drive',
+            // Knöpfe zum Herunterladen zeigen (Einstellungen → Galerie)
+            'downloads' => $this->downloadsEnabled(),
+            // In der App gewähltes Titelbild, wenn es hier zu sehen ist; null: automatisch (albumSummaries)
+            'cover_id' => self::chosenCover($album, $photos),
             'photos' => array_map(fn (array $ph): array => self::isVideoRow($ph) ? [
                 'id' => (int) $ph['id'],
                 'type' => 'video',
@@ -1112,6 +1455,10 @@ final class GalleryService
                 'width' => (int) $ph['width'],
                 'height' => (int) $ph['height'],
                 'intern' => (bool) (int) $ph['is_intern'],
+                // in der App hochgeladen: intern/öffentlich in der App umstellbar (aus Drive nur über den Ordner)
+                'upload' => self::isUpload($ph),
+                // in der App verschieben, intern stellen und löschen (mit Drive als Ablage auch Bilder aus Drive)
+                'editable' => $editable || self::isUpload($ph),
                 'name' => (string) $ph['name'],
                 'ready' => $ph['status'] === GalleryRepository::READY,
             ] : [
@@ -1124,6 +1471,10 @@ final class GalleryService
                 'width' => (int) $ph['width'],
                 'height' => (int) $ph['height'],
                 'intern' => (bool) (int) $ph['is_intern'],
+                // in der App hochgeladen: intern/öffentlich in der App umstellbar (aus Drive nur über den Ordner)
+                'upload' => self::isUpload($ph),
+                // in der App verschieben, intern stellen und löschen (mit Drive als Ablage auch Bilder aus Drive)
+                'editable' => $editable || self::isUpload($ph),
                 'name' => (string) $ph['name'],
                 // noch nicht aufbereitet: Die Adressen erzeugen das Bild oder liefern vorerst einen Platzhalter (202)
                 'ready' => $ph['status'] === GalleryRepository::READY,
@@ -1131,13 +1482,30 @@ final class GalleryService
         ];
     }
 
-    /** Alles entfernen (Index und Dateien), z. B. beim Wechsel des Ordners. */
+    /**
+     * Gewähltes Titelbild des Albums, wenn es unter den sichtbaren Bildern ist (kein Video); sonst null.
+     *
+     * @param array<string, mixed> $album
+     * @param array<int, array<string, mixed>> $photos sichtbare Bilder und Videos des Albums
+     */
+    private static function chosenCover(array $album, array $photos): ?int
+    {
+        $id = (int) ($album['cover_photo_id'] ?? 0);
+        foreach ($photos as $ph) {
+            if ($id > 0 && (int) $ph['id'] === $id && !self::isVideoRow($ph)) {
+                return $id;
+            }
+        }
+        return null;
+    }
+
+    /** Alles aus Drive entfernen (Index und Dateien), z. B. beim Wechsel des Ordners; hochgeladene Bilder bleiben. */
     public function reset(): void
     {
-        foreach ($this->repo->allPhotos() as $photo) {
+        foreach ($this->repo->drivePhotos() as $photo) {
             $this->deleteFiles($photo);
         }
-        $this->repo->clear();
+        $this->repo->clearDrive();
         $this->settings->delete(self::STATUS_SETTING);
     }
 }

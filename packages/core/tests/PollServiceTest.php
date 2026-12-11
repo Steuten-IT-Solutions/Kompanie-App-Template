@@ -117,7 +117,7 @@ final class PollServiceTest extends TestCase
         $this->assertSame(403, $this->call('POST', '/polls', ['title' => 'x', 'type' => 'text'])->status, 'Mitglied legt nicht an');
 
         $roles = array_column($this->app->roles()->describe(), 'capabilities', 'key');
-        $this->assertSame(TestApp::caps(['member', 'manage_polls']), $roles['polls'] ?? null, 'Standardrolle „Umfragen verwalten“');
+        $this->assertSame(TestApp::caps(['member', 'view_poll_results', 'manage_polls']), $roles['polls'] ?? null, 'Standardrolle „Umfragen verwalten“');
         $poll = $this->as($this->manager)->create();
         $this->assertEquals(['status' => 'running', 'type' => 'single', 'anonymous' => false, 'results' => 'after_vote', 'created_by_name' => 'Umfrager'], array_intersect_key($poll, array_flip(['status', 'type', 'anonymous', 'results', 'created_by_name'])));
         $id = $poll['id'];
@@ -576,12 +576,12 @@ final class PollServiceTest extends TestCase
         $this->subscribe($this->cand, 'a');
         $this->subscribe(null, 'gast');
         $types = fn (): array => array_column($this->app->push()->repository()->all(), 'types', 'endpoint');
-        $this->assertSame(['board', 'events', 'reminder'], $types()['https://fcm.googleapis.com/fcm/send/m']);
+        $this->assertSame(['board', 'board_reminder', 'reports', 'events', 'reminder'], $types()['https://fcm.googleapis.com/fcm/send/m']);
 
         $this->app->features()->update(['polls' => true]);
-        $this->assertSame(['board', 'polls', 'events', 'reminder'], $types()['https://fcm.googleapis.com/fcm/send/m'], 'in der üblichen Reihenfolge');
-        $this->assertSame(['board', 'events', 'reminder'], $types()['https://fcm.googleapis.com/fcm/send/a'], 'Anwärter nicht');
-        $this->assertSame(['events', 'reminder'], $types()['https://fcm.googleapis.com/fcm/send/gast']);
+        $this->assertSame(['board', 'board_reminder', 'polls', 'reports', 'events', 'reminder'], $types()['https://fcm.googleapis.com/fcm/send/m'], 'in der üblichen Reihenfolge');
+        $this->assertSame(['board', 'board_reminder', 'reports', 'events', 'reminder'], $types()['https://fcm.googleapis.com/fcm/send/a'], 'Anwärter nicht');
+        $this->assertSame(['board_public', 'events', 'reminder'], $types()['https://fcm.googleapis.com/fcm/send/gast'], 'Gäste: öffentliche Nachrichten am Brett, keine Umfragen');
 
         $this->app->push()->update($this->users->find($this->m), 'https://fcm.googleapis.com/fcm/send/m', null, ['events'], null);
         $this->app->features()->update(['polls' => false]);

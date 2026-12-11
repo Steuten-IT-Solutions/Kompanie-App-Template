@@ -186,6 +186,11 @@ final class ActivityTest extends TestCase
         $usage = $this->app->activity()->usage();
         $this->assertSame(['users' => 3, 'active' => ['d1' => 2, 'd7' => 3, 'd30' => 3]], ['users' => $usage['users'], 'active' => $usage['active']]);
         $this->assertSame(['app' => 1, 'events' => 1, 'points' => 1], (array) $usage['areas'], 'Personen je Bereich in den letzten 30 Tagen');
+        // Bereiche mit Unterstrich gehören dazu (das Cockpit nimmt sie seit project-cockpit#116 an).
+        $this->as($this->member);
+        $this->call('GET', '/work-duties');
+        $this->assertSame(1, ((array) $this->app->activity()->usage()['areas'])['work_duties'] ?? null, 'Arbeitsdienste');
+        $this->as($this->admin);
         $this->later(31 * 86400);
         $usage = $this->app->activity()->usage();
         $this->assertSame(['d1' => 0, 'd7' => 0, 'd30' => 0], $usage['active']);
@@ -232,7 +237,7 @@ final class ActivityTest extends TestCase
         // Auch eine Rolle mit allen vergebbaren Rechten sieht die Auswertung nicht; view_activity ist nicht vergebbar.
         $this->as($this->admin);
         $this->assertSame(400, $this->call('POST', '/admin/roles', ['label' => 'Vorstand', 'capabilities' => ['member', 'view_activity']])->status);
-        $role = $this->call('POST', '/admin/roles', ['label' => 'Vorstand', 'capabilities' => ['member', 'manage_points', 'manage_settings']]);
+        $role = $this->call('POST', '/admin/roles', ['label' => 'Vorstand', 'capabilities' => ['member', 'view_points', 'manage_points', 'manage_settings']]);
         $this->assertSame(400, $role->status, 'manage_settings ist ebenso wenig vergebbar');
         $res = $this->call('POST', '/admin/roles', ['label' => 'Vorstand', 'capabilities' => array_map(static fn (Capability $c): string => $c->value, \KompanieApp\Core\Auth\Roles::GRANTABLE)]);
         $this->assertSame(201, $res->status, (string) json_encode($res->data));

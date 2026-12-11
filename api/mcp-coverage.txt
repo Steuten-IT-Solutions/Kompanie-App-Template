@@ -1,0 +1,208 @@
+# MCP-Abdeckung der API (ADR 0007, docs/adr/0007-mcp-server-aktuell-halten.md)
+#
+# Jede Route der API (Http\Api::routes) hat ein Werkzeug des MCP-Servers (Mcp\Tools), ist hier unter [ausgenommen]
+# mit Grund eingetragen oder steht unter [offen]. packages/core/tests/McpCoverageTest.php prüft das bei jedem Lauf.
+#
+# [ausgenommen]: bewusste Entscheidung, dass ein KI-Assistent das nicht tun soll. Eine Zeile ist
+#   „METHODE PFAD | Grund“. METHODE ist GET, POST, PUT, PATCH, DELETE oder * (alle). PFAD wie in der Route, mit
+#   Platzhaltern {id}/{key}; ein * am Ende passt auf jeden Pfad, der so beginnt. Eine neue Ausnahme ist eine
+#   Entscheidung: im Pull Request nennen und begründen.
+# [offen]: Routen, die es beim Einführen der Prüfung (02.12.2026) schon gab und die noch kein Werkzeug haben. Die Liste
+#   darf nur kürzer werden (scripts/check-mcp-backlog.sh): Wer ein Werkzeug ergänzt, streicht die Zeile hier. Eine neue
+#   Route kommt nie hierher, sondern bekommt ein Werkzeug oder eine Ausnahme mit Grund.
+
+[ausgenommen]
+# Anmeldung, Grundeinstellungen der App und der KI-Zugang selbst
+* /auth/*                         | Anmeldung und Abmeldung laufen im Browser, nicht über einen Zugang für KI-Assistenten
+GET /config                       | Öffentliche Grundeinstellungen, die die App beim Start lädt
+POST /mcp                         | Der MCP-Endpunkt selbst
+* /oauth/*                        | Anmeldung des KI-Assistenten (OAuth)
+GET /.well-known/*                | Metadaten für die Anmeldung des KI-Assistenten (OAuth)
+* /me/ai-access                   | KI-Zugänge verwaltet nur die Person selbst in der App, nie ein KI-Assistent
+* /admin/ai-access                | KI-Zugänge verwaltet nur die Person selbst in der App, nie ein KI-Assistent
+
+# Löschen (Entscheidung MCP-Plan, 22.11.2026)
+DELETE *                          | Löschen bleibt der App vorbehalten
+POST /gallery/photos/delete       | Löschen bleibt der App vorbehalten
+POST /admin/backup/server/delete  | Löschen bleibt der App vorbehalten
+
+# Rollen und Rechte (Entscheidung MCP-Plan)
+* /admin/roles*                   | Rollen und Rechte bleiben der App vorbehalten
+PUT /members/{id}/rights          | Rollen und Rechte bleiben der App vorbehalten
+PATCH /members/{id}/role          | Rollen und Rechte bleiben der App vorbehalten
+
+# Konten und Passwörter (Entscheidung MCP-Plan)
+PATCH /me/account                 | Konten ändern bleibt der App vorbehalten
+PATCH /members/{id}/account       | Konten ändern bleibt der App vorbehalten
+POST /me/password                 | Passwörter bleiben der App vorbehalten
+POST /members/{id}/password       | Passwörter bleiben der App vorbehalten
+POST /users*                      | Konten anlegen bleibt der App vorbehalten
+* /registration                   | Öffentlicher Ablauf „Zugang beantragen“ ohne Anmeldung
+* /registration/*                 | Öffentlicher Ablauf „Zugang beantragen“ ohne Anmeldung
+GET /me/calendar-feed             | Persönliche, geheime Abo-Adresse des Kalenders
+POST /me/calendar-feed            | Persönliche, geheime Abo-Adresse des Kalenders
+
+# E-Mails (Entscheidung MCP-Plan: Text aus der App soll niemanden außerhalb der App erreichen). Versendete E-Mails
+# lesen darf ein Zugang seit dem 09.12.2026 (list_mails, get_mail).
+POST /mails*                      | E-Mails versenden bleibt der App vorbehalten
+PATCH /mails*                     | E-Mail-Gruppen pflegen bleibt der App vorbehalten
+GET /mails/options                | Hilfe für das Schreiben einer E-Mail; Werkzeuge senden nie E-Mails
+GET /mails/groups                 | Hilfe für das Schreiben einer E-Mail; Werkzeuge senden nie E-Mails
+* /me/mail*                       | E-Mail-Einstellungen bleiben der App vorbehalten
+* /me/signature                   | E-Mail-Signatur bleibt der App vorbehalten
+* /admin/mail*                    | E-Mail-Einstellungen bleiben der App vorbehalten
+GET /board/mail                   | Wer eine Nachricht vom Brett per E-Mail bekäme; Werkzeuge senden nie E-Mails
+
+# Einstellungen (Entscheidung MCP-Plan)
+* /admin/settings                 | Einstellungen bleiben der App vorbehalten
+* /admin/features                 | Einstellungen bleiben der App vorbehalten
+* /admin/navigation               | Einstellungen bleiben der App vorbehalten
+* /admin/tiles                    | Einstellungen bleiben der App vorbehalten
+* /admin/translations             | Einstellungen bleiben der App vorbehalten
+* /admin/registration             | Einstellungen bleiben der App vorbehalten
+* /admin/push                     | Einstellungen bleiben der App vorbehalten
+* /admin/birthdays                | Einstellungen bleiben der App vorbehalten
+* /admin/website*                 | Einstellungen bleiben der App vorbehalten
+* /admin/maintenance              | Einstellungen bleiben der App vorbehalten
+* /admin/request-log              | Einstellungen bleiben der App vorbehalten
+* /admin/activity/settings        | Einstellungen bleiben der App vorbehalten
+* /admin/changes/settings         | Einstellungen bleiben der App vorbehalten
+* /admin/former/retention         | Einstellungen bleiben der App vorbehalten
+* /admin/google/*                 | Verbindung mit Google bleibt der App vorbehalten
+* /admin/calendar/test            | Einstellungen bleiben der App vorbehalten
+* /admin/news/test                | Einstellungen bleiben der App vorbehalten
+* /admin/event-kinds              | Einstellungen bleiben der App vorbehalten
+* /admin/setup/done               | Einrichtung bleibt der App vorbehalten
+PUT /me/tiles                     | Anordnung der Kacheln ist eine Einstellung der App
+PUT /me/locale                    | Sprache ist eine Einstellung der App
+
+# Updates und Sicherungen (Entscheidung MCP-Plan)
+* /admin/update*                  | Updates bleiben der App vorbehalten
+* /admin/backup*                  | Sicherungen bleiben der App vorbehalten
+
+# Gerät und Dateien: braucht den Browser oder eine Datei vom Gerät
+* /push*                          | Push-Abo eines Geräts, entsteht nur im Browser
+* /me/push*                       | Push-Abo eines Geräts, entsteht nur im Browser
+* /attachments*                   | Hochladen von Dateien
+* /rich-images*                   | Hochladen von Bildern
+POST /gallery/submissions         | Hochladen von Bildern
+POST /gallery/video-uploads*      | Hochladen von Videos
+POST /documents/{id}/file         | Hochladen von Dateien
+PUT /members/{id}/photo           | Hochladen eines Fotos
+POST /ranks/{id}/badge            | Hochladen eines Abzeichens
+POST /sponsors/{id}/logo          | Hochladen eines Logos
+POST /companies/{id}/logo         | Hochladen eines Logos
+POST /admin/gallery/albums/{id}/photos | Hochladen von Bildern
+POST /members/import              | Einlesen einer Datei (Excel/CSV)
+POST /members/former/import       | Einlesen einer Datei (Excel/CSV)
+POST /passive-members/import      | Einlesen einer Datei (Excel/CSV)
+GET /reports/form                 | Grundeinstellungen des Formulars „Fehler melden“ für die App
+GET /reports/review/{id}/screenshot | Bilddatei eines Bildschirmfotos
+
+# Hilfen für Formulare der App und Dateien (Entscheidung „alles lesen“, 09.12.2026)
+GET /me/data                      | Datenauskunft als Datei; dieselben Angaben lesen die Werkzeuge einzeln
+GET /members/{id}/data            | Datenauskunft als Datei; dieselben Angaben lesen die Werkzeuge einzeln
+GET /offices/link-suggestions     | Hilfe für ein Formular der App (Vorschläge zum Verknüpfen), keine eigenen Daten
+GET /offices/{id}/title-preview   | Hilfe für ein Formular der App (Vorschau), keine eigenen Daten
+GET /members/{id}/former/offices  | Hilfe für ein Formular der App (Vorschau beim Ausscheiden), keine eigenen Daten
+GET /work-duties/events           | Hilfe für ein Formular der App (Termine zur Auswahl); die Termine liest list_calendar
+GET /board/audiences              | Hilfe für ein Formular der App (Empfänger zur Auswahl), keine eigenen Daten
+GET /inventory/recipients         | Hilfe für ein Formular der App (Empfänger zur Auswahl); Personen liest list_members
+GET /attendance/groups            | Einstellungen bleiben der App vorbehalten
+GET /admin/gallery/albums         | Dieselbe Liste wie GET /gallery/albums (list_gallery_albums)
+
+[offen]
+PUT /me/birthday
+PUT /me/join-year
+POST /reports
+POST /reports/review/{id}/close
+POST /reports/review/{id}/forward
+PUT /calendar/{key}/kind
+PUT /calendar/{key}/places
+PUT /calendar/{key}/responses/{id}
+PATCH /gallery/photos/{id}
+PUT /gallery/albums/{id}/cover
+POST /gallery/photos/move
+POST /gallery/review/{id}/approve
+POST /gallery/review/{id}/reject
+POST /gallery/review/{id}/remove
+POST /catalog
+PUT /catalog/order
+PATCH /catalog/{id}
+POST /ranks
+PUT /ranks/order
+PATCH /ranks/{id}
+PUT /members/{id}/rank
+PATCH /members/{id}/rank-history/{key}
+PUT /members/{id}/rank-history/{key}/rank
+POST /titles
+PUT /titles/order
+PATCH /titles/{id}
+PUT /members/{id}/titles
+POST /office-groups
+PUT /office-groups/order
+PATCH /office-groups/{id}
+POST /office-groups/{id}/terms
+PATCH /office-group-terms/{id}
+POST /offices
+PUT /offices/order
+POST /offices/link
+POST /offices/import
+PATCH /offices/{id}
+POST /offices/{id}/terms
+PATCH /office-terms/{id}
+POST /pages
+PUT /pages/order
+PATCH /pages/{id}
+POST /sponsors
+PUT /sponsors/order
+PATCH /sponsors/{id}
+POST /companies
+PUT /companies/order
+PATCH /companies/{id}
+PUT /companies/{id}/members
+PUT /members/{id}/companies
+POST /lists
+PUT /lists/{id}
+POST /lists/{id}/copy
+POST /lists/{id}/sync-members
+POST /work-duties
+PATCH /work-duties/{id}
+PUT /work-duties/{id}/people
+PUT /work-duties/{id}/status
+POST /work-duties/{id}/signup
+PUT /work-duties/{id}/cancel
+POST /work-duties/{id}/points
+POST /work-duties/{id}/penalties
+POST /documents
+PATCH /documents/{id}
+POST /document-categories
+PUT /document-categories/order
+PATCH /document-categories/{id}
+POST /board/read
+PATCH /board/{id}
+PATCH /polls/{id}
+POST /polls/{id}/close
+PUT /members/{id}/birthday
+PUT /members/{id}/join-year
+POST /inventory
+PATCH /inventory/{id}
+POST /inventory/{id}/move
+PUT /attendance/groups
+POST /passive-members
+PATCH /passive-members/{id}
+PATCH /passive-members/settings
+PATCH /passive-payments/{id}
+POST /members/former
+PUT /members/{id}/former
+PATCH /members/{id}/former
+POST /members/{id}/promote
+PATCH /jubilees/settings
+PUT /jubilees/honors
+POST /members/{id}/admit
+PUT /members/{id}/candidate-since
+PUT /members/{id}/personal
+POST /admin/gallery/retry
+POST /admin/gallery/sync
+POST /admin/gallery/albums
+PATCH /admin/gallery/albums/{id}

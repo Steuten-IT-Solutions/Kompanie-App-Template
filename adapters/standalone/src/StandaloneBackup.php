@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KompanieApp\Standalone;
 
 use KompanieApp\Core\App;
+use KompanieApp\Core\I18n\I18n;
 use KompanieApp\Core\Port\BackupProvider;
 use KompanieApp\Core\Storage\Backup;
 use KompanieApp\Core\Storage\GalleryRepository;
@@ -49,6 +50,8 @@ final class StandaloneBackup implements BackupProvider
             'variant' => 'standalone',
             'version' => $this->kernel->version(),
             'kompanie' => $app->config->name(),
+            // Adresse der App: Push-Abos gehören zu ihr (Backup::pushBelongsHere()).
+            'appUrl' => $app->env->appUrl(),
             'schema' => [
                 'core' => (int) $app->settings->get(Migrator::SETTING, 0),
                 'standalone' => (int) $app->settings->get(Migrations::SETTING, 0),
@@ -78,17 +81,23 @@ final class StandaloneBackup implements BackupProvider
     {
         $data = Backup::parse($json);
         if (($data['variant'] ?? '') !== 'standalone') {
-            throw new \RuntimeException('Sicherungen aus dem WordPress-Plugin lassen sich (noch) nicht in die eigenständige Version übernehmen: Die Benutzer sind dort WordPress-Konten.');
+            throw new \RuntimeException(I18n::t('Sicherungen aus dem WordPress-Plugin lassen sich (noch) nicht in die eigenständige Version übernehmen: Die Benutzer sind dort WordPress-Konten.'));
         }
         if (empty($data['tables']['users']) || !in_array('admin', array_column($data['tables']['users'], 'level'), true)) {
-            throw new \RuntimeException('Die Sicherung enthält keinen Admin; danach könnte sich niemand mehr anmelden.');
+            throw new \RuntimeException(I18n::t('Die Sicherung enthält keinen Admin; danach könnte sich niemand mehr anmelden.'));
         }
         $files = Backup::parseFiles($data['files'] ?? null);
         $db = $this->kernel->db();
-        $db->transaction(function () use ($db, $data): void {
-            (new Backup($db))->restore($data['tables'], self::TABLES);
+        $pushHere = Backup::pushBelongsHere($data['appUrl'] ?? null, $this->kernel->app()->env->appUrl());
+        $db->transaction(function () use ($db, $data, $pushHere): void {
+            $backup = new Backup($db);
+            $tables = (array) $data['tables'];
+            if (!$pushHere) {
+                $tables = $backup->dropForeignPush($tables);
+            }
+            $backup->restore($tables, self::TABLES);
             foreach ((array) ($data['settings'] ?? []) as $name => $value) {
-                if (is_string($name) && !in_array($name, self::SKIP_SETTINGS, true)) {
+                if (is_string($name) && !in_array($name, self::SKIP_SETTINGS, true) && ($pushHere || $name !== Backup::PUSH_SETTING)) {
                     $db->execute('DELETE FROM {settings} WHERE name = ?', [$name]);
                     $db->insert('settings', ['name' => $name, 'value' => (string) json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
                 }

@@ -6,6 +6,8 @@ namespace KompanieApp\Core\Tests;
 
 use KompanieApp\Core\App;
 use KompanieApp\Core\Auth\Roles;
+use KompanieApp\Core\Domain\EventResponseService;
+use KompanieApp\Core\Domain\LanguageService;
 use KompanieApp\Core\Http\ApiError;
 use KompanieApp\Core\Http\Request;
 use KompanieApp\Core\Port\NewsSource;
@@ -113,12 +115,14 @@ final class PushServiceTest extends TestCase
         $member = $this->users->find($this->users->add('m', Roles::MEMBER));
         $guest = $this->users->find($this->users->add('g', Roles::GUEST));
         $p = $app->push();
-        $this->assertSame(['board', 'polls', 'birthdays', 'penalties', 'points', 'ranks', 'titles', 'events', 'reminder', 'news'], $p->availableTypes($member));
-        $this->assertSame(['events', 'reminder', 'news'], $p->availableTypes(null), 'Gäste ohne Konto: nur Öffentliches');
-        $this->assertSame(['events', 'reminder', 'news'], $p->availableTypes($guest), 'Konto ohne Mitgliederbereich');
+        $this->assertSame(['board', 'board_reminder', 'polls', 'birthdays', 'reports', 'penalties', 'points', 'ranks', 'titles', 'events', 'reminder', 'lists', 'work_duties', 'news'], $p->availableTypes($member), 'Zu- und Absagen erst nach dem Einschalten');
+        $app->settings->set(EventResponseService::ENABLED_SETTING, true);
+        $this->assertSame(['board', 'board_reminder', 'polls', 'birthdays', 'reports', 'penalties', 'points', 'ranks', 'titles', 'events', 'reminder', 'responses', 'waitlist', 'lists', 'work_duties', 'news'], $p->availableTypes($member));
+        $this->assertSame(['board_public', 'events', 'reminder', 'news'], $p->availableTypes(null), 'Gäste ohne Konto: nur Öffentliches');
+        $this->assertSame(['board_public', 'reports', 'events', 'reminder', 'news'], $p->availableTypes($guest), 'Konto ohne Mitgliederbereich; Antworten auf Fehlermeldungen für alle Konten');
 
         $app->features()->update(['penalties' => false, 'news' => false, 'events' => false, 'ranks' => false, 'titles' => false, 'board' => false, 'polls' => false, 'birthdays' => false]);
-        $this->assertSame(['points', 'events', 'reminder'], $p->availableTypes($member), 'Termine aus dem Kalender');
+        $this->assertSame(['reports', 'points', 'events', 'reminder', 'responses', 'waitlist', 'lists', 'work_duties'], $p->availableTypes($member), 'Termine aus dem Kalender');
         $this->assertSame([], $p->availableTypes(null), 'ohne öffentliche Termine und News nichts für Gäste');
         $this->assertSame(0, $p->notifyAll('news', PushService::message('x', 'y', 'news')), 'ausgeschalteter Bereich: kein Versand');
     }
@@ -129,7 +133,7 @@ final class PushServiceTest extends TestCase
         $p = $app->push();
         $d = self::device('a');
         $sub = $p->subscribe(null, $d['endpoint'], $d['keys'], null, null, '1.2.3.4');
-        $this->assertSame(['events', 'reminder', 'news'], $sub['types']);
+        $this->assertSame(['board_public', 'events', 'reminder', 'news'], $sub['types']);
 
         foreach ([
             'kein https' => ['http://fcm.googleapis.com/fcm/send/x', $d['keys']],
@@ -159,6 +163,71 @@ final class PushServiceTest extends TestCase
         $this->assertTrue($p->unsubscribe(null, $d['endpoint'], $d['keys']['auth']));
     }
 
+    /** Standardmäßig an: Neu angebotene Arten (neue Rolle, Bereich) kommen dazu, selbst abgeschaltete bleiben aus. */
+    public function testNewlyOfferedTypesSwitchOnButOptOutsStayOff(): void
+    {
+        $app = $this->app();
+        $p = $app->push();
+        $id = $this->users->add('neu', Roles::GUEST);
+        $d = self::device('neu');
+        $p->subscribe($this->users->find($id), $d['endpoint'], $d['keys'], null, null, '');
+        $sub = $p->update($this->users->find($id), $d['endpoint'], null, ['board_public', 'events', 'reminder'], null);
+        $this->assertSame(['board_public', 'events', 'reminder'], $sub['types'], 'News selbst abgeschaltet');
+        $this->assertSame(0, $p->addNewTypes(), 'ohne Änderung nichts zu tun');
+
+        $this->users->setRole($id, Roles::MEMBER);
+        $app->db->execute('DELETE FROM {change_log}');
+        $this->assertSame(1, $p->addNewTypes());
+        $row = $app->db->selectOne('SELECT actor_id, action, changes FROM {change_log}');
+        $this->assertSame([0, 'update'], [(int) ($row['actor_id'] ?? -1), (string) ($row['action'] ?? '')], 'neue Arten von selbst an: System, alt → neu');
+        $changes = (array) json_decode((string) ($row['changes'] ?? ''), true);
+        $this->assertNotSame([], $changes);
+        $this->assertSame(['aus', 'an'], [$changes[0]['o'] ?? null, $changes[0]['n'] ?? null], 'nur die neu eingeschalteten Arten');
+        $this->assertNotContains($p->types()['news']['label'], array_column($changes, 'f'), 'selbst abgeschaltete News bleibt aus');
+        $sub = $p->repository()->byEndpoint($d['endpoint']);
+        $this->assertNotNull($sub);
+        $this->assertSame(['board', 'board_public', 'board_reminder', 'polls', 'birthdays', 'penalties', 'points', 'ranks', 'titles', 'events', 'reminder', 'lists', 'work_duties'], $sub['types'], 'neue Arten der Rolle an, News bleibt aus');
+        $this->assertSame(0, $p->addNewTypes(), 'nur einmal');
+
+        // Bereich aus und wieder an: Die Art kennt das Gerät schon, abgeschaltet bleibt abgeschaltet.
+        $p->update($this->users->find($id), $d['endpoint'], null, ['board', 'events'], null);
+        $app->features()->update(['polls' => false]);
+        $app->features()->update(['polls' => true]);
+        $p->addNewTypes();
+        $this->assertSame(['board', 'events'], $p->repository()->byEndpoint($d['endpoint'])['types'] ?? null);
+
+        // Ein Bereich, den es beim Anmelden des Geräts nicht gab, kommt dazu (auch ohne erstes Einschalten).
+        $app->features()->update(['news' => false]);
+        $other = self::device('ohne-news');
+        $p->subscribe($this->users->find($id), $other['endpoint'], $other['keys'], ['events'], null, '');
+        $app->features()->update(['news' => true]);
+        $sub = $p->addNewTypesTo($p->own($this->users->find($id), $other['endpoint'], null), $this->users->find($id));
+        $this->assertSame(['events', 'news'], $sub['types']);
+        $this->assertSame(['events', 'news'], $p->repository()->byEndpoint($other['endpoint'])['types'] ?? null);
+    }
+
+    /** Abos von vor der Regel: Was gerade angeboten wird, gilt als bekannt; erst später Neues kommt dazu. */
+    public function testOlderSubscriptionsKeepTheirChoice(): void
+    {
+        $app = $this->app();
+        $p = $app->push();
+        $id = $this->users->add('alt', Roles::GUEST);
+        $d = self::device('alt');
+        $p->repository()->insert($id, $d['endpoint'], $d['keys']['p256dh'], $d['keys']['auth'], ['events'], false, $app->time()->nowUtc());
+        $legacy = $p->repository()->byEndpoint($d['endpoint']);
+        $this->assertNotNull($legacy);
+        $this->assertNull($legacy['offered']);
+        $this->assertSame(0, $p->addNewTypes());
+        $sub = $p->repository()->byEndpoint($d['endpoint']);
+        $this->assertSame(['events'], $sub['types'] ?? null, 'News und Erinnerung bleiben aus (vielleicht abgeschaltet)');
+        $this->assertSame(['events', 'board_public', 'reports', 'reminder', 'news'], $sub['offered'] ?? null);
+
+        $this->users->setRole($id, Roles::MEMBER);
+        $app->push()->addNewTypes();
+        $this->assertContains('polls', $p->repository()->byEndpoint($d['endpoint'])['types'] ?? []);
+        $this->assertNotContains('news', $p->repository()->byEndpoint($d['endpoint'])['types'] ?? []);
+    }
+
     public function testDeviceMovesToAnotherAccountOnlyWithItsSecret(): void
     {
         $app = $this->app();
@@ -177,6 +246,133 @@ final class PushServiceTest extends TestCase
         $sub = $p->subscribe($max, $d['endpoint'], $d['keys'], null, null, '');
         $this->assertSame($max->id, $sub['user_id'], 'dasselbe Gerät, anderes Konto');
         $this->assertFalse($sub['details'], 'Einstellungen des vorigen Kontos werden nicht übernommen');
+    }
+
+    /** Entfernte Geräte von Konten kommen mit Grund ins Änderungsprotokoll (Gäste nicht). */
+    public function testRemovedDevicesAreLoggedWithReason(): void
+    {
+        $app = $this->app();
+        $p = $app->push();
+        $anna = $this->users->find($this->users->add('anna', Roles::MEMBER));
+        $max = $this->users->find($this->users->add('max', Roles::MEMBER));
+        $entries = function () use ($app): array {
+            $out = [];
+            foreach ($app->db->select("SELECT * FROM {change_log} WHERE action = 'event' ORDER BY id ASC") as $r) {
+                $fields = [];
+                foreach ((array) json_decode((string) $r['changes'], true) as $c) {
+                    $fields[(string) $c['f']] = $c['n'] ?? null;
+                }
+                $out[] = ['actor' => (int) $r['actor_id'], 'subject' => (int) $r['subject_user_id'], 'label' => (string) $r['label'], 'action' => (string) $r['action'], 'fields' => $fields];
+            }
+            $app->db->execute('DELETE FROM {change_log}');
+            return $out;
+        };
+
+        // Der Push-Dienst kennt das Gerät nicht mehr (410): System, mit Push-Dienst und Zeitpunkten.
+        $a = self::device('a');
+        $p->subscribe($anna, $a['endpoint'], $a['keys'], ['points'], null, '');
+        $this->assertSame([], $entries(), 'Einschalten ist kein Entfernen');
+        $app->pushTriggers()->pointsAdded([['id' => 1, 'user_id' => $anna->id, 'points' => 1, 'reason' => 'x']]);
+        $this->assertSame(1, $p->processQueue());
+        $this->clock->at = $this->clock->now()->modify('+1 hour');
+        $this->pushStatus[$a['endpoint']] = 410;
+        $app->pushTriggers()->pointsAdded([['id' => 2, 'user_id' => $anna->id, 'points' => 1, 'reason' => 'y'], ['id' => 3, 'user_id' => $anna->id, 'points' => 1, 'reason' => 'z']]);
+        $p->processQueue();
+        $log = $entries();
+        $this->assertCount(1, $log, 'ein Eintrag je Gerät, auch bei mehreren abgelehnten Nachrichten');
+        $this->assertSame(0, $log[0]['actor']);
+        $this->assertSame($anna->id, $log[0]['subject']);
+        $this->assertSame('event', $log[0]['action']);
+        $this->assertSame('Benachrichtigungen von ' . $anna->name . ' auf einem Gerät entfernt', $log[0]['label']);
+        $this->assertStringContainsString('kennt das Gerät nicht mehr (HTTP 410)', (string) $log[0]['fields']['Grund']);
+        $this->assertSame('Google (Chrome, Edge oder Android)', $log[0]['fields']['Push-Dienst']);
+        $this->assertSame('19.10.2026 10:00', $log[0]['fields']['Eingeschaltet am'], 'Ortszeit der Kompanie');
+        $this->assertSame('19.10.2026 10:00', $log[0]['fields']['Zuletzt zugestellt']);
+        $this->assertSame($p->types()['points']['label'], $log[0]['fields']['Arten'], 'was an war');
+
+        // Selbst ausgeschaltet und beim Abmelden vom Konto: die Person selbst.
+        $b = self::device('b');
+        $p->subscribe($anna, $b['endpoint'], $b['keys'], null, null, '');
+        $this->assertTrue($p->unsubscribe($anna, $b['endpoint'], null));
+        $p->subscribe($anna, $b['endpoint'], $b['keys'], null, null, '');
+        $this->assertTrue($p->unsubscribe($anna, $b['endpoint'], null, true));
+        $log = $entries();
+        $this->assertSame([$anna->id, $anna->id], array_column($log, 'actor'));
+        $this->assertSame(['Auf dem Gerät ausgeschaltet', 'Vom Konto abgemeldet'], array_map(static fn (array $e): mixed => $e['fields']['Grund'], $log));
+        $this->assertSame('noch nie', $log[0]['fields']['Zuletzt zugestellt']);
+
+        // App ohne Anmeldung geöffnet, anderes Konto auf dem Gerät (beim Start und beim Einschalten).
+        $p->subscribe($anna, $b['endpoint'], $b['keys'], null, null, '');
+        $this->assertTrue($p->releaseForeign(null, $b['endpoint'], $b['keys']['auth']));
+        $p->subscribe($anna, $b['endpoint'], $b['keys'], null, null, '');
+        $this->assertTrue($p->releaseForeign($max, $b['endpoint'], $b['keys']['auth']));
+        $p->subscribe($anna, $b['endpoint'], $b['keys'], null, null, '');
+        $p->subscribe($max, $b['endpoint'], $b['keys'], null, null, '');
+        $log = $entries();
+        $this->assertSame([$anna->id, $anna->id, $anna->id], array_column($log, 'subject'));
+        $this->assertSame([0, 0, $max->id], array_column($log, 'actor'));
+        $this->assertStringContainsString('ohne Anmeldung', (string) $log[0]['fields']['Grund']);
+        $this->assertSame('Auf dem Gerät hat sich ein anderes Konto angemeldet', $log[1]['fields']['Grund']);
+        $this->assertSame('Auf dem Gerät hat sich ein anderes Konto angemeldet', $log[2]['fields']['Grund']);
+
+        // Zu viele Geräte: das älteste fällt weg.
+        for ($i = 0; $i <= PushService::MAX_PER_USER; $i++) {
+            $d = self::device('many' . $i);
+            $p->subscribe($anna, $d['endpoint'], $d['keys'], null, null, '');
+        }
+        $log = $entries();
+        $this->assertCount(1, $log);
+        $this->assertStringContainsString('das älteste wurde entfernt', (string) $log[0]['fields']['Grund']);
+
+        // Gäste: keine Person, kein Eintrag.
+        $g = self::device('guest');
+        $p->subscribe(null, $g['endpoint'], $g['keys'], null, null, '');
+        $this->assertTrue($p->unsubscribe(null, $g['endpoint'], $g['keys']['auth']));
+        $this->assertSame([], $entries());
+    }
+
+    /** Einschalten und Ändern der Benachrichtigungen eines Kontos mit altem und neuem Wert (Gäste nicht). */
+    public function testTurningOnAndChangingIsLoggedWithOldAndNewValues(): void
+    {
+        $app = $this->app();
+        $p = $app->push();
+        $labels = $p->types();
+        $anna = $this->users->find($this->users->add('anna', Roles::MEMBER));
+        $entries = function () use ($app): array {
+            $out = [];
+            foreach ($app->db->select("SELECT * FROM {change_log} WHERE action <> 'event' ORDER BY id ASC") as $r) {
+                $fields = [];
+                foreach ((array) json_decode((string) $r['changes'], true) as $c) {
+                    $fields[(string) $c['f']] = [$c['o'] ?? null, $c['n'] ?? null];
+                }
+                $out[] = ['actor' => (int) $r['actor_id'], 'subject' => (int) $r['subject_user_id'], 'type' => (string) $r['type'], 'label' => (string) $r['label'], 'action' => (string) $r['action'], 'fields' => $fields];
+            }
+            $app->db->execute('DELETE FROM {change_log}');
+            return $out;
+        };
+        $a = self::device('a');
+        $p->subscribe($anna, $a['endpoint'], $a['keys'], ['penalties', 'points'], false, '');
+        $log = $entries();
+        $this->assertCount(1, $log);
+        $this->assertSame(['actor' => $anna->id, 'subject' => $anna->id, 'type' => 'Benachrichtigungen', 'label' => $anna->name . ', Google (Chrome, Edge oder Android)', 'action' => 'create'], array_diff_key($log[0], ['fields' => 1]));
+        $this->assertSame([null, 'an'], $log[0]['fields'][$labels['penalties']['label']], 'neu: jede Art mit an oder aus');
+        $this->assertSame([null, 'an'], $log[0]['fields'][$labels['points']['label']]);
+        $this->assertSame([null, 'aus'], $log[0]['fields'][$labels['events']['label']]);
+
+        // Arten und Betrag/Grund ändern: alt → neu; dasselbe noch einmal: kein Eintrag.
+        $p->update($anna, $a['endpoint'], null, ['points'], true);
+        $p->update($anna, $a['endpoint'], null, ['points'], true);
+        $p->subscribe($anna, $a['endpoint'], $a['keys'], null, null, '');
+        $log = $entries();
+        $this->assertCount(1, $log);
+        $this->assertSame('update', $log[0]['action']);
+        $this->assertSame([$labels['penalties']['label'] => ['an', 'aus'], 'Betrag und Grund zeigen' => ['aus', 'an']], $log[0]['fields'], 'nur was sich geändert hat');
+
+        // Gäste: kein Eintrag.
+        $g = self::device('g');
+        $p->subscribe(null, $g['endpoint'], $g['keys'], null, null, '');
+        $p->update(null, $g['endpoint'], $g['keys']['auth'], ['events'], null);
+        $this->assertSame([], $entries());
     }
 
     public function testGuestLimit(): void
@@ -333,6 +529,7 @@ final class PushServiceTest extends TestCase
         $this->assertCount(1, $sent);
         $this->assertSame('aes128gcm', $sent[0]['headers']['Content-Encoding']);
         $this->assertSame('86400', $sent[0]['headers']['TTL']);
+        $this->assertSame('high', $sent[0]['headers']['Urgency'], 'jede Nachricht zeigt eine Benachrichtigung: hohe Priorität');
         $this->assertMatchesRegularExpression('/^vapid t=[^.]+\.[^.]+\.[^,]+, k=[A-Za-z0-9_-]{87}$/', $sent[0]['headers']['Authorization']);
         $msg = self::decrypt((string) $sent[0]['body'], $a);
         $this->assertSame('meins/strafen/7', $msg['route'], 'führt zum Eintrag (Issue #190)');
@@ -375,9 +572,9 @@ final class PushServiceTest extends TestCase
         $log = $p->logStatus();
         $labels = $p->types();
         $this->assertSame([
-            ['type' => 'penalties', 'label' => $labels['penalties']['label'], 'at' => '2026-10-19T10:00:00+02:00', 'devices' => 1],
             ['type' => 'points', 'label' => $labels['points']['label'], 'at' => '2026-10-19T10:05:00+02:00', 'devices' => 2],
-        ], $log['types'], 'in der Reihenfolge der Arten, Zeit in der Zeitzone der Kompanie');
+            ['type' => 'penalties', 'label' => $labels['penalties']['label'], 'at' => '2026-10-19T10:00:00+02:00', 'devices' => 1],
+        ], $log['types'], 'neueste zuerst, Zeit in der Zeitzone der Kompanie');
         $this->assertSame(['at' => '2026-10-19T10:05:00+02:00', 'count' => 3], $log['accepted']);
         $this->assertNull($log['rejected']);
         $this->assertSame($log, $p->adminStatus()['log']);
@@ -394,9 +591,39 @@ final class PushServiceTest extends TestCase
         $this->assertSame('2026-10-19T11:05:00+02:00', $log['rejected']['at'] ?? null);
         $this->assertContains($log['rejected']['reason'] ?? null, ['HTTP 400', 'Gerät beim Push-Dienst abgemeldet (HTTP 410)']);
 
+        // Später wieder Strafen: Strafen rücken wieder nach oben.
+        $this->clock->at = $this->clock->now()->modify('+1 minute');
+        $app->pushTriggers()->penaltiesAdded([['id' => 4, 'user_id' => $m->id, 'amount_cents' => 100, 'reason' => 'x']]);
+        $this->assertSame(['penalties', 'points'], array_column($p->logStatus()['types'], 'type'));
+
         // Ausgeschalteter Bereich: seine Art erscheint nicht mehr.
         $app->features()->update(['penalties' => false]);
         $this->assertSame(['points'], array_column($p->logStatus()['types'], 'type'));
+    }
+
+    public function testLogCountsDevicesOfAllLanguagesAsOneSend(): void
+    {
+        // Mit Deutsch und Englisch schickt perLanguage je Sprache eine Nachricht. Das Protokoll zeigte früher nur den
+        // letzten Teil (Englisch, oft ohne Gerät) und meldete „an kein Gerät“, obwohl die deutschen Geräte sie bekamen.
+        $app = $this->app();
+        $app->settings->set(LanguageService::SETTING, 'en');
+        $this->assertSame(['de', 'en'], $app->languages()->enabled());
+        $p = $app->push();
+        $m = $this->users->find($this->users->add('m', Roles::MEMBER));
+        $child = $this->users->add('geburtstag', Roles::MEMBER);
+        $a = self::device('a');
+        $b = self::device('b');
+        $p->subscribe($m, $a['endpoint'], $a['keys'], ['birthdays'], null, '');
+        $p->subscribe($m, $b['endpoint'], $b['keys'], ['birthdays'], null, '');
+
+        $this->assertSame(2, $app->pushTriggers()->birthday($child, 'Geburtstagskind', null));
+        $log = $p->logStatus()['types'];
+        $this->assertSame([['birthdays', 2]], array_map(static fn (array $t): array => [$t['type'], $t['devices']], $log), 'beide deutschen Geräte, nicht 0 aus dem englischen Teil');
+
+        // Der nächste Versand ersetzt den vorigen (zuletzt verschickt), statt dazuzuzählen.
+        $this->clock->at = $this->clock->now()->modify('+1 day');
+        $this->assertSame(2, $app->pushTriggers()->birthday($child, 'Geburtstagskind', null));
+        $this->assertSame(2, $p->logStatus()['types'][0]['devices']);
     }
 
     public function testClaimedMessagesAreNotSentTwiceAndOldOnesExpire(): void
@@ -517,7 +744,7 @@ final class PushServiceTest extends TestCase
         $this->assertSame(1, $app->pushTriggers()->checkCalendar(), 'Ort geändert');
         $app->push()->processQueue();
         $msgs = array_map(fn (array $c): array => self::decrypt((string) $c['body'], $d), $this->pushes());
-        $this->assertSame(['Neuer Termin', 'Termin geändert'], array_column($msgs, 'title'));
+        $this->assertSame(['Termine: neu', 'Termine: geändert'], array_column($msgs, 'title'));
         $this->assertSame('Probe umbenannt – Ort: Halle → Sporthalle', $msgs[1]['body'], 'nur die Änderung, nicht der ganze Termin');
         // Issue #190: Ziel ist der Termin mit der Kennung aus dem Kalender.
         $ids = array_column($app->calendar()->events(), 'id', 'title');
@@ -565,7 +792,7 @@ final class PushServiceTest extends TestCase
         $this->assertSame(2, $app->push()->repository()->counts()['queued'], 'Datum geändert');
         $app->push()->processQueue();
         $msg = self::decrypt((string) $this->pushes()[0]['body'], $g);
-        $this->assertSame('Neuer Termin', $msg['title']);
+        $this->assertSame('Termine: neu', $msg['title']);
         $this->assertSame('Sommerfest – Sa 07.11.2026 – Festplatz', $msg['body']);
         $this->assertSame('termine/termin/p' . $id, $msg['route'], 'öffentlicher Termin mit „p“ wie in der Liste (Issue #190)');
     }
@@ -615,6 +842,103 @@ final class PushServiceTest extends TestCase
         $this->assertSame('Morgen: Vereinsabend', $msg['title']);
         $this->assertSame('Vereinsabend (19:00 Uhr)', $msg['body']);
         $this->assertSame('termine/termin/p' . $id, $msg['route'], 'ein Termin: dorthin (Issue #190)');
+    }
+
+    /**
+     * Zu- und Absagen: Quelle „In der App“, Anna und Ben (Mitglieder) je mit einem Gerät; liefert die Geräte und
+     * eine Funktion, die Termine anlegt (Kennung wie im Kalender).
+     *
+     * @return array{0: App, 1: array<string, array>, 2: \Closure(array): string, 3: array<string, int>}
+     */
+    private function responsesSetup(): array
+    {
+        $app = $this->app();
+        $admin = $this->users->add('admin', Roles::ADMIN);
+        $ids = ['anna' => $this->users->add('anna', Roles::MEMBER), 'ben' => $this->users->add('ben', Roles::MEMBER)];
+        $this->users->current = $admin;
+        $app->api()->handle(new Request('PATCH', '/admin/settings', [], ['calendar_source' => 'app', 'calendar_responses' => '1']));
+        $devices = [];
+        foreach ($ids as $name => $id) {
+            $devices[$name] = self::device($name);
+            $app->push()->subscribe($this->users->find($id), $devices[$name]['endpoint'], $devices[$name]['keys'], ['responses', 'reminder'], null, '');
+        }
+        $create = function (array $fields) use ($app): string {
+            $res = $app->api()->handle(new Request('POST', '/calendar/entries', [], $fields));
+            $this->assertSame(201, $res->status, (string) json_encode($res->data));
+            return 'i' . $res->data['id'];
+        };
+        return [$app, $devices, $create, $ids];
+    }
+
+    /** @return array<string, list<array<string, mixed>>> Gerät => entschlüsselte Nachrichten */
+    private function messagesTo(App $app, array $devices): array
+    {
+        $app->push()->processQueue();
+        $out = [];
+        foreach ($this->pushes() as $c) {
+            foreach ($devices as $name => $d) {
+                if ($c['url'] === $d['endpoint']) {
+                    $out[$name][] = self::decrypt((string) $c['body'], $d);
+                }
+            }
+        }
+        return $out;
+    }
+
+    private function respondAs(App $app, int $userId, string $eventId, string $status): void
+    {
+        $before = $this->users->current;
+        $this->users->current = $userId;
+        $res = $app->api()->handle(new Request('PUT', "/calendar/$eventId/response", [], ['status' => $status]));
+        $this->assertSame(200, $res->status, (string) json_encode($res->data));
+        $this->users->current = $before;
+    }
+
+    public function testResponseReminderOnlyToThoseWithoutAnswer(): void
+    {
+        [$app, $devices, $create, $ids] = $this->responsesSetup();
+        // Heute 19.10.: Vorlauf 3 Tage → Termine am 22.10.; mit Anmeldeschluss am 20.10. (morgen) unabhängig vom Beginn
+        $work = $create(['title' => 'Arbeitsdienst', 'start_date' => '2026-10-22', 'start_time' => '10:00']);
+        $create(['title' => 'Fest', 'start_date' => '2026-10-28', 'respond_until' => '2026-10-20']);
+        $create(['title' => 'Später', 'start_date' => '2026-10-25']);
+        $create(['title' => 'Schluss vorbei', 'start_date' => '2026-10-22', 'respond_until' => '2026-10-18']);
+        $this->respondAs($app, $ids['anna'], $work, 'yes');
+        $app->push()->repository()->dequeue(array_column($app->push()->repository()->claim('9999-12-31 00:00:00', '9999-12-31 00:00:00', 100), 'id'));
+
+        $tz = new \DateTimeZone('Europe/Berlin');
+        $t = $app->pushTriggers();
+        $this->assertSame(0, $t->sendResponseReminders(new \DateTimeImmutable('2026-10-19 17:59', $tz)), 'vor der Uhrzeit nichts');
+        $this->assertSame(2, $t->sendResponseReminders(new \DateTimeImmutable('2026-10-19 18:05', $tz)));
+        $this->assertSame(0, $t->sendResponseReminders(new \DateTimeImmutable('2026-10-19 19:00', $tz)), 'nur einmal am Tag');
+        $msgs = $this->messagesTo($app, $devices);
+        $this->assertSame('Zu- oder absagen: Fest', $msgs['anna'][0]['title']);
+        $this->assertSame('Mi 28.10.2026 – Anmeldeschluss morgen. Du hast noch nicht zu- oder abgesagt.', $msgs['anna'][0]['body']);
+        $this->assertStringStartsWith('termine/termin/i', $msgs['anna'][0]['route']);
+        $this->assertSame(['Zu- oder absagen: 2 Termine', 'Arbeitsdienst · Fest. Du hast noch nicht zu- oder abgesagt.', 'termine'], [$msgs['ben'][0]['title'], $msgs['ben'][0]['body'], $msgs['ben'][0]['route']]);
+
+        // Ausgeschaltet: keine Erinnerung; Vorlauf einstellbar
+        $res = $app->api()->handle(new Request('PATCH', '/admin/settings', [], ['calendar_response_reminder' => '0']));
+        $this->assertFalse($res->data['calendar']['response_reminder']);
+        $this->assertSame(0, $t->sendResponseReminders(new \DateTimeImmutable('2026-10-21 18:05', $tz)));
+        $res = $app->api()->handle(new Request('PATCH', '/admin/settings', [], ['calendar_response_reminder' => '1', 'calendar_response_reminder_days' => 4]));
+        $this->assertSame([true, 4], [$res->data['calendar']['response_reminder'], $res->data['calendar']['response_reminder_days']]);
+        $this->assertSame(400, $app->api()->handle(new Request('PATCH', '/admin/settings', [], ['calendar_response_reminder_days' => 31]))->status);
+        $this->assertSame(2, $t->sendResponseReminders(new \DateTimeImmutable('2026-10-21 18:05', $tz)), 'Später (25.10.) an beide');
+    }
+
+    public function testDayBeforeReminderSkipsDeclinedEvents(): void
+    {
+        [$app, $devices, $create, $ids] = $this->responsesSetup();
+        $probe = $create(['title' => 'Probe', 'start_date' => '2026-10-20', 'start_time' => '19:00']);
+        $fest = $create(['title' => 'Fest', 'start_date' => '2026-10-20', 'start_time' => '20:00']);
+        $this->respondAs($app, $ids['anna'], $probe, 'no');
+        $this->respondAs($app, $ids['ben'], $probe, 'no');
+        $this->respondAs($app, $ids['ben'], $fest, 'no');
+        $app->push()->repository()->dequeue(array_column($app->push()->repository()->claim('9999-12-31 00:00:00', '9999-12-31 00:00:00', 100), 'id'));
+        $this->assertSame(1, $app->pushTriggers()->sendReminders(new \DateTimeImmutable('2026-10-19 18:05', new \DateTimeZone('Europe/Berlin'))));
+        $msgs = $this->messagesTo($app, $devices);
+        $this->assertSame('Morgen: Fest', $msgs['anna'][0]['title'], 'ohne die abgesagte Probe');
+        $this->assertArrayNotHasKey('ben', $msgs, 'alles abgesagt: keine Erinnerung');
     }
 
     public function testReminderForSeveralEventsOpensTheList(): void

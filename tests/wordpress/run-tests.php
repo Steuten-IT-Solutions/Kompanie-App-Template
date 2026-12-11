@@ -22,6 +22,7 @@ require_once __DIR__ . '/WpDriver.php';
 use KompanieApp\Contract\ApiScenario;
 use KompanieApp\Contract\Checks;
 use KompanieApp\Contract\WpDriver;
+use KompanieApp\WordPress\FastLoad;
 use KompanieApp\WordPress\Plugin;
 use KompanieApp\WordPress\Roles;
 use KompanieApp\WordPress\WpUsers;
@@ -41,20 +42,21 @@ $organizer = $d->createUser('kpwp_verwalter', 'events'); // Standardrolle „Ter
 $manager = $d->createUser('kpwp_leitung', 'points');      // Standardrolle „Punkte verwalten“
 $admin = $d->createUser('kpwp_admin', 'admin');
 $caps = static fn (int $id): array => array_map(static fn (KompanieApp\Core\Auth\Capability $x): string => $x->value, $app->users->find($id)?->capabilities ?? []);
-// Rechte, wie sie früher gemeint waren (member schloss das Sehen ein), in der gespeicherten Reihenfolge.
+// Rechte, wie sie früher gemeint waren (member schloss das Sehen ein), mit den später dazugekommenen Rechten zum Sehen
+// (Roles::ADDED_VIEW), in der gespeicherten Reihenfolge.
 $legacyCaps = static fn (array $l): array => array_values(array_filter(
     array_map(static fn (KompanieApp\Core\Auth\Capability $x): string => $x->value, KompanieApp\Core\Auth\Roles::GRANTABLE),
-    static fn (string $v): bool => in_array($v, KompanieApp\Core\Auth\Roles::expandLegacy($l), true),
+    static fn (string $v): bool => in_array($v, [...KompanieApp\Core\Auth\Roles::expandLegacy($l), ...KompanieApp\Core\Auth\Roles::ADDED_VIEW], true),
 ));
 $c->ok($caps($member) === $legacyCaps(['member']), 'Mitglied: Mitgliedschaft und Rechte zum Sehen');
 $c->ok($caps($organizer) === $legacyCaps(['member', 'manage_events']), 'Termine verwalten: Termine und Mitglied, keine Punkte/Strafen');
 $c->ok($app->users->find($organizer)?->role === 'events' && get_user_meta($organizer, KompanieApp\WordPress\WpUsers::metaKey(), true) === 'events', 'Rolle steht in der Benutzer-Option der Website');
-$c->ok($caps($manager) === $legacyCaps(['member', 'manage_points']), 'Punkte verwalten: Punkte und Mitglied');
+$c->ok($caps($manager) === $legacyCaps(['member', 'view_points', 'manage_points']), 'Punkte verwalten: Punkte und Mitglied');
 $c->ok(in_array(Roles::ROLE_MEMBER, get_userdata($member)->roles, true), 'Mitglied behält die frühere WP-Rolle (Zurückrollen)');
 $c->ok(count($caps($admin)) === count(KompanieApp\Core\Auth\Capability::cases()) && $app->users->find($admin)?->role === 'admin', 'Administrator: alle App-Rechte');
 
 // Eigene Rolle aus der App wirkt auch in WordPress.
-$app->roles()->create(['label' => 'Kpwp Kasse', 'capabilities' => $legacyCaps(['member', 'manage_penalties'])]);
+$app->roles()->create(['label' => 'Kpwp Kasse', 'capabilities' => $legacyCaps(['member', 'view_penalties', 'manage_penalties'])]);
 $kasseKey = (string) array_search('Kpwp Kasse', array_column($app->roles()->all(), 'label', 'key'), true);
 $app->users->setRole($member, $kasseKey);
 clean_user_cache($member);
@@ -67,7 +69,7 @@ $app->roles()->delete($kasseKey, null);
 $c->section('Anwärter');
 $candKey = (string) (array_search('Kpwp Anwärter', array_column($app->roles()->all(), 'label', 'key'), true)
     ?: $app->roles()->create(['label' => 'Kpwp Anwärter', 'capabilities' => $legacyCaps(['calendar']), 'new_accounts' => true, 'promotable' => true])['key']);
-$app->roles()->create(['label' => 'Kpwp Aufnahme', 'capabilities' => $legacyCaps(['member', 'create_users'])]);
+$app->roles()->create(['label' => 'Kpwp Aufnahme', 'capabilities' => $legacyCaps(['member', 'view_accounts', 'create_users'])]);
 $aufnahmeKey = (string) array_search('Kpwp Aufnahme', array_column($app->roles()->all(), 'label', 'key'), true);
 $holder = $d->createUser('kpwp_aufnahme', $aufnahmeKey);
 $existingCand = get_user_by('login', 'kpwp.anwaerter');
@@ -134,7 +136,7 @@ remove_role('kpwp_vorstand');
 
 // Wer in der App Konten anlegen darf, setzt keine Passwörter von Benutzerverwaltern der Webseite zurück.
 add_role('kpwp_userpflege', 'Benutzerpflege', ['read' => true, 'list_users' => true, 'edit_users' => true]);
-$pflegeRole = $app->roles()->create(['label' => 'Kpwp Kontenpflege', 'capabilities' => $legacyCaps(['member', 'create_users'])]);
+$pflegeRole = $app->roles()->create(['label' => 'Kpwp Kontenpflege', 'capabilities' => $legacyCaps(['member', 'view_accounts', 'create_users'])]);
 $pflegeKey = $pflegeRole['key'];
 $pfleger = $d->createUser('kpwp_pfleger', 'member');
 $app->users->setRole($pfleger, $pflegeKey);
@@ -195,7 +197,7 @@ wp_delete_user($manual);
 wp_set_current_user($pfleger);
 // Konto der Webseite (z. B. Kunde, Forum), das erst über die App zum Mitglied gemacht wird: nicht übernehmbar.
 wp_set_current_user(0);
-$app->roles()->update($pflegeKey, ['capabilities' => $legacyCaps(['member', 'create_users', 'promote_users'])]);
+$app->roles()->update($pflegeKey, ['capabilities' => $legacyCaps(['member', 'view_accounts', 'create_users', 'promote_users'])]);
 $fremd = wp_insert_user(['user_login' => 'kpwp_fremd', 'user_pass' => wp_generate_password(), 'role' => 'subscriber']);
 wp_set_current_user($pfleger);
 $app->users->setRole($fremd, 'member');
@@ -273,7 +275,7 @@ $d->request('PATCH', "/members/$rid/account", ['username' => 'kpwp.dritter']);
 clean_user_cache($rid);
 $c->ok(get_userdata($rid)->user_login === 'kpwp.dritter' && get_userdata($rid)->user_nicename === 'kpwp-eigen', 'Eigener Name in Adressen bleibt');
 // Benutzer der Webseite (z. B. Redakteur): nur mit dem Recht aus WordPress, nicht über „Mitglieder anlegen“ der App.
-$umbenenner = $app->roles()->create(['label' => 'Kpwp Umbenenner', 'capabilities' => $legacyCaps(['member', 'create_users'])]);
+$umbenenner = $app->roles()->create(['label' => 'Kpwp Umbenenner', 'capabilities' => $legacyCaps(['member', 'view_accounts', 'create_users'])]);
 $kontenpfleger = $d->createUser('kpwp_kontenpfleger', 'member');
 $app->users->setRole($kontenpfleger, $umbenenner['key']);
 $redakteur = wp_insert_user(['user_login' => 'kpwp_red', 'user_pass' => wp_generate_password(), 'role' => 'editor']);
@@ -308,12 +310,102 @@ foreach ([$pub, $draft, $pw] as $pid) {
     wp_delete_post($pid, true);
 }
 
+$c->section('Neuigkeiten aus Beiträgen je Sprache (Polylang)');
+require_once __DIR__ . '/polylang-stub.php';
+$languagesBefore = $app->settings->get('languages', '');
+$app->settings->set('languages', 'de,en');
+$deMit = wp_insert_post(['post_title' => 'Kpwp Schützenfest', 'post_content' => '<p>Deutsch</p>', 'post_status' => 'publish']);
+$enMit = wp_insert_post(['post_title' => 'Kpwp Shooting fair', 'post_content' => '<p>English</p>', 'post_status' => 'publish']);
+$deOhne = wp_insert_post(['post_title' => 'Kpwp Nur deutsch', 'post_content' => '<p>Nur deutsch</p>', 'post_status' => 'publish']);
+$enEntwurf = wp_insert_post(['post_title' => 'Kpwp Draft', 'post_content' => 'x', 'post_status' => 'draft']);
+$ohneSprache = wp_insert_post(['post_title' => 'Kpwp Ohne Sprache', 'post_content' => '<p>alt</p>', 'post_status' => 'publish']);
+$GLOBALS['kpwp_pll'] = [
+    'lang' => [$deMit => 'de', $enMit => 'en', $deOhne => 'de', $enEntwurf => 'en'],
+    'groups' => [['de' => $deMit, 'en' => $enMit], ['de' => $deOhne, 'en' => $enEntwurf]],
+];
+$byId = static fn (array $list): array => array_column(array_filter($list, static fn (array $n): bool => str_starts_with($n['title'], 'Kpwp')), null, 'id');
+$d->actAs(null);
+$d->lang('en');
+[$s, $news] = $d->request('GET', '/news');
+$en = $byId($news);
+$c->ok($s === 200 && count($en) === 3 && isset($en[(string) $deMit], $en[(string) $deOhne], $en[(string) $ohneSprache]), 'Polylang: Liste aus den deutschen Beiträgen und denen ohne Sprache, Kennung des deutschen');
+$c->ok(($en[(string) $deMit]['title'] ?? '') === 'Kpwp Shooting fair' && !isset($en[(string) $deMit]['untranslated']) && ($en[(string) $deMit]['link'] ?? '') === get_permalink($enMit), 'Auf Englisch die Übersetzung');
+$c->ok(($en[(string) $deOhne]['title'] ?? '') === 'Kpwp Nur deutsch' && ($en[(string) $deOhne]['untranslated'] ?? '') === 'all', 'Ohne veröffentlichte Übersetzung deutsch mit Hinweis');
+[$s, $item] = $d->request('GET', '/news/' . $deMit);
+$c->ok($s === 200 && $item['id'] === (string) $deMit && str_contains($item['content'], 'English') && !isset($item['untranslated']), 'Beitrag auf Englisch');
+[, $item] = $d->request('GET', '/news/' . $deOhne);
+$c->ok(str_contains($item['content'], 'Nur deutsch') && ($item['untranslated'] ?? '') === 'all', 'Beitrag ohne Übersetzung mit Hinweis');
+$d->lang(null);
+[, $news] = $d->request('GET', '/news');
+$de = $byId($news);
+$c->ok(($de[(string) $deMit]['title'] ?? '') === 'Kpwp Schützenfest' && !isset($de[(string) $deMit]['untranslated'], $de[(string) $deOhne]['untranslated']), 'Auf Deutsch die deutschen ohne Hinweis');
+[, $item] = $d->request('GET', '/news/' . $enMit);
+$c->ok(str_contains($item['content'], 'Deutsch') && $item['id'] === (string) $enMit, 'Übersetzter Beitrag auf Deutsch aufgerufen: die deutsche Fassung');
+$GLOBALS['kpwp_pll'] = null;
+$d->lang('en');
+[, $news] = $d->request('GET', '/news');
+$en = $byId($news);
+$c->ok(count($en) === 4 && ($en[(string) $enMit]['untranslated'] ?? '') === 'all', 'Ohne Polylang: alle Beiträge, auf Englisch mit Hinweis');
+$d->lang(null);
+\KompanieApp\Core\I18n\I18n::setLocale('de');
+$app->settings->set('languages', $languagesBefore);
+foreach ([$deMit, $enMit, $deOhne, $enEntwurf, $ohneSprache] as $pid) {
+    wp_delete_post($pid, true);
+}
+
+$c->section('News im Editor von WordPress schreiben');
+$newsWasOn = $app->features()->enabled('news');
+$app->features()->update(['news' => true]);
+$app->settings->delete(KompanieApp\Core\Domain\NewsService::SOURCE_SETTING);
+KompanieApp\WordPress\WpNewsSource::forget();
+$roles = $app->roles()->all();
+$c->ok(isset($roles['news']) && in_array('manage_news', $roles['news']['capabilities'], true), 'Standardrolle „News verwalten“ auch mit den Beiträgen der Seite');
+$autor = $d->createUser('kpwp_newsautor', 'news');
+$leser = $d->createUser('kpwp_newsleser', 'member');
+KompanieApp\WordPress\WpNewsSource::forget();
+$fremd = wp_insert_post(['post_title' => 'Kpwp Fremder Beitrag', 'post_content' => 'x', 'post_status' => 'publish', 'post_author' => $admin]);
+$seite = wp_insert_post(['post_title' => 'Kpwp Seite', 'post_type' => 'page', 'post_status' => 'publish', 'post_author' => $admin]);
+$c->ok(user_can($autor, 'edit_posts') && user_can($autor, 'publish_posts') && user_can($autor, 'upload_files') && user_can($autor, 'edit_post', $fremd) && user_can($autor, 'delete_post', $fremd), 'News schreiben gibt in WordPress die Rechte für alle Beiträge');
+$c->ok(!user_can($autor, 'edit_pages') && !user_can($autor, 'edit_post', $seite) && !user_can($autor, 'unfiltered_html') && !user_can($autor, 'manage_options'), 'Keine Seiten, kein ungefiltertes HTML, keine Einstellungen');
+$c->ok(!user_can($leser, 'edit_posts') && !user_can($leser, 'upload_files'), 'Mitglied ohne das Recht bekommt nichts');
+$d->actAs($autor);
+[, $cfg] = $d->request('GET', '/config');
+$c->ok(($cfg['newsEditorUrl'] ?? '') === admin_url('post-new.php') && ($cfg['newsInApp'] ?? null) === false, '/config newsEditorUrl für News schreiben');
+[$s, $item] = $d->request('GET', '/news/' . $fremd);
+$c->ok($s === 200 && ($item['edit_url'] ?? '') === admin_url('post.php?post=' . $fremd . '&action=edit'), 'Beitrag mit edit_url');
+$d->actAs($leser);
+[, $cfg] = $d->request('GET', '/config');
+[, $item] = $d->request('GET', '/news/' . $fremd);
+$c->ok(($cfg['newsEditorUrl'] ?? null) === null && !isset($item['edit_url']), 'Ohne das Recht keine Adressen');
+$d->actAs(null);
+$app->settings->set(KompanieApp\Core\Domain\NewsService::SOURCE_SETTING, 'app');
+KompanieApp\WordPress\WpNewsSource::forget();
+$c->ok(!user_can($autor, 'edit_posts'), 'Mit der Quelle „In der App“ keine Rechte in WordPress');
+$app->settings->delete(KompanieApp\Core\Domain\NewsService::SOURCE_SETTING);
+KompanieApp\WordPress\WpNewsSource::forget();
+foreach ([$autor, $leser] as $uid) {
+    $d->deleteUser($uid);
+}
+wp_delete_post($fremd, true);
+wp_delete_post($seite, true);
+if (!$newsWasOn) {
+    $app->features()->update(['news' => false]);
+}
+
 $c->section('Shortcodes');
 $d->actAs($admin);
 $tomorrow = wp_date('Y-m-d', time() + DAY_IN_SECONDS);
 [, $ev] = $d->request('POST', '/events', ['title' => 'Kpwp Fest', 'start_date' => $tomorrow, 'start_time' => '19:00', 'end_time' => '23:00', 'url' => 'https://example.org/fest']);
 $html = do_shortcode('[kompanie_termine anzahl="50"]');
 $c->ok(str_contains($html, 'Kpwp Fest') && str_contains($html, 'href="https://example.org/fest"') && str_contains($html, '19:00–23:00 Uhr'), '[kompanie_termine] mit Link und Uhrzeit');
+// Wie de_DE: Abkürzung des Wochentags schon mit Punkt (2026-12-06 ist ein Sonntag).
+global $wp_locale;
+$sunday = $wp_locale->get_weekday(0);
+$abbrev = $wp_locale->weekday_abbrev[$sunday];
+$wp_locale->weekday_abbrev[$sunday] = 'So.';
+$when = KompanieApp\WordPress\Shortcodes::when(['start_date' => '2026-12-06', 'end_date' => null, 'start_time' => '', 'end_time' => '']);
+$wp_locale->weekday_abbrev[$sunday] = $abbrev;
+$c->ok(str_starts_with($when, 'So., 6. '), 'Wochentag mit Punkt in der Übersetzung bekommt keinen zweiten (' . $when . ')');
 $c->ok(!str_contains($html, '⚓'), 'Keine Motive einer bestimmten Kompanie');
 $d->request('DELETE', '/events/' . $ev['id']);
 
@@ -444,6 +536,14 @@ Plugin::upgrade();
 $c->ok($wpSettings->get('kp_alt') === 'aus der Vorversion', 'Einstellung ohne Autoload aus einer Vorversion nach dem Update lesbar');
 $c->ok(get_option(KompanieApp\WordPress\WpSettings::PREFIX . 'roles_version') === $rolesVersion, 'Update-Schritt einmal je Version');
 delete_option(KompanieApp\WordPress\WpSettings::PREFIX . 'kp_alt');
+// false bei einer noch nicht gespeicherten Einstellung (update_option() allein speicherte nichts, die Vorgabe „an“ blieb).
+delete_option(KompanieApp\WordPress\WpSettings::PREFIX . 'kp_schalter');
+$wpSettings->set('kp_schalter', false);
+wp_cache_delete('alloptions', 'options');
+$c->ok((bool) (new KompanieApp\WordPress\WpSettings())->get('kp_schalter', true) === false, 'Schalter mit Vorgabe an lässt sich beim ersten Mal ausschalten (false gespeichert)');
+$wpSettings->set('kp_schalter', true);
+$c->ok((bool) $wpSettings->get('kp_schalter', false) === true, 'Und wieder einschalten');
+delete_option(KompanieApp\WordPress\WpSettings::PREFIX . 'kp_schalter');
 
 $c->section('Aufgaben');
 $task = [\KompanieApp\Core\Domain\GalleryService::TASK];
@@ -455,6 +555,74 @@ $c->ok(!wp_next_scheduled($hook, $task), 'Normaler Seitenaufruf plant keine Aufg
 delete_option('kompanie_app_' . \KompanieApp\Core\App::PLAN_SETTING);
 Plugin::upgrade(); // nach einem Update passt die vermerkte Version nicht mehr
 $c->ok((bool) wp_next_scheduled($hook, $task), 'Nach einem Update werden die Aufgaben neu eingeplant');
+// Benachrichtigungen und Mails nach der Antwort der auslösenden Anfrage, nicht erst mit dem nächsten Cron-Lauf.
+$sched = new \KompanieApp\WordPress\WpScheduler();
+$sendTask = \KompanieApp\Core\Push\PushService::TASK_SEND;
+$sched->schedule($sendTask, 3600);
+$singleRuns = static function (string $t) use ($hook): int {
+    $n = 0;
+    foreach (_get_cron_array() ?: [] as $cron) {
+        $e = $cron[$hook][md5(serialize([$t]))] ?? null;
+        $n += is_array($e) && empty($e['schedule']) ? 1 : 0;
+    }
+    return $n;
+};
+// Was das API-Szenario davor ausgelöst hat, zählt hier nicht.
+\KompanieApp\WordPress\WpScheduler::runAfterResponse(static fn (): bool => false);
+// Einmaliger Lauf direkt in den Plan: wp_schedule_single_event legt keinen an, solange der stündliche Lauf in den
+// nächsten zehn Minuten kommt.
+$crons = _get_cron_array() ?: [];
+$crons[time() - 5][$hook][md5(serialize([$sendTask]))] = ['schedule' => false, 'args' => [$sendTask]];
+ksort($crons);
+_set_cron_array($crons);
+$sched->runSoon($sendTask);
+$c->ok(\KompanieApp\WordPress\WpScheduler::runAfterResponse(static fn (): bool => false) === [] && $singleRuns($sendTask) >= 1, 'Ohne abgeschlossene Antwort (kein PHP-FPM) bleibt es beim Lauf über WP-Cron');
+$sched->runSoon($sendTask);
+$c->ok(\KompanieApp\WordPress\WpScheduler::runAfterResponse(static fn (): bool => true) === [$sendTask], 'Nach der Antwort: Benachrichtigungen gleich verschickt');
+$c->ok($singleRuns($sendTask) === 0 && wp_get_schedule($hook, [$sendTask]) === 'hourly', 'Einmaliger Lauf übernommen, der stündliche bleibt');
+$c->ok(\KompanieApp\WordPress\WpScheduler::runAfterResponse(static fn (): bool => true) === [], 'Ohne neuen Anlass nichts nach der Antwort');
+$doingCron = static fn (): bool => true;
+add_filter('wp_doing_cron', $doingCron);
+$sched->runSoon($sendTask);
+remove_filter('wp_doing_cron', $doingCron);
+$c->ok(\KompanieApp\WordPress\WpScheduler::runAfterResponse(static fn (): bool => true) === [], 'Im Cron-Lauf selbst: nichts zusätzlich nach der Antwort');
+$mailTask = \KompanieApp\Core\Domain\BoardMailService::TASK;
+$c->ok(\KompanieApp\WordPress\WpScheduler::lock($mailTask) && !\KompanieApp\WordPress\WpScheduler::lock($mailTask), 'Sperre je Aufgabe: zweiter Versuch scheitert');
+$ranLocked = false;
+$c->ok(!\KompanieApp\WordPress\WpScheduler::exclusive($mailTask, static function () use (&$ranLocked): void {
+    $ranLocked = true;
+}) && !$ranLocked, 'Läuft die Aufgabe gerade, startet sie nicht noch einmal');
+\KompanieApp\WordPress\WpScheduler::unlock($mailTask);
+$c->ok(\KompanieApp\WordPress\WpScheduler::exclusive($mailTask, static function () use (&$ranLocked): void {
+    $ranLocked = true;
+}) && $ranLocked && \KompanieApp\WordPress\WpScheduler::lock($mailTask), 'Nach dem Freigeben läuft sie, danach ist die Sperre wieder frei');
+\KompanieApp\WordPress\WpScheduler::unlock($mailTask);
+$kind = static fn (string $uri, bool $cron = false, bool $admin = false): string => \KompanieApp\WordPress\WpRequestLog::kind($uri, '/blog/', 'wp-json', $cron, $admin);
+$c->ok(
+    $kind('/blog/wp-json/kompanie-app/v1/config') === 'app-api'
+    && $kind('/blog/index.php?rest_route=/kompanie-app/v1/news') === 'app-api'
+    && $kind('/blog/app/termine') === 'app' && $kind('/blog/?kompanie_app=sw.js') === 'app'
+    && $kind('/blog/wp-cron.php?doing_wp_cron=1') === 'cron' && $kind('/blog/', true) === 'cron'
+    && $kind('/blog/wp-login.php') === 'login' && $kind('/blog/wp-admin/admin-ajax.php', false, false) === 'admin'
+    && $kind('/blog/wp-json/wp/v2/posts') === 'rest' && $kind('/blog/xmlrpc.php') === 'other'
+    && $kind('/blog/2026/11/fest/') === 'page' && $kind('/blog/apple/') === 'page',
+    'Anfragen-Protokoll: Art der Anfrage aus der Adresse'
+);
+// Cron-Lauf: Jede Aufgabe meldet sich vor ihrem Hook zweimal (neu einplanen, austragen), die nächste schließt sie ab.
+\KompanieApp\WordPress\WpRequestLog::cronHooks(0.0);
+\KompanieApp\WordPress\WpRequestLog::markCron('kompanie_app_task', ['gallery_sync'], 100, 10.0);
+\KompanieApp\WordPress\WpRequestLog::markCron('kompanie_app_task', ['gallery_sync'], 100, 10.2);
+\KompanieApp\WordPress\WpRequestLog::markCron('wp_version_check', [], 100, 12.5);
+\KompanieApp\WordPress\WpRequestLog::markCron('kompanie_app_task', ['gallery_sync'], 200, 13.0);
+$c->ok(
+    \KompanieApp\WordPress\WpRequestLog::cronHooks(13.25) === ['kompanie_app_task:gallery_sync' => 2750, 'wp_version_check' => 500]
+    && \KompanieApp\WordPress\WpRequestLog::cronHooks(14.0) === [],
+    'Anfragen-Protokoll: Dauer je Aufgabe im Cron-Lauf (App-Aufgaben mit Namen, mehrfache zusammengezählt)'
+);
+global $wpdb;
+$wpdb->query($wpdb->prepare("INSERT INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')", 'kompanie_app_lock_' . $mailTask, (string) (time() - 600)));
+$c->ok(\KompanieApp\WordPress\WpScheduler::lock($mailTask), 'Verwaiste Sperre (älter als fünf Minuten) gilt nicht mehr');
+\KompanieApp\WordPress\WpScheduler::unlock($mailTask);
 // Schwarzes Brett (Issue #5, #172): stündlich über WP-Cron; der Hook löscht Nachrichten 30 Tage nach ihrem Ende.
 $boardTask = \KompanieApp\Core\Domain\BoardService::TASK;
 $c->ok(wp_get_schedule($hook, [$boardTask]) === 'hourly', 'Schwarzes Brett: Aufräumen stündlich über WP-Cron');
@@ -522,7 +690,13 @@ $c->section('Laufzeit-Konfiguration und App-Seite');
 wp_set_current_user($member);
 $config = $app->api()->config();
 $c->ok($config['csrf']['header'] === 'X-WP-Nonce' && wp_verify_nonce($config['csrf']['token'], 'wp_rest') !== false, 'CSRF-Token ist ein gültiger REST-Nonce');
+// Ablauf: mindestens die halbe nonce_life (12 h) ab jetzt, höchstens die ganze (wp_verify_nonce: dieser und der nächste Abschnitt).
+$exp = $config['csrf']['expiresAt'] ?? null;
+$c->ok(is_int($exp) && $exp >= time() + DAY_IN_SECONDS / 2 - 1 && $exp <= time() + DAY_IN_SECONDS, 'Ablauf des REST-Nonce zwischen 12 und 24 Stunden');
 $c->ok($config['auth']['mode'] === 'redirect' && str_contains((string) $config['auth']['loginUrl'], 'wp-login.php'), 'Anmeldung über wp-login.php');
+// Zurück in die App mit ?anmeldung=1: Dort prüft die App, ob die Anmeldung auf dem Gerät ankam (loginRepair.ts).
+$c->ok(str_contains(rawurldecode((string) $config['auth']['loginUrl']), 'anmeldung=1'), 'Nach der Anmeldung zurück mit ?anmeldung=1');
+$c->ok(str_contains((string) ($config['resetUrl'] ?? ''), 'zuruecksetzen'), 'Konfiguration nennt die Adresse zum Zurücksetzen');
 $c->ok($config['features']['calendar'] === true && $config['features']['gallery'] === true && $config['features']['news'] === true, 'Eingerichtete Bereiche sind eingeschaltet');
 $c->ok($config['apiBase'] === rest_url('kompanie-app/v1/'), 'API-Adresse der WordPress-REST-API');
 $c->ok(str_starts_with($app->db->table('points'), $GLOBALS['wpdb']->prefix . 'kompanie_'), 'Tabellen mit WordPress-Präfix');
@@ -535,6 +709,42 @@ $app->calendar()->clearCache();
 [$s, $cal] = $d->request('GET', '/calendar');
 remove_filter('pre_http_request', $icsFilter, 10);
 $c->ok($s === 200 && in_array('Vereinsabend', array_column($cal, 'title'), true), 'Kalender aus iCal-Link der Test-Instanz');
+
+// [kompanie_kalender]: interner Kalender für Angemeldete mit dem Recht calendar (Quelle app).
+$sourceBefore = $app->settings->get(KompanieApp\Core\Domain\CalendarService::SOURCE_SETTING);
+$app->settings->set(KompanieApp\Core\Domain\CalendarService::SOURCE_SETTING, 'app');
+$d->actAs($admin);
+$day = (new DateTimeImmutable('today', wp_timezone()))->modify('+40 days');
+[$s1, $timed] = $d->request('POST', '/calendar/entries', ['title' => 'Kpwp Vorstandssitzung', 'start_date' => $day->format('Y-m-d'), 'start_time' => '19:00', 'end_time' => '21:00', 'location' => 'Vereinsheim']);
+[$s2, $multi] = $d->request('POST', '/calendar/entries', ['title' => 'Kpwp Fahrt', 'start_date' => $day->modify('+1 day')->format('Y-m-d'), 'end_date' => $day->modify('+3 days')->format('Y-m-d')]);
+$past = $d->request('POST', '/calendar/entries', ['title' => 'Kpwp Vorbei', 'start_date' => (new DateTimeImmutable('today', wp_timezone()))->modify('-3 days')->format('Y-m-d')])[1];
+$c->ok($s1 === 201 && $s2 === 201, 'Interne Termine für den Shortcode angelegt');
+$d->actAs($member);
+wp_set_current_user($member);
+$html = do_shortcode('[kompanie_kalender]');
+$c->ok(str_contains($html, 'Kpwp Vorstandssitzung') && str_contains($html, '19:00–21:00 Uhr') && str_contains($html, 'Ort: Vereinsheim') && !str_contains($html, 'Kpwp Vorbei'), '[kompanie_kalender] zeigt kommende interne Termine mit Uhrzeit und Ort, keine vergangenen');
+$from = $day->modify('+1 day')->getTimestamp();
+$to = $day->modify('+3 days')->getTimestamp();
+$range = (wp_date('Y-m', $from) === wp_date('Y-m', $to) ? wp_date('j.', $from) : wp_date('j. F', $from)) . '–' . wp_date('j. F Y', $to);
+$c->ok(str_contains($html, $range), '[kompanie_kalender]: mehrtägiger ganztägiger Termin bis zum letzten Tag (' . $range . ')');
+$c->ok(substr_count(do_shortcode('[kompanie_kalender anzahl="1"]'), 'class="ka-termin"') === 1, '[kompanie_kalender anzahl="1"] begrenzt');
+$c->ok(substr_count(do_shortcode('[kompanie_kalender anzahl="0"]'), 'class="ka-termin"') >= 2, '[kompanie_kalender anzahl="0"] zeigt alle kommenden Termine');
+wp_set_current_user(0);
+$d->actAs(null);
+$html = do_shortcode('[kompanie_kalender]');
+$c->ok(!str_contains($html, 'Kpwp Vorstandssitzung') && str_contains($html, 'wenn du angemeldet bist'), '[kompanie_kalender] ohne Anmeldung: nur ein Hinweis, keine Termine');
+$d->actAs($admin);
+foreach ([$timed, $multi, $past] as $ev) {
+    $d->request('DELETE', '/calendar/entries/' . (int) ($ev['id'] ?? 0));
+}
+if ($sourceBefore === null) {
+    $app->settings->delete(KompanieApp\Core\Domain\CalendarService::SOURCE_SETTING);
+} else {
+    $app->settings->set(KompanieApp\Core\Domain\CalendarService::SOURCE_SETTING, $sourceBefore);
+}
+$app->calendar()->clearCache();
+wp_set_current_user($member);
+$d->actAs($member);
 
 // Kalender-IDs über den Google-Zugang der Galerie (Dienstkonto der Test-Instanz): Bearer-Token, kein API-Schlüssel.
 $calendarRequests = [];
@@ -592,6 +802,15 @@ $c->ok(str_contains($page, 'Alternative: Dienstkonto') && strpos($page, 'id="dri
 $d->actAs($admin);
 [$s, $set] = $d->request('GET', '/admin/settings');
 $c->ok($s === 200 && ($set['google']['redirect_uri'] ?? '') === $redirect, 'Weiterleitungs-URI: wp-admin/admin-post.php');
+// Erinnerung an Zu- und Absagen ausschalten (Vorgabe an): bleibt nach dem Neuladen aus.
+delete_option(KompanieApp\WordPress\WpSettings::PREFIX . KompanieApp\Core\Domain\EventResponseService::REMINDER_SETTING);
+$responsesBefore = $app->settings->get(KompanieApp\Core\Domain\EventResponseService::ENABLED_SETTING);
+[$s, $set] = $d->request('PATCH', '/admin/settings', ['calendar_responses' => '1', 'calendar_response_reminder' => '0']);
+wp_cache_delete('alloptions', 'options');
+$c->ok($s === 200 && $set['calendar']['response_reminder'] === false && $d->request('GET', '/admin/settings')[1]['calendar']['response_reminder'] === false && get_option(KompanieApp\WordPress\WpSettings::PREFIX . KompanieApp\Core\Domain\EventResponseService::REMINDER_SETTING, null) !== null, 'Erinnerung an Zu- und Absagen bleibt ausgeschaltet');
+[$s, $set] = $d->request('PATCH', '/admin/settings', ['calendar_response_reminder' => '1']);
+$c->ok($s === 200 && $set['calendar']['response_reminder'] === true, 'Erinnerung wieder einschalten');
+$responsesBefore === null ? $app->settings->delete(KompanieApp\Core\Domain\EventResponseService::ENABLED_SETTING) : $app->settings->set(KompanieApp\Core\Domain\EventResponseService::ENABLED_SETTING, $responsesBefore);
 [$s, $start] = $d->request('POST', '/admin/google/connect', ['client_id' => '1-wp.apps.googleusercontent.com', 'client_secret' => 'GOCSPX-wp']);
 parse_str((string) parse_url((string) ($start['url'] ?? ''), PHP_URL_QUERY), $q);
 $c->ok($s === 200 && ($q['redirect_uri'] ?? '') === $redirect && str_starts_with((string) ($q['state'] ?? ''), 'kompanie_app_app_'), 'REST: Admin beginnt die Verbindung (Rückkehr in die App)');
@@ -721,6 +940,7 @@ update_option('permalink_structure', '');
 $env = new KompanieApp\WordPress\WpEnvironment();
 $c->ok(str_contains($env->appUrl('csrf'), 'kompanie_app=csrf') && str_contains($env->photoUrl(3, 'thumb'), 'kompanie_app=foto%2F3%2Fthumb') || str_contains($env->photoUrl(3, 'thumb'), 'kompanie_app=foto/3/thumb'), 'Einfache Permalinks: App-Adressen über Parameter');
 $c->ok(str_contains($env->serviceWorkerUrl(), 'kompanie_app=sw.js'), 'Einfache Permalinks: Service Worker über Parameter (nicht /sw.js)');
+$c->ok((bool) preg_match('#kompanie_app=kalender(/|%2F)kcf_1-0-abc\.ics$#', $env->calendarFeedUrl('kcf_1-0-abc')), 'Einfache Permalinks: Adresse des Kalender-Abos über Parameter');
 $c->ok((bool) preg_match('#kompanie_app=dokument(/|%2F)7&v=abc$#', $env->documentUrl(7, 'abc')), 'Einfache Permalinks: Dokument-Adresse mit &v=');
 $c->ok((bool) preg_match('#kompanie_app=abzeichen(/|%2F)7&v=abc&s=64$#', $env->badgeUrl(7, 'abc', 64)), 'Einfache Permalinks: Abzeichen-Adresse mit &v= und &s=');
 $c->ok((bool) preg_match('#kompanie_app=mitgliedsfoto(/|%2F)7&v=abc&s=128$#', $env->memberPhotoUrl(7, 'abc', 128)), 'Einfache Permalinks: Foto-Adresse mit &v= und &s=');
@@ -895,6 +1115,8 @@ $c->ok(!str_contains($html, 'Kpwp Kapitän') && !str_contains($html, 'Kpwp Brude
 $html = do_shortcode('[kompanie_mitglieder]');
 $c->ok(str_contains($html, 'class="ka ka-mitglieder"') && str_contains($html, '<span class="ka-mitglied-name">' . esc_html($memberName) . '</span>')
     && str_contains($html, esc_url((string) $app->memberPhotos()->urls(480)[$member])) && str_contains($html, 'href="' . esc_url((string) $app->memberPhotos()->urls(1024)[$member]) . '" data-ka-lightbox="mitglieder"'), '[kompanie_mitglieder]: Galerie mit Foto (480 Pixel), Name und Großansicht (1024 Pixel)');
+// Beim Blättern blendet die Großansicht das alte Bild aus, bis das neue geladen ist (sonst passt der Name nicht zum Bild).
+$c->ok(str_contains($html, '.ka-lb-laedt img{visibility:hidden}') && str_contains($html, 'box.classList.add("ka-lb-laedt");img.src=l.href'), 'Großansicht: Ladekreis statt altem Bild beim Blättern');
 // Foto von vor Datenbankversion 18 ohne 1024er (Issue #109): Großansicht mit der 480er statt einer Adresse mit 404, ohne srcset.
 $app->db->execute('UPDATE {member_photos} SET xlarge = NULL WHERE user_id = ?', [$member]);
 $medium480 = esc_url((string) $app->memberPhotos()->urls(480)[$member]);
@@ -966,6 +1188,46 @@ $app->maintenance()->set(false, null, $app->users->find($admin));
 wp_set_current_user($member);
 $c->ok(rest_do_request(new WP_REST_Request('GET', '/kompanie-app/v1/me'))->get_status() === 200, 'Danach wieder normal');
 wp_set_current_user(0);
+
+$c->section('MCP-Endpunkt mit Zugriffstoken');
+wp_set_current_user(0);
+$app->accessTokens()->setEnabled(true);
+$grant = $app->accessTokens()->issue($member, 'Test', 'read');
+$mcp = static function (array $body, array $headers = []) use ($grant): WP_REST_Response {
+    $req = new WP_REST_Request('POST', '/kompanie-app/v1/mcp');
+    $req->set_header('Content-Type', 'application/json');
+    $req->set_header('Authorization', 'Bearer ' . $grant['access_token']);
+    foreach ($headers as $name => $value) {
+        $req->set_header($name, $value);
+    }
+    $req->set_body((string) wp_json_encode($body));
+    return rest_ensure_response(rest_do_request($req));
+};
+$who = $mcp(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'whoami', 'arguments' => new stdClass()]], ['Mcp-Method' => 'tools/call', 'Mcp-Name' => 'whoami']);
+$c->ok($who->get_status() === 200 && ($who->get_data()['result']['structuredContent']['person']['id'] ?? null) === $member, 'Token im Header Authorization: whoami ohne Anmeldung bei WordPress');
+$c->ok($mcp(['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/list'], ['Mcp-Method' => 'tools/call'])->get_status() === 400, 'Header Mcp-Method kommt beim Kern an (passt nicht → 400)');
+$c->ok($mcp(['jsonrpc' => '2.0', 'method' => 'notifications/initialized'])->get_status() === 202, 'Benachrichtigung → 202');
+
+$c->section('Anmeldung per OAuth');
+$prm = rest_do_request(new WP_REST_Request('GET', '/kompanie-app/v1/oauth/protected-resource'));
+$issuer = rtrim(rest_url('kompanie-app/v1/'), '/');
+$c->ok($prm->get_status() === 200 && ($prm->get_data()['authorization_servers'] ?? null) === [$issuer], 'Metadaten unter der API, Aussteller = Adresse der API');
+$issuerPath = (string) parse_url($issuer, PHP_URL_PATH);
+$c->ok($app->oauth()->wellKnownRoute('/.well-known/oauth-authorization-server' . $issuerPath) === '/.well-known/oauth-authorization-server', 'Wurzel der Domain: Pfad des Ausstellers dahinter wird erkannt');
+$noToken = rest_ensure_response(rest_do_request((static function (): WP_REST_Request {
+    $req = new WP_REST_Request('POST', '/kompanie-app/v1/mcp');
+    $req->set_header('Content-Type', 'application/json');
+    $req->set_body('{"jsonrpc":"2.0","id":9,"method":"tools/list"}');
+    return $req;
+})()));
+$c->ok($noToken->get_status() === 401 && str_contains((string) ($noToken->get_headers()['WWW-Authenticate'] ?? ''), 'resource_metadata="' . rest_url('kompanie-app/v1/oauth/protected-resource') . '"'), 'Ohne Token: WWW-Authenticate verweist auf die Metadaten');
+$form = new WP_REST_Request('POST', '/kompanie-app/v1/oauth/token');
+$form->set_header('Content-Type', 'application/x-www-form-urlencoded');
+$form->set_body_params(['grant_type' => 'refresh_token', 'refresh_token' => $grant['refresh_token'], 'client_id' => 'https://client.example/meta.json']);
+$renewed = rest_ensure_response(rest_do_request($form));
+$c->ok($renewed->get_status() === 200 && str_starts_with((string) ($renewed->get_data()['access_token'] ?? ''), 'kat_'), 'Token-Anfrage als Formular ohne Anmeldung bei WordPress');
+$app->accessTokens()->revokeAllFor($member);
+$app->accessTokens()->setEnabled(false);
 
 $c->section('Alias-Namensraum (Übernahme einer früheren App)');
 KompanieApp\WordPress\RestBridge::register($app, 'kpwp-alt/v1');
@@ -1093,6 +1355,84 @@ try {
 }
 $c->ok(is_file(KOMPANIE_APP_FILE) && is_link(WP_PLUGIN_DIR . '/kompanie-app'), 'Plugin-Ordner unverändert');
 @unlink($zipFile);
+
+// App schneller laden (FastLoad): bei App-Aufrufen nur dieses Plugin und die ausgewählten.
+$c->section('App schneller laden');
+$c->ok(FastLoad::NAMESPACE === KompanieApp\WordPress\WpEnvironment::NAMESPACE && FastLoad::QUERY_VAR === KompanieApp\WordPress\AppPage::QUERY_VAR, 'Namensraum und Parameter wie in WpEnvironment und AppPage');
+$isApp = static fn (string $uri, array $get = [], string $home = '/'): bool => FastLoad::isAppRequest($uri, $get, $home);
+$c->ok($isApp('/wp-json/kompanie-app/v1/config') && $isApp('/wp-json/kompanie-app/v1/events/5?x=1') && $isApp('/wp-json/kompanie-app/v1'), 'Schnittstelle der App erkannt');
+$c->ok($isApp('/app/') && $isApp('/app') && $isApp('/app/foto/3/thumb') && $isApp('/app/sw.js'), 'App-Seite und ihre Dateien erkannt');
+$c->ok($isApp('/index.php/wp-json/kompanie-app/v1/config') && $isApp('/?rest_route=/kompanie-app/v1/config', ['rest_route' => '/kompanie-app/v1/config']) && $isApp('/?kompanie_app=index', ['kompanie_app' => 'index']), 'Auch ohne schöne Permalinks');
+$c->ok($isApp('/verein/wp-json/kompanie-app/v1/config', [], '/verein/') && $isApp('/verein/app/', [], '/verein') && !$isApp('/wp-json/kompanie-app/v1/config', [], '/verein/'), 'WordPress in einem Unterordner');
+$c->ok(!$isApp('/') && !$isApp('/termine/') && !$isApp('/wp-json/') && !$isApp('/wp-json/wp/v2/posts') && !$isApp('/wp-json/kompanie-app/v10/x') && !$isApp('/apps/') && !$isApp('/application') && !$isApp('/wp-login.php') && !$isApp('/wp-cron.php') && !$isApp('/wp-admin/'), 'Webseite, andere Schnittstellen, Anmeldung, WP-Cron und wp-admin nicht');
+$c->ok(!$isApp('/?rest_route=/wp/v2/posts', ['rest_route' => '/wp/v2/posts']) && !$isApp('/blog/app/', [], '/'), 'Andere REST-Routen und Seiten namens app weiter unten nicht');
+$c->ok(!$isApp('/wp-json/kompanie-app/v1/news') && !$isApp('/wp-json/kompanie-app/v1/news/12') && !$isApp('/?rest_route=/kompanie-app/v1/news/12', ['rest_route' => '/kompanie-app/v1/news/12']) && $isApp('/wp-json/kompanie-app/v1/newsletter'), 'Neuigkeiten (Inhalt der Beiträge) mit allen Plugins');
+$opt = ['on' => true, 'plugin' => 'kompanie-app/kompanie-app.php', 'keep' => [], 'key' => str_repeat('ab', 16)];
+$applies = static fn (array $o, array $get = [], ?bool $const = null, bool $ctx = false): bool => FastLoad::applies($o, '/wp-json/kompanie-app/v1/config', $get, '/', 'wp-json', $const, $ctx);
+$c->ok($applies($opt) && !$applies(['on' => false] + $opt) && !$applies(['plugin' => ''] + $opt) && !$applies([]), 'Nur eingeschaltet und mit eigenem Pfad');
+$c->ok(!$applies($opt, [], false) && $applies($opt, [], true) && !$applies($opt, [], null, true), 'Notschalter in wp-config.php und wp-admin/WP-Cron gehen vor');
+$c->ok(!$applies($opt, ['kompanie_app_alle' => '1']) && !$applies($opt, ['doing_wp_cron' => '1']), 'Vergleichsaufruf mit allen Plugins; ALTERNATE_WP_CRON nie schnell');
+$off = ['on' => false] + $opt;
+$c->ok($applies($off, ['kompanie_app_schnell' => $opt['key']]) && !$applies($off, ['kompanie_app_schnell' => 'falsch']) && !$applies(['key' => ''] + $off, ['kompanie_app_schnell' => '']), 'Messung vor dem Einschalten nur mit dem Schlüssel');
+$c->ok(FastLoad::filterPlugins(['a/a.php', 'kompanie-app/kompanie-app.php', 'b/b.php'], 'kompanie-app/kompanie-app.php', ['b/b.php']) === ['kompanie-app/kompanie-app.php', 'b/b.php'], 'Nur dieses Plugin und die behaltenen');
+$c->ok(FastLoad::filterPlugins(['a/a.php', 'b/b.php'], 'kompanie-app/kompanie-app.php', []) === ['a/a.php', 'b/b.php'], 'Ist dieses Plugin nicht aktiv, bleibt die Liste, wie sie ist');
+$c->ok(FastLoad::median([0.9, 0.5, 0.7]) === 0.7 && FastLoad::median([1.0, 0.2, 0.4, 0.6]) === 0.5 && FastLoad::median([]) === 0.0, 'Median der Messung');
+
+// Datei in mu-plugins: anlegen, aktuell halten, entfernen; eine fremde Datei bleibt.
+$optionBefore = get_option(FastLoad::OPTION);
+$c->ok(FastLoad::install() && FastLoad::installed() && is_array(get_option(FastLoad::OPTION)) && strlen(FastLoad::option()['key']) === 32, 'Datei in mu-plugins angelegt, Einstellung mit Schlüssel');
+exec(escapeshellarg(PHP_BINARY) . ' -l ' . escapeshellarg(FastLoad::muPath()) . ' 2>&1', $lint, $lintCode);
+$c->ok($lintCode === 0, 'Datei in mu-plugins ist gültiges PHP');
+file_put_contents(FastLoad::muPath(), str_replace('@kompanie-app-fast-load 1', '@kompanie-app-fast-load 0', FastLoad::stub()));
+$c->ok(!FastLoad::installed() && FastLoad::install() && FastLoad::installed(), 'Ältere Fassung wird ersetzt');
+FastLoad::remove();
+$c->ok(!is_file(FastLoad::muPath()), 'Beim Deaktivieren entfernt');
+file_put_contents(FastLoad::muPath(), "<?php\n// fremd\n");
+$c->ok(!FastLoad::install() && (string) file_get_contents(FastLoad::muPath()) === "<?php\n// fremd\n", 'Fremde Datei gleichen Namens wird nicht überschrieben');
+FastLoad::remove();
+$c->ok(is_file(FastLoad::muPath()), 'Fremde Datei wird nicht gelöscht');
+unlink(FastLoad::muPath());
+FastLoad::install();
+
+// Wirkung in echten Aufrufen von WordPress (eigener Prozess je Adresse; WP-CLI setzt die Adresse aus --url).
+$testPlugin = WP_PLUGIN_DIR . '/kpwp-schnell/kpwp-schnell.php';
+wp_mkdir_p(dirname($testPlugin));
+file_put_contents($testPlugin, "<?php\n/**\n * Plugin Name: Kpwp Schnell-Test\n */\ndefine('KPWP_SCHNELL_LOADED', true);\n");
+wp_clean_plugins_cache();
+activate_plugin('kpwp-schnell/kpwp-schnell.php');
+$c->ok(array_key_exists('kpwp-schnell/kpwp-schnell.php', FastLoad::otherPlugins()) && !array_key_exists(plugin_basename(KOMPANIE_APP_FILE), FastLoad::otherPlugins()), 'Auswahl zeigt die anderen aktiven Plugins');
+$loaded = static function (string $path): ?bool {
+    $out = WP_CLI::runcommand('eval "echo defined(\'KPWP_SCHNELL_LOADED\') ? \'mit\' : \'ohne\'; echo class_exists(\'KompanieApp\\\\WordPress\\\\Plugin\', false) ? \'+app\' : \'\';" --url=' . escapeshellarg(home_url($path)), ['launch' => true, 'return' => true, 'exit_error' => false]);
+    $out = trim((string) $out);
+    return str_ends_with($out, '+app') ? str_starts_with($out, 'mit') : null;
+};
+// Ob die functions.php des Themes geladen wurde (und die Pfade des Themes danach wieder stimmen).
+$themeFunctions = get_stylesheet_directory() . '/functions.php';
+$themeLoaded = static function (string $path) use ($themeFunctions): ?string {
+    $out = WP_CLI::runcommand('eval "echo in_array(realpath(get_stylesheet_directory() . \'/functions.php\'), get_included_files(), true) ? \'mit\' : \'ohne\'; echo \$GLOBALS[\'wp_stylesheet_path\'] === get_stylesheet_directory() && is_dir(get_stylesheet_directory()) ? \'+pfad\' : \'\';" --url=' . escapeshellarg(home_url($path)), ['launch' => true, 'return' => true, 'exit_error' => false]);
+    return trim((string) $out);
+};
+FastLoad::save(true, []);
+$c->ok($loaded('/wp-json/kompanie-app/v1/config') === false && $loaded('/app/') === false, 'Eingeschaltet: App-Aufrufe ohne das andere Plugin, mit der Kompanie-App');
+$c->ok($loaded('/') === true && $loaded('/wp-json/wp/v2/posts') === true && $loaded('/wp-json/kompanie-app/v1/news') === true, 'Webseite, andere Schnittstellen und Neuigkeiten mit dem anderen Plugin');
+[$saveMsg, $saveErr] = KompanieApp\WordPress\SettingsPage::applyFastLoad(['fast_on' => '1', 'fast_keep' => ['kpwp-schnell/kpwp-schnell.php', 'nicht/aktiv.php']]);
+$c->ok(!$saveErr && FastLoad::option()['keep'] === ['kpwp-schnell/kpwp-schnell.php'] && $loaded('/wp-json/kompanie-app/v1/config') === true, 'Mit Häkchen lädt es auch in der App; nur aktive Plugins lassen sich behalten');
+if (is_file($themeFunctions)) {
+    $c->ok($themeLoaded('/wp-json/kompanie-app/v1/config') === 'ohne+pfad' && $themeLoaded('/') === 'mit+pfad', 'Ohne Haken beim Theme: App-Aufrufe ohne functions.php des Themes, Webseite mit; Pfade des Themes stimmen danach');
+    KompanieApp\WordPress\SettingsPage::applyFastLoad(['fast_on' => '1', 'fast_theme' => '1']);
+    $c->ok(FastLoad::option()['theme'] && $themeLoaded('/wp-json/kompanie-app/v1/config') === 'mit+pfad', 'Mit Haken lädt das Theme auch in der App');
+} else {
+    $c->ok(true, 'Theme ohne functions.php: Prüfung des Themes übersprungen');
+}
+$c->ok(FastLoad::keepTheme(['on' => true]) && !FastLoad::keepTheme(['theme' => false]), 'Vorgabe ohne Angabe: Theme laden');
+KompanieApp\WordPress\SettingsPage::applyFastLoad([]);
+$c->ok(!FastLoad::option()['on'] && $loaded('/wp-json/kompanie-app/v1/config') === true, 'Ausgeschaltet: alle Plugins');
+deactivate_plugins('kpwp-schnell/kpwp-schnell.php', true);
+unlink($testPlugin);
+rmdir(dirname($testPlugin));
+if (is_array($optionBefore)) {
+    update_option(FastLoad::OPTION, $optionBefore, true);
+}
 
 foreach ([$member, $organizer, $manager, $admin] as $id) {
     $d->deleteUser($id);

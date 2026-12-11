@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react';
 import { api, can, config, type BoardItem } from './api';
 import { DATA_UPDATED } from './dataCache';
+import { flushBoardReads } from './boardReads';
 
 export const BOARD_CHANGED = 'kompanie-board-changed';
 /** Nach dem Einrichten der Signatur (Konto) zurück zum Brett bzw. zur E-Mail, wo der Entwurf wartet (Issue #172). */
@@ -18,9 +19,22 @@ let items: BoardItem[] | null = null;
 /** Zuletzt gestartete Ladeanfrage: Eine ältere, die später ankommt, überschreibt keinen neueren Stand. */
 let latestRequest = 0;
 
-/** Wer das Brett sieht: Bereich an und Recht view_board (wie BoardService::isRecipient im Kern). */
+/** Wer das Brett mit allen internen Nachrichten sieht (und in der Navigation hat): Bereich an und Recht view_board (wie BoardService::isRecipient im Kern). */
 export function boardVisible(): boolean {
   return !!config?.features.board && can('view_board');
+}
+
+/**
+ * Wer das Brett überhaupt lädt: bei eingeschaltetem Bereich alle, auch ohne Anmeldung. Ohne view_board liefert der
+ * Server nur die öffentlichen Nachrichten (BoardService::canRead); Banner und Seite erscheinen dann nur mit solchen.
+ */
+export function boardReadable(): boolean {
+  return !!config?.features.board;
+}
+
+/** Alle Nachrichten sehen, auch für andere, mit letzter Änderung, Mailversand und Verlauf (post_board setzt es voraus). */
+export function boardSeesAll(): boolean {
+  return !!config?.features.board && can('view_board_history');
 }
 
 /** Schreiben, ändern und löschen. */
@@ -43,7 +57,7 @@ export function canManagePolls(): boolean {
  * zurück oder null.
  */
 export async function refreshBoard(): Promise<string | null> {
-  if (!boardVisible() && !canPostBoard()) return null;
+  if (!boardReadable()) return null;
   const request = ++latestRequest;
   let loaded: BoardItem[];
   try {
@@ -51,6 +65,8 @@ export async function refreshBoard(): Promise<string | null> {
   } catch (err) {
     return (err as Error).message;
   }
+  // Ohne Netz gelesene Nachrichten nachmelden (Issue #576), sobald das Brett wieder lädt
+  void flushBoardReads();
   if (request !== latestRequest) return null;
   items = loaded;
   window.dispatchEvent(new Event(BOARD_CHANGED));

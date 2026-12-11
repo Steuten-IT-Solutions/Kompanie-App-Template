@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KompanieApp\Core\Storage;
 
+use KompanieApp\Core\I18n\I18n;
 use KompanieApp\Core\Port\FileStorage;
 use KompanieApp\Core\Storage\Sql\Connection;
 use KompanieApp\Core\Storage\Sql\Schema;
@@ -18,12 +19,17 @@ use KompanieApp\Core\Storage\Sql\Schema;
  *
  * Wiederherstellen ersetzt den Inhalt der Tabellen. Spalten, die die Datenbank nicht kennt
  * (Sicherung einer neueren Version), werden ausgelassen; fehlende bekommen ihren Standardwert.
- * Galeriebilder sind nicht enthalten; sie werden nach dem Wiederherstellen neu aus Drive erzeugt.
+ * Galeriebilder sind nicht enthalten; sie werden nach dem Wiederherstellen neu aus Drive erzeugt. In der App hochgeladene
+ * Bilder sind enthalten, in der App hochgeladene Videos (Issue #350) wegen ihrer Größe nicht.
  * Die Dateien der Dokumente und die Abzeichen der Dienstgrade stehen unter files (Pfad in der geschützten Dateiablage,
  * Inhalt als Base64; nur Dateien, auf die eine Zeile verweist). Die Fotos der Mitglieder liegen in der Datenbank
  * (member_photos) und sind deshalb enthalten.
  * Die Push-Abos (push_subscriptions) und der Schlüssel dazu (Einstellung push_vapid) sind enthalten, damit Benachrichtigungen
- * nach einem Umzug weiter ankommen; die Warteschlange (push_queue) nicht.
+ * nach einem Umzug auf einen anderen Server weiter ankommen; die Warteschlange (push_queue) nicht. Ein Abo gehört zur
+ * App unter einer Adresse (der Browser stellt die Nachricht dem Service Worker dieser Adresse zu). Stammt die Sicherung
+ * von einer anderen Adresse (z. B. die Produktiv-App, eingespielt in eine Test-Installation), übernimmt das
+ * Wiederherstellen weder Abos noch Schlüssel und entfernt die bisherigen Abos (pushBelongsHere()): Sonst schickte die
+ * Test-Installation ihre Nachrichten an die Geräte der anderen App, und dort erschienen sie unter deren Namen.
  * Nicht enthalten sind wartende Fehlermeldungen (bug_reports, Issue #64): Sie gehören zur Installation, und Meldungen mit
  * Bildschirmfoto und ggf. Namen sollen nicht in Sicherungsdateien landen.
  * Schwarzes Brett (Issue #172): Nachrichten mit Verlauf, Bilder in formatierten Inhalten (rich_images, in der Datenbank),
@@ -32,6 +38,11 @@ use KompanieApp\Core\Storage\Sql\Schema;
  * Adressen (mailing_recipients) nicht.
  * Ebenso wenig die Nutzungsauswertung (activity*, Issue #175): Einträge je Person werden nach 90 Tagen gelöscht und sollen
  * nicht in Sicherungen weiterleben.
+ * Auch nicht die Zugänge für KI-Assistenten (access_tokens): Sie gehören zu dieser Installation und werden nach einem
+ * Wiederherstellen neu freigegeben.
+ * Die Kopie vergangener Termine aus Google/iCal für das Kalender-Abo (calendar_archive, Issue #571) ist enthalten: Google
+ * und iCal liefern sie nicht mehr, nach einem Umzug fehlten sie sonst im Abo. Eine ältere Sicherung ohne diese Tabelle
+ * lässt die vorhandene Kopie stehen (KEEP_IF_MISSING).
  */
 final class Backup
 {
@@ -49,8 +60,13 @@ final class Backup
         'telemetry_errors', 'telemetry_details', 'telemetry_pending', 'telemetry_events', 'error_log',
         // Fehlermeldungen (Issue #64): Bestätigung durch den Empfänger. Die Warteschlange (bug_reports) ist keine Kerntabelle der Sicherung.
         'bug_reports_registered',
+        // Wartungsvertrag laut Cockpit (StatusReporter::CONTRACT_SETTING): gilt für diese Installation.
+        'maintenance_contract',
         // Zustand der Sicherungen in Google Drive (BackupUploadService::STATE_SETTING): letzter Lauf, Fehler.
         'backup_drive_state',
+        // Sicherungen auf dem eigenen Server (ServerBackupService): Schalter und Zustand gehören zu diesem Server. Eine
+        // Sicherung, die von dort wiederhergestellt wird, soll sie nicht ausschalten.
+        'backup_server', 'backup_server_state',
         // Öffentlicher Schlüssel für verschlüsselte Sicherungen (BackupCrypto::SETTING): gehört zur Installation. Eine ältere
         // Sicherung soll kein früheres Passwort zurückbringen; nach einem Umzug richtet der Admin es neu ein.
         'backup_encryption',
@@ -59,27 +75,37 @@ final class Backup
         'former_retention',
         // Nutzungsauswertung (Issue #175): Geheimnis des Pseudonyms. Die Tabellen activity* sind keine Kerntabellen der Sicherung.
         'activity_secret',
+        // Änderungsprotokoll (ChangeLogService): Schalter und Frist gehören wie die Einträge zu diesem Server. Eine Sicherung
+        // soll das Protokoll nicht aus- oder die Frist kürzer stellen (beides löscht Einträge).
+        'change_log', 'change_log_days',
         // Web Push: Stand der Abgleiche gehört zu dieser Installation (Schlüssel und Abos sind in der Sicherung).
         // Mailversand (Issue #172): gemerktes Limit des Mailservers und Pause zwischen den Portionen.
         'mail_server_size', 'board_mail_next',
         'push_calendar_seen', 'push_news_seen', 'push_reminder_date', 'push_board_offered', 'push_polls_offered', 'push_birthdays_offered',
+        'push_responses_date', 'push_responses_offered', 'push_board_reminder_offered', 'push_waitlist_offered', 'push_lists_offered',
         // Protokoll der Benachrichtigungen (PushService::LOG_SETTING): Stand dieser Installation.
         'push_log',
+        // Zugang für KI-Assistenten (AccessTokenService::SETTING): Eine Sicherung soll ihn nicht ungesehen einschalten.
+        'ai_access',
     ];
     /** Tabellen des Kerns, in einer Reihenfolge, die beim Einfügen passt. */
-    public const CORE_TABLES = ['point_catalog', 'points', 'penalties', 'events', 'albums', 'photos', 'ranks', 'member_ranks', 'rank_history', 'titles', 'member_titles', 'member_roles', 'attendance_lists', 'attendance_entries', 'doc_categories', 'documents', 'board_messages', 'board_message_revisions', 'rich_images', 'user_signatures', 'user_settings', 'polls', 'poll_options', 'poll_votes', 'poll_answers', 'birthdays', 'join_years', 'inventory_items', 'inventory_log', 'member_photos', 'member_contacts', 'office_groups', 'offices', 'office_terms', 'office_holders', 'former_members', 'lists', 'list_columns', 'list_rows', 'mailings', 'attachments', 'push_subscriptions'];
+    public const CORE_TABLES = ['point_catalog', 'points', 'penalties', 'events', 'albums', 'photos', 'ranks', 'member_ranks', 'rank_history', 'titles', 'member_titles', 'member_roles', 'attendance_lists', 'attendance_entries', 'doc_categories', 'documents', 'board_messages', 'board_message_revisions', 'board_reads', 'rich_images', 'user_signatures', 'user_settings', 'polls', 'poll_options', 'poll_votes', 'poll_answers', 'birthdays', 'join_years', 'inventory_items', 'inventory_log', 'member_photos', 'member_contacts', 'office_groups', 'offices', 'office_terms', 'office_holders', 'office_group_terms', 'former_members', 'lists', 'list_columns', 'list_rows', 'list_values', 'mailings', 'attachments', 'sponsors', 'companies', 'member_companies', 'gallery_submissions', 'app_pages', 'app_news', 'push_subscriptions', 'internal_events', 'event_responses', 'passive_members', 'passive_payments', 'event_kinds', 'candidate_since', 'translations', 'calendar_archive', 'jubilee_honors', 'work_duties', 'work_duty_people', 'inventory_issues', 'event_places'];
     /**
      * Tabellen, die beim Wiederherstellen nur geleert werden, wenn die Sicherung sie enthält: Push-Abos waren früher nicht
      * in Sicherungen; eine ältere Sicherung soll die Geräte nicht abmelden (der Schlüssel bleibt dann ebenfalls).
      */
-    public const KEEP_IF_MISSING = ['push_subscriptions'];
+    public const KEEP_IF_MISSING = ['push_subscriptions', 'calendar_archive'];
+    /** Tabelle und Einstellung, die nur zu einer Sicherung derselben Adresse passen (pushBelongsHere()). */
+    public const PUSH_TABLE = 'push_subscriptions';
+    public const PUSH_SETTING = 'push_vapid';
     /** Ordner der geschützten Dateiablage mit Dateien, die zur Sicherung gehören: Dokumente, Abzeichen der Dienstgrade, Anhänge. */
-    public const FILE_DIRS = ['dokumente', 'abzeichen', 'anhaenge'];
+    /** einreichungen: hochgeladene Bilder der Galerie (Issue #285), lassen sich nicht aus Drive neu erzeugen */
+    public const FILE_DIRS = ['dokumente', 'abzeichen', 'anhaenge', 'einreichungen'];
     /** JSON-Optionen der Sicherung (wie beim Herunterladen, Hochladen nach Drive und vor einem Update). */
     public const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE;
     /** write(): Zeilen je Abfrage; Tabellen mit großen Zeilen (Fotos und Bilder als Base64) zeilenweise. */
     private const CHUNK_ROWS = 200;
-    private const HEAVY_TABLES = ['member_photos', 'rich_images'];
+    private const HEAVY_TABLES = ['member_photos', 'rich_images', 'sponsors', 'companies', 'gallery_submissions'];
     /** write(): Block einer Datei (Vielfaches von 3, damit die Base64-Teile aneinanderpassen). */
     private const FILE_BLOCK = 3 * 1024 * 1024;
 
@@ -98,6 +124,42 @@ final class Backup
             $out[$t] = $this->db->select('SELECT * FROM {' . $t . '} ORDER BY 1');
         }
         return $out;
+    }
+
+    /**
+     * Gehören Push-Abos und Schlüssel einer Sicherung, die unter $from angelegt wurde, zur App unter $here? Verglichen
+     * werden Host (ohne „www.“) und Pfad. Ohne bekannte Adresse (ältere Sicherung, Kommandozeile ohne --url und ohne
+     * base_url, dann „localhost“) bleibt es beim bisherigen Verhalten: übernehmen.
+     */
+    public static function pushBelongsHere(mixed $from, string $here): bool
+    {
+        $key = static function (mixed $url): ?string {
+            $parts = is_string($url) && $url !== '' ? parse_url($url) : false;
+            $host = is_array($parts) ? strtolower((string) ($parts['host'] ?? '')) : '';
+            if ($host === '' || $host === 'localhost') {
+                return null;
+            }
+            $host = str_starts_with($host, 'www.') ? substr($host, 4) : $host;
+            return $host . '/' . trim((string) ($parts['path'] ?? ''), '/');
+        };
+        $a = $key($from);
+        $b = $key($here);
+        return $a === null || $b === null || $a === $b;
+    }
+
+    /**
+     * Sicherung einer anderen Adresse (pushBelongsHere()): Abos und Warteschlange leeren, nichts aus der Sicherung
+     * übernehmen. Die Geräte dieser App melden sich danach neu an (in der App „Benachrichtigungen“ wieder einschalten).
+     *
+     * @param array<string, mixed> $tables aus der Sicherung
+     * @return array<string, mixed> $tables ohne Abos
+     */
+    public function dropForeignPush(array $tables): array
+    {
+        unset($tables[self::PUSH_TABLE]);
+        $this->db->execute('DELETE FROM {push_queue}');
+        $this->db->execute('DELETE FROM {' . self::PUSH_TABLE . '}');
+        return $tables;
     }
 
     /**
@@ -125,6 +187,10 @@ final class Backup
             if (in_array('board_messages', $allowed, true)) {
                 $this->db->execute('DELETE FROM {board_mails}');
             }
+            // Benachrichtigungen per Mail gehören zu Konten dieser Installation (gleiche IDs, womöglich andere Personen).
+            if (in_array('user_settings', $allowed, true)) {
+                $this->db->execute('DELETE FROM {notification_mails}');
+            }
             // Ebenso das Protokoll der E-Mails aus der Verwaltung.
             if (in_array('mailings', $allowed, true)) {
                 $this->db->execute('DELETE FROM {mailing_recipients}');
@@ -136,12 +202,12 @@ final class Backup
                 $columns = array_flip($this->columns($t));
                 foreach ($tables[$t] as $row) {
                     if (!is_array($row)) {
-                        throw new \RuntimeException('Die Sicherung ist beschädigt (Tabelle ' . $t . ').');
+                        throw new \RuntimeException(I18n::t('Die Sicherung ist beschädigt (Tabelle {table}).', ['table' => $t]));
                     }
                     $row = array_intersect_key(self::olderRow($t, $row), $columns);
                     foreach ($row as $v) {
                         if (!is_scalar($v) && $v !== null) {
-                            throw new \RuntimeException('Die Sicherung ist beschädigt (Tabelle ' . $t . ').');
+                            throw new \RuntimeException(I18n::t('Die Sicherung ist beschädigt (Tabelle {table}).', ['table' => $t]));
                         }
                     }
                     if ($row !== []) {
@@ -164,7 +230,7 @@ final class Backup
         foreach (self::fileList($files, $tables) as $path => $file) {
             $data = file_get_contents($file);
             if ($data === false) {
-                throw new \RuntimeException('Die Datei ' . $path . ' ließ sich nicht lesen.');
+                throw new \RuntimeException(I18n::t('Die Datei {file} ließ sich nicht lesen.', ['file' => $path]));
             }
             $out[$path] = base64_encode($data);
         }
@@ -185,15 +251,31 @@ final class Backup
             'abzeichen' => array_values(array_filter(array_map('strval', array_column($tables['ranks'] ?? [], 'badge_file')))),
             // Anhänge gespeicherter Nachrichten und Mails, keine Entwürfe
             'anhaenge' => array_map('strval', array_column(array_filter($tables['attachments'] ?? [], static fn (mixed $r): bool => is_array($r) && ($r['owner_type'] ?? '') !== 'draft'), 'file')),
+            // Hochgeladene Bilder der Galerie (Issue #285): photos.drive_file_id „upload:einreichungen/<Datei>“
+            // und offene Einreichungen (Issue #286): gallery_submissions.file_key „einreichungen/<Datei>“
+            'einreichungen' => array_values(array_filter([
+                ...array_map(
+                    static fn (mixed $r): string => is_array($r) && str_starts_with((string) ($r['drive_file_id'] ?? ''), 'upload:einreichungen/') ? substr((string) $r['drive_file_id'], strlen('upload:einreichungen/')) : '',
+                    $tables['photos'] ?? [],
+                ),
+                ...array_map(
+                    static fn (mixed $r): string => is_array($r) && ($r['status'] ?? '') === 'pending' && str_starts_with((string) ($r['file_key'] ?? ''), 'einreichungen/') ? substr((string) $r['file_key'], strlen('einreichungen/')) : '',
+                    $tables['gallery_submissions'] ?? [],
+                ),
+            ])),
         ];
         $out = [];
         foreach (self::FILE_DIRS as $dir) {
             $base = dirname($files->path($dir . '/x', false));
             foreach (glob($base . '/*') ?: [] as $file) {
                 $name = basename($file);
-                $referenced = $dir === 'dokumente' || $dir === 'anhaenge'
+                $referenced = $dir !== 'abzeichen'
                     ? in_array($name, $wanted[$dir], true)
                     : array_filter($wanted['abzeichen'], static fn (string $b): bool => str_starts_with($name, $b . '-') || str_starts_with($name, $b . '.')) !== [];
+                // Videos der Galerie (Issue #350, bis 1 GB) nicht: Eine Sicherung wird beim Wiederherstellen als Ganzes gelesen.
+                if ($dir === 'einreichungen' && preg_match('/\.(mp4|webm)$/', $name) === 1) {
+                    continue;
+                }
                 if (!$referenced || !is_file($file) || !self::validFileName($name)) {
                     continue;
                 }
@@ -223,7 +305,7 @@ final class Backup
             for ($done = 0; $done < $len;) {
                 $n = fwrite($out, $done === 0 ? $chunk : substr($chunk, $done));
                 if ($n === false || $n === 0) {
-                    throw new \RuntimeException('Die Sicherung ließ sich nicht schreiben (Speicherplatz?).');
+                    throw new \RuntimeException(I18n::t('Die Sicherung ließ sich nicht schreiben (Speicherplatz?).'));
                 }
                 $done += $n;
             }
@@ -250,6 +332,10 @@ final class Backup
                     $first = false;
                     if ($table === 'documents' || $table === 'ranks' || $table === 'attachments') {
                         $refs[$table][] = array_intersect_key($row, ['file' => 1, 'badge_file' => 1, 'owner_type' => 1]);
+                    } elseif ($table === 'photos' && str_starts_with((string) ($row['drive_file_id'] ?? ''), 'upload:')) {
+                        $refs[$table][] = ['drive_file_id' => $row['drive_file_id']];
+                    } elseif ($table === 'gallery_submissions' && ($row['status'] ?? '') === 'pending') {
+                        $refs[$table][] = ['status' => 'pending', 'file_key' => $row['file_key']];
                     }
                 }
                 if (count($rows) < $size) {
@@ -264,7 +350,7 @@ final class Backup
             foreach (self::fileList($files, $refs) as $path => $file) {
                 $in = @fopen($file, 'rb');
                 if ($in === false) {
-                    throw new \RuntimeException('Die Datei ' . $path . ' ließ sich nicht lesen.');
+                    throw new \RuntimeException(I18n::t('Die Datei {file} ließ sich nicht lesen.', ['file' => $path]));
                 }
                 try {
                     $put(($first ? '' : ',') . $json($path) . ':"');
@@ -273,7 +359,7 @@ final class Backup
                     while (!feof($in)) {
                         $block = fread($in, self::FILE_BLOCK);
                         if ($block === false) {
-                            throw new \RuntimeException('Die Datei ' . $path . ' ließ sich nicht lesen.');
+                            throw new \RuntimeException(I18n::t('Die Datei {file} ließ sich nicht lesen.', ['file' => $path]));
                         }
                         while ($block !== '' && strlen($block) % 3 !== 0 && !feof($in)) {
                             $more = fread($in, 3 - strlen($block) % 3);
@@ -307,7 +393,7 @@ final class Backup
         if ($files === null) {
             return [];
         }
-        $broken = new \RuntimeException('Die Sicherung ist beschädigt (Dateien).');
+        $broken = new \RuntimeException(I18n::t('Die Sicherung ist beschädigt (Dateien).'));
         if (!is_array($files)) {
             throw $broken;
         }
@@ -338,7 +424,7 @@ final class Backup
             $tmp = $target . '.' . bin2hex(random_bytes(4)) . '.tmp';
             if (@file_put_contents($tmp, $bytes) !== strlen($bytes) || !@rename($tmp, $target)) {
                 @unlink($tmp);
-                throw new \RuntimeException('Die Daten sind wiederhergestellt, aber die Datei ' . $path . ' ließ sich nicht speichern (Speicherplatz, Schreibrechte?). Bitte die Sicherung erneut einspielen.');
+                throw new \RuntimeException(I18n::t('Die Daten sind wiederhergestellt, aber die Datei {file} ließ sich nicht speichern (Speicherplatz, Schreibrechte?). Bitte die Sicherung erneut einspielen.', ['file' => $path]));
             }
         }
     }
@@ -379,13 +465,13 @@ final class Backup
     {
         $data = json_decode($json, true, 64);
         if (!is_array($data) || ($data['format'] ?? '') !== self::FORMAT) {
-            throw new \RuntimeException('Das ist keine Datensicherung der Kompanie-App.');
+            throw new \RuntimeException(I18n::t('Das ist keine Datensicherung der Kompanie-App.'));
         }
         if ((int) ($data['formatVersion'] ?? 0) > self::FORMAT_VERSION) {
-            throw new \RuntimeException('Die Sicherung stammt aus einer neueren Version. Bitte erst die App aktualisieren.');
+            throw new \RuntimeException(I18n::t('Die Sicherung stammt aus einer neueren Version. Bitte erst die App aktualisieren.'));
         }
         if (!is_array($data['tables'] ?? null)) {
-            throw new \RuntimeException('Die Sicherung enthält keine Daten.');
+            throw new \RuntimeException(I18n::t('Die Sicherung enthält keine Daten.'));
         }
         return $data;
     }

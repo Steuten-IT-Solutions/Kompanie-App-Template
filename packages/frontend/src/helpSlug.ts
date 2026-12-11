@@ -19,6 +19,7 @@ export function helpSlug(path: string[], ctx: HelpContext): string | null {
   switch (view) {
     case 'termine':
       if (sub === 'verwalten') return 'termine-pflegen';
+      if (sub === 'kalender') return 'kalender-pflegen';
       // Mit internem Kalender zeigt die Seite alle Termine (kalender), sonst nur die öffentlichen.
       return on('calendar') && ctx.can('calendar')
         ? 'kalender'
@@ -30,15 +31,36 @@ export function helpSlug(path: string[], ctx: HelpContext): string | null {
     case 'news':
       return sub ? 'neuigkeiten-beitrag' : 'neuigkeiten';
     case 'galerie':
-      return id ? 'galerie-album' : 'galerie';
+      return id
+        ? 'galerie-album'
+        : sub === 'einreichen'
+          ? 'galerie-einreichen'
+          : sub === 'pruefen'
+            ? 'galerie-pruefen'
+            : sub === 'verwalten'
+              ? 'galerie-verwalten'
+              : 'galerie';
+    case 'kompanien':
+      return 'kompanien';
+    case 'sponsoren':
+      return 'sponsoren';
+    case 'seiten':
+      return 'seiten';
     case 'intern':
       return 'intern';
+    case 'menue':
+      // Untermenü aus Einstellungen → Navigation (Issue #277)
+      return 'untermenue';
     case 'dokumente':
       return sub === 'verwalten' ? 'dokumente-pflegen' : id ? 'dokument-ansehen' : 'dokumente';
     case 'dienstgrade':
       return 'dienstgrade';
     case 'punktekatalog':
       return 'punktekatalog-ansehen';
+    case 'listen':
+      return 'listen-ausfuellen';
+    case 'arbeitsdienste':
+      return 'arbeitsdienste';
     case 'mitglieder':
       // Ämter (Issue #112): eigener Abschnitt im Tab, ohne Mitgliederverzeichnis der ganze Tab
       return on('offices') && (sub === 'aemter' || !on('directory')) ? 'aemter' : 'mitglieder';
@@ -52,6 +74,7 @@ export function helpSlug(path: string[], ctx: HelpContext): string | null {
           strafen: 'meine-strafen',
           dienstgrad: 'mein-dienstgrad',
           anwesenheit: 'meine-anwesenheit',
+          passive: 'meine-passiven',
           konto: 'anmelden-und-konto',
         }[sub ?? (ctx.can('member') ? 'uebersicht' : 'konto')] ?? 'meins-uebersicht'
       );
@@ -67,6 +90,10 @@ export function helpSlug(path: string[], ctx: HelpContext): string | null {
       return 'anmelden-und-konto';
     case 'anmelden':
       return 'anmelden';
+    case 'registrieren':
+      return 'zugang-beantragen';
+    case 'ki-zugang':
+      return 'ki-assistent-verbinden';
     case 'benachrichtigungen':
       return 'benachrichtigungen';
     case 'installieren':
@@ -77,7 +104,12 @@ export function helpSlug(path: string[], ctx: HelpContext): string | null {
       return (
         {
           bereiche: 'admin-bereiche',
+          navigation: 'admin-navigation',
+          rechtliches: 'admin-rechtliches',
+          sprachen: 'admin-sprachen',
           rollen: 'admin-rollen-und-mitglieder',
+          zugang: 'admin-zugang',
+          'ki-zugang': 'admin-ki-assistenten',
           benachrichtigungen: 'admin-benachrichtigungen',
           geburtstage: 'admin-geburtstage',
           email: 'admin-email',
@@ -109,11 +141,23 @@ function adminSlug([sub, arg, page]: string[], ctx: HelpContext): string | null 
     strafe: 'strafen-verwalten',
     dienstgrade: 'dienstgrade-verwalten',
     befoerderungen: 'befoerderungen',
+    aufnahmen: 'aufnahmen',
+    jubilaeen: 'jubilaeen',
+    arbeitsdienste: 'arbeitsdienste-verwalten',
     titel: 'titel-verwalten',
     aemter: 'aemter-verwalten',
+    sponsoren: 'sponsoren-verwalten',
+    seiten: 'seiten-verwalten',
+    webseite: 'webseite-verwalten',
+    passive: 'passive-verwalten',
+    kompanien: 'kompanien-verwalten',
     neu: 'mitglieder-anlegen',
     'neu-mehrere': 'mitglieder-mehrere-anlegen',
     import: 'mitglieder-import',
+    anfragen: 'anfragen-freigeben',
+    meldungen: 'fehlermeldungen-bearbeiten',
+    aenderungen: 'admin-aenderungen',
+    bericht: 'bericht-erstellen',
   };
   // „Einrichtungen“ sammelt nur Knöpfe der Startseite; ihre Anleitung steht dort.
   if (!sub || sub === 'einrichtungen') return 'verwaltung';

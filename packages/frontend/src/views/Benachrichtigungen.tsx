@@ -1,17 +1,36 @@
 import { useEffect, useState } from 'react';
 import brand from '../generated/brand';
-import { api, config, type PushDevice, type PushStatus, type PushType } from '../api';
+import { t } from '../i18n';
+import { api, config, type MailPreference, type PushDevice, type PushStatus, type PushType } from '../api';
 import { currentDevice, disablePush, enablePush, matchesServerKey, pushSupport } from '../push';
+import { androidBrowser } from '../androidBrowser';
+import { detectPlatform, isInAppBrowser } from '../install';
 import { previewRole } from '../preview';
 import { navigate } from '../router';
 import { ErrorBox, Loading } from '../ui';
 
 /**
- * Benachrichtigungen auf diesem Gerät: für Konten (Punkte, Strafen, Termine …) und für Gäste ohne Konto
- * (nur Öffentliches). Jede Änderung wird sofort gespeichert.
+ * Benachrichtigungen auf diesem Gerät (Push) und, für Konten, zusätzlich per E-Mail. Jede Änderung wird sofort
+ * gespeichert.
  */
 export default function Benachrichtigungen({ onToast }: { onToast: (msg: string) => void }) {
+  return (
+    <div className="stack">
+      <PushCard onToast={onToast} />
+      {/* Mails gehören zum Konto, nicht zum Gerät; in der Vorschau nicht (der Server lehnt Änderungen ab). */}
+      {config?.user && !previewRole() && <MailCard onToast={onToast} />}
+    </div>
+  );
+}
+
+/**
+ * Benachrichtigungen auf diesem Gerät: für Konten (Punkte, Strafen, Termine …) und für Gäste ohne Konto
+ * (nur Öffentliches).
+ */
+function PushCard({ onToast }: { onToast: (msg: string) => void }) {
   const support = pushSupport();
+  const android = detectPlatform() === 'android';
+  const inAppBrowser = isInAppBrowser() || (android && androidBrowser(navigator.userAgent) === 'webview');
   const [device, setDevice] = useState<PushDevice | null>(null);
   const [status, setStatus] = useState<PushStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -52,9 +71,9 @@ export default function Benachrichtigungen({ onToast }: { onToast: (msg: string)
   if (previewRole()) {
     return (
       <div className="card push-card">
-        <h3>Benachrichtigungen</h3>
+        <h3>{t('Benachrichtigungen')}</h3>
         <p className="small muted">
-          In der Vorschau lassen sich Benachrichtigungen nicht ansehen oder einrichten: Sie gehören zu diesem Gerät und deinem Konto.
+          {t('In der Vorschau lassen sich Benachrichtigungen nicht ansehen oder einrichten: Sie gehören zu diesem Gerät und deinem Konto.')}
         </p>
       </div>
     );
@@ -62,13 +81,14 @@ export default function Benachrichtigungen({ onToast }: { onToast: (msg: string)
   if (support === 'ios-install') {
     return (
       <div className="card push-card">
-        <h3>Benachrichtigungen</h3>
+        <h3>{t('Benachrichtigungen')}</h3>
         <p className="small">
-          Auf dem iPhone und iPad gibt es Benachrichtigungen nur in der installierten App (ab iOS 16.4). Hol dir die App auf den
-          Home-Bildschirm und öffne sie von dort.
+          {t(
+            'Auf dem iPhone und iPad gibt es Benachrichtigungen nur in der installierten App (ab iOS 16.4). Hol dir die App auf den Home-Bildschirm und öffne sie von dort.',
+          )}
         </p>
         <button className="btn btn-block" onClick={() => navigate('installieren')}>
-          App installieren
+          {t('App installieren')}
         </button>
       </div>
     );
@@ -76,9 +96,13 @@ export default function Benachrichtigungen({ onToast }: { onToast: (msg: string)
   if (support === 'unsupported') {
     return (
       <div className="card push-card">
-        <h3>Benachrichtigungen</h3>
+        <h3>{t('Benachrichtigungen')}</h3>
         <p className="small muted">
-          Dieser Browser unterstützt keine Benachrichtigungen. Probier es mit einem aktuellen Chrome, Firefox, Edge oder Safari.
+          {inAppBrowser
+            ? t(
+                'Diese Seite ist im eingebauten Browser einer anderen App geöffnet (z. B. WhatsApp, Facebook). Solche Browser können keine Benachrichtigungen zeigen. Öffne die Adresse in Chrome (Android) bzw. Safari (iPhone).',
+              )
+            : t('Dieser Browser unterstützt keine Benachrichtigungen. Probier es mit einem aktuellen Chrome, Firefox, Edge oder Safari.')}
         </p>
       </div>
     );
@@ -88,16 +112,16 @@ export default function Benachrichtigungen({ onToast }: { onToast: (msg: string)
   if (!status.supported) {
     return (
       <div className="card push-card">
-        <h3>Benachrichtigungen</h3>
-        <p className="small muted">Der Server dieser App kann noch keine Benachrichtigungen senden. Sag bitte dem Admin Bescheid.</p>
+        <h3>{t('Benachrichtigungen')}</h3>
+        <p className="small muted">{t('Der Server dieser App kann noch keine Benachrichtigungen senden. Sag bitte dem Admin Bescheid.')}</p>
       </div>
     );
   }
   if (status.types.length === 0) {
     return (
       <div className="card push-card">
-        <h3>Benachrichtigungen</h3>
-        <p className="small muted">Zurzeit gibt es nichts, worüber die App dich benachrichtigen könnte.</p>
+        <h3>{t('Benachrichtigungen')}</h3>
+        <p className="small muted">{t('Zurzeit gibt es nichts, worüber die App dich benachrichtigen könnte.')}</p>
       </div>
     );
   }
@@ -127,7 +151,7 @@ export default function Benachrichtigungen({ onToast }: { onToast: (msg: string)
       setStatus({ ...status, subscription: sub });
       setTypes(sub.types);
       setDetails(sub.details);
-      onToast('Benachrichtigungen sind an');
+      onToast(t('Benachrichtigungen sind an'));
     });
 
   const disable = () =>
@@ -135,7 +159,7 @@ export default function Benachrichtigungen({ onToast }: { onToast: (msg: string)
       if (device) await disablePush(device);
       setDevice(null);
       setStatus({ ...status, subscription: null });
-      onToast('Benachrichtigungen sind aus');
+      onToast(t('Benachrichtigungen sind aus'));
     });
 
   const toggleType = (key: PushType, on: boolean) => {
@@ -162,18 +186,18 @@ export default function Benachrichtigungen({ onToast }: { onToast: (msg: string)
   const test = () =>
     run(async () => {
       if (device) await api.pushTest(device);
-      onToast('Testnachricht gesendet');
+      onToast(t('Testnachricht gesendet'));
     });
 
   return (
     <div className="card push-card">
-      <h3>Benachrichtigungen</h3>
+      <h3>{t('Benachrichtigungen')}</h3>
       <p className="small muted">
         {active
-          ? 'Dieses Gerät bekommt Benachrichtigungen zu:'
+          ? t('Dieses Gerät bekommt Benachrichtigungen zu:')
           : config?.user
-            ? 'Lass dich auf diesem Gerät benachrichtigen, wenn es Neues für dich gibt.'
-            : 'Lass dich benachrichtigen, wenn es neue Termine oder Neuigkeiten gibt – ganz ohne Konto.'}
+            ? t('Lass dich auf diesem Gerät benachrichtigen, wenn es Neues für dich gibt.')
+            : t('Lass dich benachrichtigen, wenn es etwas Neues gibt – ganz ohne Konto.')}
       </p>
       <div className="push-types">
         {status.types.map((t) => (
@@ -193,14 +217,25 @@ export default function Benachrichtigungen({ onToast }: { onToast: (msg: string)
         <label className="toggle">
           <input type="checkbox" checked={details} disabled={busy} onChange={(e) => toggleDetails(e.target.checked)} />
           <span>
-            {brand.labels.sections.penalties}: Betrag und Grund in der Nachricht zeigen
-            <span className="small muted feature-desc">Aus: nur ein Hinweis – gut, wenn andere deinen Sperrbildschirm sehen.</span>
+            {t('{section}: Betrag und Grund in der Nachricht zeigen', { section: brand.labels.sections.penalties })}
+            <span className="small muted feature-desc">{t('Aus: nur ein Hinweis – gut, wenn andere deinen Sperrbildschirm sehen.')}</span>
           </span>
         </label>
       )}
       {blocked && !active && (
         <p className="small" role="alert">
-          Benachrichtigungen sind für diese Seite blockiert. Erlaube sie in den Einstellungen des Browsers und lade die Seite neu.
+          {t(
+            'Benachrichtigungen sind für diese Seite blockiert, deshalb fragt der Browser nicht mehr nach. Erlaube sie in den Einstellungen des Browsers und lade die Seite neu.',
+          )}
+          {android && (
+            <>
+              {' '}
+              {t('In Chrome: links neben der Adresse auf das Symbol tippen')} → <strong>{t('Berechtigungen')}</strong> →{' '}
+              <strong>{t('Benachrichtigungen')}</strong> → <strong>{t('Zulassen')}</strong>.{' '}
+              {t('In der installierten App außerdem: Einstellungen des Handys')} → <strong>{t('Apps')}</strong> → {t('die App')} →{' '}
+              <strong>{t('Benachrichtigungen')}</strong>.
+            </>
+          )}
         </p>
       )}
       {actionError && (
@@ -211,16 +246,99 @@ export default function Benachrichtigungen({ onToast }: { onToast: (msg: string)
       {active ? (
         <>
           <button className="btn btn-secondary btn-block push-test" onClick={test} disabled={busy}>
-            Testnachricht senden
+            {t('Testnachricht senden')}
           </button>
           <button className="btn btn-link btn-block push-off" onClick={disable} disabled={busy}>
-            Benachrichtigungen ausschalten
+            {t('Benachrichtigungen ausschalten')}
           </button>
         </>
       ) : (
         <button className="btn btn-block push-on" onClick={enable} disabled={busy || blocked || types.length === 0}>
-          {busy ? 'Einen Moment …' : 'Benachrichtigungen einschalten'}
+          {busy ? t('Einen Moment …') : t('Benachrichtigungen einschalten')}
         </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Benachrichtigungen per E-Mail: dieselben Arten wie auf dem Gerät (Standard alle an), dazu die Mails vom Brett mit
+ * ganzer Nachricht (eigener Schalter, nur für Mitglieder und Anwärter). Nur, wenn der Mailversand eingerichtet ist.
+ */
+function MailCard({ onToast }: { onToast: (msg: string) => void }) {
+  const [pref, setPref] = useState<MailPreference | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api.mailPreference().then(setPref, () => setPref(null));
+  }, []);
+  if (!pref) return null;
+  const types = pref.notifications.available ? pref.notifications.types : [];
+  if (!pref.available && types.length === 0) return null;
+
+  async function save(action: () => Promise<MailPreference>, done: (p: MailPreference) => string) {
+    setBusy(true);
+    setError(null);
+    try {
+      const p = await action();
+      setPref(p);
+      onToast(done(p));
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const selected = pref.notifications.selected;
+  const toggleType = (key: PushType, on: boolean) => {
+    const next = types.map((x) => x.key).filter((k) => (k === key ? on : selected.includes(k)));
+    void save(
+      () => api.setNotificationMails(next),
+      () => (on ? t('Per E-Mail: an') : t('Per E-Mail: aus')),
+    );
+  };
+
+  return (
+    <div className="card push-card mail-notifications">
+      <h3>{t('Per E-Mail')}</h3>
+      <p className="small muted">
+        {t('Zusätzlich eine E-Mail an deine Adresse. Gilt für dein Konto, egal auf welchem Gerät du die App nutzt.')}
+      </p>
+      {!pref.email && <p className="small">{t('Für dein Konto ist keine Mailadresse hinterlegt; bitte beim Admin melden.')}</p>}
+      <div className="push-types">
+        {pref.available && (
+          <label className="toggle board-mail-pref">
+            <input
+              type="checkbox"
+              checked={pref.board}
+              disabled={busy}
+              onChange={(e) =>
+                void save(
+                  () => api.setMailPreference(e.target.checked),
+                  (p) => (p.board ? t('Mails vom Brett: an') : t('Mails vom Brett: aus')),
+                )
+              }
+            />
+            <span>{t('Nachrichten aus „{section}“ per E-Mail', { section: brand.labels.sections.board })}</span>
+          </label>
+        )}
+        {types.map((x) => (
+          <label key={x.key} className="toggle">
+            <input
+              type="checkbox"
+              checked={selected.includes(x.key)}
+              disabled={busy}
+              onChange={(e) => toggleType(x.key, e.target.checked)}
+            />
+            <span>{x.label}</span>
+          </label>
+        ))}
+      </div>
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
       )}
     </div>
   );

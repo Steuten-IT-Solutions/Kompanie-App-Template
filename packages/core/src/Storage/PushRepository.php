@@ -9,9 +9,10 @@ use KompanieApp\Core\Storage\Sql\Connection;
 /**
  * Abos für Web Push (user_id 0 = Gast) und die Warteschlange für den Versand (Issue #19).
  *
- * @phpstan-type Subscription array{id: int, user_id: int, endpoint: string, p256dh: string, auth: string, types: list<string>, details: bool, updated_at: string}
+ * @phpstan-type Subscription array{id: int, user_id: int, endpoint: string, p256dh: string, auth: string, types: list<string>, offered: list<string>|null, details: bool, updated_at: string,
+ *     created_at: string, last_sent_at: string|null}
  * @phpstan-type QueueItem array{id: int, subscription_id: int, payload: string, urgency: string, ttl: int, attempts: int,
- *     created_at: string, endpoint: ?string, p256dh: ?string, auth: ?string}
+ *     created_at: string, endpoint: ?string, p256dh: ?string, auth: ?string, user_id: ?int, subscribed_at: ?string, last_sent_at: ?string, types: list<string>}
  */
 final class PushRepository
 {
@@ -73,8 +74,11 @@ final class PushRepository
         ];
     }
 
-    /** @param list<string> $types */
-    public function insert(int $userId, string $endpoint, string $p256dh, string $auth, array $types, bool $details, string $now): int
+    /**
+     * @param list<string> $types
+     * @param list<string>|null $offered Arten, die das Gerät angeboten bekam (null = unbekannt)
+     */
+    public function insert(int $userId, string $endpoint, string $p256dh, string $auth, array $types, bool $details, string $now, ?array $offered = null): int
     {
         return $this->db->insert('push_subscriptions', [
             'user_id' => $userId,
@@ -83,24 +87,37 @@ final class PushRepository
             'p256dh' => $p256dh,
             'auth' => $auth,
             'types' => implode(',', $types),
+            'offered' => $offered === null ? null : implode(',', $offered),
             'details' => $details ? 1 : 0,
             'created_at' => $now,
             'updated_at' => $now,
         ]);
     }
 
-    /** @param array{user_id?: int, p256dh?: string, auth?: string, types?: list<string>, details?: bool} $values */
+    /** @param array{user_id?: int, p256dh?: string, auth?: string, types?: list<string>, offered?: list<string>, details?: bool} $values */
     public function update(int $id, array $values, string $now): void
     {
         $row = ['updated_at' => $now];
         foreach ($values as $key => $value) {
             $row[$key] = match ($key) {
-                'types' => implode(',', (array) $value),
+                'types', 'offered' => implode(',', (array) $value),
                 'details' => $value ? 1 : 0,
                 default => $value,
             };
         }
         $this->db->update('push_subscriptions', $row, ['id' => $id]);
+    }
+
+    /**
+     * Arten und angebotene Arten ändern, ohne updated_at (das zählt als „zuletzt genutzt“, z. B. für den Verfall der
+     * Gast-Abos).
+     *
+     * @param list<string> $types
+     * @param list<string> $offered
+     */
+    public function setTypes(int $id, array $types, array $offered): void
+    {
+        $this->db->update('push_subscriptions', ['types' => implode(',', $types), 'offered' => implode(',', $offered)], ['id' => $id]);
     }
 
     public function delete(int $id): void
@@ -178,7 +195,8 @@ final class PushRepository
             return [];
         }
         $rows = $this->db->select(
-            'SELECT q.id, q.subscription_id, q.payload, q.urgency, q.ttl, q.attempts, q.created_at, s.endpoint, s.p256dh, s.auth
+            'SELECT q.id, q.subscription_id, q.payload, q.urgency, q.ttl, q.attempts, q.created_at, s.endpoint, s.p256dh, s.auth,
+                s.user_id, s.created_at AS subscribed_at, s.last_sent_at, s.types
              FROM {push_queue} q LEFT JOIN {push_subscriptions} s ON s.id = q.subscription_id
              WHERE q.id IN (' . implode(', ', array_fill(0, count($won), '?')) . ') ORDER BY q.id ASC',
             $won,
@@ -194,6 +212,10 @@ final class PushRepository
             'endpoint' => isset($r['endpoint']) ? (string) $r['endpoint'] : null,
             'p256dh' => isset($r['p256dh']) ? (string) $r['p256dh'] : null,
             'auth' => isset($r['auth']) ? (string) $r['auth'] : null,
+            'user_id' => isset($r['user_id']) ? (int) $r['user_id'] : null,
+            'subscribed_at' => isset($r['subscribed_at']) ? (string) $r['subscribed_at'] : null,
+            'last_sent_at' => isset($r['last_sent_at']) ? (string) $r['last_sent_at'] : null,
+            'types' => isset($r['types']) && $r['types'] !== '' ? explode(',', (string) $r['types']) : [],
         ], $rows));
     }
 
@@ -223,6 +245,7 @@ final class PushRepository
     private static function format(array $r): array
     {
         $types = (string) ($r['types'] ?? '');
+        $offered = isset($r['offered']) ? (string) $r['offered'] : null;
         return [
             'id' => (int) $r['id'],
             'user_id' => (int) $r['user_id'],
@@ -230,8 +253,11 @@ final class PushRepository
             'p256dh' => (string) $r['p256dh'],
             'auth' => (string) $r['auth'],
             'types' => $types === '' ? [] : explode(',', $types),
+            'offered' => $offered === null ? null : ($offered === '' ? [] : explode(',', $offered)),
             'details' => (bool) $r['details'],
             'updated_at' => (string) ($r['updated_at'] ?? ''),
+            'created_at' => (string) ($r['created_at'] ?? ''),
+            'last_sent_at' => isset($r['last_sent_at']) && $r['last_sent_at'] !== '' ? (string) $r['last_sent_at'] : null,
         ];
     }
 }

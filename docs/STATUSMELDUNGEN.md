@@ -105,7 +105,7 @@ durch das ausbleibende Lebenszeichen auf.
   - `active.d1`, `active.d7`, `active.d30`: Konten mit mindestens einer Nutzung in den letzten 24 Stunden bzw. 7 und 30
     Tagen (je ab dem Zeitpunkt der Meldung zurück). Immer `d1 ≤ d7 ≤ d30 ≤ users`.
   - `areas`: je Bereich die Zahl der **Personen**, die ihn in den letzten 30 Tagen genutzt haben (nicht die Aufrufe).
-    Schlüssel nach `^[a-z]{1,20}$`: die Bereiche aus `features` (auch neue), dazu `app` (Allgemeines wie Verwaltung,
+    Schlüssel nach `^[a-z][a-z0-9_]{0,31}$` (z. B. `work_duties`): die Bereiche aus `features` (auch neue), dazu `app` (Allgemeines wie Verwaltung,
     Konto, Einstellungen) und `login` (Anmeldung). Bereiche ohne Nutzung fehlen; ohne jede Nutzung ist es `{}`.
     Höchstens so viele Einträge wie Bereiche (heute 19).
   - Gezählt wird an den API-Routen für angemeldete Konten mit einer Rolle in der App, nicht in der Vorschau „App als
@@ -120,6 +120,16 @@ Die Fehlertexte stehen nur im **Fehlerprotokoll** der Installation (*Einstellung
 Einstellung `error_log`): die letzten 50 Fehler der letzten 14 Tage mit Code, Ursache und Text, auch ohne
 Zustimmung, nicht in Sicherungen. Adressen darin sind auf den Server gekürzt, Dateien ohne Verzeichnis.
 Admins können es kopieren und bei Bedarf an uns schicken.
+
+## Vertrag mit dem Cockpit
+
+`docs/status-heartbeat.example.json` ist ein echtes Lebenszeichen mit allen Bereichen und Nutzung in jedem Bereich (feste
+Werte für Installation, Nonce, Version und Umgebung, alle Ampeln `ok`). Der Test `StatusExampleTest` prüft, dass es zum
+Code passt und dass alle Schlüssel den Regeln oben folgen; neu schreiben mit
+`KOMPANIE_UPDATE_EXAMPLES=1 vendor/bin/phpunit --filter StatusExampleTest`. Das Cockpit lädt die Datei aus `develop` und
+`main` täglich und bei Änderungen am Empfänger und prüft, dass es sie vollständig übernimmt (project-cockpit, Workflow
+„Contract“). Lehnt das Cockpit Meldungen einer bekannten Installation ab, warnt es sofort („Meldung abgelehnt“), statt
+erst nach zwei Stunden ohne Lebenszeichen.
 
 ## Signatur und erste Meldung
 
@@ -149,6 +159,26 @@ Admins können es kopieren und bei Bedarf an uns schicken.
 | 429, 5xx, keine Antwort | zu viele, Fehler beim Empfänger | Ereignis beim nächsten Lauf erneut |
 
 Das Lebenszeichen wird in jedem Fall beim nächsten Lauf neu erzeugt.
+
+## Wartungsvertrag in der Antwort
+
+Auf eine angenommene Meldung (Format 2 und 3) antwortet das Cockpit mit dem Wartungsvertrag der Kompanie, wenn er
+dort gepflegt ist:
+
+```json
+{"ok": true, "nonce": "<nonce der Meldung>", "maintenance": {"until": "2026-12-31",
+  "renewal": {"date": "2027-01-01", "months": 12, "amountCents": 12000, "currency": "EUR"}}}
+```
+
+- `until`: letzter Tag mit Wartung. `renewal`: nächste Verlängerung mit Zeitraum und Betrag; `null`, wenn sich der
+  Vertrag nicht verlängert (dann endet die Wartung nach `until`).
+- `maintenance: null`: kein Vertrag im Cockpit, die App entfernt ihre Angabe. Fehlt das Feld, behält sie die bisherige.
+- Header `X-Cockpit-Signature: sha256=<hex>`: HMAC-SHA256 über den Text der Antwort mit dem Geheimnis der Installation.
+  Die App übernimmt die Angabe nur mit gültiger Signatur und ihrer eigenen `nonce`
+  (`Update\StatusReporter::takeContract`) und zeigt sie Admins unter *Einstellungen → Zustand und Updates*, vor der
+  Angabe „Wartung bis“ aus der Update-Liste. Der Betrag steht so nirgends öffentlich (anders als die Update-Liste und
+  die Protokolle des Kern-Repos).
+- Ohne Zustimmung zu Statusmeldungen bekommt die App diese Angabe nicht; dann gilt nur die Update-Liste.
 
 Format 1 (täglich, ohne Signatur) und Format 2 (wie Format 3, ohne `usage`) nimmt das Cockpit übergangsweise weiter
 an, bis alle Installationen aktualisiert sind.

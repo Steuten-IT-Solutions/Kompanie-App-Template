@@ -1437,6 +1437,1278 @@ WHERE title IS NULL",
                 'mysql' => ["ALTER TABLE {lists} ADD COLUMN people varchar(255) NOT NULL DEFAULT ''"],
                 'sqlite' => ["ALTER TABLE {lists} ADD COLUMN people TEXT NOT NULL DEFAULT ''"],
             ],
+            // Sponsoren (Issue #279): Name (Pflicht, auch Alternativtext des Logos), Link (nur https, leer ohne), Reihenfolge.
+            // Das Logo steht wie die Fotos der Mitglieder in der Datenbank (so enthält es die Sicherung): logo_type png
+            // (Base64, höchstens 512 Pixel) oder svg (bereinigt, Klartext), leer ohne Logo; logo_version wechselt mit jedem
+            // Logo (Adresse). updated_at in UTC.
+            38 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {sponsors} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  name varchar(100) NOT NULL,
+  url varchar(255) NOT NULL DEFAULT \'\',
+  sort int(11) NOT NULL DEFAULT 0,
+  logo_type varchar(4) NOT NULL DEFAULT \'\',
+  logo_version varchar(32) NOT NULL DEFAULT \'\',
+  logo mediumtext DEFAULT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY (id)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {sponsors} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  url TEXT NOT NULL DEFAULT \'\',
+  sort INTEGER NOT NULL DEFAULT 0,
+  logo_type TEXT NOT NULL DEFAULT \'\',
+  logo_version TEXT NOT NULL DEFAULT \'\',
+  logo TEXT DEFAULT NULL,
+  updated_at TEXT NOT NULL
+)',
+                ],
+            ],
+            // Kompanieliste (Issue #280): Kompanien mit Logo, Beschreibung und Links; Mitglieder optional zugeordnet
+            // (mehrere je Person möglich, eindeutig ist das Paar).
+            39 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {companies} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  name varchar(100) NOT NULL,
+  short_name varchar(30) NOT NULL DEFAULT \'\',
+  founded_year smallint(5) unsigned DEFAULT NULL,
+  description mediumtext DEFAULT NULL,
+  website_url varchar(255) NOT NULL DEFAULT \'\',
+  app_url varchar(255) NOT NULL DEFAULT \'\',
+  office_group_id bigint(20) unsigned DEFAULT NULL,
+  sort int(11) NOT NULL DEFAULT 0,
+  active tinyint(1) NOT NULL DEFAULT 1,
+  logo_type varchar(4) NOT NULL DEFAULT \'\',
+  logo_version varchar(32) NOT NULL DEFAULT \'\',
+  logo mediumtext DEFAULT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY (id)
+) {options}',
+                    'CREATE TABLE IF NOT EXISTS {member_companies} (
+  user_id bigint(20) unsigned NOT NULL,
+  company_id bigint(20) unsigned NOT NULL,
+  assigned_at datetime NOT NULL,
+  PRIMARY KEY (user_id, company_id),
+  KEY company_id (company_id)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {companies} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  short_name TEXT NOT NULL DEFAULT \'\',
+  founded_year INTEGER DEFAULT NULL,
+  description TEXT DEFAULT NULL,
+  website_url TEXT NOT NULL DEFAULT \'\',
+  app_url TEXT NOT NULL DEFAULT \'\',
+  office_group_id INTEGER DEFAULT NULL,
+  sort INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1,
+  logo_type TEXT NOT NULL DEFAULT \'\',
+  logo_version TEXT NOT NULL DEFAULT \'\',
+  logo TEXT DEFAULT NULL,
+  updated_at TEXT NOT NULL
+)',
+                    'CREATE TABLE IF NOT EXISTS {member_companies} (
+  user_id INTEGER NOT NULL,
+  company_id INTEGER NOT NULL,
+  assigned_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, company_id)
+)',
+                    'CREATE INDEX IF NOT EXISTS {member_companies}_company_id ON {member_companies} (company_id)',
+                ],
+            ],
+            // Gemeinsame Amtszeiten einer Gruppe der Ämter (Issue #282), z. B. „Königshaus 2025–2026“ mit Gruppenbild:
+            // office_groups.joint_terms schaltet sie je Gruppe ein; office_group_terms hält Jahre, Zusatz und Bild
+            // (image_uid in rich_images). Je Amt bleibt eine normale Zeile in office_terms mit denselben Jahren
+            // (group_term_id), damit Chronik, Jahre, Zeitstrahl, Titel und ein Zurückrollen weiter funktionieren.
+            40 => [
+                'mysql' => [
+                    'ALTER TABLE {office_groups} ADD COLUMN joint_terms tinyint(1) NOT NULL DEFAULT 0',
+                    // Spalte und Index in einer Anweisung: wiederholt ausgeführt überspringt der Migrator beides
+                    'ALTER TABLE {office_terms} ADD COLUMN group_term_id bigint(20) unsigned DEFAULT NULL, ADD KEY group_term_id (group_term_id)',
+                    'CREATE TABLE IF NOT EXISTS {office_group_terms} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  group_id bigint(20) unsigned NOT NULL,
+  kind varchar(10) NOT NULL DEFAULT \'period\',
+  start_year int(11) NOT NULL,
+  end_year int(11) DEFAULT NULL,
+  note varchar(100) NOT NULL DEFAULT \'\',
+  image_uid varchar(32) DEFAULT NULL,
+  PRIMARY KEY (id),
+  KEY group_id (group_id)
+) {options}',
+                ],
+                'sqlite' => [
+                    'ALTER TABLE {office_groups} ADD COLUMN joint_terms INTEGER NOT NULL DEFAULT 0',
+                    'ALTER TABLE {office_terms} ADD COLUMN group_term_id INTEGER DEFAULT NULL',
+                    'CREATE INDEX IF NOT EXISTS {office_terms}_group_term_id ON {office_terms} (group_term_id)',
+                    'CREATE TABLE IF NOT EXISTS {office_group_terms} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  group_id INTEGER NOT NULL,
+  kind TEXT NOT NULL DEFAULT \'period\',
+  start_year INTEGER NOT NULL,
+  end_year INTEGER DEFAULT NULL,
+  note TEXT NOT NULL DEFAULT \'\',
+  image_uid TEXT DEFAULT NULL
+)',
+                    'CREATE INDEX IF NOT EXISTS {office_group_terms}_group_id ON {office_group_terms} (group_id)',
+                ],
+            ],
+            // Fotos für Amtsinhaber ohne Konto (Issue #283): Bild in rich_images (Besitzer office_holder), je Eintrag einer
+            // Amtszeit; bei Konten bleibt das Foto des Kontos maßgeblich.
+            41 => [
+                'mysql' => ['ALTER TABLE {office_holders} ADD COLUMN image_uid varchar(32) DEFAULT NULL'],
+                'sqlite' => ['ALTER TABLE {office_holders} ADD COLUMN image_uid TEXT DEFAULT NULL'],
+            ],
+            // Galerie-Quelle „eigener Server“ (Issue #285): Herkunft je Bild (drive aus dem Abgleich, upload in der App
+            // hochgeladen; drive_file_id dann „upload:<Schlüssel>“) und je Album (drive, app: nur in der App, drive_id
+            // „app:<Kennung>“). Der Abgleich mit Drive ändert und löscht nur, was aus Drive kommt.
+            42 => [
+                'mysql' => [
+                    "ALTER TABLE {photos} ADD COLUMN source varchar(10) NOT NULL DEFAULT 'drive'",
+                    "ALTER TABLE {albums} ADD COLUMN source varchar(10) NOT NULL DEFAULT 'drive'",
+                ],
+                'sqlite' => [
+                    "ALTER TABLE {photos} ADD COLUMN source TEXT NOT NULL DEFAULT 'drive'",
+                    "ALTER TABLE {albums} ADD COLUMN source TEXT NOT NULL DEFAULT 'drive'",
+                ],
+            ],
+            // Eingereichte Bilder der Galerie (Issue #286): Datei im MediaStore (file_key), kleine Vorschau als Base64,
+            // Status pending, approved (photo_id zeigt auf das Bild) oder rejected (Datei schon gelöscht, Grund bleibt).
+            43 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {gallery_submissions} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  user_id bigint(20) unsigned NOT NULL,
+  album_id bigint(20) unsigned NOT NULL,
+  file_key varchar(100) NOT NULL DEFAULT \'\',
+  name varchar(255) NOT NULL DEFAULT \'\',
+  width int(11) NOT NULL DEFAULT 0,
+  height int(11) NOT NULL DEFAULT 0,
+  bytes bigint(20) unsigned NOT NULL DEFAULT 0,
+  md5 varchar(32) NOT NULL DEFAULT \'\',
+  thumb mediumtext DEFAULT NULL,
+  status varchar(10) NOT NULL DEFAULT \'pending\',
+  consent_at datetime NOT NULL,
+  created_at datetime NOT NULL,
+  reviewed_by bigint(20) unsigned DEFAULT NULL,
+  reviewed_at datetime DEFAULT NULL,
+  reason varchar(255) NOT NULL DEFAULT \'\',
+  photo_id bigint(20) unsigned DEFAULT NULL,
+  PRIMARY KEY (id),
+  KEY user_id (user_id),
+  KEY status (status)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {gallery_submissions} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  album_id INTEGER NOT NULL,
+  file_key TEXT NOT NULL DEFAULT \'\',
+  name TEXT NOT NULL DEFAULT \'\',
+  width INTEGER NOT NULL DEFAULT 0,
+  height INTEGER NOT NULL DEFAULT 0,
+  bytes INTEGER NOT NULL DEFAULT 0,
+  md5 TEXT NOT NULL DEFAULT \'\',
+  thumb TEXT DEFAULT NULL,
+  status TEXT NOT NULL DEFAULT \'pending\',
+  consent_at TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  reviewed_by INTEGER DEFAULT NULL,
+  reviewed_at TEXT DEFAULT NULL,
+  reason TEXT NOT NULL DEFAULT \'\',
+  photo_id INTEGER DEFAULT NULL
+)',
+                    'CREATE INDEX IF NOT EXISTS {gallery_submissions}_user_id ON {gallery_submissions} (user_id)',
+                    'CREATE INDEX IF NOT EXISTS {gallery_submissions}_status ON {gallery_submissions} (status)',
+                ],
+            ],
+            // Eigene Seiten (Issue #287): Text als RichText, Bilder in rich_images (Besitzer page), audience public oder members.
+            44 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {app_pages} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  title varchar(100) NOT NULL,
+  body mediumtext DEFAULT NULL,
+  audience varchar(10) NOT NULL DEFAULT \'members\',
+  sort int(11) NOT NULL DEFAULT 0,
+  updated_by bigint(20) unsigned DEFAULT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY (id)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {app_pages} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  body TEXT DEFAULT NULL,
+  audience TEXT NOT NULL DEFAULT \'members\',
+  sort INTEGER NOT NULL DEFAULT 0,
+  updated_by INTEGER DEFAULT NULL,
+  updated_at TEXT NOT NULL
+)',
+                ],
+            ],
+            // Ämter: eigene Einzahl einer Gruppe („Königshaus“ zu „Königshäuser“) für eine einzelne gemeinsame Amtszeit und den
+            // Zeitstrahl einer Person; leer: wie bisher die Bezeichnung.
+            45 => [
+                'mysql' => ["ALTER TABLE {office_groups} ADD COLUMN singular varchar(60) NOT NULL DEFAULT ''"],
+                'sqlite' => ["ALTER TABLE {office_groups} ADD COLUMN singular TEXT NOT NULL DEFAULT ''"],
+            ],
+            // News in der App (Quelle „app“, NewsService): Text als RichText, Bilder in rich_images (Besitzer news).
+            46 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {app_news} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  title varchar(150) NOT NULL,
+  body mediumtext DEFAULT NULL,
+  created_by bigint(20) unsigned DEFAULT NULL,
+  created_at datetime NOT NULL,
+  updated_by bigint(20) unsigned DEFAULT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY (id),
+  KEY created_at (created_at)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {app_news} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  body TEXT DEFAULT NULL,
+  created_by INTEGER DEFAULT NULL,
+  created_at TEXT NOT NULL,
+  updated_by INTEGER DEFAULT NULL,
+  updated_at TEXT NOT NULL
+)',
+                    'CREATE INDEX IF NOT EXISTS {app_news}_created_at ON {app_news} (created_at)',
+                ],
+            ],
+            // Selbstregistrierung (Issue #314): Anträge auf einen Zugang, bis zur Freigabe ohne Konto. Nicht in Sicherungen.
+            // status: unconfirmed (E-Mail-Adresse noch nicht bestätigt), pending (wartet auf Freigabe), rejected (abgelehnt,
+            // nur ohne Mailversand eine Weile aufbewahrt, damit die Person es beim Anmelden erfährt).
+            47 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {registration_requests} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  first_name varchar(100) NOT NULL DEFAULT \'\',
+  last_name varchar(100) NOT NULL DEFAULT \'\',
+  email varchar(191) NOT NULL DEFAULT \'\',
+  login varchar(60) NOT NULL,
+  password_hash varchar(255) NOT NULL,
+  message text DEFAULT NULL,
+  status varchar(12) NOT NULL DEFAULT \'pending\',
+  token_hash varchar(64) DEFAULT NULL,
+  reason text DEFAULT NULL,
+  created_at datetime NOT NULL,
+  confirmed_at datetime DEFAULT NULL,
+  expires_at datetime NOT NULL,
+  PRIMARY KEY (id),
+  KEY status (status),
+  KEY login (login),
+  KEY email (email),
+  KEY token_hash (token_hash),
+  KEY expires_at (expires_at)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {registration_requests} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  first_name TEXT NOT NULL DEFAULT \'\',
+  last_name TEXT NOT NULL DEFAULT \'\',
+  email TEXT NOT NULL DEFAULT \'\',
+  login TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  message TEXT DEFAULT NULL,
+  status TEXT NOT NULL DEFAULT \'pending\',
+  token_hash TEXT DEFAULT NULL,
+  reason TEXT DEFAULT NULL,
+  created_at TEXT NOT NULL,
+  confirmed_at TEXT DEFAULT NULL,
+  expires_at TEXT NOT NULL
+)',
+                    'CREATE INDEX IF NOT EXISTS {registration_requests}_status ON {registration_requests} (status)',
+                    'CREATE INDEX IF NOT EXISTS {registration_requests}_login ON {registration_requests} (login)',
+                    'CREATE INDEX IF NOT EXISTS {registration_requests}_email ON {registration_requests} (email)',
+                    'CREATE INDEX IF NOT EXISTS {registration_requests}_token_hash ON {registration_requests} (token_hash)',
+                    'CREATE INDEX IF NOT EXISTS {registration_requests}_expires_at ON {registration_requests} (expires_at)',
+                ],
+            ],
+            // Begleitpersonen einer Amtszeit (z. B. Partnerin oder Partner, die das Amt nicht selbst bekleiden): eigene
+            // Zeilen in office_holders mit der ID der Inhaber-Zeile, die sie begleiten; NULL: Inhaber wie bisher.
+            48 => [
+                'mysql' => ['ALTER TABLE {office_holders} ADD COLUMN companion_of bigint(20) unsigned DEFAULT NULL'],
+                'sqlite' => ['ALTER TABLE {office_holders} ADD COLUMN companion_of INTEGER DEFAULT NULL'],
+            ],
+            // Öffentliche Nachrichten am Schwarzen Brett: audience public (alle, auch ohne Anmeldung) oder members (wer das
+            // Brett liest, view_board; wie bei eigenen Seiten). Bestehende Nachrichten bleiben intern.
+            49 => [
+                'mysql' => ["ALTER TABLE {board_messages} ADD COLUMN audience varchar(10) NOT NULL DEFAULT 'members'"],
+                'sqlite' => ["ALTER TABLE {board_messages} ADD COLUMN audience TEXT NOT NULL DEFAULT 'members'"],
+            ],
+            // Schwarzes Brett nur für bestimmte Kompanien (audience company) oder Personen (audience person): deren IDs,
+            // durch Komma getrennt. NULL bei intern und öffentlich (und bei allen bestehenden Nachrichten).
+            50 => [
+                'mysql' => ['ALTER TABLE {board_messages} ADD COLUMN audience_ids text NULL'],
+                'sqlite' => ['ALTER TABLE {board_messages} ADD COLUMN audience_ids TEXT DEFAULT NULL'],
+            ],
+            // Eigene Seiten aus Blöcken (Domain\Blocks\Blocks): Liste als JSON neben body. NULL bei allen bestehenden Seiten,
+            // die dann als ein Textblock aus body gelesen werden; ältere Versionen lesen weiter body.
+            51 => [
+                'mysql' => ['ALTER TABLE {app_pages} ADD COLUMN blocks mediumtext NULL'],
+                'sqlite' => ['ALTER TABLE {app_pages} ADD COLUMN blocks TEXT DEFAULT NULL'],
+            ],
+            // News in der App aus Blöcken (wie eigene Seiten, Migration 51): Liste als JSON neben body.
+            52 => [
+                'mysql' => ['ALTER TABLE {app_news} ADD COLUMN blocks mediumtext NULL'],
+                'sqlite' => ['ALTER TABLE {app_news} ADD COLUMN blocks TEXT DEFAULT NULL'],
+            ],
+            // Nachrichten am Schwarzen Brett aus Blöcken (wie eigene Seiten, Migration 51): Liste als JSON neben body.
+            53 => [
+                'mysql' => ['ALTER TABLE {board_messages} ADD COLUMN blocks mediumtext NULL'],
+                'sqlite' => ['ALTER TABLE {board_messages} ADD COLUMN blocks TEXT DEFAULT NULL'],
+            ],
+            // Fehlermeldungen erst an die Admins (BugReportService): Eingang der Meldungen in der App. Erst „Weiterleiten“
+            // reiht eine Meldung in bug_reports (Versand an die Betreuer) ein; eine ältere Version sendet also nur, was
+            // schon weitergeleitet ist. user_id: wer gemeldet hat (0 ohne Anmeldung), share_name: Name beim Weiterleiten
+            // mitschicken. status open, closed (mit reason) oder forwarded; das Bildschirmfoto wird beim Schließen bzw.
+            // Weiterleiten aus dieser Tabelle gelöscht. Erledigte Meldungen werden nach 30 Tagen gelöscht. Nicht in
+            // Sicherungen.
+            54 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {report_inbox} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  uuid char(32) NOT NULL,
+  user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  share_name tinyint(1) NOT NULL DEFAULT 0,
+  report text NOT NULL,
+  screenshot mediumtext DEFAULT NULL,
+  screenshot_type varchar(20) NOT NULL DEFAULT \'\',
+  status varchar(10) NOT NULL DEFAULT \'open\',
+  reason text NULL,
+  reviewed_by bigint(20) unsigned DEFAULT NULL,
+  reviewed_at int(11) DEFAULT NULL,
+  created_at int(11) NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uuid (uuid),
+  KEY user_id (user_id),
+  KEY status (status)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {report_inbox} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  uuid TEXT NOT NULL,
+  user_id INTEGER NOT NULL DEFAULT 0,
+  share_name INTEGER NOT NULL DEFAULT 0,
+  report TEXT NOT NULL,
+  screenshot TEXT DEFAULT NULL,
+  screenshot_type TEXT NOT NULL DEFAULT \'\',
+  status TEXT NOT NULL DEFAULT \'open\',
+  reason TEXT DEFAULT NULL,
+  reviewed_by INTEGER DEFAULT NULL,
+  reviewed_at INTEGER DEFAULT NULL,
+  created_at INTEGER NOT NULL
+)',
+                    'CREATE UNIQUE INDEX IF NOT EXISTS {report_inbox}_uuid ON {report_inbox} (uuid)',
+                    'CREATE INDEX IF NOT EXISTS {report_inbox}_user_id ON {report_inbox} (user_id)',
+                    'CREATE INDEX IF NOT EXISTS {report_inbox}_status ON {report_inbox} (status)',
+                ],
+            ],
+            // Benachrichtigungen: Arten, die ein Gerät schon angeboten bekam (PushService::addNewTypes). Später neu
+            // angebotene Arten (z. B. nach einer neuen Rolle) schaltet die App ein, bewusst abgeschaltete bleiben aus.
+            // NULL bei bestehenden Abos: Beim ersten Abgleich gilt das gerade Angebotene als bekannt.
+            55 => [
+                'mysql' => ['ALTER TABLE {push_subscriptions} ADD COLUMN offered varchar(255) DEFAULT NULL'],
+                'sqlite' => ['ALTER TABLE {push_subscriptions} ADD COLUMN offered TEXT DEFAULT NULL'],
+            ],
+            // Titelbild eines Beitrags der News in der App (Issue #351): Kennung des Bildes in rich_images (Besitzer news).
+            // NULL: wie bisher das erste Bild im Text als Vorschaubild.
+            56 => [
+                'mysql' => ['ALTER TABLE {app_news} ADD COLUMN cover varchar(32) NULL'],
+                'sqlite' => ['ALTER TABLE {app_news} ADD COLUMN cover TEXT DEFAULT NULL'],
+            ],
+            // Eingereichte Videos (Issue #350): Dauer in Millisekunden, wie photos.duration_ms (0 bei Bildern).
+            57 => [
+                'mysql' => ['ALTER TABLE {gallery_submissions} ADD COLUMN duration_ms int(11) NOT NULL DEFAULT 0'],
+                'sqlite' => ['ALTER TABLE {gallery_submissions} ADD COLUMN duration_ms INTEGER NOT NULL DEFAULT 0'],
+            ],
+            // Interner Kalender in der App (Quelle „app“ des internen Kalenders, CalendarService): Termine nur für
+            // Angemeldete mit dem internen Kalender, getrennt von den öffentlichen Terminen (events), gleicher Aufbau.
+            58 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {internal_events} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  title varchar(191) NOT NULL,
+  start_date date NOT NULL,
+  start_time time DEFAULT NULL,
+  end_date date DEFAULT NULL,
+  end_time time DEFAULT NULL,
+  location varchar(191) NOT NULL DEFAULT \'\',
+  description text NOT NULL,
+  url varchar(255) NOT NULL DEFAULT \'\',
+  created_by bigint(20) unsigned NOT NULL,
+  created_at datetime NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY (id),
+  KEY start_date (start_date)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {internal_events} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  start_date TEXT NOT NULL,
+  start_time TEXT DEFAULT NULL,
+  end_date TEXT DEFAULT NULL,
+  end_time TEXT DEFAULT NULL,
+  location TEXT NOT NULL DEFAULT \'\',
+  description TEXT NOT NULL DEFAULT \'\',
+  url TEXT NOT NULL DEFAULT \'\',
+  created_by INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+)',
+                    'CREATE INDEX IF NOT EXISTS {internal_events}_start_date ON {internal_events} (start_date)',
+                ],
+            ],
+            // Änderungsprotokoll (Domain\ChangeLogService): wer wann welchen Eintrag angelegt, geändert oder gelöscht hat, mit
+            // alten und neuen Werten (changes, JSON). Namen von Person und Eintrag zum Zeitpunkt (actor_name, label);
+            // subject_user_id = die Person, um die es geht (Mitglied), personal = Werte persönlicher Angaben enthalten. Zeit
+            // als Unix-Zeit. Nicht in Sicherungen; Einträge nach der eingestellten Frist gelöscht.
+            59 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {change_log} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  at int(11) NOT NULL,
+  actor_id bigint(20) unsigned NOT NULL,
+  actor_name varchar(191) NOT NULL DEFAULT \'\',
+  area varchar(20) NOT NULL,
+  type varchar(40) NOT NULL,
+  item varchar(64) NOT NULL DEFAULT \'\',
+  label varchar(191) NOT NULL DEFAULT \'\',
+  action varchar(10) NOT NULL,
+  subject_user_id bigint(20) unsigned DEFAULT NULL,
+  personal tinyint(1) NOT NULL DEFAULT 0,
+  changes longtext NOT NULL,
+  PRIMARY KEY (id),
+  KEY at (at),
+  KEY actor_at (actor_id, at),
+  KEY subject (subject_user_id)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {change_log} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at INTEGER NOT NULL,
+  actor_id INTEGER NOT NULL,
+  actor_name TEXT NOT NULL DEFAULT \'\',
+  area TEXT NOT NULL,
+  type TEXT NOT NULL,
+  item TEXT NOT NULL DEFAULT \'\',
+  label TEXT NOT NULL DEFAULT \'\',
+  action TEXT NOT NULL,
+  subject_user_id INTEGER DEFAULT NULL,
+  personal INTEGER NOT NULL DEFAULT 0,
+  changes TEXT NOT NULL
+)',
+                    'CREATE INDEX IF NOT EXISTS {change_log}_at ON {change_log} (at)',
+                    'CREATE INDEX IF NOT EXISTS {change_log}_actor_at ON {change_log} (actor_id, at)',
+                    'CREATE INDEX IF NOT EXISTS {change_log}_subject ON {change_log} (subject_user_id)',
+                ],
+            ],
+            // Änderungsprotokoll: gemeinsame Kennung der Einträge einer Aktion (batch), damit die Ansicht sie als eine Zeile
+            // zeigt (z. B. Punkte für alle). Leer bei einzelnen Einträgen.
+            60 => [
+                'mysql' => ['ALTER TABLE {change_log} ADD COLUMN batch varchar(32) NOT NULL DEFAULT \'\''],
+                'sqlite' => ['ALTER TABLE {change_log} ADD COLUMN batch TEXT NOT NULL DEFAULT \'\''],
+            ],
+            // Zu- und Absagen bei Terminen des internen Kalenders (Domain\EventResponseService): eine Rückmeldung je Person und
+            // Termin (event_key = stabile Kennung des Termins in der Quelle), Titel und Datum als Momentaufnahme (Aufräumen,
+            // Auskunft). Termine der App bekommen einen optionalen Anmeldeschluss (Datum, bis zum Ende dieses Tages).
+            61 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {event_responses} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  event_key varchar(64) NOT NULL,
+  user_id bigint(20) unsigned NOT NULL,
+  status varchar(10) NOT NULL,
+  note varchar(191) NOT NULL DEFAULT \'\',
+  event_title varchar(191) NOT NULL DEFAULT \'\',
+  event_date date NOT NULL,
+  updated_by bigint(20) unsigned NOT NULL,
+  created_at datetime NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY event_user (event_key, user_id),
+  KEY user_id (user_id),
+  KEY event_date (event_date)
+) {options}',
+                    'ALTER TABLE {internal_events} ADD COLUMN respond_until date DEFAULT NULL',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {event_responses} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_key TEXT NOT NULL,
+  user_id INTEGER NOT NULL,
+  status TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT \'\',
+  event_title TEXT NOT NULL DEFAULT \'\',
+  event_date TEXT NOT NULL,
+  updated_by INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+)',
+                    'CREATE UNIQUE INDEX IF NOT EXISTS {event_responses}_event_user ON {event_responses} (event_key, user_id)',
+                    'CREATE INDEX IF NOT EXISTS {event_responses}_user_id ON {event_responses} (user_id)',
+                    'CREATE INDEX IF NOT EXISTS {event_responses}_event_date ON {event_responses} (event_date)',
+                    'ALTER TABLE {internal_events} ADD COLUMN respond_until TEXT DEFAULT NULL',
+                ],
+            ],
+            // Punkte und Strafen offline gebucht (Warteschlange der App): Kennung der Buchung (request_id, von der App erzeugt).
+            // Kommt dieselbe Buchung noch einmal (Antwort ging unterwegs verloren), liefert der Server die Einträge von damals,
+            // statt doppelt zu buchen. Eindeutig je Person: Ein gleichzeitiges zweites Senden scheitert, statt zu doppeln.
+            62 => [
+                'mysql' => [
+                    'ALTER TABLE {points} ADD COLUMN request_id varchar(36) DEFAULT NULL, ADD UNIQUE KEY request_user (request_id, user_id)',
+                    'ALTER TABLE {penalties} ADD COLUMN request_id varchar(36) DEFAULT NULL, ADD UNIQUE KEY request_user (request_id, user_id)',
+                ],
+                'sqlite' => [
+                    'ALTER TABLE {points} ADD COLUMN request_id TEXT DEFAULT NULL',
+                    'CREATE UNIQUE INDEX IF NOT EXISTS {points}_request_user ON {points} (request_id, user_id)',
+                    'ALTER TABLE {penalties} ADD COLUMN request_id TEXT DEFAULT NULL',
+                    'CREATE UNIQUE INDEX IF NOT EXISTS {penalties}_request_user ON {penalties} (request_id, user_id)',
+                ],
+            ],
+            // Passive (Bereich passive, Domain\PassiveMemberService): eigene Einträge ohne Konto, damit sie nie einen Zugang
+            // bekommen. Name, Adresse wie in member_contacts, Telefon, E-Mail, Geburtsdatum (JJJJ-MM-TT oder leer) und
+            // optional ein Mitglied als Betreuer (caretaker_id, Konto-ID). Zeiten in UTC.
+            63 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {passive_members} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  first_name varchar(100) NOT NULL,
+  last_name varchar(100) NOT NULL DEFAULT \'\',
+  street varchar(100) NOT NULL DEFAULT \'\',
+  house_number varchar(10) NOT NULL DEFAULT \'\',
+  address_extra varchar(100) NOT NULL DEFAULT \'\',
+  postal_code varchar(12) NOT NULL DEFAULT \'\',
+  city varchar(60) NOT NULL DEFAULT \'\',
+  country varchar(2) NOT NULL DEFAULT \'\',
+  country_name varchar(60) NOT NULL DEFAULT \'\',
+  phone varchar(30) NOT NULL DEFAULT \'\',
+  email varchar(100) NOT NULL DEFAULT \'\',
+  birth_date date DEFAULT NULL,
+  caretaker_id bigint(20) unsigned DEFAULT NULL,
+  created_by bigint(20) unsigned NOT NULL,
+  created_at datetime NOT NULL,
+  updated_by bigint(20) unsigned NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY (id),
+  KEY caretaker_id (caretaker_id)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {passive_members} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  first_name TEXT NOT NULL,
+  last_name TEXT NOT NULL DEFAULT \'\',
+  street TEXT NOT NULL DEFAULT \'\',
+  house_number TEXT NOT NULL DEFAULT \'\',
+  address_extra TEXT NOT NULL DEFAULT \'\',
+  postal_code TEXT NOT NULL DEFAULT \'\',
+  city TEXT NOT NULL DEFAULT \'\',
+  country TEXT NOT NULL DEFAULT \'\',
+  country_name TEXT NOT NULL DEFAULT \'\',
+  phone TEXT NOT NULL DEFAULT \'\',
+  email TEXT NOT NULL DEFAULT \'\',
+  birth_date TEXT DEFAULT NULL,
+  caretaker_id INTEGER DEFAULT NULL,
+  created_by INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_by INTEGER NOT NULL,
+  updated_at TEXT NOT NULL
+)',
+                    'CREATE INDEX IF NOT EXISTS {passive_members}_caretaker_id ON {passive_members} (caretaker_id)',
+                ],
+            ],
+            // Titelbild eines Albums in der Galerie-Übersicht, in der App gewählt (manage_gallery). NULL: automatisch wie
+            // bisher. Ein gewähltes Bild, das nicht mehr im Album liegt oder für den Betrachter nicht sichtbar ist (intern),
+            // zählt nicht: Dann gilt die automatische Wahl (GalleryRepository::albumSummaries).
+            64 => [
+                'mysql' => [
+                    'ALTER TABLE {albums} ADD COLUMN cover_photo_id bigint(20) unsigned DEFAULT NULL',
+                ],
+                'sqlite' => [
+                    'ALTER TABLE {albums} ADD COLUMN cover_photo_id INTEGER DEFAULT NULL',
+                ],
+            ],
+            // Beitrag der Passiven: je Passivem und Jahr höchstens eine Zahlung mit Betrag, Datum und Zahlungsart
+            65 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {passive_payments} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  passive_id bigint(20) unsigned NOT NULL,
+  year smallint(5) unsigned NOT NULL,
+  amount_cents int(11) NOT NULL,
+  paid_on date NOT NULL,
+  method varchar(40) NOT NULL DEFAULT \'\',
+  created_by bigint(20) unsigned NOT NULL,
+  created_at datetime NOT NULL,
+  updated_by bigint(20) unsigned NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY passive_year (passive_id, year)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {passive_payments} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  passive_id INTEGER NOT NULL,
+  year INTEGER NOT NULL,
+  amount_cents INTEGER NOT NULL,
+  paid_on TEXT NOT NULL,
+  method TEXT NOT NULL DEFAULT \'\',
+  created_by INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_by INTEGER NOT NULL,
+  updated_at TEXT NOT NULL
+)',
+                    'CREATE UNIQUE INDEX IF NOT EXISTS {passive_payments}_passive_year ON {passive_payments} (passive_id, year)',
+                ],
+            ],
+            // Terminarten (z. B. Versammlung): je Termin des internen Kalenders, bei jeder Quelle in der App gespeichert
+            // (event_key wie bei den Zu- und Absagen), dazu als Momentaufnahme an jeder Anwesenheitsliste.
+            66 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {event_kinds} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  event_key varchar(64) NOT NULL,
+  kind varchar(40) NOT NULL,
+  event_title varchar(191) NOT NULL DEFAULT \'\',
+  event_date date NOT NULL,
+  updated_by bigint(20) unsigned NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY event_key (event_key)
+) {options}',
+                    'ALTER TABLE {attendance_lists} ADD COLUMN kind varchar(40) NOT NULL DEFAULT \'\'',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {event_kinds} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_key TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  event_title TEXT NOT NULL DEFAULT \'\',
+  event_date TEXT NOT NULL,
+  updated_by INTEGER NOT NULL,
+  updated_at TEXT NOT NULL
+)',
+                    'CREATE UNIQUE INDEX IF NOT EXISTS {event_kinds}_event_key ON {event_kinds} (event_key)',
+                    'ALTER TABLE {attendance_lists} ADD COLUMN kind TEXT NOT NULL DEFAULT \'\'',
+                ],
+            ],
+            // Aufnahmen (Domain\AdmissionService): „Anwärter seit“ je Person und Anwärter-Rolle; since leer = unbekannt
+            // (nachtragen).
+            67 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {candidate_since} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  user_id bigint(20) unsigned NOT NULL,
+  role_key varchar(64) NOT NULL,
+  since varchar(10) NOT NULL DEFAULT \'\',
+  updated_by bigint(20) unsigned NOT NULL DEFAULT 0,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY user_role (user_id, role_key)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {candidate_since} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  role_key TEXT NOT NULL,
+  since TEXT NOT NULL DEFAULT \'\',
+  updated_by INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL
+)',
+                    'CREATE UNIQUE INDEX IF NOT EXISTS {candidate_since}_user_role ON {candidate_since} (user_id, role_key)',
+                ],
+            ],
+            // Passive: Eintritt (Jahr, Datum oder freier Text wie „vor 2014“) und eine Bemerkung (Wunsch vom 17.11.2026, für
+            // den Import einer bestehenden Liste)
+            68 => [
+                'mysql' => [
+                    'ALTER TABLE {passive_members} ADD COLUMN joined varchar(40) NOT NULL DEFAULT \'\', ADD COLUMN note varchar(500) NOT NULL DEFAULT \'\'',
+                ],
+                'sqlite' => [
+                    'ALTER TABLE {passive_members} ADD COLUMN joined TEXT NOT NULL DEFAULT \'\'',
+                    'ALTER TABLE {passive_members} ADD COLUMN note TEXT NOT NULL DEFAULT \'\'',
+                ],
+            ],
+            // Geburtstage der Passiven (PassiveMemberService::remindBirthdays): Tag des Geburtstags, an den zuletzt erinnert
+            // wurde (JJJJ-MM-TT, leer = noch nie), damit jede Erinnerung nur einmal kommt.
+            69 => [
+                'mysql' => [
+                    'ALTER TABLE {passive_members} ADD COLUMN birthday_reminded varchar(10) NOT NULL DEFAULT \'\'',
+                ],
+                'sqlite' => [
+                    'ALTER TABLE {passive_members} ADD COLUMN birthday_reminded TEXT NOT NULL DEFAULT \'\'',
+                ],
+            ],
+            // Einreichungen der Galerie in Google Drive (GalleryDriveService): ID der Datei im Ordner „Einreichungen“, solange
+            // sie offen ist (leer: Datei liegt im MediaStore unter file_key). file_key bleibt, seine Endung zeigt Video oder Bild.
+            70 => [
+                'mysql' => ['ALTER TABLE {gallery_submissions} ADD COLUMN drive_file_id varchar(100) NOT NULL DEFAULT \'\''],
+                'sqlite' => ['ALTER TABLE {gallery_submissions} ADD COLUMN drive_file_id TEXT NOT NULL DEFAULT \'\''],
+            ],
+            // Zugang beantragen mit Bereich Kompanien (RegistrationService): Kompanien, die die Person im Antrag gewählt hat,
+            // als IDs mit Komma (leer: keine). Die Freigabe übernimmt sie als Zuordnung.
+            71 => [
+                'mysql' => ['ALTER TABLE {registration_requests} ADD COLUMN company_ids varchar(255) NOT NULL DEFAULT \'\''],
+                'sqlite' => ['ALTER TABLE {registration_requests} ADD COLUMN company_ids TEXT NOT NULL DEFAULT \'\''],
+            ],
+            // Mehrere Terminarten je Termin und Anwesenheitsliste (EventKindRepository::columns()): alle Arten mit
+            // Zeilenumbruch getrennt; kind behält die erste, damit eine ältere Version nach dem Zurückrollen weiter eine liest.
+            // Leer: nur kind zählt (Zeilen von vorher).
+            72 => [
+                'mysql' => [
+                    'ALTER TABLE {event_kinds} ADD COLUMN kinds varchar(1500) NOT NULL DEFAULT \'\'',
+                    'ALTER TABLE {attendance_lists} ADD COLUMN kinds varchar(1500) NOT NULL DEFAULT \'\'',
+                ],
+                'sqlite' => [
+                    'ALTER TABLE {event_kinds} ADD COLUMN kinds TEXT NOT NULL DEFAULT \'\'',
+                    'ALTER TABLE {attendance_lists} ADD COLUMN kinds TEXT NOT NULL DEFAULT \'\'',
+                ],
+            ],
+            // Namen je weiterer Sprache (Plan „Mehrsprachigkeit“, Storage\TranslationRepository): Art (z. B. nav, role), Kennung
+            // in dieser Art, Feld und Sprache; der deutsche Name bleibt, wo er ist. Kurze Spalten, damit der Schlüssel auch
+            // in älterem MySQL passt.
+            73 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {translations} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  kind varchar(20) NOT NULL,
+  ref varchar(100) NOT NULL,
+  field varchar(20) NOT NULL,
+  locale varchar(8) NOT NULL,
+  text text NOT NULL,
+  updated_by bigint(20) unsigned NOT NULL DEFAULT 0,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY kind_ref (kind, ref, field, locale)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {translations} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL,
+  ref TEXT NOT NULL,
+  field TEXT NOT NULL,
+  locale TEXT NOT NULL,
+  text TEXT NOT NULL,
+  updated_by INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL
+)',
+                    'CREATE UNIQUE INDEX IF NOT EXISTS {translations}_kind_ref ON {translations} (kind, ref, field, locale)',
+                ],
+            ],
+            // Zu- und Absagen, die offline vor dem Ende der Frist getippt wurden und erst danach ankamen (EventResponseService):
+            // Zeit des Tippens (UTC) zum Kennzeichnen „nachträglich übertragen“; NULL bei allen anderen.
+            74 => [
+                'mysql' => ['ALTER TABLE {event_responses} ADD COLUMN decided_at datetime DEFAULT NULL'],
+                'sqlite' => ['ALTER TABLE {event_responses} ADD COLUMN decided_at TEXT DEFAULT NULL'],
+            ],
+            // Inhalte je Sprache (Plan „Mehrsprachigkeit“, PR 9b): Fassungen langer Texte (eigene Seiten, später News, Brett …)
+            // stehen ebenfalls in translations; text reicht dafür in MySQL nicht (64 KB). SQLite kennt keine Grenze.
+            75 => [
+                'mysql' => ['ALTER TABLE {translations} MODIFY text mediumtext NOT NULL'],
+                'sqlite' => [],
+            ],
+            // Zugänge für KI-Assistenten (Plan „MCP-Server“, Domain\AccessTokenService): je Person und Programm ein Zugang mit
+            // Umfang (read, write), nur die SHA-256-Hashes der Tokens; Zeiten als Unix-Zeit.
+            76 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {access_tokens} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  user_id bigint(20) unsigned NOT NULL,
+  client varchar(100) NOT NULL DEFAULT \'\',
+  scope varchar(10) NOT NULL,
+  token_hash char(64) NOT NULL,
+  refresh_hash char(64) NOT NULL,
+  expires_at bigint(20) NOT NULL,
+  refresh_expires_at bigint(20) NOT NULL,
+  created_at bigint(20) NOT NULL,
+  last_used_at bigint(20) DEFAULT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY token_hash (token_hash),
+  UNIQUE KEY refresh_hash (refresh_hash),
+  KEY user_id (user_id)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {access_tokens} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  client TEXT NOT NULL DEFAULT \'\',
+  scope TEXT NOT NULL,
+  token_hash TEXT NOT NULL,
+  refresh_hash TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  refresh_expires_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  last_used_at INTEGER DEFAULT NULL
+)',
+                    'CREATE UNIQUE INDEX IF NOT EXISTS {access_tokens}_token ON {access_tokens} (token_hash)',
+                    'CREATE UNIQUE INDEX IF NOT EXISTS {access_tokens}_refresh ON {access_tokens} (refresh_hash)',
+                    'CREATE INDEX IF NOT EXISTS {access_tokens}_user ON {access_tokens} (user_id)',
+                ],
+            ],
+            // Änderungsprotokoll: Änderung über einen Zugang für KI-Assistenten (MCP, Domain\AccessTokenService); via = Name des
+            // Programms des Zugangs (z. B. Claude), leer bei Änderungen in der App selbst.
+            77 => [
+                'mysql' => ['ALTER TABLE {change_log} ADD COLUMN via varchar(100) NOT NULL DEFAULT \'\''],
+                'sqlite' => ['ALTER TABLE {change_log} ADD COLUMN via TEXT NOT NULL DEFAULT \'\''],
+            ],
+            // Anmeldung per OAuth für KI-Assistenten (Domain\OAuthService, Plan „MCP-Server“, Schritt 3): Programme (selbst
+            // registriert per DCR oder Metadaten-Dokument unter ihrer Adresse, CIMD), Freigaben im Gang (Anfrage, danach
+            // einmaliger Code; nur Hashes) und je Zugang die Kennung des Programms, das ihn erneuern darf.
+            78 => [
+                'mysql' => [
+                    'ALTER TABLE {access_tokens} ADD COLUMN client_id varchar(255) NOT NULL DEFAULT \'\'',
+                    'CREATE TABLE IF NOT EXISTS {oauth_clients} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  client_id varchar(255) NOT NULL,
+  kind varchar(10) NOT NULL,
+  name varchar(100) NOT NULL DEFAULT \'\',
+  redirect_uris text NOT NULL,
+  created_at bigint(20) NOT NULL,
+  fetched_at bigint(20) DEFAULT NULL,
+  last_used_at bigint(20) DEFAULT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY client_id (client_id(191))
+) {options}',
+                    'CREATE TABLE IF NOT EXISTS {oauth_grants} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  request_hash char(64) NOT NULL,
+  code_hash char(64) DEFAULT NULL,
+  client_id varchar(255) NOT NULL,
+  redirect_uri text NOT NULL,
+  code_challenge varchar(128) NOT NULL,
+  state text NOT NULL,
+  scope varchar(20) NOT NULL DEFAULT \'\',
+  user_id bigint(20) unsigned DEFAULT NULL,
+  expires_at bigint(20) NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY request_hash (request_hash),
+  UNIQUE KEY code_hash (code_hash)
+) {options}',
+                ],
+                'sqlite' => [
+                    'ALTER TABLE {access_tokens} ADD COLUMN client_id TEXT NOT NULL DEFAULT \'\'',
+                    'CREATE TABLE IF NOT EXISTS {oauth_clients} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  client_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  name TEXT NOT NULL DEFAULT \'\',
+  redirect_uris TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  fetched_at INTEGER DEFAULT NULL,
+  last_used_at INTEGER DEFAULT NULL
+)',
+                    'CREATE UNIQUE INDEX IF NOT EXISTS {oauth_clients}_client ON {oauth_clients} (client_id)',
+                    'CREATE TABLE IF NOT EXISTS {oauth_grants} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  request_hash TEXT NOT NULL,
+  code_hash TEXT DEFAULT NULL,
+  client_id TEXT NOT NULL,
+  redirect_uri TEXT NOT NULL,
+  code_challenge TEXT NOT NULL,
+  state TEXT NOT NULL,
+  scope TEXT NOT NULL DEFAULT \'\',
+  user_id INTEGER DEFAULT NULL,
+  expires_at INTEGER NOT NULL
+)',
+                    'CREATE UNIQUE INDEX IF NOT EXISTS {oauth_grants}_request ON {oauth_grants} (request_hash)',
+                    'CREATE UNIQUE INDEX IF NOT EXISTS {oauth_grants}_code ON {oauth_grants} (code_hash)',
+                ],
+            ],
+            // Benachrichtigungen per E-Mail (Domain\NotificationMailService): Warteschlange und kurzes Protokoll je Mail;
+            // die Einstellung je Konto steht in user_settings (notify_mail_off).
+            79 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {notification_mails} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  user_id bigint(20) unsigned NOT NULL,
+  type varchar(40) NOT NULL,
+  email varchar(191) NOT NULL,
+  title varchar(255) NOT NULL,
+  body text NOT NULL,
+  route varchar(255) NOT NULL,
+  status varchar(10) NOT NULL,
+  attempts int(11) NOT NULL DEFAULT 0,
+  error text DEFAULT NULL,
+  created_at datetime NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY (id),
+  KEY user_id (user_id),
+  KEY status (status)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {notification_mails} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  type TEXT NOT NULL,
+  email TEXT NOT NULL,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  route TEXT NOT NULL,
+  status TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  error TEXT DEFAULT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+)',
+                    'CREATE INDEX IF NOT EXISTS {notification_mails}_user ON {notification_mails} (user_id)',
+                    'CREATE INDEX IF NOT EXISTS {notification_mails}_status ON {notification_mails} (status)',
+                ],
+            ],
+            // Kalender-Abo (Domain\CalendarFeedService): Kopie vergangener Termine aus Google oder iCal, damit sie dauerhaft im
+            // abonnierten Kalender bleiben (der Kalender selbst liefert nur CalendarService::PAST_DAYS zurück). Je Termin
+            // eine Zeile unter seiner stabilen Kennung; keine Personendaten.
+            80 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {calendar_archive} (
+  event_key varchar(191) NOT NULL,
+  title varchar(255) NOT NULL,
+  location varchar(255) NOT NULL DEFAULT \'\',
+  description text NOT NULL,
+  start_at varchar(32) NOT NULL,
+  end_at varchar(32) NOT NULL,
+  all_day tinyint(1) NOT NULL DEFAULT 0,
+  archived_at bigint(20) NOT NULL,
+  PRIMARY KEY (event_key),
+  KEY start_at (start_at)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {calendar_archive} (
+  event_key TEXT NOT NULL PRIMARY KEY,
+  title TEXT NOT NULL,
+  location TEXT NOT NULL DEFAULT \'\',
+  description TEXT NOT NULL,
+  start_at TEXT NOT NULL,
+  end_at TEXT NOT NULL,
+  all_day INTEGER NOT NULL DEFAULT 0,
+  archived_at INTEGER NOT NULL
+)',
+                    'CREATE INDEX IF NOT EXISTS {calendar_archive}_start ON {calendar_archive} (start_at)',
+                ],
+            ],
+            // Jubiläen (Domain\JubileeService, Issue #574): „geehrt am“ je Mitglied und Jubiläum (Jahre der Mitgliedschaft)
+            81 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {jubilee_honors} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  user_id bigint(20) unsigned NOT NULL,
+  years int(11) NOT NULL,
+  honored_on varchar(10) NOT NULL,
+  created_by bigint(20) unsigned NOT NULL DEFAULT 0,
+  created_at datetime NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY user_years (user_id, years)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {jubilee_honors} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  years INTEGER NOT NULL,
+  honored_on TEXT NOT NULL,
+  created_by INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+)',
+                    'CREATE UNIQUE INDEX IF NOT EXISTS {jubilee_honors}_user_years ON {jubilee_honors} (user_id, years)',
+                ],
+            ],
+            // Ausrüstung je Mitglied (Domain\InventoryService, Issue #575): ausgegebenes Material aus dem Inventar. Bezeichnung,
+            // Einheit, Kategorie, Herkunftsort und Name als Momentaufnahme, damit die Ausgabe auch nach dem Löschen des Eintrags
+            // oder des Kontos (user_id NULL, UserData::purge) lesbar bleibt. Zurückgegebenes verschwindet (Menge 0 → Zeile weg).
+            82 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {inventory_issues} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  item_id bigint(20) unsigned NOT NULL,
+  user_id bigint(20) unsigned DEFAULT NULL,
+  name varchar(190) NOT NULL DEFAULT \'\',
+  title varchar(100) NOT NULL,
+  category varchar(100) NOT NULL DEFAULT \'\',
+  unit varchar(20) NOT NULL DEFAULT \'\',
+  location varchar(100) NOT NULL,
+  quantity decimal(15,3) NOT NULL DEFAULT 0,
+  issued_on varchar(10) NOT NULL,
+  note text NOT NULL,
+  created_by bigint(20) unsigned NOT NULL,
+  created_at datetime NOT NULL,
+  updated_by bigint(20) unsigned NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY (id),
+  KEY user_id (user_id),
+  KEY item_id (item_id)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {inventory_issues} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  item_id INTEGER NOT NULL,
+  user_id INTEGER DEFAULT NULL,
+  name TEXT NOT NULL DEFAULT \'\',
+  title TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT \'\',
+  unit TEXT NOT NULL DEFAULT \'\',
+  location TEXT NOT NULL,
+  quantity NUMERIC NOT NULL DEFAULT 0,
+  issued_on TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT \'\',
+  created_by INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_by INTEGER NOT NULL,
+  updated_at TEXT NOT NULL
+)',
+                    'CREATE INDEX IF NOT EXISTS {inventory_issues}_user_id ON {inventory_issues} (user_id)',
+                    'CREATE INDEX IF NOT EXISTS {inventory_issues}_item_id ON {inventory_issues} (item_id)',
+                ],
+            ],
+            // Lesebestätigung am Brett (Domain\BoardService, Issue #576): wer eine Nachricht wann gelesen hat, dazu je Nachricht
+            // ob gezählt wird (reads_tracked, nur Nachrichten ab dieser Version) und die Erinnerung an alle, die sie noch nicht
+            // gelesen haben (remind_at, einmal; reminded_at, sobald verschickt).
+            83 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {board_reads} (
+  message_id bigint(20) unsigned NOT NULL,
+  user_id bigint(20) unsigned NOT NULL,
+  read_at datetime NOT NULL,
+  PRIMARY KEY (message_id, user_id),
+  KEY user_id (user_id)
+) {options}',
+                    'ALTER TABLE {board_messages} ADD COLUMN reads_tracked tinyint(1) NOT NULL DEFAULT 0',
+                    'ALTER TABLE {board_messages} ADD COLUMN remind_at datetime DEFAULT NULL',
+                    'ALTER TABLE {board_messages} ADD COLUMN reminded_at datetime DEFAULT NULL',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {board_reads} (
+  message_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  read_at TEXT NOT NULL,
+  PRIMARY KEY (message_id, user_id)
+)',
+                    'CREATE INDEX IF NOT EXISTS {board_reads}_user_id ON {board_reads} (user_id)',
+                    'ALTER TABLE {board_messages} ADD COLUMN reads_tracked INTEGER NOT NULL DEFAULT 0',
+                    'ALTER TABLE {board_messages} ADD COLUMN remind_at TEXT DEFAULT NULL',
+                    'ALTER TABLE {board_messages} ADD COLUMN reminded_at TEXT DEFAULT NULL',
+                ],
+            ],
+            // Begleitung und Plätze bei Terminen (Issue #573, EventResponseService): Einstellung je Termin (event_key wie bei
+            // den Zu- und Absagen, Titel und Datum als Momentaufnahme fürs Aufräumen), je Rückmeldung die Zahl der
+            // Begleitpersonen und seit wann jemand auf der Warteliste steht (status 'wait').
+            84 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {event_places} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  event_key varchar(64) NOT NULL,
+  guests tinyint(1) NOT NULL DEFAULT 0,
+  capacity int(10) unsigned DEFAULT NULL,
+  event_title varchar(191) NOT NULL DEFAULT \'\',
+  event_date date NOT NULL,
+  updated_by bigint(20) unsigned NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY event_key (event_key),
+  KEY event_date (event_date)
+) {options}',
+                    'ALTER TABLE {event_responses} ADD COLUMN guests int(10) unsigned NOT NULL DEFAULT 0',
+                    'ALTER TABLE {event_responses} ADD COLUMN waiting_since datetime DEFAULT NULL',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {event_places} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_key TEXT NOT NULL,
+  guests INTEGER NOT NULL DEFAULT 0,
+  capacity INTEGER DEFAULT NULL,
+  event_title TEXT NOT NULL DEFAULT \'\',
+  event_date TEXT NOT NULL,
+  updated_by INTEGER NOT NULL,
+  updated_at TEXT NOT NULL
+)',
+                    'CREATE UNIQUE INDEX IF NOT EXISTS {event_places}_event_key ON {event_places} (event_key)',
+                    'CREATE INDEX IF NOT EXISTS {event_places}_event_date ON {event_places} (event_date)',
+                    'ALTER TABLE {event_responses} ADD COLUMN guests INTEGER NOT NULL DEFAULT 0',
+                    'ALTER TABLE {event_responses} ADD COLUMN waiting_since TEXT DEFAULT NULL',
+                ],
+            ],
+            // Listen zum Ausfüllen (Issue #572, ListService): feste Kennungen für Spalten und Zeilen (uid; bleiben beim Speichern
+            // der ganzen Liste), Art der Eingabespalte (input: leer = auf Papier, text, check, number, choice) mit ihren
+            // Möglichkeiten (choices, je Zeile eine), wem eine übernommene freie Zeile gehört (owner_id), Freigabe zum
+            // Ausfüllen mit Sichtbarkeit und Ausfüllschluss, die eingetragenen Werte je Zelle (list_values).
+            85 => [
+                'mysql' => [
+                    'ALTER TABLE {list_columns} ADD COLUMN uid varchar(16) NOT NULL DEFAULT \'\'',
+                    'ALTER TABLE {list_columns} ADD COLUMN input varchar(10) NOT NULL DEFAULT \'\'',
+                    'ALTER TABLE {list_columns} ADD COLUMN choices varchar(1300) NOT NULL DEFAULT \'\'',
+                    'UPDATE {list_columns} SET uid = CONCAT(\'c\', id) WHERE uid = \'\'',
+                    'ALTER TABLE {list_rows} ADD COLUMN uid varchar(16) NOT NULL DEFAULT \'\'',
+                    'ALTER TABLE {list_rows} ADD COLUMN owner_id bigint(20) unsigned DEFAULT NULL',
+                    'UPDATE {list_rows} SET uid = CONCAT(\'r\', id) WHERE uid = \'\'',
+                    'ALTER TABLE {lists} ADD COLUMN shared tinyint(1) NOT NULL DEFAULT 0',
+                    'ALTER TABLE {lists} ADD COLUMN visibility varchar(10) NOT NULL DEFAULT \'all\'',
+                    'ALTER TABLE {lists} ADD COLUMN fill_until datetime DEFAULT NULL',
+                    'ALTER TABLE {lists} ADD COLUMN shared_at datetime DEFAULT NULL',
+                    'ALTER TABLE {lists} ADD COLUMN reminded_at datetime DEFAULT NULL',
+                    'CREATE TABLE IF NOT EXISTS {list_values} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  list_id bigint(20) unsigned NOT NULL,
+  row_uid varchar(16) NOT NULL,
+  col_uid varchar(16) NOT NULL,
+  value varchar(500) NOT NULL DEFAULT \'\',
+  updated_by bigint(20) unsigned NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY cell (list_id, row_uid, col_uid)
+) {options}',
+                ],
+                'sqlite' => [
+                    'ALTER TABLE {list_columns} ADD COLUMN uid TEXT NOT NULL DEFAULT \'\'',
+                    'ALTER TABLE {list_columns} ADD COLUMN input TEXT NOT NULL DEFAULT \'\'',
+                    'ALTER TABLE {list_columns} ADD COLUMN choices TEXT NOT NULL DEFAULT \'\'',
+                    'UPDATE {list_columns} SET uid = \'c\' || id WHERE uid = \'\'',
+                    'ALTER TABLE {list_rows} ADD COLUMN uid TEXT NOT NULL DEFAULT \'\'',
+                    'ALTER TABLE {list_rows} ADD COLUMN owner_id INTEGER DEFAULT NULL',
+                    'UPDATE {list_rows} SET uid = \'r\' || id WHERE uid = \'\'',
+                    'ALTER TABLE {lists} ADD COLUMN shared INTEGER NOT NULL DEFAULT 0',
+                    'ALTER TABLE {lists} ADD COLUMN visibility TEXT NOT NULL DEFAULT \'all\'',
+                    'ALTER TABLE {lists} ADD COLUMN fill_until TEXT DEFAULT NULL',
+                    'ALTER TABLE {lists} ADD COLUMN shared_at TEXT DEFAULT NULL',
+                    'ALTER TABLE {lists} ADD COLUMN reminded_at TEXT DEFAULT NULL',
+                    'CREATE TABLE IF NOT EXISTS {list_values} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  list_id INTEGER NOT NULL,
+  row_uid TEXT NOT NULL,
+  col_uid TEXT NOT NULL,
+  value TEXT NOT NULL DEFAULT \'\',
+  updated_by INTEGER NOT NULL,
+  updated_at TEXT NOT NULL
+)',
+                    'CREATE UNIQUE INDEX IF NOT EXISTS {list_values}_cell ON {list_values} (list_id, row_uid, col_uid)',
+                ],
+            ],
+            // Arbeitsdienste (Domain\WorkDutyService): Dienste mit Datum, Uhrzeit und Ort in der Zeitzone der Kompanie, optional
+            // mit einem Termin des internen Kalenders verknüpft (event_key, Titel als Momentaufnahme), und wer darauf steht
+            // (work_duty_people: eingeteilt oder selbst gemeldet, Absage mit Grund, Stand nach dem Dienst).
+            86 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {work_duties} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  title varchar(191) NOT NULL,
+  description text NOT NULL,
+  duty_date date NOT NULL,
+  start_time varchar(5) DEFAULT NULL,
+  end_time varchar(5) DEFAULT NULL,
+  location varchar(191) NOT NULL DEFAULT \'\',
+  needed int(11) DEFAULT NULL,
+  self_signup tinyint(1) NOT NULL DEFAULT 1,
+  event_key varchar(191) DEFAULT NULL,
+  event_title varchar(191) DEFAULT NULL,
+  created_by bigint(20) unsigned NOT NULL,
+  created_at datetime NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY (id),
+  KEY duty_date (duty_date)
+) {options}',
+                    'CREATE TABLE IF NOT EXISTS {work_duty_people} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  duty_id bigint(20) unsigned NOT NULL,
+  user_id bigint(20) unsigned NOT NULL,
+  source varchar(10) NOT NULL,
+  status varchar(10) DEFAULT NULL,
+  cancel_note varchar(500) DEFAULT NULL,
+  cancelled_at datetime DEFAULT NULL,
+  created_by bigint(20) unsigned NOT NULL,
+  created_at datetime NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY duty_user (duty_id, user_id),
+  KEY user_id (user_id)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {work_duties} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT \'\',
+  duty_date TEXT NOT NULL,
+  start_time TEXT DEFAULT NULL,
+  end_time TEXT DEFAULT NULL,
+  location TEXT NOT NULL DEFAULT \'\',
+  needed INTEGER DEFAULT NULL,
+  self_signup INTEGER NOT NULL DEFAULT 1,
+  event_key TEXT DEFAULT NULL,
+  event_title TEXT DEFAULT NULL,
+  created_by INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+)',
+                    'CREATE INDEX IF NOT EXISTS {work_duties}_duty_date ON {work_duties} (duty_date)',
+                    'CREATE TABLE IF NOT EXISTS {work_duty_people} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  duty_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  source TEXT NOT NULL,
+  status TEXT DEFAULT NULL,
+  cancel_note TEXT DEFAULT NULL,
+  cancelled_at TEXT DEFAULT NULL,
+  created_by INTEGER NOT NULL,
+  created_at TEXT NOT NULL
+)',
+                    'CREATE UNIQUE INDEX IF NOT EXISTS {work_duty_people}_duty_user ON {work_duty_people} (duty_id, user_id)',
+                    'CREATE INDEX IF NOT EXISTS {work_duty_people}_user_id ON {work_duty_people} (user_id)',
+                ],
+            ],
+            // Arbeitsdienste: Punkte fürs Erscheinen und Strafe fürs Fehlen am Dienst (Vorschlag zum Buchen); points und
+            // penalties merken sich den Dienst, aus dem gebucht wurde (work_duty_id, wie attendance_id), gegen doppeltes Buchen.
+            87 => [
+                'mysql' => [
+                    'ALTER TABLE {work_duties} ADD COLUMN points int(11) DEFAULT NULL',
+                    'ALTER TABLE {work_duties} ADD COLUMN penalty_cents int(11) DEFAULT NULL',
+                    'ALTER TABLE {points} ADD COLUMN work_duty_id bigint(20) unsigned DEFAULT NULL, ADD KEY work_duty_id (work_duty_id)',
+                    'ALTER TABLE {penalties} ADD COLUMN work_duty_id bigint(20) unsigned DEFAULT NULL, ADD KEY work_duty_id (work_duty_id)',
+                ],
+                'sqlite' => [
+                    'ALTER TABLE {work_duties} ADD COLUMN points INTEGER DEFAULT NULL',
+                    'ALTER TABLE {work_duties} ADD COLUMN penalty_cents INTEGER DEFAULT NULL',
+                    'ALTER TABLE {points} ADD COLUMN work_duty_id INTEGER DEFAULT NULL',
+                    'CREATE INDEX IF NOT EXISTS {points}_work_duty_id ON {points} (work_duty_id)',
+                    'ALTER TABLE {penalties} ADD COLUMN work_duty_id INTEGER DEFAULT NULL',
+                    'CREATE INDEX IF NOT EXISTS {penalties}_work_duty_id ON {penalties} (work_duty_id)',
+                ],
+            ],
+            // Zugänge für KI-Assistenten: Bereiche, die die Person beim Verbinden angehakt hat (Mcp\Areas), mit Komma getrennt;
+            // leer = alle Bereiche (Zugänge von vorher und Anfragen, über die noch nicht entschieden ist).
+            88 => [
+                'mysql' => [
+                    'ALTER TABLE {access_tokens} ADD COLUMN areas varchar(1000) NOT NULL DEFAULT \'\'',
+                    'ALTER TABLE {oauth_grants} ADD COLUMN areas varchar(1000) NOT NULL DEFAULT \'\'',
+                ],
+                'sqlite' => [
+                    'ALTER TABLE {access_tokens} ADD COLUMN areas TEXT NOT NULL DEFAULT \'\'',
+                    'ALTER TABLE {oauth_grants} ADD COLUMN areas TEXT NOT NULL DEFAULT \'\'',
+                ],
+            ],
         ];
     }
 

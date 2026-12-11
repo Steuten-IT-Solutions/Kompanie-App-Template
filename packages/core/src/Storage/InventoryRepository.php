@@ -13,6 +13,9 @@ use KompanieApp\Core\Storage\Sql\Connection;
  *
  * @phpstan-type InventoryItem array{id: int, title: string, category: string, quantity: int, unit: string, location: string,
  *     note: string, created_by: int, created_at: string, updated_by: int, updated_at: string, deleted_at: string|null}
+ * @phpstan-type InventoryIssue array{id: int, item_id: int, user_id: int|null, name: string, title: string, category: string,
+ *     unit: string, location: string, quantity: int, issued_on: string, note: string, created_by: int, created_at: string,
+ *     updated_by: int, updated_at: string}
  * @phpstan-type InventoryLogRow array{id: int, item_id: int, action: string, changes: array<string, mixed>, reason: string,
  *     title: string, unit: string, location: string, user_id: int, created_at: string}
  */
@@ -105,6 +108,56 @@ final class InventoryRepository
         return array_values(array_map(self::logRow(...), $this->db->select($sql, $params)));
     }
 
+    /**
+     * Ausgegebene Ausrüstung (Issue #575), nach Name, Bezeichnung und Datum; mit $userId nur die einer Person.
+     *
+     * @return list<InventoryIssue>
+     */
+    public function issues(?int $userId = null): array
+    {
+        $sql = 'SELECT * FROM {inventory_issues}' . ($userId === null ? '' : ' WHERE user_id = ?') . ' ORDER BY name ASC, title ASC, issued_on ASC, id ASC';
+        return array_values(array_map(self::issueRow(...), $this->db->select($sql, $userId === null ? [] : [$userId])));
+    }
+
+    /** @return InventoryIssue|null */
+    public function findIssue(int $id, bool $lock = false): ?array
+    {
+        $sql = 'SELECT * FROM {inventory_issues} WHERE id = ?' . ($lock && $this->db->driver() === 'mysql' ? ' FOR UPDATE' : '');
+        $row = $this->db->selectOne($sql, [$id]);
+        return $row === null ? null : self::issueRow($row);
+    }
+
+    /** @param array<string, mixed> $row quantity in Tausendsteln */
+    public function insertIssue(array $row): int
+    {
+        $row['quantity'] = self::toDecimal((int) $row['quantity']);
+        return $this->db->insert('inventory_issues', $row);
+    }
+
+    /** @param array<string, mixed> $data quantity in Tausendsteln */
+    public function updateIssue(int $id, array $data): void
+    {
+        if (array_key_exists('quantity', $data)) {
+            $data['quantity'] = self::toDecimal((int) $data['quantity']);
+        }
+        $this->db->update('inventory_issues', $data, ['id' => $id]);
+    }
+
+    public function deleteIssue(int $id): void
+    {
+        $this->db->execute('DELETE FROM {inventory_issues} WHERE id = ?', [$id]);
+    }
+
+    /** Summe der Mengen, die eine Person noch hat, in Tausendsteln (für den Hinweis beim Eintragen als ehemalig). */
+    public function issuedTo(int $userId): int
+    {
+        $sum = 0;
+        foreach ($this->db->select('SELECT quantity FROM {inventory_issues} WHERE user_id = ?', [$userId]) as $r) {
+            $sum += self::toMilli($r['quantity']);
+        }
+        return $sum;
+    }
+
     /** Tausendstel → Dezimalzahl als Text, z. B. 12500 → '12.500'. */
     public static function toDecimal(int $milli): string
     {
@@ -142,6 +195,31 @@ final class InventoryRepository
             'updated_by' => (int) $r['updated_by'],
             'updated_at' => (string) $r['updated_at'],
             'deleted_at' => $r['deleted_at'] === null ? null : (string) $r['deleted_at'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $r
+     * @return InventoryIssue
+     */
+    private static function issueRow(array $r): array
+    {
+        return [
+            'id' => (int) $r['id'],
+            'item_id' => (int) $r['item_id'],
+            'user_id' => $r['user_id'] === null ? null : (int) $r['user_id'],
+            'name' => (string) $r['name'],
+            'title' => (string) $r['title'],
+            'category' => (string) $r['category'],
+            'unit' => (string) $r['unit'],
+            'location' => (string) $r['location'],
+            'quantity' => self::toMilli($r['quantity']),
+            'issued_on' => (string) $r['issued_on'],
+            'note' => (string) $r['note'],
+            'created_by' => (int) $r['created_by'],
+            'created_at' => (string) $r['created_at'],
+            'updated_by' => (int) $r['updated_by'],
+            'updated_at' => (string) $r['updated_at'],
         ];
     }
 

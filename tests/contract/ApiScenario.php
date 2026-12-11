@@ -19,14 +19,15 @@ final class ApiScenario
     }
 
     /**
-     * Rechte einer Rolle, wie sie früher gemeint waren (member schloss das Sehen ein), in der gespeicherten Reihenfolge.
+     * Rechte einer Rolle, wie sie früher gemeint waren (member schloss das Sehen ein), mit den später dazugekommenen
+     * Rechten zum Sehen (Roles::ADDED_VIEW), in der gespeicherten Reihenfolge.
      *
      * @param string[] $caps
      * @return string[]
      */
     private static function caps(array $caps): array
     {
-        $all = \KompanieApp\Core\Auth\Roles::expandLegacy($caps);
+        $all = [...\KompanieApp\Core\Auth\Roles::expandLegacy($caps), ...\KompanieApp\Core\Auth\Roles::ADDED_VIEW];
         return array_values(array_filter(array_map(static fn (\KompanieApp\Core\Auth\Capability $c): string => $c->value, \KompanieApp\Core\Auth\Roles::GRANTABLE), static fn (string $v): bool => in_array($v, $all, true)));
     }
 
@@ -55,12 +56,18 @@ final class ApiScenario
             $this->offices();
             $this->lists();
             $this->mails();
+            $this->companies();
+            $this->sponsors();
+            $this->passives();
+            $this->pages();
+            $this->newsInApp();
             $this->activity();
             $this->accounts();
             $this->formerMembers();
             $this->events();
             $this->push();
             $this->reports();
+            $this->registrations();
             $this->config();
         } finally {
             $this->d->preview(null);
@@ -108,18 +115,18 @@ final class ApiScenario
         $c->ok($s === 403 && ($d['code'] ?? '') === 'feature_disabled', 'Ausgeschalteter Bereich → 403 feature_disabled');
 
         $this->d->actAs($admin);
-        $all = ['events' => true, 'calendar' => true, 'news' => true, 'gallery' => true, 'points' => true, 'penalties' => true, 'ranks' => true, 'titles' => true, 'attendance' => true, 'documents' => true, 'board' => true, 'polls' => true, 'birthdays' => true, 'inventory' => true, 'directory' => true, 'offices' => true, 'lists' => true, 'mail' => true];
+        $all = ['events' => true, 'calendar' => true, 'news' => true, 'gallery' => true, 'points' => true, 'penalties' => true, 'ranks' => true, 'titles' => true, 'attendance' => true, 'documents' => true, 'board' => true, 'polls' => true, 'birthdays' => true, 'inventory' => true, 'directory' => true, 'offices' => true, 'lists' => true, 'mail' => true, 'companies' => true, 'sponsors' => true, 'pages' => true, 'website' => true, 'passive' => true, 'work_duties' => true];
         [$s, $d] = $this->req('PUT', '/admin/features', $all);
         $c->ok($s === 200 && !in_array(false, array_column((array) $d, 'enabled', 'key'), true), 'Alle Bereiche einschalten');
 
         // Standardrollen der Bereiche (Issue #28): Termine, Punkte und Strafen bringen je eine mit.
         $roles = array_column((array) $this->req('GET', '/admin/roles')[1], 'capabilities', 'key');
-        $c->ok(($roles['events'] ?? null) === self::caps(['member', 'manage_events']) && ($roles['points'] ?? null) === self::caps(['member', 'manage_points']) && ($roles['penalties'] ?? null) === self::caps(['member', 'manage_penalties']), 'Standardrollen der eingeschalteten Bereiche');
+        $c->ok(($roles['events'] ?? null) === self::caps(['member', 'manage_events']) && ($roles['points'] ?? null) === self::caps(['member', 'view_points', 'manage_points']) && ($roles['penalties'] ?? null) === self::caps(['member', 'view_penalties', 'manage_penalties']), 'Standardrollen der eingeschalteten Bereiche');
         // Für die folgenden Abschnitte: eine Leitung wie früher (Punkte, Strafen, Termine).
         // Bei wiederholten Läufen auf derselben Installation gibt es sie schon (Namen sind eindeutig).
         $this->leitung = (string) (array_column((array) $this->req('GET', '/admin/roles')[1], 'key', 'label')['Kptest Leitung'] ?? '');
         if ($this->leitung === '') {
-            [, $d] = $this->req('POST', '/admin/roles', ['label' => 'Kptest Leitung', 'capabilities' => self::caps(['member', 'manage_points', 'manage_penalties', 'manage_events'])]);
+            [, $d] = $this->req('POST', '/admin/roles', ['label' => 'Kptest Leitung', 'capabilities' => self::caps(['member', 'view_points', 'manage_points', 'view_penalties', 'manage_penalties', 'manage_events'])]);
             $this->leitung = (string) (array_column((array) $d, 'key', 'label')['Kptest Leitung'] ?? '');
         }
         $c->ok($this->leitung !== '', 'Rolle „Kptest Leitung“ vorhanden');
@@ -329,7 +336,8 @@ final class ApiScenario
             ['GET', '/catalog', [], [401, 403, 200, 200, 200, 200]],
             ['GET', '/ranks', [], [401, 403, 200, 200, 200, 200]],
             ['GET', '/documents', [], [401, 403, 200, 200, 200, 200]],
-            ['GET', '/board', [], [401, 403, 200, 200, 200, 200]],
+            // Brett: ohne view_board nur öffentliche Nachrichten (board())
+            ['GET', '/board', [], [200, 200, 200, 200, 200, 200]],
             ['GET', '/directory', [], [200, 200, 200, 200, 200, 200]],
             ['GET', '/members', [], [401, 403, 403, 403, 200, 200]],
             ['POST', '/events', ['title' => ''], [401, 403, 403, 400, 400, 400]],
@@ -360,7 +368,8 @@ final class ApiScenario
         $this->d->actAs($this->m1);
         $c->ok($this->req('GET', '/catalog')[0] === 403 && $this->req('GET', '/ranks')[0] === 200, 'Mitglied: Katalog 403, Dienstgrade weiter 200');
         $this->d->actAs($admin);
-        $c->ok($this->req('PATCH', '/admin/roles/member', ['capabilities' => [...$memberCaps, 'manage_points']])[0] === 400, 'Mitglied: nur Rechte zum Sehen → 400');
+        $c->ok($this->req('PATCH', '/admin/roles/member', ['capabilities' => [...$memberCaps, 'view_points', 'manage_points']])[0] === 200, 'Mitglied: auch Rechte zum Verwalten');
+        $c->ok($this->req('PATCH', '/admin/roles/member', ['capabilities' => $memberCaps])[0] === 200, 'Mitglied wieder wie vorher');
         $c->ok($this->req('PATCH', '/admin/roles/member', ['capabilities' => array_values(array_diff($memberCaps, ['member']))])[0] === 400, 'Mitglied ohne Mitgliedschaft → 400');
         $c->ok($this->req('PATCH', '/admin/roles/guest', ['capabilities' => [...$guestCaps, 'member']])[0] === 400, 'Gast mit Mitgliedschaft → 400');
         [$s] = $this->req('PATCH', '/admin/roles/guest', ['capabilities' => [...array_values(array_diff($guestCaps, ['view_directory'])), 'view_ranks']]);
@@ -479,7 +488,7 @@ final class ApiScenario
 
         // Wer Konten anlegen darf, ohne Admin zu sein: Passwörter nur von Mitgliedern mit eigenen Rechten.
         $this->d->actAs($admin);
-        [, $d] = $this->req('POST', '/admin/roles', ['label' => 'Kptest Kontenpflege', 'capabilities' => self::caps(['member', 'create_users'])]);
+        [, $d] = $this->req('POST', '/admin/roles', ['label' => 'Kptest Kontenpflege', 'capabilities' => self::caps(['member', 'view_accounts', 'create_users'])]);
         $pflege = (string) (array_column((array) $d, 'key', 'label')['Kptest Kontenpflege'] ?? '');
         $holder = $this->user('kptest_rollen_pflege', $pflege);
         $guest = $this->user('kptest_rollen_gast', 'guest');
@@ -555,7 +564,7 @@ final class ApiScenario
         $admin = $this->user('kptest_vorschau_admin', 'admin');
         $m = $this->user('kptest_vorschau_m', 'member');
         $this->d->actAs($admin);
-        [, $d] = $this->req('POST', '/admin/roles', ['label' => 'Kptest Vorschau Kasse', 'capabilities' => self::caps(['member', 'manage_points'])]);
+        [, $d] = $this->req('POST', '/admin/roles', ['label' => 'Kptest Vorschau Kasse', 'capabilities' => self::caps(['member', 'view_points', 'manage_points'])]);
         $cash = (string) (array_column((array) $d, 'key', 'label')['Kptest Vorschau Kasse'] ?? '');
         $this->req('PATCH', "/members/$m/role", ['extra_roles' => ['penalties']]);
         $pdf = base64_encode("%PDF-1.4\n%%EOF\n");
@@ -571,7 +580,7 @@ final class ApiScenario
         sort($caps);
         $c->ok($s === 200 && ($d['preview']['role'] ?? '') === 'member' && is_string($d['preview']['label'] ?? null), '/config meldet die Vorschau mit Bezeichnung');
         $c->ok(($d['user']['id'] ?? 0) === $admin && ($d['user']['level'] ?? '') === 'member' && ($d['user']['extra_roles'] ?? null) === [], 'Vorschau: dieselbe Person mit der Rolle, ohne Zusatzrollen');
-        $expected = \KompanieApp\Core\Auth\Roles::MEMBER_DEFAULTS;
+        $expected = \KompanieApp\Core\Auth\Roles::TEMPLATES[\KompanieApp\Core\Auth\Roles::MEMBER];
         sort($expected);
         $c->ok($caps === $expected, 'Vorschau: genau die Rechte der Rolle');
         $c->ok(($d['setupPending'] ?? null) === false, 'Vorschau: kein Einrichtungsassistent');
@@ -643,13 +652,13 @@ final class ApiScenario
         };
 
         $this->d->actAs($m);
-        $c->ok($this->req('PUT', "/members/$m/rights", ['grant' => ['manage_points']])[0] === 403, 'Ohne „Rollen vergeben“ → 403');
+        $c->ok($this->req('PUT', "/members/$m/rights", ['grant' => ['view_points', 'manage_points']])[0] === 403, 'Ohne „Rollen vergeben“ → 403');
         $this->d->actAs($admin);
-        [$s, $d] = $this->req('PUT', "/members/$m/rights", ['grant' => ['manage_points'], 'revoke' => []]);
-        $c->ok($s === 200 && ($d['grant'] ?? null) === ['manage_points'], 'Recht zusätzlich gegeben');
+        [$s, $d] = $this->req('PUT', "/members/$m/rights", ['grant' => ['view_points', 'manage_points'], 'revoke' => []]);
+        $c->ok($s === 200 && ($d['grant'] ?? null) === ['view_points', 'manage_points'], 'Recht zusätzlich gegeben');
         $c->ok(in_array('manage_points', $caps(), true), 'Gilt sofort für die Person');
         $this->d->actAs($admin);
-        $c->ok(($this->req('GET', "/members/$m")[1]['rights']['grant'] ?? null) === ['manage_points'], 'Steht bei der Person');
+        $c->ok(($this->req('GET', "/members/$m")[1]['rights']['grant'] ?? null) === ['view_points', 'manage_points'], 'Steht bei der Person');
 
         $this->d->actAs($admin);
         [$s] = $this->req('PUT', "/members/$m/rights", ['grant' => [], 'revoke' => ['member']]);
@@ -660,12 +669,12 @@ final class ApiScenario
         [, $d] = $this->req('PATCH', "/members/$m/role", ['level' => 'member']);
         $c->ok($s === 200 && ($d['level'] ?? '') === 'member' && in_array('member', $caps(), true), 'Als Gast verfallen die Ausnahmen');
         $this->d->actAs($admin);
-        $c->ok($this->req('PUT', "/members/$admin/rights", ['grant' => ['manage_points']])[0] === 400, 'Nicht für Admins → 400');
+        $c->ok($this->req('PUT', "/members/$admin/rights", ['grant' => ['view_points', 'manage_points']])[0] === 400, 'Nicht für Admins → 400');
 
         // Zusatzrollen (Issue #66): Grundlage sind alle Rollen der Person.
         $this->req('PATCH', "/members/$m/role", ['extra_roles' => ['penalties']]);
-        [$s, $d] = $this->req('PUT', "/members/$m/rights", ['revoke' => ['manage_penalties']]);
-        $c->ok($s === 200 && ($d['revoke'] ?? null) === ['manage_penalties'] && !in_array('manage_penalties', $caps(), true), 'Recht aus einer Zusatzrolle entzogen');
+        [$s, $d] = $this->req('PUT', "/members/$m/rights", ['revoke' => ['view_penalties', 'manage_penalties']]);
+        $c->ok($s === 200 && ($d['revoke'] ?? null) === ['view_penalties', 'manage_penalties'] && !in_array('manage_penalties', $caps(), true), 'Recht aus einer Zusatzrolle entzogen');
         $this->d->actAs($admin);
         $this->req('PATCH', "/members/$m/role", ['extra_roles' => []]);
         $c->ok(($this->req('GET', "/members/$m")[1]['rights']['revoke'] ?? null) === [], 'Zusatzrolle weg: Ausnahme fällt weg');
@@ -704,10 +713,10 @@ final class ApiScenario
 
         // Wer Konten anlegt, legt Anwärter an und nimmt sie auf – nur von Anwärter zu Mitglied.
         $this->d->actAs($admin);
-        [, $d] = $this->req('POST', '/admin/roles', ['label' => 'Kptest Aufnahme', 'capabilities' => self::caps(['member', 'create_users'])]);
+        [, $d] = $this->req('POST', '/admin/roles', ['label' => 'Kptest Aufnahme', 'capabilities' => self::caps(['member', 'view_accounts', 'create_users'])]);
         $aufnahme = (string) (array_column((array) $d, 'key', 'label')['Kptest Aufnahme'] ?? '');
         $c->ok($this->req('POST', '/admin/roles', ['label' => 'Kptest Nur Kalender', 'capabilities' => ['calendar']])[0] === 201, 'Eigene Rolle nur mit dem Kalender');
-        $c->ok($this->req('POST', '/admin/roles', ['label' => 'Kptest Ungültig', 'capabilities' => ['calendar', 'manage_points']])[0] === 400, 'Verwalten ohne Mitgliederbereich → 400');
+        $c->ok($this->req('POST', '/admin/roles', ['label' => 'Kptest Ungültig', 'capabilities' => ['calendar', 'view_points', 'manage_points']])[0] === 400, 'Verwalten ohne Mitgliederbereich → 400');
         // „Intern“ (Navigation): wie der Kalender auch ohne Mitgliedschaft; jedes Recht gilt einzeln.
         [$s, $d] = $this->req('POST', '/admin/roles', ['label' => 'Kptest Intern', 'capabilities' => ['calendar', 'view_intern']]);
         $intern = array_column((array) $d, null, 'label')['Kptest Intern'] ?? [];
@@ -725,8 +734,9 @@ final class ApiScenario
             $this->users[] = $u['id'];
         }
         $c->ok($s === 201 && ($u['level'] ?? '') === $this->anw, 'Konto als Anwärter anlegen');
-        $c->ok($this->req('POST', '/users', ['name' => 'X', 'level' => 'admin'])[0] === 400, 'Neues Konto als Admin → 400');
-        $c->ok($this->req('POST', '/users', ['name' => 'X', 'level' => $this->leitung])[0] === 400, 'Rolle nicht für neue Konten freigegeben → 400');
+        $c->ok($this->req('POST', '/users', ['name' => 'X', 'level' => 'admin'])[0] === 403, 'Neues Konto als Admin ohne Admin-Rechte → 403');
+        $c->ok($this->req('POST', '/users', ['name' => 'X', 'level' => $this->leitung])[0] === 403, 'Rolle nicht für neue Konten freigegeben, ohne Rollen vergeben → 403');
+        $c->ok($this->req('POST', '/users', ['name' => 'X', 'level' => 'gibtsnicht'])[0] === 400, 'Unbekannte Rolle → 400');
         $c->ok($this->req('POST', '/members/' . ($u['id'] ?? 0) . '/password')[0] === 200, 'Passwort eines Anwärters zurücksetzen');
         $list = array_column((array) $this->req('GET', '/members')[1], 'level', 'id');
         $withCand = array_column((array) $this->req('GET', '/members', [], ['candidates' => '1'])[1], 'level', 'id');
@@ -952,7 +962,10 @@ final class ApiScenario
         $c->ok($ok, 'Dokumente löschen');
     }
 
-    /** Schwarzes Brett (Issue #5): Mitglieder und Anwärter lesen, post_board schreibt; Prüfung, Ablauf bleibt beim Ändern. */
+    /**
+     * Schwarzes Brett (Issue #5): Mitglieder und Anwärter lesen, post_board schreibt; Prüfung, Ablauf bleibt beim Ändern.
+     * Öffentliche Nachrichten sehen alle, auch ohne Anmeldung, interne nicht.
+     */
     private function board(): void
     {
         $c = $this->c;
@@ -962,9 +975,11 @@ final class ApiScenario
         $cand = $this->user('kptest_brett_anw', $this->anw);
         $guest = $this->user('kptest_brett_gast', 'guest');
         $this->d->actAs(null);
-        $c->ok($this->req('GET', '/board')[0] === 401, 'GET /board ohne Anmeldung → 401');
+        $c->ok($this->req('GET', '/board')[0] === 200, 'GET /board ohne Anmeldung → 200 (nur öffentliche)');
+        $c->ok($this->req('POST', '/board', ['title' => 'Kptest', 'text' => 'Kptest'])[0] === 401, 'Ohne Anmeldung schreibt niemand → 401');
         $this->d->actAs($guest);
-        $c->ok($this->req('GET', '/board')[0] === 403, 'Gast-Konto: GET /board → 403');
+        $c->ok($this->req('GET', '/board')[0] === 200, 'Gast-Konto: GET /board → 200 (nur öffentliche)');
+        $c->ok($this->req('POST', '/board', ['title' => 'Kptest', 'text' => 'Kptest'])[0] === 403, 'Gast-Konto schreibt nicht → 403');
         $this->d->actAs($m);
         $c->ok($this->req('POST', '/board', ['title' => 'Kptest', 'text' => 'Kptest'])[0] === 403, 'Mitglied ohne Recht schreibt nicht → 403');
         $c->ok($this->req('GET', '/board/history')[0] === 403, 'Mitglied ohne Recht sieht keinen Verlauf → 403');
@@ -980,12 +995,59 @@ final class ApiScenario
         $c->ok(strlen((string) ($item['text'] ?? '')) > 65535, 'Keine Längengrenze (mehr als 64 KB)');
         $c->ok(str_starts_with((string) ($item['excerpt'] ?? ''), 'Kptest fett'), 'Textauszug');
         $c->ok(((int) strtotime((string) ($item['expires_at'] ?? ''))) - ((int) strtotime((string) ($item['created_at'] ?? ''))) === 86400, 'Standard: 24 Stunden');
+        $c->ok(($item['audience'] ?? '') === 'members', 'Ohne Angabe intern');
+        $c->ok($this->req('POST', '/board', ['title' => 'Kptest', 'text' => 'x', 'audience' => 'alle'])[0] === 400, 'Unbekannte Sichtbarkeit → 400');
+        [$s, $pub] = $this->req('POST', '/board', ['title' => "Kptest öffentlich $sfx", 'text' => '<p>Kptest für alle</p>', 'audience' => 'public', 'push' => false, 'mail' => false]);
+        $pubId = (int) ($pub['id'] ?? 0);
+        $c->ok($s === 201 && ($pub['audience'] ?? '') === 'public', 'Öffentliche Nachricht');
         foreach ([$m => 'Mitglied', $cand => 'Anwärter'] as $who => $label) {
             $this->d->actAs($who);
             [$s, $d] = $this->req('GET', '/board');
-            $c->ok($s === 200 && in_array($id, array_column((array) ($d['items'] ?? []), 'id'), true), "$label sieht die Nachricht");
+            $ids = array_column((array) ($d['items'] ?? []), 'id');
+            $c->ok($s === 200 && in_array($id, $ids, true) && in_array($pubId, $ids, true), "$label sieht interne und öffentliche Nachricht");
+        }
+        foreach ([[null, 'Ohne Anmeldung'], [$guest, 'Gast-Konto']] as [$who, $label]) {
+            $this->d->actAs($who);
+            [$s, $d] = $this->req('GET', '/board');
+            $byId = array_column((array) ($d['items'] ?? []), null, 'id');
+            $c->ok($s === 200 && isset($byId[$pubId]) && !isset($byId[$id]), "$label: nur die öffentliche Nachricht");
+            $c->ok(isset($byId[$pubId]) && !array_key_exists('last_edit', $byId[$pubId]) && !array_key_exists('mail', $byId[$pubId]), "$label: ohne Angaben für Schreibende");
+        }
+        // Einzeln: nur die ausgewählte Person (und post_board)
+        $this->d->actAs($admin);
+        [$s, $opts] = $this->req('GET', '/board/audiences');
+        $c->ok($s === 200 && in_array($cand, array_column((array) ($opts['people'] ?? []), 'id'), true) && !in_array($guest, array_column((array) ($opts['people'] ?? []), 'id'), true), 'Auswahl Einzeln: wer das Brett liest, ohne Gäste');
+        $c->ok($this->req('POST', '/board', ['title' => 'Kptest', 'text' => 'x', 'audience' => 'person', 'audience_ids' => []])[0] === 400, 'Einzeln ohne Auswahl → 400');
+        $c->ok($this->req('POST', '/board', ['title' => 'Kptest', 'text' => 'x', 'audience' => 'person', 'audience_ids' => [$guest]])[0] === 400, 'Einzeln für Gast-Konto → 400');
+        [$s, $one] = $this->req('POST', '/board', ['title' => "Kptest einzeln $sfx", 'text' => '<p>Kptest nur du</p>', 'audience' => 'person', 'audience_ids' => [$cand], 'push' => false, 'mail' => false]);
+        $oneId = (int) ($one['id'] ?? 0);
+        $c->ok($s === 201 && ($one['audience'] ?? '') === 'person' && ($one['audience_ids'] ?? null) === [$cand], 'Nachricht für eine Person');
+        foreach ([[$cand, true, 'Ausgewählte Person'], [$m, false, 'Anderes Mitglied'], [null, false, 'Ohne Anmeldung'], [$admin, true, 'post_board']] as [$who, $sees, $label]) {
+            $this->d->actAs($who);
+            [, $d] = $this->req('GET', '/board');
+            $c->ok(in_array($oneId, array_column((array) ($d['items'] ?? []), 'id'), true) === $sees, "Einzeln: $label " . ($sees ? 'sieht sie' : 'sieht sie nicht'));
         }
         $this->d->actAs($admin);
+        $this->req('DELETE', "/board/$oneId");
+        // Blöcke: nur für Mitglieder fehlen bei öffentlichen Nachrichten ohne Anmeldung
+        [$s, $d] = $this->req('PATCH', "/board/$pubId", ['blocks' => [
+            ['type' => 'text', 'html' => '<p>Kptest für alle</p>'],
+            ['type' => 'countdown', 'source' => 'date', 'date' => '2099-01-01'],
+            ['type' => 'text', 'audience' => 'members', 'html' => '<p>Kptest intern</p>'],
+        ]]);
+        $c->ok($s === 200 && array_column((array) ($d['blocks'] ?? []), 'type') === ['text', 'countdown', 'text'] && ($d['text'] ?? '') === '<p>Kptest für alle</p>', 'Nachricht aus Blöcken speichern');
+        $this->d->actAs(null);
+        $byId = array_column((array) ($this->req('GET', '/board')[1]['items'] ?? []), null, 'id');
+        $c->ok(array_column((array) ($byId[$pubId]['blocks'] ?? []), 'type') === ['text', 'countdown'], 'Brett ohne Anmeldung ohne Block nur für Mitglieder');
+        $this->d->actAs($admin);
+        $c->ok($this->req('PATCH', "/board/$pubId", ['blocks' => [['type' => 'text', 'html' => '<p></p>']]])[0] === 400, 'Nachricht nur aus leeren Blöcken → 400');
+        [$s, $edited] = $this->req('PATCH', "/board/$pubId", ['audience' => 'members']);
+        $c->ok($s === 200 && ($edited['audience'] ?? '') === 'members', 'Sichtbarkeit geändert');
+        $this->d->actAs(null);
+        [, $d] = $this->req('GET', '/board');
+        $c->ok(!in_array($pubId, array_column((array) ($d['items'] ?? []), 'id'), true), 'Wieder intern: ohne Anmeldung nicht mehr sichtbar');
+        $this->d->actAs($admin);
+        $this->req('DELETE', "/board/$pubId");
         $future = gmdate('Y-m-d\TH:i:s\Z', time() + 40 * 86400);
         [$s, $edited] = $this->req('PATCH', "/board/$id", ['expires_at' => $future]);
         $c->ok($s === 200 && strtotime((string) ($edited['expires_at'] ?? '')) === strtotime($future) && ($edited['updated_at'] ?? null) === ($item['updated_at'] ?? ''), 'Enddatum verlängert (ohne Obergrenze), updated_at bleibt');
@@ -1158,7 +1220,7 @@ final class ApiScenario
         $c->ok($s === 200 && ($listed($d)['joined_on'] ?? null) === '2004-03-12', 'Mitgliederliste der Verwaltung mit Eintritt (unabhängig von der Anzeige)');
         $this->d->actAs($this->user('kptest_liste_punkte', 'points'));
         [$s, $d] = $this->req('GET', '/members');
-        $c->ok($s === 200 && $listed($d) !== [] && !array_key_exists('joined_on', $listed($d)), 'Ohne create_users kein Eintrittsjahr in der Liste');
+        $c->ok($s === 200 && $listed($d) !== [] && !array_key_exists('joined_on', $listed($d)), 'Ohne view_accounts kein Eintrittsjahr in der Liste');
         $this->d->actAs($cand);
         $c->ok($this->req('PUT', "/members/$m/join-year", ['year' => 2000])[0] === 403, 'Ohne create_users kein fremdes Eintrittsjahr → 403');
         $c->ok($this->req('PUT', '/me/join-year', ['year' => 2000])[0] === 403, 'Anwärter: kein eigenes Eintrittsjahr → 403');
@@ -1306,7 +1368,7 @@ final class ApiScenario
         $c->ok($s === 200 && ($d['applied'] ?? null) === false && in_array($m, $added, true) && in_array($gone, $added, true) && !in_array($guest, $added, true), 'Mitglieder aktualisieren: Übersicht ohne Gäste');
         [$s, $d] = $this->req('POST', "/lists/$id/sync-members", ['apply' => true]);
         $rows = $d['list']['rows'] ?? [];
-        $c->ok($s === 200 && ($d['applied'] ?? null) === true && in_array($m, array_column($rows, 'user_id'), true) && end($rows) === ['kind' => 'free', 'name' => 'Kptest Gast'], 'Mitglieder aktualisieren: Zeilen angelegt, freie Zeile bleibt');
+        $c->ok($s === 200 && ($d['applied'] ?? null) === true && in_array($m, array_column($rows, 'user_id'), true) && array_intersect_key((array) end($rows), ['kind' => 1, 'name' => 1]) === ['kind' => 'free', 'name' => 'Kptest Gast'], 'Mitglieder aktualisieren: Zeilen angelegt, freie Zeile bleibt');
 
         [$s] = $this->req('DELETE', "/members/$gone");
         [, $d] = $this->req('GET', "/lists/$id");
@@ -1322,7 +1384,7 @@ final class ApiScenario
         [$s, $d] = $this->req('PUT', "/lists/$id", ['title' => 'Kptest', 'columns' => $columns, 'rows' => [], 'updated_at' => '2000-01-01T00:00:00+00:00']);
         $c->ok($s === 409 && ($d['code'] ?? '') === 'conflict', 'Veralteter Stand → 409 conflict, nichts überschrieben');
         [, $roles] = $this->req('GET', '/admin/roles');
-        $c->ok(($roles = array_column((array) $roles, 'capabilities', 'key'))['lists'] === self::caps(['member', 'manage_lists']), 'Standardrolle „Listen verwalten“');
+        $c->ok(($roles = array_column((array) $roles, 'capabilities', 'key'))['lists'] === self::caps(['member', 'view_lists', 'manage_lists']), 'Standardrolle „Listen verwalten“');
         $this->req('PATCH', "/members/$m/role", ['extra_roles' => ['lists']]);
         $this->d->actAs($m);
         [$s, $d] = $this->req('GET', "/lists/$id");
@@ -1369,11 +1431,259 @@ final class ApiScenario
         }
         $c->ok($this->req('GET', '/mails')[0] === 200 && $this->req('GET', '/mails/999999999')[0] === 404, 'Verlauf; unbekannte Mail → 404');
         [, $roles] = $this->req('GET', '/admin/roles');
-        $c->ok((array_column((array) $roles, 'capabilities', 'key')['mail'] ?? null) === self::caps(['member', 'send_mail']), 'Standardrolle „E-Mails verwalten“');
+        $c->ok((array_column((array) $roles, 'capabilities', 'key')['mail'] ?? null) === self::caps(['member', 'view_mail', 'send_mail']), 'Standardrolle „E-Mails verwalten“');
         $this->req('PUT', '/admin/features', ['mail' => false]);
         [$s, $d] = $this->req('GET', '/mails/options');
         $c->ok($s === 403 && ($d['code'] ?? '') === 'feature_disabled', 'Bereich aus → 403 feature_disabled');
         $this->req('PUT', '/admin/features', ['mail' => true]);
+    }
+
+    /**
+     * Kompanien (Issue #280): Liste für alle mit view_companies, Pflege und Zuordnung mit manage_companies, Logo mit eigener
+     * Adresse, Mitglieder einer Kompanie nur mit dem Bereich Mitgliederliste (und view_directory), Kompanien je Person in der Mitgliederliste.
+     */
+    private function companies(): void
+    {
+        $c = $this->c;
+        $c->section('Kompanien');
+        $admin = $this->user('kptest_company_admin', 'admin');
+        $m = $this->user('kptest_company_m', 'member');
+        $this->d->actAs($m);
+        $c->ok($this->req('GET', '/companies')[0] === 200, 'Mitglied sieht die Kompanien');
+        $c->ok($this->req('POST', '/companies', ['name' => 'Kptest'])[0] === 403, 'Ohne manage_companies → 403');
+        $this->d->actAs(null);
+        $c->ok($this->req('GET', '/companies')[0] === 200, 'Auch ohne Anmeldung sichtbar');
+        $c->ok($this->req('POST', '/companies', ['name' => 'Kptest'])[0] === 401, 'Pflegen ohne Anmeldung → 401');
+
+        $this->d->actAs($admin);
+        [$s, $a] = $this->req('POST', '/companies', ['name' => 'Kptest Erste', 'short_name' => 'KT1', 'founded_year' => 1900, 'description' => '<p>Text<script>x</script></p>', 'website_url' => 'https://example.org/']);
+        $c->ok($s === 201 && ($a['description'] ?? '') === '<p>Text</p>' && ($a['founded_year'] ?? null) === 1900 && array_key_exists('logo_url', (array) $a) && $a['logo_url'] === null, 'Kompanie anlegen, Beschreibung bereinigt');
+        [, $b] = $this->req('POST', '/companies', ['name' => 'Kptest Zweite']);
+        $c->ok($this->req('POST', '/companies', ['name' => 'Kptest', 'app_url' => 'http://example.org/'])[0] === 400, 'Link ohne https → 400');
+        $mine = [(int) ($a['id'] ?? 0), (int) ($b['id'] ?? 0)];
+        $others = array_values(array_diff(array_column((array) $this->req('GET', '/companies')[1], 'id'), $mine));
+        [$s, $d] = $this->req('PUT', '/companies/order', ['ids' => [...$others, $mine[1], $mine[0]]]);
+        $c->ok($s === 200 && array_slice(array_column((array) $d, 'id'), -2) === [$mine[1], $mine[0]], 'Reihenfolge ändern');
+        [$s, $d] = $this->req('POST', "/companies/{$mine[0]}/logo", ['file' => ['name' => 'logo.png', 'data' => self::pngBase64()]]);
+        $c->ok($s === 200 && ($d['logo_type'] ?? '') === 'png' && str_contains((string) ($d['logo_url'] ?? ''), 'kompanielogo/' . $mine[0]), 'Logo (PNG) hochladen');
+        [$s, $d] = $this->req('PUT', "/members/$m/companies", ['company_ids' => $mine]);
+        $c->ok($s === 200 && array_column((array) ($d['companies'] ?? []), 'id') === [$mine[1], $mine[0]], 'Person zwei Kompanien zuordnen (Reihenfolge der Liste)');
+        [$s, $d] = $this->req('PATCH', "/companies/{$mine[1]}", ['active' => false]);
+        $c->ok($s === 200 && ($d['active'] ?? null) === false && ($d['member_ids'] ?? null) === [$m], 'Als aufgelöst markieren, Zuordnung bleibt');
+        $byId = array_column((array) $this->req('GET', '/companies')[1], null, 'id');
+        $c->ok(array_column((array) ($byId[$mine[0]]['members'] ?? []), 'id') === [$m] && ($byId[$mine[0]]['member_count'] ?? null) === 1, 'Mitglieder der Kompanie mit Mitgliederliste');
+        $this->req('PUT', '/admin/features', ['directory' => false]);
+        $byId = array_column((array) $this->req('GET', '/companies')[1], null, 'id');
+        $c->ok(!array_key_exists('members', (array) ($byId[$mine[0]] ?? [])) && !array_key_exists('member_count', (array) ($byId[$mine[0]] ?? [])) && ($byId[$mine[0]]['member_ids'] ?? null) === [$m], 'Mitgliederliste aus → keine Mitglieder auf der Kompanieseite, Zuordnung bleibt');
+        $this->req('PUT', '/admin/features', ['directory' => true]);
+        $dir = array_column((array) $this->req('GET', '/directory')[1], null, 'id');
+        $c->ok(array_column((array) ($dir[$m]['companies'] ?? []), 'id') === [$mine[1], $mine[0]], 'Kompanien in der Mitgliederliste');
+        [, $roles] = $this->req('GET', '/admin/roles');
+        $c->ok((array_column((array) $roles, 'capabilities', 'key')['companies'] ?? null) === self::caps(['member', 'view_company_members', 'manage_companies']), 'Standardrolle „Kompanien verwalten“');
+        $this->req('PUT', '/admin/features', ['companies' => false]);
+        [$s, $d] = $this->req('GET', '/companies');
+        $c->ok($s === 403 && ($d['code'] ?? '') === 'feature_disabled', 'Bereich aus → 403 feature_disabled');
+        $this->req('PUT', '/admin/features', ['companies' => true]);
+        $c->ok($this->req('DELETE', "/companies/{$mine[0]}")[0] === 200 && $this->req('DELETE', "/companies/{$mine[1]}")[0] === 200 && $this->req('PATCH', "/companies/{$mine[0]}", ['name' => 'x'])[0] === 404, 'Aufräumen: Kompanien löschen');
+    }
+
+    /**
+     * Sponsoren (Issue #279): Liste für alle mit view_sponsors (anfangs auch ohne Anmeldung), Pflege mit manage_sponsors,
+     * Logo als PNG (verkleinert) mit eigener Adresse, Reihenfolge, Links nur mit https.
+     */
+    private function sponsors(): void
+    {
+        $c = $this->c;
+        $c->section('Sponsoren');
+        $admin = $this->user('kptest_sponsor_admin', 'admin');
+        $m = $this->user('kptest_sponsor_m', 'member');
+        $this->d->actAs($m);
+        $c->ok($this->req('GET', '/sponsors')[0] === 200, 'Mitglied sieht die Sponsoren');
+        $c->ok($this->req('POST', '/sponsors', ['name' => 'Kptest'])[0] === 403, 'Ohne manage_sponsors → 403');
+        $this->d->actAs(null);
+        $c->ok($this->req('GET', '/sponsors')[0] === 200, 'Auch ohne Anmeldung sichtbar');
+        $c->ok($this->req('POST', '/sponsors', ['name' => 'Kptest'])[0] === 401, 'Pflegen ohne Anmeldung → 401');
+
+        $this->d->actAs($admin);
+        [$s, $a] = $this->req('POST', '/sponsors', ['name' => 'Kptest Bäckerei', 'url' => 'https://example.org/']);
+        $c->ok($s === 201 && ($a['url'] ?? '') === 'https://example.org/' && array_key_exists('logo_url', (array) $a) && $a['logo_url'] === null, 'Sponsor anlegen');
+        [, $b] = $this->req('POST', '/sponsors', ['name' => 'Kptest Autohaus']);
+        $c->ok($this->req('POST', '/sponsors', ['name' => 'Kptest', 'url' => 'http://example.org/'])[0] === 400, 'Link ohne https → 400');
+        $ids = array_column((array) $this->req('GET', '/sponsors')[1], 'id');
+        $mine = [(int) ($a['id'] ?? 0), (int) ($b['id'] ?? 0)];
+        $others = array_values(array_diff($ids, $mine));
+        [$s, $d] = $this->req('PUT', '/sponsors/order', ['ids' => [...$others, $mine[1], $mine[0]]]);
+        $c->ok($s === 200 && array_slice(array_column((array) $d, 'id'), -2) === [$mine[1], $mine[0]], 'Reihenfolge ändern');
+        [$s, $d] = $this->req('POST', "/sponsors/{$mine[0]}/logo", ['file' => ['name' => 'logo.png', 'data' => self::pngBase64()]]);
+        $c->ok($s === 200 && ($d['logo_type'] ?? '') === 'png' && str_contains((string) ($d['logo_url'] ?? ''), 'sponsorlogo/' . $mine[0]), 'Logo (PNG) hochladen');
+        $c->ok($this->req('POST', "/sponsors/{$mine[0]}/logo", ['file' => ['name' => 'logo.gif', 'data' => base64_encode('GIF89a')]])[0] === 400, 'Falsches Format → 400');
+        [$s, $d] = $this->req('PATCH', "/sponsors/{$mine[1]}", ['url' => 'https://example.com/']);
+        $c->ok($s === 200 && ($d['name'] ?? '') === 'Kptest Autohaus' && ($d['url'] ?? '') === 'https://example.com/', 'Link ändern, Name bleibt');
+        [, $roles] = $this->req('GET', '/admin/roles');
+        $c->ok((array_column((array) $roles, 'capabilities', 'key')['sponsors'] ?? null) === self::caps(['member', 'manage_sponsors']), 'Standardrolle „Sponsoren verwalten“');
+        $this->req('PUT', '/admin/features', ['sponsors' => false]);
+        [$s, $d] = $this->req('GET', '/sponsors');
+        $c->ok($s === 403 && ($d['code'] ?? '') === 'feature_disabled', 'Bereich aus → 403 feature_disabled');
+        $this->req('PUT', '/admin/features', ['sponsors' => true]);
+        [$s, $d] = $this->req('DELETE', "/sponsors/{$mine[0]}/logo");
+        $c->ok($s === 200 && array_key_exists('logo_url', (array) $d) && $d['logo_url'] === null, 'Logo entfernen');
+        $c->ok($this->req('DELETE', "/sponsors/{$mine[0]}")[0] === 200 && $this->req('DELETE', "/sponsors/{$mine[1]}")[0] === 200 && $this->req('PATCH', "/sponsors/{$mine[0]}", ['name' => 'x'])[0] === 404, 'Aufräumen: Sponsoren löschen');
+    }
+
+    /** Passive (Bereich passive): eigene Einträge ohne Konto, Rechte für persönliche Angaben, Betreuer liest unter Meins. */
+    private function passives(): void
+    {
+        $c = $this->c;
+        $c->section('Passive');
+        $admin = $this->user('kptest_passive_admin', 'admin');
+        $m = $this->user('kptest_passive_m', 'member');
+        $this->d->actAs($m);
+        $c->ok($this->req('GET', '/passive-members')[0] === 403, 'Ohne manage_passive → 403');
+        $this->d->actAs(null);
+        $c->ok($this->req('GET', '/passive-members')[0] === 401, 'Ohne Anmeldung → 401');
+
+        $this->d->actAs($admin);
+        $address = ['street' => 'Musterstraße', 'house_number' => '1', 'extra' => '', 'postal_code' => '12345', 'city' => 'Musterstadt', 'country' => 'DE', 'country_name' => ''];
+        [$s, $p] = $this->req('POST', '/passive-members', [
+            'first_name' => 'Kptest', 'last_name' => 'Passiv', 'address' => $address, 'phone' => '+49 2151 123456', 'email' => 'kptest-passiv@example.org', 'birth_date' => '1950-03-12', 'caretaker_id' => $m,
+        ]);
+        $id = (int) ($p['id'] ?? 0);
+        $c->ok($s === 201 && ($p['birth_date'] ?? '') === '1950-03-12' && ($p['caretaker']['id'] ?? 0) === $m && ($p['address']['city'] ?? '') === 'Musterstadt', 'Passiven anlegen mit allen Angaben');
+        $c->ok(!in_array('Kptest Passiv', array_column((array) $this->req('GET', '/members', [], ['all' => '1'])[1], 'name'), true), 'Kein Konto: nicht in der Mitgliederliste');
+        [$s, $p] = $this->req('PATCH', "/passive-members/$id", ['phone' => '']);
+        $c->ok($s === 200 && ($p['phone'] ?? 'x') === '' && ($p['email'] ?? '') === 'kptest-passiv@example.org', 'Telefon entfernen, E-Mail bleibt');
+        $c->ok($this->req('POST', '/passive-members', ['first_name' => 'Kptest'])[0] === 400, 'Ohne Nachnamen → 400');
+        // Beitrag: eine Zahlung je Jahr, Jahresbeitrag als Vorschlag
+        $year = (int) gmdate('Y');
+        [, $settings] = $this->req('GET', '/passive-members/settings');
+        [$s, $f] = $this->req('PATCH', '/passive-members/settings', ['fee_cents' => 2400, 'methods' => ['Bar', 'SEPA', 'Kptest']]);
+        $c->ok($s === 200 && ($f['fee_cents'] ?? 0) === 2400 && ($f['methods'] ?? []) === ['Bar', 'SEPA', 'Kptest'], 'Jahresbeitrag und Zahlungsarten einrichten');
+        $this->req('PATCH', '/passive-members/settings', ['fee_cents' => (int) ($settings['fee_cents'] ?? 0), 'methods' => (array) ($settings['methods'] ?? ['Bar', 'SEPA', 'PayPal'])]);
+        [$s, $pay] = $this->req('POST', "/passive-members/$id/payments", ['year' => $year, 'amount_cents' => 2400, 'paid_on' => gmdate('Y-m') . '-01', 'method' => 'SEPA']);
+        $payId = (int) ($pay['id'] ?? 0);
+        $c->ok($s === 201 && ($pay['amount_cents'] ?? 0) === 2400 && ($pay['method'] ?? '') === 'SEPA', 'Zahlung für das Jahr eintragen (mit Zahlungsart)');
+        $c->ok($this->req('POST', "/passive-members/$id/payments", ['year' => $year, 'amount_cents' => 100, 'paid_on' => gmdate('Y-m') . '-01', 'method' => 'Bar'])[0] === 400, 'Zweite Zahlung im selben Jahr → 400');
+        [$s, $pay] = $this->req('PATCH', "/passive-payments/$payId", ['amount_cents' => 3000]);
+        $c->ok($s === 200 && ($pay['amount_cents'] ?? 0) === 3000, 'Zahlung ändern');
+        [, $one] = $this->req('GET', "/passive-members/$id");
+        $c->ok(array_column((array) ($one['payments'] ?? []), 'year') === [$year], 'Zahlung steht beim Passiven');
+
+        $this->d->actAs($m);
+        [$s, $mine] = $this->req('GET', '/me/passive-members');
+        $c->ok($s === 200 && array_column((array) $mine, 'email') === ['kptest-passiv@example.org'], 'Betreuer sieht seinen Passiven mit allen Angaben');
+        $c->ok($this->req('PATCH', "/passive-members/$id", ['email' => 'x@example.org'])[0] === 403, 'Betreuer ändert nichts');
+        $c->ok(array_column((array) ($mine[0]['payments'] ?? []), 'amount_cents') === [3000], 'Betreuer sieht die Zahlung');
+        $c->ok($this->req('PATCH', "/passive-payments/$payId", ['amount_cents' => 1])[0] === 403, 'Betreuer ändert keine Zahlung');
+
+        $this->d->actAs($admin);
+        [, $roles] = $this->req('GET', '/admin/roles');
+        $c->ok((array_column((array) $roles, 'capabilities', 'key')['passive'] ?? null) === self::caps(['member', 'view_passive', 'manage_passive']), 'Standardrolle „Passive verwalten“');
+        $c->ok($this->req('DELETE', "/passive-members/$id")[0] === 200 && $this->req('GET', "/passive-members/$id")[0] === 404, 'Aufräumen: Passiven löschen');
+    }
+
+    /** News in der App (Quelle app): schreiben, lesen ohne Anmeldung, ändern mit Stand, löschen; Quelle danach zurück. */
+    private function newsInApp(): void
+    {
+        $c = $this->c;
+        $c->section('News in der App');
+        $admin = $this->user('kptest_news_admin', 'admin');
+        $m = $this->user('kptest_news_m', 'member');
+        $this->d->actAs($admin);
+        $this->req('PUT', '/admin/features', ['news' => true]);
+        [, $settings] = $this->req('GET', '/admin/settings');
+        $before = (string) ($settings['news']['source'] ?? 'none');
+        $c->ok(in_array('app', (array) ($settings['news']['sources'] ?? []), true), 'Quelle app wählbar');
+        [$s] = $this->req('PATCH', '/admin/settings', ['news_source' => 'app']);
+        $c->ok($s === 200 && ($this->req('GET', '/config')[1]['newsInApp'] ?? null) === true, 'Quelle app eingestellt, /config newsInApp');
+        [$s, $item] = $this->req('POST', '/news', ['title' => 'Kptest Beitrag', 'body' => '<p>Hallo <b>alle</b></p><script>alert(1)</script>']);
+        $c->ok($s === 201 && ($item['link'] ?? null) === '' && !str_contains((string) ($item['content'] ?? ''), 'script'), 'Beitrag schreiben, Text bereinigt');
+        $id = (string) ($item['id'] ?? '0');
+        $this->d->actAs(null);
+        $c->ok(in_array('Kptest Beitrag', array_column((array) ($this->req('GET', '/news')[1] ?? []), 'title'), true), 'Ohne Anmeldung in der Liste');
+        $this->d->actAs($m);
+        $c->ok($this->req('PATCH', '/news/' . $id, ['title' => 'X'])[0] === 403, 'Ohne manage_news → 403');
+        $this->d->actAs($admin);
+        $loaded = (string) ($this->req('GET', '/news/' . $id)[1]['updated_at'] ?? '');
+        [$s, $d] = $this->req('PATCH', '/news/' . $id, ['title' => 'Kptest Beitrag geändert', 'updated_at' => $loaded]);
+        $c->ok($s === 200 && ($d['title'] ?? '') === 'Kptest Beitrag geändert', 'Mit aktuellem Stand speichern');
+        [$s, $d] = $this->req('PATCH', '/news/' . $id, ['title' => 'Zu spät', 'updated_at' => '2000-01-01T00:00:00Z']);
+        $c->ok($s === 409 && ($d['code'] ?? '') === 'conflict', 'Veralteter Stand → 409 conflict');
+        [$s, $d] = $this->req('PATCH', '/news/' . $id, ['blocks' => [
+            ['type' => 'text', 'html' => '<p>Kptest offen</p>'],
+            ['type' => 'countdown', 'date' => '2099-06-12'],
+            ['type' => 'text', 'audience' => 'members', 'html' => '<p>Kptest intern</p>'],
+        ]]);
+        $c->ok($s === 200 && count((array) ($d['blocks'] ?? [])) === 3 && ($d['content'] ?? '') === '<p>Kptest offen</p>', 'Beitrag aus Blöcken speichern');
+        $this->d->actAs(null);
+        $c->ok(array_column((array) ($this->req('GET', '/news/' . $id)[1]['blocks'] ?? []), 'type') === ['text', 'countdown'], 'Ohne Anmeldung ohne Block nur für Mitglieder');
+        $this->d->actAs($admin);
+        $c->ok($this->req('DELETE', '/news/' . $id)[0] === 200 && $this->req('GET', '/news/' . $id)[0] === 404, 'Beitrag löschen');
+        [$s] = $this->req('PATCH', '/admin/settings', ['news_source' => $before]);
+        [$s2, $d] = $this->req('POST', '/news', ['title' => 'X']);
+        $c->ok($s === 200 && $s2 === 409 && ($d['code'] ?? '') === 'not_in_app', 'Quelle zurück, Schreiben dann 409 not_in_app');
+    }
+
+    /** Eigene Seiten (Issue #287): Lesen nach Zielgruppe, Pflege mit manage_pages, Konflikt beim Speichern, Reihenfolge. */
+    private function pages(): void
+    {
+        $c = $this->c;
+        $c->section('Eigene Seiten');
+        $admin = $this->user('kptest_pages_admin', 'admin');
+        $m = $this->user('kptest_pages_m', 'member');
+        $this->d->actAs($admin);
+        $this->req('PUT', '/admin/features', ['pages' => true]);
+        [$s, $pub] = $this->req('POST', '/pages', ['title' => 'Kptest Anfahrt', 'audience' => 'public', 'body' => '<p>Über die <b>Brücke</b></p><script>alert(1)</script>']);
+        $c->ok($s === 201 && !str_contains((string) ($pub['body'] ?? ''), 'script') && str_contains((string) ($pub['body'] ?? ''), '<b>Brücke</b>'), 'Seite anlegen, Text bereinigt');
+        [$s, $mem] = $this->req('POST', '/pages', ['title' => 'Kptest Uniform', 'body' => '<p>Intern</p>']);
+        $c->ok($s === 201 && ($mem['audience'] ?? '') === 'members', 'Vorgabe: nur Mitglieder');
+        $c->ok($this->req('POST', '/pages', ['title' => ''])[0] === 400, 'Ohne Titel → 400');
+        $titles = fn (): array => array_column((array) ($this->req('GET', '/pages')[1]['pages'] ?? []), 'title');
+        $this->d->actAs(null);
+        $c->ok(in_array('Kptest Anfahrt', $titles(), true) && !in_array('Kptest Uniform', $titles(), true), 'Ohne Anmeldung nur die öffentliche');
+        $c->ok($this->req('GET', '/pages/' . ($mem['id'] ?? 0))[0] === 404, 'Seite nur für Mitglieder ohne Anmeldung → 404');
+        $this->d->actAs($m);
+        $c->ok(in_array('Kptest Uniform', $titles(), true), 'Mitglied sieht die Seite für Mitglieder');
+        $c->ok($this->req('PATCH', '/pages/' . ($pub['id'] ?? 0), ['title' => 'X'])[0] === 403, 'Ohne manage_pages → 403');
+        $this->d->actAs($admin);
+        $loaded = (string) ($this->req('GET', '/pages/' . ($pub['id'] ?? 0))[1]['updated_at'] ?? '');
+        [$s, $d] = $this->req('PATCH', '/pages/' . ($pub['id'] ?? 0), ['title' => 'Kptest Anfahrt und Parken', 'updated_at' => $loaded]);
+        $c->ok($s === 200 && ($d['title'] ?? '') === 'Kptest Anfahrt und Parken', 'Mit aktuellem Stand speichern');
+        [$s, $d] = $this->req('PATCH', '/pages/' . ($pub['id'] ?? 0), ['title' => 'Zu spät', 'updated_at' => '2000-01-01T00:00:00Z']);
+        $c->ok($s === 409 && ($d['code'] ?? '') === 'conflict', 'Veralteter Stand → 409 conflict');
+        $ids = array_column((array) ($this->req('GET', '/pages')[1]['pages'] ?? []), 'id');
+        [$s, $d] = $this->req('PUT', '/pages/order', ['ids' => array_reverse($ids)]);
+        $c->ok($s === 200 && array_column((array) ($d['pages'] ?? []), 'id') === array_reverse($ids), 'Reihenfolge ändern');
+        [, $config] = $this->req('GET', '/config');
+        $c->ok(in_array('Kptest Uniform', array_column((array) ($config['pages'] ?? []), 'title'), true), '/config nennt die Seiten');
+        $nav = ['items' => ['termine', ['label' => 'Infos', 'icon' => 'seiten', 'items' => ['seiten/' . ($pub['id'] ?? 0), 'seiten/' . ($mem['id'] ?? 0)]]], 'hidden' => []];
+        [$s, $d] = $this->req('PUT', '/admin/navigation', ['navigation' => $nav]);
+        $c->ok($s === 200 && ($d['navigation'] ?? null) === $nav, 'Jede Seite als eigener Punkt der Navigation');
+        $c->ok($this->req('PUT', '/admin/navigation', ['navigation' => ['items' => ['seiten'], 'hidden' => []]])[0] === 400, 'Ohne Nummer kein Punkt der Navigation → 400');
+        $this->req('DELETE', '/pages/' . ($mem['id'] ?? 0));
+        [, $d] = $this->req('GET', '/admin/navigation');
+        $c->ok(($d['navigation']['items'][1]['items'] ?? null) === ['seiten/' . ($pub['id'] ?? 0)], 'Gelöschte Seite fällt aus der Navigation');
+        $this->req('PUT', '/admin/navigation', ['navigation' => null]);
+        // Blöcke: Text und Countdown, ein Block nur für Mitglieder; body nur mit dem Text für alle
+        [$s, $d] = $this->req('PATCH', '/pages/' . ($pub['id'] ?? 0), ['blocks' => [
+            ['type' => 'text', 'html' => '<p>Kptest offen</p>'],
+            ['type' => 'countdown', 'title' => 'Kptest bis zum Fest', 'date' => '2099-06-12', 'time' => '14:00'],
+            ['type' => 'text', 'audience' => 'members', 'html' => '<p>Kptest intern</p>'],
+        ]]);
+        $c->ok($s === 200 && array_column((array) ($d['blocks'] ?? []), 'type') === ['text', 'countdown', 'text'] && ($d['body'] ?? '') === '<p>Kptest offen</p>', 'Seite aus Blöcken speichern');
+        $c->ok(($d['blocks'][1]['starts_at'] ?? '') === '2099-06-12T12:00:00Z', 'Countdown: Ortszeit der Installation als UTC');
+        $c->ok($this->req('PATCH', '/pages/' . ($pub['id'] ?? 0), ['blocks' => [['type' => 'video']]])[0] === 400, 'Unbekannter Block → 400');
+        $c->ok($this->req('PATCH', '/pages/' . ($pub['id'] ?? 0), ['blocks' => [['type' => 'button', 'label' => 'X', 'url' => 'javascript:alert(1)']]])[0] === 400, 'Knopf mit unsicherem Ziel → 400');
+        [$s, $k] = $this->req('POST', '/pages', ['title' => 'Kptest Knopf', 'blocks' => [['type' => 'button', 'label' => 'Termine', 'url' => '#/termine'], ['type' => 'events', 'count' => 2]]]);
+        $c->ok($s === 201 && ($k['blocks'][0]['url'] ?? '') === '#/termine' && is_array($k['blocks'][1]['events'] ?? null) && count($k['blocks'][1]['events']) <= 2, 'Knopf und Nächste Termine');
+        $this->req('DELETE', '/pages/' . ($k['id'] ?? 0));
+        $this->d->actAs(null);
+        [, $d] = $this->req('GET', '/pages/' . ($pub['id'] ?? 0));
+        $c->ok(array_column((array) ($d['blocks'] ?? []), 'type') === ['text', 'countdown'], 'Ohne Anmeldung ohne Block nur für Mitglieder');
+        $this->d->actAs($m);
+        [, $d] = $this->req('GET', '/pages/' . ($pub['id'] ?? 0));
+        $c->ok(count((array) ($d['blocks'] ?? [])) === 3, 'Mitglied sieht auch den Block für Mitglieder');
+        $this->d->actAs($admin);
+        $c->ok($this->req('DELETE', '/pages/' . ($pub['id'] ?? 0))[0] === 200 && $this->req('GET', '/pages/' . ($mem['id'] ?? 0))[0] === 404, 'Aufräumen: Seiten löschen');
     }
 
     /**
@@ -1650,7 +1960,7 @@ final class ApiScenario
         // Mitglieder aus einer Tabelle, mit Ehemaligen (POST /members/import)
         $csv = "Nachname;Vorname;Status;E-Mail;Eintritt;Ausgeschieden;Telefon\nImport$sfx;Kptest;;kptest$sfx@example.org;1999;;0\nAlt$sfx;Kptest;ehemalig;;Gründer;2001;\n";
         [$s, $d] = $this->req('POST', '/members/import', ['csv' => $csv]);
-        $c->ok($s === 200 && ($d['new'] ?? null) === ['active' => 1, 'former' => 1] && ($d['columns']['ignored'][0]['column'] ?? '') === 'Telefon', 'Mitglieder-Import: Vorschau');
+        $c->ok($s === 200 && ($d['new'] ?? null) === ['active' => 1, 'former' => 1, 'no_access' => 0] && ($d['columns']['ignored'][0]['column'] ?? '') === 'Telefon', 'Mitglieder-Import: Vorschau');
         [$s, $d] = $this->req('POST', '/members/import', ['csv' => $csv, 'apply' => true]);
         $created = (array) ($d['created'] ?? []);
         foreach ($created as $u) {
@@ -1663,6 +1973,19 @@ final class ApiScenario
         $c->ok($s === 200 && count($created) === 1 && ($created[0]['password'] ?? '') !== '' && count($former) === 1 && ($former[0]['founder'] ?? false) === true, 'Mitglieder-Import: Mitglied mit Startpasswort, Ehemaliger ohne');
         [$s, $d] = $this->req('POST', '/members/import', ['csv' => $csv, 'apply' => true]);
         $c->ok($s === 200 && ($d['existing'] ?? 0) === 2 && ($d['created'] ?? null) === [], 'Mitglieder-Import: zweiter Lauf legt nichts doppelt an');
+        // Mitglied ohne Zugang (z. B. für Chroniken): kein Startpasswort, später „Zugang einrichten“
+        [$s, $d] = $this->req('POST', '/users', ['first_name' => 'Kptest', 'last_name' => "Ohne$sfx", 'no_access' => true]);
+        $noAccess = (int) ($d['id'] ?? 0);
+        if ($noAccess > 0) {
+            $this->users[] = $noAccess;
+        }
+        $c->ok($s === 201 && ($d['no_access'] ?? false) === true && !isset($d['password']), 'Mitglied ohne Zugang anlegen: ohne Startpasswort');
+        [, $d] = $this->req('GET', "/members/$noAccess");
+        $c->ok(($d['no_access'] ?? null) === true, 'Mitglied ohne Zugang: Marke in den Details');
+        [$s, $d] = $this->req('POST', "/members/$noAccess/password");
+        $c->ok($s === 200 && ($d['password'] ?? '') !== '' && ($d['username'] ?? '') !== '', 'Zugang einrichten: Startpasswort mit Benutzername');
+        [, $d] = $this->req('GET', "/members/$noAccess");
+        $c->ok(($d['no_access'] ?? null) === false, 'Nach „Zugang einrichten“ hat das Mitglied Zugang');
     }
 
     private function events(): void
@@ -1822,6 +2145,97 @@ final class ApiScenario
         $this->d->actAs(null);
     }
 
+    /**
+     * Zugang beantragen (Issue #314), ohne Mailversand: Anfrage, Freigabe mit dem Passwort aus der Anfrage (der Hash
+     * muss im jeweiligen Adapter zur Anmeldung taugen), Ablehnung, Rechte.
+     */
+    private function registrations(): void
+    {
+        $c = $this->c;
+        $c->section('Zugang beantragen');
+        $admin = $this->user('kptest_zugang_admin', 'admin');
+        $member = $this->user('kptest_zugang_mitglied', 'member');
+        $this->d->actAs(null);
+        [$s, $d] = $this->req('GET', '/registration/form');
+        $c->ok($s === 404 && ($d['code'] ?? '') === 'registration_unavailable', 'Ausgeschaltet: kein Formular (404)');
+        $this->d->actAs($member);
+        $c->ok($this->req('PUT', '/admin/registration', ['enabled' => true])[0] === 403, 'Einschalten nur für Admins (403)');
+        $c->ok($this->req('GET', '/registrations')[0] === 403, 'Anfragen nur mit „Mitglieder anlegen“ (403)');
+        $this->d->actAs($admin);
+        [$s, $d] = $this->req('PUT', '/admin/registration', ['enabled' => true]);
+        $c->ok($s === 200 && ($d['enabled'] ?? false) === true && str_ends_with((string) ($d['link'] ?? ''), '#/registrieren'), 'Admin schaltet „Zugang beantragen“ ein');
+        $c->ok($this->req('PUT', '/admin/registration', ['default_role' => 'admin'])[0] === 400, 'Vorgeschlagene Rolle nie Admin (400)');
+
+        $this->d->actAs(null);
+        [, $config] = $this->req('GET', '/config');
+        $c->ok(($config['registration'] ?? null) === true && array_key_exists('pendingRegistrations', $config) && $config['pendingRegistrations'] === null, '/config: an, Gäste sehen keinen Zähler');
+        [$s, $form] = $this->req('GET', '/registration/form');
+        $c->ok($s === 200 && is_string($form['token'] ?? null) && is_bool($form['email_confirmation'] ?? null), 'Formular mit Zeitmarke');
+        $suffix = substr(bin2hex(random_bytes(3)), 0, 6);
+        $body = ['token' => $form['token'], 'consent' => true, 'first_name' => 'Zugang', 'last_name' => 'Test' . $suffix,
+            'email' => "zugang.$suffix@example.org", 'username' => "kptest_zugang_$suffix", 'password' => 'Anfrage-Passwort-1'];
+        $c->ok(($this->req('POST', '/registration', $body)[1]['code'] ?? '') === 'too_fast', 'Sofort abgeschickt → too_fast (Zeitfalle)');
+        sleep((int) ($form['minSeconds'] ?? 3));
+        $c->ok($this->req('POST', '/registration', ['consent' => false] + $body)[0] === 400, 'Ohne Einwilligung → 400');
+        $c->ok($this->req('POST', '/registration', ['username' => 'kptest_zugang_admin'] + $body)[0] === 400, 'Vergebener Benutzername → 400');
+        [$s, $d] = $this->req('POST', '/registration', $body);
+        $mail = ($form['email_confirmation'] ?? false) === true;
+        $c->ok($s === 201 && ($d['status'] ?? '') === ($mail ? 'confirm_email' : 'pending'), 'Anfrage angenommen');
+        if ($mail) {
+            // Mit Mailversand müsste erst der Link aus der Mail bestätigt werden; das prüfen die Kern-Tests.
+            $this->d->actAs($admin);
+            $this->req('PUT', '/admin/registration', ['enabled' => false]);
+            return;
+        }
+        [, $d] = $this->req('POST', '/registration/status', ['username' => $body['username'], 'password' => $body['password']]);
+        $c->ok(($d['status'] ?? '') === 'pending', 'Stand der Anfrage: wartet');
+
+        $this->d->actAs($admin);
+        [, $list] = $this->req('GET', '/registrations');
+        $req = null;
+        foreach ($list['requests'] ?? [] as $r) {
+            if (($r['username'] ?? '') === $body['username']) {
+                $req = $r;
+            }
+        }
+        $c->ok($req !== null && !array_key_exists('password_hash', $req) && ($req['email_confirmed'] ?? true) === false, 'Anfrage in der Liste, ohne Passwort-Hash');
+        [, $config] = $this->req('GET', '/config');
+        $c->ok(($config['pendingRegistrations'] ?? 0) >= 1, '/config: Zähler für Freigebende');
+        $this->d->actAs($member);
+        $c->ok($this->req('POST', '/registrations/' . (int) ($req['id'] ?? 0) . '/approve')[0] === 403, 'Mitglied ohne Recht gibt nicht frei (403)');
+        $this->d->actAs($admin);
+        [$s, $d] = $this->req('POST', '/registrations/' . (int) ($req['id'] ?? 0) . '/approve', ['level' => 'member']);
+        $id = (int) ($d['member']['id'] ?? 0);
+        if ($id > 0) {
+            $this->users[] = $id;
+        }
+        $c->ok($s === 200 && $id > 0 && ($d['member']['username'] ?? '') === $body['username'], 'Admin gibt frei → Konto angelegt');
+        $c->ok($id > 0 && $this->d->checkPassword($id, $body['password']), 'Anmelden mit dem Passwort aus der Anfrage möglich');
+        $c->ok($this->req('POST', '/registrations/' . (int) ($req['id'] ?? 0) . '/approve')[0] === 404, 'Schon freigegeben → 404');
+
+        // Zweite Anfrage ablehnen
+        $this->d->actAs(null);
+        [, $form] = $this->req('GET', '/registration/form');
+        sleep((int) ($form['minSeconds'] ?? 3));
+        $body2 = ['token' => $form['token'], 'username' => "kptest_zugang2_$suffix", 'email' => "zugang2.$suffix@example.org"] + $body;
+        $c->ok($this->req('POST', '/registration', $body2)[0] === 201, 'Zweite Anfrage angenommen');
+        $this->d->actAs($admin);
+        $second = null;
+        foreach ($this->req('GET', '/registrations')[1]['requests'] ?? [] as $r) {
+            if (($r['username'] ?? '') === $body2['username']) {
+                $second = $r;
+            }
+        }
+        [$s, $d] = $this->req('POST', '/registrations/' . (int) ($second['id'] ?? 0) . '/reject', ['reason' => 'Vertragstest']);
+        $c->ok($s === 200 && ($d['rejected'] ?? false) === true, 'Admin lehnt ab');
+        $this->d->actAs(null);
+        [, $d] = $this->req('POST', '/registration/status', ['username' => $body2['username'], 'password' => $body['password']]);
+        $c->ok(($d['status'] ?? '') === 'rejected' && ($d['reason'] ?? '') === 'Vertragstest', 'Stand der Anfrage: abgelehnt mit Begründung');
+        $this->d->actAs($admin);
+        $this->req('PUT', '/admin/registration', ['enabled' => false]);
+        $this->d->actAs(null);
+    }
+
     private function config(): void
     {
         $c = $this->c;
@@ -1834,6 +2248,8 @@ final class ApiScenario
         [, $d] = $this->req('GET', '/config');
         $c->ok(($d['user']['id'] ?? 0) === $this->m1 && in_array('member', $d['user']['capabilities'], true) && $d['csrf']['token'] !== '', '/config mit Benutzer, Rechten und Token');
         $c->ok(str_starts_with((string) ($d['csrf']['refreshUrl'] ?? ''), 'http'), '/config nennt die Adresse zum Erneuern des Tokens');
+        $exp = array_key_exists('expiresAt', $d['csrf']) ? $d['csrf']['expiresAt'] : 'fehlt';
+        $c->ok($exp === null || (is_int($exp) && $exp > time()), '/config nennt den Ablauf des Tokens (Zukunft oder keiner)');
         $c->ok($this->req('GET', '/auth/csrf')[0] === 200, 'Neues CSRF-Token für Angemeldete');
         $this->d->actAs(null);
         $c->ok($this->req('GET', '/auth/csrf')[0] === 401, 'Kein CSRF-Token ohne Anmeldung');
