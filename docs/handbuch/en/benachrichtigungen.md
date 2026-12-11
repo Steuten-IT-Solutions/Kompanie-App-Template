@@ -86,6 +86,9 @@ Only for {rolle.member} accounts:
 - **{begriff.rank}: promotion or change**: when your {begriff.rank} changes.
 - **{bereich.titles}: newly awarded**: when you are awarded a title.
 
+For everyone who may install updates (usually {rolle.admin}):
+- **Updates: new version available**: once per version, when the daily check finds a new version that the app does not install itself. Tapping it opens **Settings → Status and updates**.
+
 {bereich.points}, {bereich.penalties}, {begriff.rank} and {bereich.titles} are always only about your own entries.
 
 ## On the iPhone and iPad

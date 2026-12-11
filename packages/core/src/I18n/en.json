@@ -5371,5 +5371,9 @@
   "Das Foto für das Banner wurde nicht gefunden. Bitte noch einmal hochladen.": "The photo for the banner was not found. Please upload it again.",
   "Design|Banner mit Foto": "Banner with photo",
   "Foto für das Banner": "Photo for the banner",
-  "Wer das Foto nicht sehen darf (z. B. ein internes Foto der Galerie für Gäste oder auf der Webseite), sieht das Banner in der Hauptfarbe.": "Anyone who may not see the photo (e.g. an internal gallery photo for guests or on the website) sees the banner in the main colour."
+  "Wer das Foto nicht sehen darf (z. B. ein internes Foto der Galerie für Gäste oder auf der Webseite), sieht das Banner in der Hauptfarbe.": "Anyone who may not see the photo (e.g. an internal gallery photo for guests or on the website) sees the banner in the main colour.",
+  "Updates: neue Version verfügbar": "Updates: new version available",
+  "Neue Version der App": "New version of the app",
+  "Die neue Hauptversion {version} steht bereit. Sie wird nur von Hand eingespielt.": "The new major version {version} is ready. It is only installed by hand.",
+  "Version {version} steht zum Update bereit.": "Version {version} is ready to update."
 }
