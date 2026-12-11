@@ -194,6 +194,13 @@ final class CoreTest extends TestCase
         $app = TestApp::create(TestApp::connection(), $users);
         $users->current = $id = $users->add('m', Roles::MEMBER);
         $users->setPassword($id, 'richtig-123');
+        // Die Versuche zählen in festen 15-Minuten-Fenstern (Cache::increment). Läge eine Fenstergrenze mitten in den sechs
+        // Anfragen, finge die Zählung neu an und der Test schlüge fehl (so geschehen um 00:00 UTC). Kurz vor einer Grenze
+        // deshalb bis zum nächsten Fenster warten.
+        $left = 900 - time() % 900;
+        if ($left < 10) {
+            sleep($left);
+        }
         $try = static fn (string $cur) => $app->api()->handle(new Request('POST', '/me/password', [], ['current_password' => $cur, 'new_password' => 'ganz-neu-456']))->status;
         for ($i = 0; $i < 5; $i++) {
             $this->assertSame(400, $try('falsch'));
