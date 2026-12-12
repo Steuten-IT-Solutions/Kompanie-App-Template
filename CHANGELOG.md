@@ -52,7 +52,8 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Vormerkung, die App sagt, wie viel frei ist. Ab dem ersten Tag gibt **Jetzt ausgeben** das Vorgemerkte von einem oder
   mehreren Orten aus, mit dem letzten Tag als Rückgabedatum; nach dem Datum steht es als überfällig da. **Vormerkungen**
   zeigt alles nach heute abzuholen, überfällig, kommend und nicht abgeholt. Die Person sieht ihre Vormerkungen unter
-  **Meins → Meine Ausrüstung**. Benachrichtigungen gibt es dafür keine.
+  **Meins → Meine Ausrüstung**. Benachrichtigungen gibt es dafür keine. Gibst du ein vorgemerktes Material normal aus
+  und reicht es danach nicht mehr für die Vormerkungen, warnt die App, sperrt aber nicht.
 
 ### Geändert
 

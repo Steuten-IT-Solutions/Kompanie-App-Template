@@ -75,6 +75,8 @@ Für größere Änderungen tippst du beim Ort auf **Bearbeiten**, trägst die ne
 
 Die Menge geht von diesem Ort ab. Die Person sieht ihre Ausrüstung unter **Meins → Meine Ausrüstung**.
 
+Ist das Material vorgemerkt und bliebe nach dem Ausgeben nicht mehr genug für die Vormerkungen, zeigt das Formular eine Warnung mit der Menge, die noch frei ist. Ausgeben geht trotzdem.
+
 ### Material für ein Mitglied vormerken
 Mit einer Vormerkung hältst du Material für ein Mitglied an ganzen Tagen frei, z. B. für ein Fest in drei Wochen. Vorgemerkt wird das Material über alle Orte; den Ort wählst du erst beim Ausgeben.
 1. Klappe das Material auf und tippe auf **Vormerken**.

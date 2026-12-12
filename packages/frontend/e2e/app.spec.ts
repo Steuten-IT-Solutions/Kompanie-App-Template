@@ -8666,6 +8666,14 @@ test('Inventar: anlegen, umlagern, Menge mit Grund ändern, Verlauf zeigt alle S
   await expect(group.locator('.inventory-group-places')).toHaveText('an 3 Orten · 1 vorgemerkt');
   const reservation = group.locator('.inventory-reservation');
   await expect(reservation.locator('.badge')).toHaveText('heute abzuholen');
+  // Normales Ausgeben warnt, wenn es danach für die Vormerkung nicht mehr reicht (12 − 3 = 9 frei), sperrt aber nicht.
+  await lager.getByRole('button', { name: 'Ausgeben' }).click();
+  const plainIssue = lager.locator('.inventory-issue-form');
+  await plainIssue.getByLabel('Menge').fill('5');
+  await expect(plainIssue.locator('.inventory-issue-warning')).toHaveCount(0);
+  await plainIssue.getByLabel('Menge').fill('10');
+  await expect(plainIssue.locator('.inventory-issue-warning')).toContainText('nur 9 Stück frei');
+  await plainIssue.getByRole('button', { name: 'Abbrechen' }).click();
   await reservation.getByRole('button', { name: 'Jetzt ausgeben' }).click();
   const issueNow = reservation.locator('.inventory-reservation-issue');
   await expect(issueNow.locator('.inventory-issue-place[data-location="Halle"] input')).toHaveValue('3');
