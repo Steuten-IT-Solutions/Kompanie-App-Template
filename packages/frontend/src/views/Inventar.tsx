@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   api,
   can,
@@ -7,6 +7,7 @@ import {
   type InventoryItem,
   type InventoryLogEntry,
   type InventoryMaterial,
+  type InventoryReservation,
 } from '../api';
 import brand from '../generated/brand';
 import { formatDate, formatShortTime } from '../format';
@@ -268,7 +269,13 @@ function InventoryList({ onToast }: { onToast: (msg: string) => void }) {
                 {expanded && (
                   <ul className="inventory-entries">
                     {g.items.map((item) => (
-                      <Entry key={`${item.id}-${item.updated_at}`} item={item} onToast={onToast} onChanged={reload} />
+                      <Entry
+                        key={`${item.id}-${item.updated_at}`}
+                        item={item}
+                        reserved={groupReserved}
+                        onToast={onToast}
+                        onChanged={reload}
+                      />
                     ))}
                   </ul>
                 )}
@@ -287,7 +294,18 @@ function InventoryList({ onToast }: { onToast: (msg: string) => void }) {
 
 type Mode = 'view' | 'edit' | 'move' | 'issue';
 
-function Entry({ item, onToast, onChanged }: { item: InventoryItem; onToast: (msg: string) => void; onChanged: () => void }) {
+function Entry({
+  item,
+  reserved = [],
+  onToast,
+  onChanged,
+}: {
+  item: InventoryItem;
+  /** Offene Vormerkungen dieses Materials (für die Warnung beim Ausgeben) */
+  reserved?: InventoryReservation[];
+  onToast: (msg: string) => void;
+  onChanged: () => void;
+}) {
   const editable = can('manage_inventory');
   const [mode, setMode] = useState<Mode>('view');
   const [busy, setBusy] = useState(false);
@@ -391,6 +409,7 @@ function Entry({ item, onToast, onChanged }: { item: InventoryItem; onToast: (ms
       {mode === 'issue' && (
         <IssueForm
           item={item}
+          reserved={reserved}
           onCancel={() => setMode('view')}
           onSubmit={(data) => run(() => api.issueInventory(item.id, data), t('Ausgegeben'))}
         />
@@ -735,20 +754,43 @@ function MaterialForm({
 /** Ausgeben an ein Mitglied (Issue #575): Person, Menge, Datum (heute vorgeschlagen), Notiz wie „Größe 52“. */
 function IssueForm({
   item,
+  reserved = [],
   onSubmit,
   onCancel,
 }: {
   item: InventoryItem;
+  reserved?: InventoryReservation[];
   onSubmit: (data: { user_id: number; quantity: string; date: string; note: string; reason: string }) => Promise<unknown>;
   onCancel: () => void;
 }) {
   const people = useAsync(() => api.inventoryRecipients(), [], 'inventory-recipients');
+  // Vorgemerktes Material: was bis zur letzten Vormerkung frei ist. Ausgeben ohne Vormerkung wird nicht gesperrt, die
+  // App warnt nur, wenn es danach für Vormerkungen nicht mehr reicht (Entscheidung 12.12.2026).
+  const lastEnd = reserved.reduce((max, r) => (r.ends_on > max ? r.ends_on : max), '');
+  const [free, setFree] = useState<number | null>(null);
+  useEffect(() => {
+    if (lastEnd === '' || item.material_id === null) return;
+    const from = todayIso();
+    const limit = new Date();
+    limit.setDate(limit.getDate() + 365);
+    const max = `${limit.getFullYear()}-${String(limit.getMonth() + 1).padStart(2, '0')}-${String(limit.getDate()).padStart(2, '0')}`;
+    let current = true;
+    api
+      .inventoryAvailability(item.material_id, from, lastEnd < max ? lastEnd : max)
+      .then((a) => current && setFree(a.free))
+      .catch(() => current && setFree(null));
+    return () => {
+      current = false;
+    };
+  }, [item.material_id, lastEnd]);
   const [userId, setUserId] = useState('');
   const [quantity, setQuantity] = useState(item.quantity >= 1 ? '1' : asText(item.quantity));
   const [date, setDate] = useState(todayIso());
   const [note, setNote] = useState('');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  const amount = Number(quantity.trim().replace(/\./g, '').replace(',', '.'));
+  const tooMuch = free !== null && Number.isFinite(amount) && amount > free;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -791,6 +833,14 @@ function IssueForm({
           <input type="date" value={date} max={todayIso()} onChange={(e) => setDate(e.target.value)} required />
         </label>
       </div>
+      {tooMuch && (
+        <p className="small rights-warning inventory-issue-warning" role="status">
+          {t(
+            'Achtung: „{title}“ ist vorgemerkt. Bis zur letzten Vormerkung sind nur {free} frei; gibst du mehr aus, reicht es für Vormerkungen nicht mehr. Ausgeben geht trotzdem.',
+            { title: item.title, free: formatQuantity(free ?? 0, item.unit) },
+          )}
+        </p>
+      )}
       <label className="field">
         <span>{t('Notiz (optional, z. B. Größe oder Nummer)')}</span>
         <input type="text" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />

@@ -71,6 +71,8 @@ For larger changes, tap **Edit** at the place, enter the new **Quantity**, add a
 
 The quantity is taken from this place. The person sees their equipment under **My area → My equipment**.
 
+If the item is reserved and there would not be enough left for the reservations after issuing, the form shows a warning with the quantity that is still available. You can still issue it.
+
 ### Reserve an item for a member
 A reservation keeps an item free for a member on whole days, e.g. for a festival in three weeks. The item is reserved across all places; you choose the place only when issuing.
 1. Open the item and tap **Reserve**.
