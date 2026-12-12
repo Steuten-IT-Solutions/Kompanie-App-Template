@@ -10,7 +10,7 @@ Tap **Admin** at the bottom, then **Settings** and **What’s new**. You can als
 
 ## What you see here
 - **Version …**: one section per version with date, number of changes and the changes, newest at the top. The installed version carries the label **installed** and is expanded; older versions are collapsed and open when tapped. If a pre-release is running, all versions below it are collapsed.
-- **The individual changes** are collapsed too: at first you see only the first two lines of each, usually its heading in bold. Tap the arrow **›** next to it or the text to see the whole change; tap again to collapse it. A change that fits into two lines anyway has no arrow.
+- **The individual changes** are collapsed too: at first you see only the title of each, which says what has changed. Tap the arrow **›** next to it or the title to see the whole change; tap again to collapse it.
 - **Pre-release** with the label **not yet released to everyone**: at the very top if a pre-release is running for you (see [Status and updates](seite:admin-zustand)). It lists what is already included there but has not been released to everyone yet.
 
 ## Good to know
