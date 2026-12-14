@@ -11,7 +11,7 @@ Tap **Internal** at the bottom, then **{bereich.documents}** and **Manage {berei
 ## What you see here
 - **‹ All {bereich.documents}**: back to the list as the {rolle.member} accounts see it.
 - **Upload document**: form for a new document.
-- **Documents**: all {bereich.documents}, sorted by category, with **Sorting**. Each shows category, version date, type and size of the file and who can see it, plus **Edit** (pencil), **New version** and **Delete** (bin).
+- **Documents**: all {bereich.documents}, sorted by category, with a search field and **Sorting** as in the list for {rolle.member} accounts (see [{bereich.documents}](seite:dokumente)). Each shows category, version date, type and size of the file and who can see it, plus **Edit** (pencil), **New version** and **Delete** (bin).
 - **Categories**: the **New category** field with the **Add category** button and below it the list of categories with the number of their {bereich.documents}, **Rename** and **Delete**.
 
 ## Step by step

@@ -1,5 +1,5 @@
-import { Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
-import { can, type DocumentInfo, type DocVisibility } from '../api';
+import { Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { can, type DocCategory, type DocumentInfo, type DocVisibility } from '../api';
 import brand from '../generated/brand';
 import { previewRole } from '../preview';
 import {
@@ -12,6 +12,7 @@ import {
   type DocGroup,
   type DocSort,
 } from '../documents';
+import { buildDocumentIndex, searchDocuments } from '../docSearch';
 import { formatBytes, formatDate } from '../format';
 import { pruneDocumentCache, whenControlled } from '../offline';
 import { goBack, navigate, useEntryState } from '../router';
@@ -19,7 +20,7 @@ import { safeFileName } from '../downloadFiles';
 import { saveFile } from '../saveFile';
 import { Caps, Empty, ErrorBox, FoldSection, lazyView, Loading, useAsync } from '../ui';
 import { sources } from '../viewData';
-import { t } from '../i18n';
+import { t, tn } from '../i18n';
 
 const PdfViewer = lazyView(() => import('./PdfViewer'));
 
@@ -76,6 +77,52 @@ export function useOpenGroups() {
   );
   const show = useCallback((key: string) => setOpen((o) => (o.has(key) ? o : new Set(o).add(key))), []);
   return { isOpen: (key: string) => open.has(key), toggle, show };
+}
+
+const NO_DOCS: DocumentInfo[] = [];
+const NO_CATEGORIES: DocCategory[] = [];
+
+/**
+ * Suche in der Liste (docSearch.ts): Eingabe und Treffer. Die Eingabe bleibt beim Zurückkehren zur Liste erhalten.
+ * hits ist null, solange nichts eingegeben ist (dann wird nicht gefiltert).
+ */
+export function useDocSearch(docs: DocumentInfo[] | undefined, categories: DocCategory[] | undefined, name: string) {
+  const [query, setQuery] = useEntryState(name, '');
+  const list = docs ?? NO_DOCS;
+  const cats = categories ?? NO_CATEGORIES;
+  // Der Index entsteht neu, wenn sich die Liste ändert; bei einigen hundert Dokumenten dauert das Millisekunden.
+  const index = useMemo(() => buildDocumentIndex(list, cats), [list, cats]);
+  const hits = useMemo(() => searchDocuments(index, query), [index, query]);
+  return { query, setQuery, hits };
+}
+
+/** Suchfeld über der Liste, darunter die Zahl der Treffer. */
+export function DocSearchField({
+  query,
+  onChange,
+  hits,
+}: {
+  query: string;
+  onChange: (query: string) => void;
+  hits: ReadonlyMap<number, number> | null;
+}) {
+  return (
+    <>
+      <input
+        className="search doc-search"
+        type="search"
+        placeholder={t('In {documents} suchen …', { documents: brand.labels.sections.documents })}
+        aria-label={t('In {documents} suchen', { documents: brand.labels.sections.documents })}
+        value={query}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      {hits && (
+        <p className="small muted doc-search-count" role="status">
+          {hits.size === 0 ? t('Nichts gefunden.') : tn('{count} Treffer', '{count} Treffer', hits.size)}
+        </p>
+      )}
+    </>
+  );
 }
 
 export function DocSortSelect({ value, onChange }: { value: DocSort; onChange: (sort: DocSort) => void }) {
@@ -196,6 +243,7 @@ export default function Dokumente({ docId, onToast }: { docId?: number; onToast:
   const [busy, setBusy] = useState<number | null>(null);
   const [sort, setSort] = useDocSort();
   const { isOpen, toggle, show } = useOpenGroups();
+  const { query, setQuery, hits } = useDocSearch(data?.documents, data?.categories, 'document-query');
 
   // Die Kategorie des geöffneten Dokuments ist beim Zurückkehren zur Liste aufgeklappt. Die Ansicht wird beim
   // Wechsel der Adresse neu aufgebaut; deshalb merkt sich das Modul, welches Dokument zuletzt offen war.
@@ -267,7 +315,7 @@ export default function Dokumente({ docId, onToast }: { docId?: number; onToast:
     }
   }
 
-  const groups = groupDocuments(docs, data?.categories ?? [], sort);
+  const groups = groupDocuments(docs, data?.categories ?? [], sort, hits);
 
   return (
     <div>
@@ -276,9 +324,17 @@ export default function Dokumente({ docId, onToast }: { docId?: number; onToast:
           <Caps text={t('{section} verwalten', { section: brand.labels.sections.documents })} />
         </button>
       )}
-      {docs.length === 0 ? <Empty>{t('Es sind noch keine Dateien hinterlegt.')}</Empty> : <DocSortSelect value={sort} onChange={setSort} />}
+      {docs.length === 0 ? (
+        <Empty>{t('Es sind noch keine Dateien hinterlegt.')}</Empty>
+      ) : (
+        <>
+          <DocSearchField query={query} onChange={setQuery} hits={hits} />
+          <DocSortSelect value={sort} onChange={setSort} />
+        </>
+      )}
       {groups.map((g) => (
-        <DocGroupSection key={groupKey(g)} group={g} open={isOpen(groupKey(g))} onToggle={() => toggle(groupKey(g))}>
+        // Bei einer Suche sind alle Kategorien mit Treffern offen.
+        <DocGroupSection key={groupKey(g)} group={g} open={!!hits || isOpen(groupKey(g))} onToggle={() => !hits && toggle(groupKey(g))}>
           <ul className="card-list">
             {g.docs.map((doc) => (
               <li key={doc.id} className="card doc-card">

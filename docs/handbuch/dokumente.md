@@ -12,6 +12,7 @@ Unter **{bereich.documents}** findest du Dateien der {kompanie.name} wie Satzung
 Tippe unten auf **Intern** und dann auf **{bereich.documents}**; mit **‹ Intern** kommst du zurück. Hat deine Rolle das Recht **Intern** nicht, tippst du unten gleich auf **{bereich.documents}**.
 
 ## Was du hier siehst
+- **Suchfeld**: durchsucht Titel und Kategorien der {bereich.documents}. Darunter steht, wie viele Treffer es gibt.
 - **Sortierung**: legt fest, in welcher Reihenfolge die {bereich.documents} innerhalb einer Kategorie stehen.
 - **Kategorien**: je eine Zeile mit dem Namen und in Klammern der Zahl der {bereich.documents}, z. B. „Protokolle (2)“. Was keiner Kategorie angehört, steht zuletzt unter **Weitere {bereich.documents}**. Gibt es gar keine Kategorien, stehen alle {bereich.documents} in einer Liste.
 - **Dokument**: Titel, **Stand** (das Datum des Dokuments), die Art der Datei (z. B. PDF, Bild, Word) und ihre Größe.
@@ -20,6 +21,13 @@ Tippe unten auf **Intern** und dann auf **{bereich.documents}**; mit **‹ Inter
 - **{bereich.documents} verwalten**: nur, wenn du {bereich.documents} pflegen darfst. Dort lädst du {bereich.documents} hoch und änderst sie.
 
 ## So gehst du vor
+### Ein Dokument suchen
+1. Tippe oben in das Suchfeld und gib ein Wort aus dem Titel oder der Kategorie ein, z. B. „Satzung“ oder „2026“.
+2. Die Liste zeigt nur noch die Treffer, die besten zuerst; Kategorien mit Treffern sind aufgeklappt.
+3. Löschst du die Eingabe wieder, siehst du wieder alle {bereich.documents}.
+
+Die Suche verzeiht einiges: Groß- und Kleinschreibung spielen keine Rolle, „ue“ findet „ü“ und „ss“ findet „ß“. Ein Wortanfang reicht („Kasse“ findet „Kassenprüfer“), bei langen Wörtern auch ein Teil vom Ende („Prüfer“ findet „Kassenprüfer“). Findet sie nichts, sucht sie noch einmal und verzeiht dabei kleine Tippfehler („Kasenprüfer“). Gibst du mehrere Wörter ein, muss jedes vorkommen.
+
 ### Ein Dokument finden
 1. Wähle bei **Sortierung**, wie die {bereich.documents} geordnet sein sollen: **Stand neu → alt** (vorgewählt), **Stand alt → neu**, **Name A–Z** oder **Name Z–A**.
 2. Tippe auf den Namen einer Kategorie. Sie klappt auf und zeigt ihre {bereich.documents}. Ein zweiter Tipp klappt sie wieder zu.
@@ -33,6 +41,7 @@ Tippe unten auf **Intern** und dann auf **{bereich.documents}**; mit **‹ Inter
 Word-, Excel-, PowerPoint- und OpenDocument-Dateien haben nur den Knopf **Herunterladen**.
 
 ## Gut zu wissen
+- Die Suche läuft auf deinem Gerät und klappt deshalb auch ohne Netz. Kommst du von einem Dokument zurück, steht deine Eingabe noch im Suchfeld.
 - Beim Öffnen der Seite sind alle Kategorien zugeklappt. Kommst du von einem geöffneten Dokument zurück, ist seine Kategorie aufgeklappt.
 - Dein Gerät merkt sich die gewählte Sortierung. Sie gilt auch auf der Seite **{bereich.documents} verwalten**.
 - Was du einmal geöffnet oder heruntergeladen hast, kannst du auch ohne Netz öffnen. Gibt es eine neue Fassung, lädt die App beim nächsten Öffnen die neue.

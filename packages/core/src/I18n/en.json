@@ -5443,5 +5443,11 @@
   "Überfällig": "Overdue",
   "überfällig": "overdue",
   "„{title}“ über alle Orte. Den Ort wählst du erst beim Ausgeben.": "“{title}” across all places. You choose the place when issuing.",
-  "Achtung: „{title}“ ist vorgemerkt. Bis zur letzten Vormerkung sind nur {free} frei; gibst du mehr aus, reicht es für Vormerkungen nicht mehr. Ausgeben geht trotzdem.": "Note: “{title}” is reserved. Until the last reservation only {free} are available; if you issue more, there will not be enough for the reservations. You can still issue it."
+  "Achtung: „{title}“ ist vorgemerkt. Bis zur letzten Vormerkung sind nur {free} frei; gibst du mehr aus, reicht es für Vormerkungen nicht mehr. Ausgeben geht trotzdem.": "Note: “{title}” is reserved. Until the last reservation only {free} are available; if you issue more, there will not be enough for the reservations. You can still issue it.",
+  "In {documents} suchen": "Search {documents}",
+  "In {documents} suchen …": "Search {documents} …",
+  "{count} Treffer": {
+    "one": "{count} match",
+    "other": "{count} matches"
+  }
 }

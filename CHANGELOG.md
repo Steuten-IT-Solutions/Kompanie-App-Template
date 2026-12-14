@@ -29,6 +29,10 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Neu
 
+- **Suche in den Dokumenten**: Über der Liste der [Dokumente](app:dokumente) und in **Dokumente verwalten** steht ein
+  Suchfeld. Es findet Titel und Kategorien schon beim Tippen und verzeiht einiges: Groß-/Kleinschreibung, „ue“ statt
+  „ü“, Wortanfänge („Kasse“ findet „Kassenprüfer“), Teile langer Wörter („Prüfer“) und kleine Tippfehler. Die Suche
+  läuft auf dem Gerät und klappt auch offline.
 - **Designs für den Countdown**: Ein Countdown-Block in [eigenen Seiten](app:verwaltung/seiten), News in der App und am
   Schwarzen Brett hat jetzt ein Design: **Karte** (wie bisher), **Kästen**, **Kalenderblatt**, **Eine Zeile**, **Klappzahlen**,
   **Kreise** (ein Kreis je Angabe oder einer für alles, der sich ab einem wählbaren Startzeitpunkt bis zum Ziel leert) oder
