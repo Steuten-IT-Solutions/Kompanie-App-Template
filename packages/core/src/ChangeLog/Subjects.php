@@ -61,6 +61,8 @@ final class Subjects
         'POST /admin/update/check', 'POST /admin/backup/encryption/verify',
         // Abgleich der Galerie mit Google Drive (läuft auch von selbst) und neuer Versuch fehlgeschlagener Uploads
         'POST /admin/gallery/sync', 'POST /admin/gallery/retry',
+        // Text älterer Dateien für die Suche: liest die App beim Öffnen der Verwaltung von selbst aus, ändert nichts Sichtbares
+        'PUT /documents/{id}/text',
     ];
 
     /** Stand eines Eintrags der Anwesenheit (AttendanceService) */
