@@ -3260,6 +3260,40 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
 
+  /documents/{id}/text:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      tags: [Verwaltung]
+      summary: Text einer Datei für die Suche nachtragen (liest die App im Browser aus)
+      description: |
+        Für Dateien, die vor der Suche hochgeladen wurden. Gespeichert nur, wenn `version` die aktuelle Fassung ist (sonst `saved: false`).
+      x-capability: manage_documents
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text, version]
+              properties:
+                text: { type: string, description: "Text aus der Datei, '' = Datei ohne Text" }
+                version: { type: string, description: 'Fassung, aus der der Text stammt' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: integer }
+                  version: { type: string }
+                  saved: { type: boolean }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
   /document-categories:
     post:
       tags: [Verwaltung]

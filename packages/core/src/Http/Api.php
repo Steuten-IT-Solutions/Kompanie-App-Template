@@ -1443,6 +1443,7 @@ final class Api
             new Route('POST', '/documents', Cap::ManageDocuments, fn (Request $r) => Response::created($a->documents()->create($r->body, $this->user()->id)), 'documents', $denyRights),
             new Route('PATCH', '/documents/{id}', Cap::ManageDocuments, fn (Request $r) => $a->documents()->update($r->id(), $r->body, $this->user()->id), 'documents', $denyRights),
             new Route('POST', '/documents/{id}/file', Cap::ManageDocuments, fn (Request $r) => $a->documents()->replaceFile($r->id(), $r->input('file'), $this->user()->id, $r->input('text')), 'documents', $denyRights),
+            new Route('PUT', '/documents/{id}/text', Cap::ManageDocuments, fn (Request $r) => $a->documents()->setText($r->id(), $r->input('text'), $r->input('version')), 'documents', $denyRights),
             new Route('DELETE', '/documents/{id}', Cap::ManageDocuments, function (Request $r) use ($a) {
                 $a->documents()->delete($r->id());
                 return ['deleted' => true];

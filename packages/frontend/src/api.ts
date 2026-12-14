@@ -3642,6 +3642,9 @@ export const api = {
     request<DocumentInfo>('POST', `/documents/${id}/file`, { file: await encodeFile(file), text }),
   /** Text der Dateien für die Suche (nur sichtbare Dokumente); die App lädt ihn erst beim Suchen */
   documentTexts: () => request<DocumentText[]>('GET', '/documents/texts'),
+  /** Text einer älteren Datei nachtragen (nur zur genannten Fassung) */
+  setDocumentText: (id: number, text: string, version: string) =>
+    request<{ id: number; version: string; saved: boolean }>('PUT', `/documents/${id}/text`, { text, version }),
   deleteDocument: (id: number) => request<{ deleted: boolean }>('DELETE', `/documents/${id}`),
   createDocCategory: (title: string) => request<DocCategory>('POST', '/document-categories', { title }),
   /** title null: nur translations ändern */
