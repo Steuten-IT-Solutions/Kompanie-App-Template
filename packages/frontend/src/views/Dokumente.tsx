@@ -86,15 +86,22 @@ const NO_CATEGORIES: DocCategory[] = [];
  * Suche in der Liste (docSearch.ts): Eingabe und Treffer. Die Eingabe bleibt beim Zurückkehren zur Liste erhalten.
  * hits ist null, solange nichts eingegeben ist (dann wird nicht gefiltert).
  */
-export function useDocSearch(docs: DocumentInfo[] | undefined, categories: DocCategory[] | undefined, name: string) {
+export function useDocSearch(
+  docs: DocumentInfo[] | undefined,
+  categories: DocCategory[] | undefined,
+  name: string,
+  /** Texte gleich laden, nicht erst beim Suchen (Dokumente verwalten: Hinweis und Nachholen) */
+  preload = false,
+) {
   const [query, setQuery] = useEntryState(name, '');
   const list = docs ?? NO_DOCS;
   const cats = categories ?? NO_CATEGORIES;
-  const texts = useDocTexts(list, query.trim() !== '');
+  const allTexts = useDocTexts(list, preload || query.trim() !== '');
+  const texts = useMemo(() => (allTexts ? new Map([...allTexts].filter((e): e is [number, string] => !!e[1])) : null), [allTexts]);
   // Der Index entsteht neu, wenn sich die Liste oder die Texte ändern; bei einigen hundert Dokumenten dauert das kaum.
   const index = useMemo(() => buildDocumentIndex(list, cats, texts), [list, cats, texts]);
   const hits = useMemo(() => searchDocuments(index, query, texts), [index, query, texts]);
-  return { query, setQuery, hits };
+  return { query, setQuery, hits, texts: allTexts };
 }
 
 /**
@@ -102,7 +109,7 @@ export function useDocSearch(docs: DocumentInfo[] | undefined, categories: DocCa
  * Antwort, so klappt die Suche im Text auch offline. Ohne Netz und ohne gespeicherte Antwort: nur Titel und Kategorie.
  * Nur Texte zur aktuellen Fassung zählen; gibt es eine neue Fassung, holt die App die Texte neu.
  */
-function useDocTexts(docs: DocumentInfo[], wanted: boolean): ReadonlyMap<number, string> | null {
+function useDocTexts(docs: DocumentInfo[], wanted: boolean): ReadonlyMap<number, string | null> | null {
   const [loaded, setLoaded] = useState<DocumentText[] | null>(null);
   // Für welche Liste die Texte zuletzt angefragt wurden: eine neue Liste (z. B. nach dem Hochladen) fragt neu an.
   const [askedFor, setAskedFor] = useState<DocumentInfo[] | null>(null);
@@ -126,7 +133,7 @@ function useDocTexts(docs: DocumentInfo[], wanted: boolean): ReadonlyMap<number,
     if (!loaded) return null;
     // Text einer älteren Fassung nicht verwenden (bis der neue da ist)
     const versions = new Map(docs.map((d) => [d.id, d.version]));
-    return new Map(loaded.filter((x) => x.text && versions.get(x.id) === x.version).map((x) => [x.id, x.text as string]));
+    return new Map(loaded.filter((x) => versions.get(x.id) === x.version).map((x) => [x.id, x.text]));
   }, [loaded, docs]);
 }
 
@@ -231,7 +238,7 @@ export function DocIcon({ kind }: { kind: DocumentInfo['kind'] }) {
 }
 
 /** Lädt die Datei über den Service Worker – danach liegt sie offline im Cache. */
-async function fetchFile(doc: DocumentInfo): Promise<Blob> {
+export async function fetchFile(doc: DocumentInfo): Promise<Blob> {
   await whenControlled();
   let res: Response;
   try {

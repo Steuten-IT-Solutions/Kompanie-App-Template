@@ -5449,5 +5449,8 @@
   "{count} Treffer": {
     "one": "{count} match",
     "other": "{count} matches"
-  }
+  },
+  "Bitte den Text angeben.": "Please provide the text.",
+  "Suche vorbereiten: {done} von {count} Dateien gelesen …": "Preparing search: {done} of {count} files read …",
+  "Nicht durchsuchbar": "Not searchable"
 }

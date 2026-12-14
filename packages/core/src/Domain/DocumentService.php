@@ -271,6 +271,24 @@ final class DocumentService
         return $this->editable($id);
     }
 
+    /**
+     * Text einer Datei nachtragen, die vor der Suche hochgeladen wurde (die App liest ihn beim Öffnen von „Dokumente
+     * verwalten“ im Browser aus). Nur für die Fassung, aus der er stammt: Kam inzwischen eine neue, bleibt alles, wie es ist.
+     *
+     * @return array{id: int, version: string, saved: bool}
+     */
+    public function setText(int $id, mixed $text, mixed $version): array
+    {
+        $doc = $this->repository()->find($id) ?? throw ApiError::notFound(I18n::t('Dokument nicht gefunden.'));
+        $content = self::validText($text) ?? throw ApiError::invalid(I18n::t('Bitte den Text angeben.'));
+        $saved = $version === $doc['version'];
+        if ($saved) {
+            // updated_at bleibt: Für Mitglieder hat sich am Dokument nichts geändert.
+            $this->repository()->update($id, ['content_text' => $content]);
+        }
+        return ['id' => $id, 'version' => $doc['version'], 'saved' => $saved];
+    }
+
     public function delete(int $id): void
     {
         $doc = $this->repository()->find($id) ?? throw ApiError::notFound(I18n::t('Dokument nicht gefunden.'));

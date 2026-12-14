@@ -7474,6 +7474,49 @@ test('Dokumente: hochladen, Kategorien eingeklappt, PDF anzeigen, Sortierung gem
   }
 });
 
+test('Dokumente: Text älterer Dateien beim Öffnen der Verwaltung nachholen, ohne Text „Nicht durchsuchbar“', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const content = `BT /F1 12 Tf 20 100 Td (Kassenbericht Schatzmeister${id}) Tj ET`;
+  const pdf =
+    '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n' +
+    '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Resources<</Font<</F1 5 0 R>>>>/Contents 4 0 R>>endobj\n' +
+    `4 0 obj<</Length ${content.length}>>stream\n${content}\nendstream endobj\n` +
+    '5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n';
+  // Kleinstes PNG (1×1 Pixel)
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  await login(page, 'admin', ADMIN_PASSWORD);
+  // Hochgeladen wie aus einer älteren Version: ohne Text
+  await page.evaluate(
+    async ({ id, pdf, png }) => {
+      const cfg = window.KOMPANIE_CONFIG!;
+      const headers = { [cfg.csrf.header]: cfg.csrf.token, 'Content-Type': 'application/json' };
+      for (const [title, name, data] of [
+        [`Bericht ${id}`, 'bericht.pdf', btoa(pdf)],
+        [`Plakat ${id}`, 'plakat.png', png],
+      ]) {
+        await fetch(cfg.apiBase + 'documents', {
+          method: 'POST',
+          headers,
+          credentials: 'same-origin',
+          body: JSON.stringify({ title, date: '2026-01-01', file: { name, data } }),
+        });
+      }
+    },
+    { id, pdf, png },
+  );
+  await internMenu(page, 'Dokumente');
+  await page.getByRole('button', { name: 'Dokumente verwalten' }).click();
+  const poster = page.locator('.card.row', { hasText: `Plakat ${id}` });
+  const report = page.locator('.card.row', { hasText: `Bericht ${id}` });
+  const search = page.getByLabel('In Dokumente suchen', { exact: true });
+  await search.fill(id);
+  await expect(poster.locator('.badge', { hasText: 'Nicht durchsuchbar' })).toBeVisible();
+  await expect(report.locator('.badge', { hasText: 'Nicht durchsuchbar' })).toHaveCount(0);
+  await search.fill(`schatzmeister${id}`);
+  await expect(report.locator('.doc-snippet mark')).toHaveText(`Schatzmeister${id}`);
+  await expect(poster).toHaveCount(0);
+});
+
 test('Dokumente: Kategorien per Ziehen am Griff umsortieren, bleibt nach dem Neuladen', async ({ page }) => {
   const id = Date.now().toString(36);
   const names = ['A', 'B', 'C'].map((n) => `Ordner ${n} ${id}`);

@@ -152,6 +152,19 @@ final class DocumentServiceTest extends TestCase
         $this->call('POST', '/documents/' . $public['id'] . '/file', ['file' => self::file('satzung.pdf')]);
         $this->assertNull($byId()[$public['id']]['text']);
 
+        // Nachtragen für ältere Dateien: nur zur aktuellen Fassung, nur mit manage_documents
+        $res = $this->call('PUT', '/documents/' . $plain['id'] . '/text', ['text' => 'Alter Text', 'version' => $plain['version']]);
+        $this->assertSame(['id' => $plain['id'], 'version' => $plain['version'], 'saved' => true], $res->data);
+        $this->assertSame('Alter Text', $byId()[$plain['id']]['text']);
+        $res = $this->call('PUT', '/documents/' . $plain['id'] . '/text', ['text' => 'Anders', 'version' => 'veraltet']);
+        $this->assertFalse($res->data['saved']);
+        $this->assertSame('Alter Text', $byId()[$plain['id']]['text']);
+        $this->assertSame(400, $this->call('PUT', '/documents/' . $plain['id'] . '/text', ['version' => $plain['version']])->status);
+        $this->assertSame(404, $this->call('PUT', '/documents/999/text', ['text' => '', 'version' => 'x'])->status);
+        $this->users->current = $this->m;
+        $this->assertSame(403, $this->call('PUT', '/documents/' . $plain['id'] . '/text', ['text' => 'x', 'version' => $plain['version']])->status);
+        $this->users->current = $this->admin;
+
         // Höchstlänge
         $long = $this->upload('Lang', ['text' => str_repeat('ä', DocumentService::TEXT_MAX + 10)]);
         $this->assertSame(DocumentService::TEXT_MAX, mb_strlen((string) $byId()[$long['id']]['text']));

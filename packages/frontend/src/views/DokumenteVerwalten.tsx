@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useDragSort, useSaveQueue } from '../dragSort';
 import { api, type DocCategory, type DocumentInfo, type DocumentMeta, type DocVisibility } from '../api';
 import brand from '../generated/brand';
@@ -11,6 +11,7 @@ import {
   DocGroupSection,
   DocSearchField,
   DocSnippet,
+  fetchFile,
   DocSortSelect,
   typeLabel,
   useDocSearch,
@@ -18,7 +19,8 @@ import {
   useOpenGroups,
   VISIBILITY_LABELS,
 } from './Dokumente';
-import { extractText, fileExt } from '../docText';
+import { extractText, fileExt, hasTextFormat } from '../docText';
+import { previewRole } from '../preview';
 import { confirmAsk, promptAsk } from '../ask';
 import { IconButton } from '../icons';
 import { t, tn } from '../i18n';
@@ -99,6 +101,55 @@ const titleFromFile = (name: string) =>
     .trim();
 
 /** Wer Dokumente pflegt (manage_documents), verwaltet hier alle Dokumente und ihre Kategorien. */
+/**
+ * Text für die Suche bei Dateien nachholen, die vor der Suche hochgeladen wurden (Text noch nicht ausgelesen): beim
+ * Öffnen dieser Seite automatisch im Hintergrund, eine Datei nach der anderen. Die App lädt jede Datei einmal, liest den
+ * Text (docText.ts) und speichert ihn. Ohne Netz oder bei einem Fehler hört sie auf und macht beim nächsten Öffnen
+ * weiter. Bilder und alte Office-Formate haben keinen Text; sie werden ohne Laden als „ohne Text“ gespeichert.
+ * Nicht in der Vorschau als andere Person (die soll nichts ändern). Gibt den Fortschritt zurück, solange es läuft.
+ */
+function useTextBackfill(
+  docs: DocumentInfo[] | undefined,
+  texts: ReadonlyMap<number, string | null> | null,
+  onDone: () => void,
+): { done: number; count: number } | null {
+  const [progress, setProgress] = useState<{ done: number; count: number } | null>(null);
+  const started = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!docs || !texts || started.current || previewRole()) return;
+    // Nur Dokumente, deren Text zur aktuellen Fassung „noch nicht ausgelesen“ ist (texts enthält nur aktuelle Fassungen).
+    const todo = docs.filter((d) => texts.has(d.id) && texts.get(d.id) === null);
+    if (todo.length === 0) return;
+    started.current = true;
+    void (async () => {
+      let done = 0;
+      setProgress({ done, count: todo.length });
+      for (const doc of todo) {
+        if (!mounted.current) return;
+        try {
+          const text = hasTextFormat(doc.ext) ? await extractText(await fetchFile(doc), doc.ext) : '';
+          await api.setDocumentText(doc.id, text, doc.version);
+        } catch {
+          break; // ohne Netz o. Ä.: beim nächsten Öffnen weiter
+        }
+        done++;
+        if (mounted.current) setProgress({ done, count: todo.length });
+      }
+      if (!mounted.current) return;
+      setProgress(null);
+      if (done > 0) onDone();
+    })();
+  }, [docs, texts, onDone]);
+  return progress;
+}
+
 export default function DokumenteVerwalten({ onToast }: { onToast: (msg: string) => void }) {
   // Zum Bearbeiten die deutschen Namen samt Fassungen je Sprache
   const { data, error, loading, reload, setData } = useAsync(api.documentsSource, [], 'documents-source');
@@ -113,7 +164,8 @@ export default function DokumenteVerwalten({ onToast }: { onToast: (msg: string)
   const [formError, setFormError] = useState<string | null>(null);
   const [sort, setSort] = useDocSort();
   const { isOpen, toggle, show } = useOpenGroups();
-  const { query, setQuery, hits } = useDocSearch(data?.documents, data?.categories, 'document-manage-query');
+  const { query, setQuery, hits, texts } = useDocSearch(data?.documents, data?.categories, 'document-manage-query', true);
+  const preparing = useTextBackfill(data?.documents, texts, reload);
   const saveOrder = useSaveQueue();
   const sortCategories = useDragSort(data?.categories ?? [], reorderCategories);
 
@@ -260,6 +312,11 @@ export default function DokumenteVerwalten({ onToast }: { onToast: (msg: string)
       ) : (
         <>
           <DocSearchField query={query} onChange={setQuery} hits={hits} />
+          {preparing && (
+            <p className="small muted doc-search-count" role="status">
+              {t('Suche vorbereiten: {done} von {count} Dateien gelesen …', preparing)}
+            </p>
+          )}
           <DocSortSelect value={sort} onChange={setSort} />
         </>
       )}
@@ -293,7 +350,10 @@ export default function DokumenteVerwalten({ onToast }: { onToast: (msg: string)
                 ) : (
                   <li key={doc.id} className="card row">
                     <div className="row-main">
-                      <div className="row-title">{doc.title}</div>
+                      <div className="row-title">
+                        {doc.title}
+                        {texts?.get(doc.id) === '' && <span className="badge badge-level-guest">{t('Nicht durchsuchbar')}</span>}
+                      </div>
                       <div className="row-sub">
                         {categoryTitle(doc.category_id)} · {t('Stand {date}', { date: formatDate(doc.date) })} · {typeLabel(doc)},{' '}
                         {formatBytes(doc.size)}

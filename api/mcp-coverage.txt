@@ -88,6 +88,7 @@ PUT /me/locale                    | Sprache ist eine Einstellung der App
 POST /gallery/submissions         | Hochladen von Bildern
 POST /gallery/video-uploads*      | Hochladen von Videos
 POST /documents/{id}/file         | Hochladen von Dateien
+PUT /documents/{id}/text          | Text aus der Datei liest nur die App im Browser aus (für die Suche), kein Inhalt zum Ändern
 PUT /members/{id}/photo           | Hochladen eines Fotos
 POST /ranks/{id}/badge            | Hochladen eines Abzeichens
 POST /sponsors/{id}/logo          | Hochladen eines Logos

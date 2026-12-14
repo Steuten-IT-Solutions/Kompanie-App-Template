@@ -66,6 +66,8 @@ Hat der Admin unter **Einstellungen → Sprachen** Englisch eingeschaltet, träg
 - Löschst du eine Kategorie, bleiben ihre {bereich.documents} erhalten und stehen danach unter **Weitere {bereich.documents}**.
 - Wer ein Dokument auf dem Gerät gespeichert hatte, bekommt nach einer neuen Fassung beim nächsten Öffnen die neue. Gelöschte {bereich.documents} entfernt die App auch von den Geräten der {rolle.member}, sobald sie dort die Liste der {bereich.documents} öffnen.
 - Beim Hochladen liest die App den Text aus PDF-, Word-, Excel-, PowerPoint- und OpenDocument-Dateien, damit die Suche ihn findet. Das passiert auf deinem Gerät und kann bei langen Dateien ein paar Sekunden dauern. Gescannte PDFs und Bilder haben keinen Text.
+- Bei Dateien, die hochgeladen wurden, bevor es die Suche gab, holt die App das nach: Öffnest du diese Seite, liest sie im Hintergrund eine Datei nach der anderen. Solange das läuft, steht unter dem Suchfeld „Suche vorbereiten: … von … Dateien gelesen“. Brichst du ab oder hast kein Netz, macht sie beim nächsten Öffnen weiter.
+- **Nicht durchsuchbar** steht bei Dateien ohne Text (Scan, Bild, alte Office-Formate .doc, .xls, .ppt). Die Suche findet sie nur über Titel und Kategorie. Lädst du z. B. statt eines Scans eine PDF mit Text als **Neue Fassung** hoch, ist sie durchsuchbar. Den Hinweis sieht nur, wer {bereich.documents} pflegt.
 - Beim Hochladen gibt es keine Benachrichtigung.
 
 ## Siehe auch

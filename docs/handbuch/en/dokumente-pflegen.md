@@ -63,6 +63,8 @@ If the admin has switched on English under **Settings → Languages**, an admin 
 - If you delete a category, its {bereich.documents} are kept and then appear under **More {bereich.documents}**.
 - Anyone who had stored a document on their device gets the new version the next time they open it. The app also removes deleted {bereich.documents} from the {rolle.member} accounts’ devices as soon as they open the list of {bereich.documents} there.
 - When uploading, the app reads the text from PDF, Word, Excel, PowerPoint and OpenDocument files so that the search finds it. This happens on your device and can take a few seconds for long files. Scanned PDFs and images have no text.
+- For files uploaded before the search existed, the app catches up: when you open this page, it reads one file after another in the background. While this runs, “Preparing search: … of … files read” appears below the search field. If you leave or have no connection, it continues the next time you open the page.
+- **Not searchable** is shown for files without text (scan, image, old Office formats .doc, .xls, .ppt). The search only finds them by title and category. If you upload e.g. a PDF with text instead of a scan as a **New version**, it becomes searchable. Only those who maintain {bereich.documents} see this note.
 - There is no notification when uploading.
 
 ## See also
