@@ -136,6 +136,7 @@ final class Tools
             self::tool('list_pages', 'List pages', 'Own pages of the app that the person may see.', 'GET', '/pages', false, false, $none),
             self::tool('get_page', 'Get page', 'One own page with its blocks.', 'GET', '/pages/{id}', false, false, self::object($id('Id of the page (from list_pages).'), ['id'])),
             self::tool('list_documents', 'List documents', 'Documents (names, categories, links) that the person may see.', 'GET', '/documents', false, false, $none),
+            self::tool('get_document_texts', 'Get document texts', 'Text of the files of the documents the person may see, to search or quote their content; ids as in list_documents. Empty text: the file has no text (scan, picture); null: not read yet.', 'GET', '/documents/texts', false, false, $none),
             self::tool('list_gallery', 'List gallery', 'Gallery albums by year.', 'GET', '/gallery', false, false, $none),
             self::tool('get_album', 'Get album', 'One gallery album with its pictures and videos.', 'GET', '/gallery/{id}', false, false, self::object($id('Id of the album (from list_gallery).'), ['id'])),
             self::tool('list_lists', 'List lists', 'Lists of the company (e.g. who brings what) with counts.', 'GET', '/lists', false, true, $listOnly),

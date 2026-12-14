@@ -3163,6 +3163,7 @@ paths:
                 visibility: { type: string, enum: [members, managers], default: members }
                 file: { $ref: '#/components/schemas/DocumentFile' }
                 translations: { $ref: '#/components/schemas/TitleTranslationsInput' }
+                text: { type: string, description: 'Text aus der Datei für die Suche (liest die App im Browser aus); ohne HTML gespeichert, höchstens 200000 Zeichen. Leer = Datei ohne Text, fehlt = noch nicht ausgelesen.' }
       responses:
         '201':
           description: Angelegt
@@ -3170,6 +3171,29 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/DocumentInfo' }
         '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /documents/texts:
+    get:
+      tags: [Verwaltung]
+      summary: Text aus den Dateien der sichtbaren Dokumente, für die Suche in der App
+      description: |
+        Wie die Liste nur Dokumente, die die Person sehen darf. Getrennt von `GET /documents`, damit die Liste klein bleibt; die App lädt die Texte erst beim Suchen.
+      x-capability: 'view_documents oder view_restricted_documents'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, version, text]
+                  properties:
+                    id: { type: integer }
+                    version: { type: string, description: 'Fassung der Datei wie in DocumentInfo' }
+                    text: { type: [string, 'null'], description: "'' = Datei ohne Text (Scan, Bild), null = noch nicht ausgelesen" }
         '403': { $ref: '#/components/responses/Error' }
 
   /documents/{id}:
@@ -3225,6 +3249,7 @@ paths:
               required: [file]
               properties:
                 file: { $ref: '#/components/schemas/DocumentFile' }
+                text: { type: string, description: 'Text der neuen Fassung für die Suche; fehlt er, gilt das Dokument als noch nicht ausgelesen.' }
       responses:
         '200':
           description: OK

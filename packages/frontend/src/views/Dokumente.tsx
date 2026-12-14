@@ -1,5 +1,5 @@
-import { Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { can, type DocCategory, type DocumentInfo, type DocVisibility } from '../api';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { api, can, type DocCategory, type DocumentInfo, type DocumentText, type DocVisibility } from '../api';
 import brand from '../generated/brand';
 import { previewRole } from '../preview';
 import {
@@ -12,7 +12,7 @@ import {
   type DocGroup,
   type DocSort,
 } from '../documents';
-import { buildDocumentIndex, searchDocuments } from '../docSearch';
+import { buildDocumentIndex, searchDocuments, type DocHit, type Snippet } from '../docSearch';
 import { formatBytes, formatDate } from '../format';
 import { pruneDocumentCache, whenControlled } from '../offline';
 import { goBack, navigate, useEntryState } from '../router';
@@ -90,10 +90,56 @@ export function useDocSearch(docs: DocumentInfo[] | undefined, categories: DocCa
   const [query, setQuery] = useEntryState(name, '');
   const list = docs ?? NO_DOCS;
   const cats = categories ?? NO_CATEGORIES;
-  // Der Index entsteht neu, wenn sich die Liste ändert; bei einigen hundert Dokumenten dauert das Millisekunden.
-  const index = useMemo(() => buildDocumentIndex(list, cats), [list, cats]);
-  const hits = useMemo(() => searchDocuments(index, query), [index, query]);
+  const texts = useDocTexts(list, query.trim() !== '');
+  // Der Index entsteht neu, wenn sich die Liste oder die Texte ändern; bei einigen hundert Dokumenten dauert das kaum.
+  const index = useMemo(() => buildDocumentIndex(list, cats, texts), [list, cats, texts]);
+  const hits = useMemo(() => searchDocuments(index, query, texts), [index, query, texts]);
   return { query, setQuery, hits };
+}
+
+/**
+ * Text der Dateien für die Suche, erst geladen, wenn jemand sucht (wanted). Wie jede Abfrage hält der Service Worker die
+ * Antwort, so klappt die Suche im Text auch offline. Ohne Netz und ohne gespeicherte Antwort: nur Titel und Kategorie.
+ * Nur Texte zur aktuellen Fassung zählen; gibt es eine neue Fassung, holt die App die Texte neu.
+ */
+function useDocTexts(docs: DocumentInfo[], wanted: boolean): ReadonlyMap<number, string> | null {
+  const [loaded, setLoaded] = useState<DocumentText[] | null>(null);
+  // Für welche Liste die Texte zuletzt angefragt wurden: eine neue Liste (z. B. nach dem Hochladen) fragt neu an.
+  const [askedFor, setAskedFor] = useState<DocumentInfo[] | null>(null);
+  const needed = wanted && docs.length > 0 && askedFor !== docs;
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!needed) return;
+    setAskedFor(docs);
+    api
+      .documentTexts()
+      .then((texts) => mounted.current && setLoaded(texts))
+      .catch(() => undefined);
+  }, [needed, docs]);
+  return useMemo(() => {
+    if (!loaded) return null;
+    // Text einer älteren Fassung nicht verwenden (bis der neue da ist)
+    const versions = new Map(docs.map((d) => [d.id, d.version]));
+    return new Map(loaded.filter((x) => x.text && versions.get(x.id) === x.version).map((x) => [x.id, x.text as string]));
+  }, [loaded, docs]);
+}
+
+/** Ausschnitt aus dem Text, das gefundene Wort hervorgehoben. */
+export function DocSnippet({ snippet }: { snippet: Snippet | null | undefined }) {
+  if (!snippet) return null;
+  return (
+    <div className="row-sub doc-snippet">
+      {snippet.before}
+      <mark>{snippet.match}</mark>
+      {snippet.after}
+    </div>
+  );
 }
 
 /** Suchfeld über der Liste, darunter die Zahl der Treffer. */
@@ -104,7 +150,7 @@ export function DocSearchField({
 }: {
   query: string;
   onChange: (query: string) => void;
-  hits: ReadonlyMap<number, number> | null;
+  hits: ReadonlyMap<number, DocHit> | null;
 }) {
   return (
     <>
@@ -354,6 +400,7 @@ export default function Dokumente({ docId, onToast }: { docId?: number; onToast:
                         size: formatBytes(doc.size),
                       })}
                     </div>
+                    <DocSnippet snippet={hits?.get(doc.id)?.snippet} />
                     {offline[doc.id] && <div className="doc-offline">{t('✓ Auch offline verfügbar')}</div>}
                   </div>
                 </div>
