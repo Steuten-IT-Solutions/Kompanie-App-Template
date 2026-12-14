@@ -6,7 +6,17 @@ import { formatBytes, formatDate, todayYmd } from '../format';
 import { goBack } from '../router';
 import { Empty, ErrorBox, FileInput, Loading, useAsync } from '../ui';
 import { docGroupKey, groupDocuments, groupKey } from '../documents';
-import { ACCEPT, DocGroupSection, DocSortSelect, typeLabel, useDocSort, useOpenGroups, VISIBILITY_LABELS } from './Dokumente';
+import {
+  ACCEPT,
+  DocGroupSection,
+  DocSearchField,
+  DocSortSelect,
+  typeLabel,
+  useDocSearch,
+  useDocSort,
+  useOpenGroups,
+  VISIBILITY_LABELS,
+} from './Dokumente';
 import { confirmAsk, promptAsk } from '../ask';
 import { IconButton } from '../icons';
 import { t, tn } from '../i18n';
@@ -101,6 +111,7 @@ export default function DokumenteVerwalten({ onToast }: { onToast: (msg: string)
   const [formError, setFormError] = useState<string | null>(null);
   const [sort, setSort] = useDocSort();
   const { isOpen, toggle, show } = useOpenGroups();
+  const { query, setQuery, hits } = useDocSearch(data?.documents, data?.categories, 'document-manage-query');
   const saveOrder = useSaveQueue();
   const sortCategories = useDragSort(data?.categories ?? [], reorderCategories);
 
@@ -233,13 +244,25 @@ export default function DokumenteVerwalten({ onToast }: { onToast: (msg: string)
       <input ref={replaceInput} type="file" accept={ACCEPT} hidden onChange={(e) => replace(e.target.files?.[0] ?? null)} />
 
       <h3 className="section-title">{sec.documents}</h3>
-      {docs.length === 0 ? <Empty>{t('Noch keine Dateien.')}</Empty> : <DocSortSelect value={sort} onChange={setSort} />}
-      {groupDocuments(docs, categories, sort).map((g) => {
+      {docs.length === 0 ? (
+        <Empty>{t('Noch keine Dateien.')}</Empty>
+      ) : (
+        <>
+          <DocSearchField query={query} onChange={setQuery} hits={hits} />
+          <DocSortSelect value={sort} onChange={setSort} />
+        </>
+      )}
+      {groupDocuments(docs, categories, sort, hits).map((g) => {
         const key = groupKey(g);
         // Während ein Dokument bearbeitet wird, bleibt seine Kategorie offen.
         const editingHere = g.docs.some((d) => d.id === editing?.id);
         return (
-          <DocGroupSection key={key} group={g} open={editingHere || isOpen(key)} onToggle={() => !editingHere && toggle(key)}>
+          <DocGroupSection
+            key={key}
+            group={g}
+            open={editingHere || !!hits || isOpen(key)}
+            onToggle={() => !editingHere && !hits && toggle(key)}
+          >
             <ul className="card-list">
               {g.docs.map((doc) =>
                 editing?.id === doc.id ? (

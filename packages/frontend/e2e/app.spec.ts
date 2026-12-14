@@ -7425,6 +7425,20 @@ test('Dokumente: hochladen, Kategorien eingeklappt, PDF anzeigen, Sortierung gem
     await group.getByRole('button', { name: `Satzungen ${id} (1)` }).click();
     await doc.getByRole('button', { name: 'Öffnen' }).click();
     await expect(page.getByAltText(`Satzung ${id}, Seite 1 von 1`)).toBeVisible();
+
+    // Suche (docSearch.ts) läuft auf dem Gerät, also auch offline: Treffer aufgeklappt, Tippfehler verziehen.
+    await page.getByRole('button', { name: '‹ Alle Dokumente' }).click();
+    const search = page.getByLabel('In Dokumente suchen', { exact: true });
+    await search.fill(`satzunk ${id}`);
+    await expect(page.locator('.doc-search-count')).toHaveText('1 Treffer');
+    await expect(doc).toBeVisible();
+    await shot(page, 'dokumente-suche');
+    await search.fill(`Protokoll ${id}`);
+    await expect(page.locator('.doc-search-count')).toHaveText('Nichts gefunden.');
+    await expect(group).toHaveCount(0);
+    await search.fill('');
+    await expect(page.locator('.doc-search-count')).toHaveCount(0);
+    await expect(group).toBeVisible();
   } finally {
     await page.context().setOffline(false);
   }

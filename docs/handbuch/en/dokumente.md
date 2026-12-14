@@ -9,6 +9,7 @@ Under **{bereich.documents}** you find files of {kompanie.name} such as statutes
 Tap **Internal** at the bottom and then **{bereich.documents}**; **‹ Internal** takes you back. If your role doesn’t have the **Internal** permission, tap **{bereich.documents}** at the bottom directly.
 
 ## What you see here
+- **Search field**: searches the titles and categories of the {bereich.documents}. Below it you see how many matches there are.
 - **Sorting**: sets the order of the {bereich.documents} within a category.
 - **Categories**: one row each with the name and, in brackets, the number of {bereich.documents}, e.g. “Minutes (2)”. Anything without a category comes last under **More {bereich.documents}**. If there are no categories at all, all {bereich.documents} are in one list.
 - **Document**: title, **Version date** (the date of the document), the type of file (e.g. PDF, image, Word) and its size.
@@ -17,6 +18,13 @@ Tap **Internal** at the bottom and then **{bereich.documents}**; **‹ Internal*
 - **Manage {bereich.documents}**: only if you may maintain {bereich.documents}. There you upload and change {bereich.documents}.
 
 ## Step by step
+### Search for a document
+1. Tap the search field at the top and enter a word from the title or the category, e.g. “statutes” or “2026”.
+2. The list now only shows the matches, best first; categories with matches are open.
+3. When you delete your entry, you see all {bereich.documents} again.
+
+The search is forgiving: upper and lower case don’t matter, and in German “ue” finds “ü” and “ss” finds “ß”. The start of a word is enough (“treas” finds “treasurer”), for long words also a part from the end (in German “Prüfer” finds “Kassenprüfer”). If it finds nothing, it searches again and forgives small typos (“treasurre”). If you enter several words, each one has to appear.
+
 ### Find a document
 1. Under **Sorting**, choose how the {bereich.documents} should be ordered: **Date new → old** (preselected), **Date old → new**, **Name A–Z** or **Name Z–A**.
 2. Tap the name of a category. It opens and shows its {bereich.documents}. A second tap closes it again.
@@ -30,6 +38,7 @@ Tap **Internal** at the bottom and then **{bereich.documents}**; **‹ Internal*
 Word, Excel, PowerPoint and OpenDocument files only have the **Download** button.
 
 ## Good to know
+- The search runs on your device, so it also works without a connection. When you come back from a document, your entry is still in the search field.
 - When the page opens, all categories are closed. When you come back from an open document, its category is open.
 - Your device remembers the chosen sorting. It also applies on the **Manage {bereich.documents}** page.
 - Anything you have opened or downloaded once can be opened without a connection too. If there is a new version, the app loads it the next time you open it.

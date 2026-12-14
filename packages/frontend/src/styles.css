@@ -4139,6 +4139,10 @@ select.attendance-response {
 .doc-sort {
   margin: 0 0 6px;
 }
+/* Zahl der Treffer unter dem Suchfeld der Dokumente (das Feld hat unten 14px Abstand) */
+.doc-search-count {
+  margin: -6px 0 10px;
+}
 .member-sort {
   margin: -4px 0 14px;
 }
