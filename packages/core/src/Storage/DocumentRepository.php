@@ -19,16 +19,33 @@ final class DocumentRepository
     {
     }
 
+    /** Spalten eines Dokuments ohne den Text der Datei (der kann groß sein und wird nur für die Suche gebraucht). */
+    private const COLUMNS = 'id, title, category_id, doc_date, visibility, file, ext, size, version, uploaded_by, created_at, updated_at';
+
     /** @return list<Document> nach Titel (feste Reihenfolge; sortiert wird in der App) */
     public function all(): array
     {
-        return array_values(array_map(self::document(...), $this->db->select('SELECT * FROM {documents} ORDER BY title ASC, id ASC')));
+        return array_values(array_map(self::document(...), $this->db->select('SELECT ' . self::COLUMNS . ' FROM {documents} ORDER BY title ASC, id ASC')));
+    }
+
+    /**
+     * Text aus den Dateien für die Suche: Kennung des Dokuments => Text ('' = Datei ohne Text, null = noch nicht ausgelesen).
+     *
+     * @return array<int, string|null>
+     */
+    public function texts(): array
+    {
+        $out = [];
+        foreach ($this->db->select('SELECT id, content_text FROM {documents}') as $r) {
+            $out[(int) $r['id']] = $r['content_text'] === null ? null : (string) $r['content_text'];
+        }
+        return $out;
     }
 
     /** @return Document|null */
     public function find(int $id): ?array
     {
-        $row = $this->db->selectOne('SELECT * FROM {documents} WHERE id = ?', [$id]);
+        $row = $this->db->selectOne('SELECT ' . self::COLUMNS . ' FROM {documents} WHERE id = ?', [$id]);
         return $row === null ? null : self::document($row);
     }
 

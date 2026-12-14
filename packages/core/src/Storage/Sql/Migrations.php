@@ -2815,6 +2815,13 @@ WHERE title IS NULL",
                     'ALTER TABLE {inventory_issues} ADD COLUMN due_on TEXT DEFAULT NULL',
                 ],
             ],
+            // Suche in den Dokumenten (Plan „Textsuche in der Dokumentenliste“): Text aus der Datei, den der Browser beim
+            // Hochladen ausliest (docText.ts). NULL = noch nicht ausgelesen (ältere Dateien, Upload aus einer älteren
+            // Version), '' = die Datei hat keinen Text (Scan, Bild, altes Office-Format).
+            91 => [
+                'mysql' => ['ALTER TABLE {documents} ADD COLUMN content_text mediumtext DEFAULT NULL'],
+                'sqlite' => ['ALTER TABLE {documents} ADD COLUMN content_text TEXT DEFAULT NULL'],
+            ],
         ];
     }
 

@@ -7399,15 +7399,29 @@ test('Dokumente: hochladen, Kategorien eingeklappt, PDF anzeigen, Sortierung gem
   await page.getByLabel('Kategorie', { exact: true }).selectOption({ label: `Satzungen ${id}` });
   await page.getByRole('button', { name: 'Hochladen' }).click();
   await expect(page.locator('.toast')).toHaveText(`„Satzung ${id}“ hochgeladen`);
+  // PDF mit Text: Den liest der Browser beim Hochladen für die Suche aus (docText.ts).
+  const words = `Beschluss zur Fahnenweihe ${id}`;
+  const content = `BT /F1 12 Tf 20 100 Td (${words}) Tj ET`;
+  const textPdf = Buffer.from(
+    '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n' +
+      '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Resources<</Font<</F1 5 0 R>>>>/Contents 4 0 R>>endobj\n' +
+      `4 0 obj<</Length ${content.length}>>stream\n${content}\nendstream endobj\n` +
+      '5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n',
+  );
+  await page.getByLabel('Datei').setInputFiles({ name: 'protokoll.pdf', mimeType: 'application/pdf', buffer: textPdf });
+  await page.getByLabel('Titel').fill(`Protokoll ${id}`);
+  await page.getByLabel('Kategorie', { exact: true }).selectOption({ label: `Satzungen ${id}` });
+  await page.getByRole('button', { name: 'Hochladen' }).click();
+  await expect(page.locator('.toast')).toHaveText(`„Protokoll ${id}“ hochgeladen`);
 
   await login(page, 'mitglied1');
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   await internMenu(page, 'Dokumente');
   const group = page.locator('.doc-group', { hasText: `Satzungen ${id}` });
   const doc = group.locator('.doc-card', { hasText: `Satzung ${id}` });
-  await expect(group.getByRole('button', { name: `Satzungen ${id} (1)` })).toHaveAttribute('aria-expanded', 'false');
+  await expect(group.getByRole('button', { name: `Satzungen ${id} (2)` })).toHaveAttribute('aria-expanded', 'false');
   await expect(doc).toBeHidden();
-  await group.getByRole('button', { name: `Satzungen ${id} (1)` }).click();
+  await group.getByRole('button', { name: `Satzungen ${id} (2)` }).click();
   await doc.getByRole('button', { name: 'Öffnen' }).click();
   await expect(page.getByAltText(`Satzung ${id}, Seite 1 von 1`)).toBeVisible();
   await page.getByRole('button', { name: '‹ Alle Dokumente' }).click();
@@ -7420,20 +7434,36 @@ test('Dokumente: hochladen, Kategorien eingeklappt, PDF anzeigen, Sortierung gem
   await page.reload();
   await expect(page.getByLabel('Sortierung')).toHaveValue('name-asc');
 
+  // Suche im Text der Datei, mit Ausschnitt und hervorgehobenem Wort (Tippfehler verziehen). Die Texte lädt die App
+  // beim ersten Suchen; danach liegen sie auch offline vor.
+  const search = page.getByLabel('In Dokumente suchen', { exact: true });
+  const textHit = group.locator('.doc-card', { hasText: `Protokoll ${id}` });
+  await search.fill(`fahnenwihe ${id}`);
+  await expect(page.locator('.doc-search-count')).toHaveText('1 Treffer');
+  await expect(textHit.locator('.doc-snippet mark')).toHaveText('Fahnenweihe');
+  await expect(textHit.locator('.doc-snippet')).toHaveText(words);
+  await shot(page, 'dokumente-suche-text');
+  await search.fill('');
+
   await page.context().setOffline(true);
   try {
-    await group.getByRole('button', { name: `Satzungen ${id} (1)` }).click();
+    await page.reload();
+    await group.getByRole('button', { name: `Satzungen ${id} (2)` }).click();
     await doc.getByRole('button', { name: 'Öffnen' }).click();
     await expect(page.getByAltText(`Satzung ${id}, Seite 1 von 1`)).toBeVisible();
 
     // Suche (docSearch.ts) läuft auf dem Gerät, also auch offline: Treffer aufgeklappt, Tippfehler verziehen.
     await page.getByRole('button', { name: '‹ Alle Dokumente' }).click();
-    const search = page.getByLabel('In Dokumente suchen', { exact: true });
     await search.fill(`satzunk ${id}`);
     await expect(page.locator('.doc-search-count')).toHaveText('1 Treffer');
     await expect(doc).toBeVisible();
     await shot(page, 'dokumente-suche');
-    await search.fill(`Protokoll ${id}`);
+    // Text der Dateien auch offline (nach dem Neuladen aus dem Speicher des Service Workers)
+    await search.fill(`fahnenwihe ${id}`);
+    await expect(page.locator('.doc-search-count')).toHaveText('1 Treffer');
+    await expect(textHit.locator('.doc-snippet mark')).toHaveText('Fahnenweihe');
+    await expect(textHit.locator('.doc-snippet')).toHaveText(words);
+    await search.fill(`Gartenfest ${id}`);
     await expect(page.locator('.doc-search-count')).toHaveText('Nichts gefunden.');
     await expect(group).toHaveCount(0);
     await search.fill('');

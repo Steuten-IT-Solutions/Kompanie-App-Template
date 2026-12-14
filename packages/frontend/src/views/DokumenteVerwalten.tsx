@@ -10,6 +10,7 @@ import {
   ACCEPT,
   DocGroupSection,
   DocSearchField,
+  DocSnippet,
   DocSortSelect,
   typeLabel,
   useDocSearch,
@@ -17,6 +18,7 @@ import {
   useOpenGroups,
   VISIBILITY_LABELS,
 } from './Dokumente';
+import { extractText, fileExt } from '../docText';
 import { confirmAsk, promptAsk } from '../ask';
 import { IconButton } from '../icons';
 import { t, tn } from '../i18n';
@@ -162,10 +164,16 @@ export default function DokumenteVerwalten({ onToast }: { onToast: (msg: string)
     if (!meta.date) return setFormError(t('Bitte den Stand angeben.'));
     setBusy(true);
     try {
-      await api.createDocument(file, {
-        ...meta,
-        title: meta.title.trim(),
-      });
+      // Text für die Suche liest der Browser aus der Datei (docText.ts); ohne Text klappt das Hochladen trotzdem.
+      const text = await extractText(file, fileExt(file.name));
+      await api.createDocument(
+        file,
+        {
+          ...meta,
+          title: meta.title.trim(),
+        },
+        text,
+      );
       onToast(t('„{title}“ hochgeladen', { title: meta.title.trim() }));
       // Kategorie des neuen Dokuments aufklappen, damit man das Ergebnis sieht.
       show(docGroupKey(meta.category_id, categories));
@@ -192,7 +200,10 @@ export default function DokumenteVerwalten({ onToast }: { onToast: (msg: string)
     if (!doc || !f) return;
     const problem = checkFile(f, maxBytes);
     if (problem) return onToast(problem);
-    await run(() => api.replaceDocumentFile(doc.id, f), t('Neue Fassung von „{title}“ gespeichert', { title: doc.title }));
+    await run(
+      async () => api.replaceDocumentFile(doc.id, f, await extractText(f, fileExt(f.name))),
+      t('Neue Fassung von „{title}“ gespeichert', { title: doc.title }),
+    );
   }
 
   async function saveEdit(e: FormEvent) {
@@ -288,6 +299,7 @@ export default function DokumenteVerwalten({ onToast }: { onToast: (msg: string)
                         {formatBytes(doc.size)}
                       </div>
                       <div className="row-sub">{VISIBILITY_LABELS[doc.visibility]}</div>
+                      <DocSnippet snippet={hits?.get(doc.id)?.snippet} />
                       <div className="row-actions">
                         <IconButton
                           icon="edit"

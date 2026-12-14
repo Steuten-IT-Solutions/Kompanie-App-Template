@@ -65,6 +65,7 @@ Hat der Admin unter **Einstellungen → Sprachen** Englisch eingeschaltet, träg
 - **Nur wer eingeschränkte {bereich.documents} sehen darf** eignet sich z. B. für Kassenberichte. Das sind alle, die {bereich.documents} pflegen, und alle mit dem Recht **Eingeschränkte {bereich.documents} sehen**. Andere {rolle.member} sehen solche {bereich.documents} gar nicht; in der Liste steht bei ihnen **Eingeschränkt**.
 - Löschst du eine Kategorie, bleiben ihre {bereich.documents} erhalten und stehen danach unter **Weitere {bereich.documents}**.
 - Wer ein Dokument auf dem Gerät gespeichert hatte, bekommt nach einer neuen Fassung beim nächsten Öffnen die neue. Gelöschte {bereich.documents} entfernt die App auch von den Geräten der {rolle.member}, sobald sie dort die Liste der {bereich.documents} öffnen.
+- Beim Hochladen liest die App den Text aus PDF-, Word-, Excel-, PowerPoint- und OpenDocument-Dateien, damit die Suche ihn findet. Das passiert auf deinem Gerät und kann bei langen Dateien ein paar Sekunden dauern. Gescannte PDFs und Bilder haben keinen Text.
 - Beim Hochladen gibt es keine Benachrichtigung.
 
 ## Siehe auch

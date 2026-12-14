@@ -2368,6 +2368,13 @@ export interface DocumentInfo {
   translations?: TitleTranslations;
 }
 
+/** Text einer Datei für die Suche: '' = Datei ohne Text (Scan, Bild), null = noch nicht ausgelesen */
+export interface DocumentText {
+  id: number;
+  version: string;
+  text: string | null;
+}
+
 export interface DocumentMeta {
   title: string;
   category_id: number | null;
@@ -3627,11 +3634,14 @@ export const api = {
   documents: () => request<DocumentsResponse>('GET', '/documents'),
   /** Zum Bearbeiten (manage_documents): deutsche Namen, dazu translations */
   documentsSource: () => request<DocumentsResponse>('GET', '/documents?source=1'),
-  createDocument: async (file: File, meta: DocumentMeta) =>
-    request<DocumentInfo>('POST', '/documents', { ...meta, file: await encodeFile(file) }),
+  /** text: aus der Datei gelesen (docText.ts), für die Suche */
+  createDocument: async (file: File, meta: DocumentMeta, text?: string) =>
+    request<DocumentInfo>('POST', '/documents', { ...meta, file: await encodeFile(file), text }),
   updateDocument: (id: number, meta: Partial<DocumentMeta>) => request<DocumentInfo>('PATCH', `/documents/${id}`, meta),
-  replaceDocumentFile: async (id: number, file: File) =>
-    request<DocumentInfo>('POST', `/documents/${id}/file`, { file: await encodeFile(file) }),
+  replaceDocumentFile: async (id: number, file: File, text?: string) =>
+    request<DocumentInfo>('POST', `/documents/${id}/file`, { file: await encodeFile(file), text }),
+  /** Text der Dateien für die Suche (nur sichtbare Dokumente); die App lädt ihn erst beim Suchen */
+  documentTexts: () => request<DocumentText[]>('GET', '/documents/texts'),
   deleteDocument: (id: number) => request<{ deleted: boolean }>('DELETE', `/documents/${id}`),
   createDocCategory: (title: string) => request<DocCategory>('POST', '/document-categories', { title }),
   /** title null: nur translations ändern */

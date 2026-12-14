@@ -1,15 +1,15 @@
 // Suche in der Dokumentenliste (src/docSearch.ts): Umlaute, Wortanfänge, Wortteile, Tippfehler, mehrere Wörter.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildIndex, indexTerms, normalizeTerm, searchDocuments, tokenize, typoDistance } from '../src/docSearch.ts';
+import { buildIndex, indexTerms, makeSnippet, normalizeTerm, searchDocuments, tokenize, typoDistance } from '../src/docSearch.ts';
 
 const docs = [
-  { id: 1, title: 'Satzung 2026', category: 'Satzungen' },
-  { id: 2, title: 'Protokoll Versammlung 15.05.2026', category: 'Protokolle Versammlung' },
-  { id: 3, title: 'Bericht der Kassenprüfer', category: 'Protokolle JHV' },
-  { id: 4, title: 'Anmeldung Schützenfest', category: '' },
-  { id: 5, title: 'Lageplan Straße', category: '' },
-  { id: 6, title: 'Klasse und Masse', category: '' },
+  { id: 1, title: 'Satzung 2026', category: 'Satzungen', text: '' },
+  { id: 2, title: 'Protokoll Versammlung 15.05.2026', category: 'Protokolle Versammlung', text: '' },
+  { id: 3, title: 'Bericht der Kassenprüfer', category: 'Protokolle JHV', text: '' },
+  { id: 4, title: 'Anmeldung Schützenfest', category: '', text: '' },
+  { id: 5, title: 'Lageplan Straße', category: '', text: '' },
+  { id: 6, title: 'Klasse und Masse', category: '', text: '' },
 ];
 const index = buildIndex(docs);
 const ids = (query: string) => [...(searchDocuments(index, query)?.keys() ?? [])].sort((a, b) => a - b);
@@ -61,11 +61,48 @@ test('Mehrere Wörter müssen alle vorkommen, auch in der Kategorie', () => {
   assert.deepEqual(ids('Satzung Protokoll'), []);
 });
 
-test('Treffer im Titel zählen mehr als in der Kategorie', () => {
+test('Treffer im Titel zählen mehr als in Kategorie oder Text', () => {
   const ix = buildIndex([
-    { id: 1, title: 'Liste', category: 'Satzungen' },
-    { id: 2, title: 'Satzung', category: 'Weiteres' },
+    { id: 1, title: 'Liste', category: 'Satzungen', text: '' },
+    { id: 2, title: 'Satzung', category: 'Weiteres', text: '' },
+    { id: 3, title: 'Brief', category: '', text: 'Die Satzung gilt ab Januar.' },
   ]);
   const hits = searchDocuments(ix, 'satzung')!;
-  assert.ok(hits.get(2)! > hits.get(1)!);
+  assert.ok(hits.get(2)!.score > hits.get(1)!.score);
+  assert.ok(hits.get(2)!.score > hits.get(3)!.score, 'Titel vor Text');
+});
+
+const protokoll =
+  'Die Versammlung beginnt um 19 Uhr. Zu Kassenprüfern werden Max und Erika gewählt. Der Vorstand berichtet über das ' +
+  'Schützenfest im Juni und die Kosten für die neue Fahne. Die nächste Versammlung ist im Oktober.';
+
+test('Suche im Text der Datei mit Ausschnitt um das gefundene Wort', () => {
+  const texts = new Map([
+    [1, protokoll],
+    [2, 'Anwesenheitsliste der Mitglieder'],
+  ]);
+  const ix = buildIndex([
+    { id: 1, title: 'Protokoll Mai', category: 'Protokolle', text: protokoll },
+    { id: 2, title: 'Liste Juni', category: '', text: texts.get(2)! },
+  ]);
+  const hits = searchDocuments(ix, 'fahne', texts)!;
+  assert.deepEqual([...hits.keys()], [1]);
+  const snippet = hits.get(1)!.snippet!;
+  assert.equal(snippet.match, 'Fahne');
+  assert.ok(snippet.before.startsWith('…'), snippet.before);
+  assert.ok(snippet.before.endsWith('neue '), snippet.before);
+  assert.equal(snippet.after, '. Die nächste Versammlung ist im Oktober.');
+  // Wortteil und Tippfehler auch im Text, Ausschnitt mit dem Wort, wie es dort steht
+  assert.equal(searchDocuments(ix, 'prüfer', texts)!.get(1)!.snippet!.match, 'Kassenprüfern');
+  assert.equal(searchDocuments(ix, 'schützenfst', texts)!.get(1)!.snippet!.match, 'Schützenfest');
+  // Wörter verteilt auf Titel und Text
+  assert.deepEqual([...searchDocuments(ix, 'Mai Oktober', texts)!.keys()], [1]);
+  // Steht ein Suchwort im Titel, kein Ausschnitt
+  assert.equal(searchDocuments(ix, 'Protokoll', texts)!.get(1)!.snippet, null);
+});
+
+test('Ausschnitt an Wortgrenzen, am Anfang und Ende ohne „…“', () => {
+  assert.deepEqual(makeSnippet('Kurzer Text mit Fahne.', ['fahne']), { before: 'Kurzer Text mit ', match: 'Fahne', after: '.' });
+  assert.equal(makeSnippet('Nichts davon', ['fahne']), null);
+  assert.equal(makeSnippet('Fahne', []), null);
 });

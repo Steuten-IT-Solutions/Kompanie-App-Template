@@ -62,6 +62,7 @@ If the admin has switched on English under **Settings → Languages**, an admin 
 - **Only those allowed to see restricted {bereich.documents}** is suitable e.g. for treasurer’s reports. That means everyone who maintains {bereich.documents} and everyone with the permission **See restricted {bereich.documents}**. Other {rolle.member} accounts don’t see such {bereich.documents} at all; for the others the list shows **Restricted**.
 - If you delete a category, its {bereich.documents} are kept and then appear under **More {bereich.documents}**.
 - Anyone who had stored a document on their device gets the new version the next time they open it. The app also removes deleted {bereich.documents} from the {rolle.member} accounts’ devices as soon as they open the list of {bereich.documents} there.
+- When uploading, the app reads the text from PDF, Word, Excel, PowerPoint and OpenDocument files so that the search finds it. This happens on your device and can take a few seconds for long files. Scanned PDFs and images have no text.
 - There is no notification when uploading.
 
 ## See also

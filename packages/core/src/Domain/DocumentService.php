@@ -21,6 +21,8 @@ use KompanieApp\Core\Storage\DocumentRepository;
  *   wenn der Server kleinere Anfragen annimmt). Die Datei kommt Base64-kodiert im JSON (beide Adapter nehmen nur JSON an).
  * - Eine neue Fassung ersetzt die alte Datei; version wechselt, damit sich die Adresse ändert (Offline-Speicher).
  * - Dateien liegen geschützt in der Dateiablage und werden nur über documentUrl() nach Prüfung der Anmeldung ausgeliefert.
+ * - Für die Suche (Plan „Textsuche in der Dokumentenliste“) liest der Browser beim Hochladen den Text aus der Datei und
+ *   schickt ihn mit (text). Der Server speichert ihn nur; ausgeliefert wird er wie die Liste nur für sichtbare Dokumente.
  *
  * @phpstan-import-type Document from DocumentRepository
  */
@@ -28,6 +30,8 @@ final class DocumentService
 {
     public const MAX_BYTES = 20 * 1024 * 1024;
     public const TITLE_MAX = 191;
+    /** Höchstens so viele Zeichen Text je Dokument für die Suche (lange Protokolle haben etwa 30 000). */
+    public const TEXT_MAX = 200000;
     /** Art in der Tabelle translations (Plan „Mehrsprachigkeit“, PR 9e) */
     public const KIND = 'document';
     public const KIND_CATEGORY = 'document_category';
@@ -114,6 +118,24 @@ final class DocumentService
     }
 
     /**
+     * Text der sichtbaren Dokumente für die Suche im Browser (docSearch.ts), getrennt von der Liste, damit die klein bleibt.
+     * text: '' = Datei ohne Text (Scan, Bild), null = noch nicht ausgelesen.
+     *
+     * @return list<array{id: int, version: string, text: string|null}>
+     */
+    public function texts(User $viewer): array
+    {
+        $texts = $this->repository()->texts();
+        $out = [];
+        foreach ($this->repository()->all() as $d) {
+            if (self::canSee($viewer, $d['visibility'])) {
+                $out[] = ['id' => $d['id'], 'version' => $d['version'], 'text' => $texts[$d['id']] ?? null];
+            }
+        }
+        return $out;
+    }
+
+    /**
      * Ein Dokument, wenn der Bereich an ist und die Person es sehen darf (ohne Anmeldung mit den Rechten von Gast), sonst
      * null. Für Blöcke auf Seiten, in News und am Schwarzen Brett.
      *
@@ -189,10 +211,11 @@ final class DocumentService
     {
         $meta = $this->validMeta($in, true);
         $translations = $this->app->contentTranslations()->titlesInput($in['translations'] ?? null, self::TITLE_MAX);
+        $text = self::validText($in['text'] ?? null);
         $stored = $this->store($in['file'] ?? null);
         $now = $this->app->time()->nowUtc();
         try {
-            $id = $this->repository()->insert($meta + $stored + ['uploaded_by' => $by, 'created_at' => $now, 'updated_at' => $now]);
+            $id = $this->repository()->insert($meta + $stored + ['content_text' => $text, 'uploaded_by' => $by, 'created_at' => $now, 'updated_at' => $now]);
         } catch (\Throwable $e) {
             $this->app->files->delete(self::DIR . $stored['file'], false);
             throw $e;
@@ -228,16 +251,18 @@ final class DocumentService
     }
 
     /**
-     * Neue Fassung: ersetzt die Datei (auch mit anderer Endung); die alte wird gelöscht.
+     * Neue Fassung: ersetzt die Datei (auch mit anderer Endung); die alte wird gelöscht. Der Text der alten Fassung gilt
+     * nicht mehr: ohne neuen Text steht er auf „noch nicht ausgelesen“.
      *
      * @return array<string, mixed>
      */
-    public function replaceFile(int $id, mixed $file, int $by): array
+    public function replaceFile(int $id, mixed $file, int $by, mixed $text = null): array
     {
         $doc = $this->repository()->find($id) ?? throw ApiError::notFound(I18n::t('Dokument nicht gefunden.'));
+        $content = self::validText($text);
         $stored = $this->store($file);
         try {
-            $this->repository()->update($id, $stored + ['uploaded_by' => $by, 'updated_at' => $this->app->time()->nowUtc()]);
+            $this->repository()->update($id, $stored + ['content_text' => $content, 'uploaded_by' => $by, 'updated_at' => $this->app->time()->nowUtc()]);
         } catch (\Throwable $e) {
             $this->app->files->delete(self::DIR . $stored['file'], false);
             throw $e;
@@ -481,6 +506,12 @@ final class DocumentService
             throw new ApiError(500, 'storage_failed', I18n::t('Die Datei konnte nicht gespeichert werden.'));
         }
         return ['file' => $stored, 'ext' => $ext, 'size' => strlen($bytes), 'version' => substr(hash('sha256', $bytes), 0, 16)];
+    }
+
+    /** Text für die Suche: ohne HTML und Steuerzeichen, Leerraum zusammengefasst, gekürzt; null, wenn keiner mitkam. */
+    private static function validText(mixed $text): ?string
+    {
+        return is_string($text) ? Text::line($text, self::TEXT_MAX) : null;
     }
 
     private function validCategoryTitle(mixed $raw, ?int $id): string
