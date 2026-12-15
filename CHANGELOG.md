@@ -82,6 +82,10 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   nach **+ Hinweis hinzufügen**, Begleitpersonen stellt man mit − und + ein (gespeichert ohne eigenen Knopf). Die Namen
   der Rückmeldungen öffnen sich in einem Fenster, auch über einen Tipp auf die Zahl der Zusagen. Terminarten sowie
   Begleitung und Plätze stehen für alle, die Termine pflegen, eingeklappt unter **Termin einstellen** am Ende der Karte.
+- **Neues und Behobenes in [Was ist neu](app:einstellungen/neuerungen) klar getrennt**: Innerhalb einer Version stehen
+  die Änderungen unter farbigen Schildern mit Anzahl, immer in der Reihenfolge Neu, Geändert, Behoben, Entfernt,
+  Sicherheit. Unter jeder Version steht statt der Gesamtzahl, wie viele es je Art sind, z. B. „8 neu · 2 geändert ·
+  3 behoben“.
 - **Einträge in [Was ist neu](app:einstellungen/neuerungen) zeigen eingeklappt nur ihren Titel**: Jede Änderung einer
   Version zeigt zuerst nur ihren Titel, ohne Anfang der Beschreibung. Ein Tipp auf den Pfeil daneben oder auf den Titel
   zeigt den ganzen Eintrag. Ein Eintrag, auf den ein geteilter Link zeigt, steht gleich ganz da. Die Titel sagen jetzt
@@ -91,6 +95,8 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 - **Kein Abmelden mehr nach dem Passwortwechsel**: Wer im [Konto](app:meins/konto) sein Passwort änderte, während die
   App im Hintergrund noch Seiten vorlud, landete manchmal auf der Anmeldeseite. Jetzt bleibt man angemeldet.
+- **Abstand unter „Kalender abonnieren“**: Unter [Termine](app:termine) klebte der Knopf **Kalender abonnieren** am
+  Knopf darunter (z. B. **Öffentliche Termine verwalten**). Jetzt steht er mit demselben Abstand wie die anderen Knöpfe.
 - **Aufgeklappter Termin bleibt im Blick**: War unter [Termine](app:termine) ein Termin aufgeklappt und man tippte einen
   Termin darunter an, klappte der obere zu und der gerade geöffnete rutschte nach oben, teils aus dem Bild. Jetzt bleibt
   der angetippte Termin an seiner Stelle und klappt dort auf.

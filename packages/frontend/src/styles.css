@@ -1950,7 +1950,9 @@ input[aria-invalid='true'] {
 .member-level {
   margin: -8px 0 14px;
 }
+/* „Kalender abonnieren“ steht über den Knöpfen zum Pflegen und braucht denselben Abstand */
 .manage-events,
+.calendar-feed-open,
 .add-event {
   margin-bottom: 16px;
 }
@@ -3409,12 +3411,78 @@ fieldset.rights-tree legend {
   font-weight: 600;
   font-size: 1.05rem;
 }
-.changelog-text h4 {
-  font-size: 0.95rem;
-  margin: 14px 0 2px;
+/* Arten der Änderungen (Neu, Geändert, Behoben …): farbige Überschrift mit Anzahl, damit sie sich klar von den fetten
+   Titeln der Einträge abhebt; dieselbe Farbe als Punkt vor der Anzahl unter der Version */
+.changelog-kind {
+  --kind-bg: var(--line);
+  --kind-ink: var(--ink-2);
 }
-.changelog-text h4:first-child {
-  margin-top: 6px;
+.changelog-kind-neu {
+  --kind-bg: #d8ead9;
+  --kind-ink: #1d5a31;
+}
+.changelog-kind-geaendert {
+  --kind-bg: #dbe6f5;
+  --kind-ink: #1d3f73;
+}
+.changelog-kind-behoben {
+  --kind-bg: #f6e6c4;
+  --kind-ink: #6b4a0a;
+}
+.changelog-kind-sicherheit {
+  --kind-bg: #f6d9cf;
+  --kind-ink: #7a2412;
+}
+.changelog-text .changelog-kind {
+  margin-top: 18px;
+}
+.changelog-text .changelog-kind:first-child {
+  margin-top: 8px;
+}
+.changelog-text .changelog-kind h4 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  padding: 3px 6px 3px 12px;
+  border-radius: 999px;
+  background: var(--kind-bg);
+  color: var(--kind-ink);
+  font-family: var(--font-head);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.changelog-kind-count {
+  min-width: 1.5em;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--kind-ink) 14%, transparent);
+  text-align: center;
+  letter-spacing: 0;
+}
+.changelog-count {
+  white-space: nowrap;
+}
+/* Dunkel nach den hellen Farben, damit es sie überschreibt */
+@media (prefers-color-scheme: dark) {
+  .changelog-kind-neu {
+    --kind-bg: #163a24;
+    --kind-ink: #9fdcb2;
+  }
+  .changelog-kind-geaendert {
+    --kind-bg: #172a45;
+    --kind-ink: #a9c6f0;
+  }
+  .changelog-kind-behoben {
+    --kind-bg: #3a2c0c;
+    --kind-ink: #f3dca4;
+  }
+  .changelog-kind-sicherheit {
+    --kind-bg: #4a1e14;
+    --kind-ink: #f6b8a6;
+  }
 }
 /* Einträge mit dem Knopf „Link zu diesem Eintrag“ rechts daneben; der verlinkte Eintrag ist kurz hervorgehoben */
 .changelog-entry {

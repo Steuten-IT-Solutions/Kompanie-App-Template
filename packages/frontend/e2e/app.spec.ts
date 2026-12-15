@@ -3466,6 +3466,25 @@ test('Knopf in der Kopfzeile wechselt hell und dunkel, auch ohne Anmeldung', asy
 
 test('Admin pflegt öffentliche Termine', async ({ page }) => {
   await login(page, 'admin', ADMIN_PASSWORD);
+  // „Kalender abonnieren“ über den Knöpfen zum Pflegen klebt nicht am nächsten Knopf. Das Abo gibt es hier nur, wenn
+  // der Kalender eingerichtet ist: für die Prüfung in der Konfiguration der Seite einschalten.
+  await page.addInitScript(() => {
+    let cfg: unknown;
+    Object.defineProperty(window, 'KOMPANIE_CONFIG', {
+      configurable: true,
+      get: () => cfg,
+      set: (v: { calendarFeed?: boolean } | undefined) => {
+        if (v) v.calendarFeed = true;
+        cfg = v;
+      },
+    });
+  });
+  await page.reload();
+  const feed = page.getByRole('button', { name: 'Kalender abonnieren' });
+  const manage = page.getByRole('button', { name: 'Öffentliche Termine verwalten' });
+  await expect(feed).toBeVisible();
+  await expect(manage).toBeVisible();
+  expect((await manage.boundingBox())!.y - ((await feed.boundingBox())!.y + (await feed.boundingBox())!.height)).toBeGreaterThanOrEqual(12);
   await page.getByRole('button', { name: 'Öffentliche Termine verwalten' }).click();
   await page.getByRole('button', { name: '+ Öffentlichen Termin anlegen' }).click();
   const d = new Date(Date.now() + 10 * 86400000);

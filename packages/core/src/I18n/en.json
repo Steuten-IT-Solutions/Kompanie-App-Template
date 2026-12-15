@@ -4466,10 +4466,6 @@
   "{count} {reason}": "{count} {reason}",
   "{count} {status}": "{count} {status}",
   "{count} × {type} {action}": "{count} × {type} {action}",
-  "{count} Änderungen": {
-    "one": "{count} change",
-    "other": "{count} changes"
-  },
   "{count} Änderungen auf einmal": {
     "one": "{count} change at once",
     "other": "{count} changes at once"
@@ -5463,5 +5459,28 @@
   "Termin einstellen": "Event settings",
   "keine Terminart": "no event type",
   "Aktive Konten": "Active accounts",
-  "Kontoart": "Account type"
+  "Kontoart": "Account type",
+  "Neu": "New",
+  "Behoben": "Fixed",
+  "Sicherheit": "Security",
+  "{count} neu": {
+    "one": "{count} new",
+    "other": "{count} new"
+  },
+  "{count} geändert": {
+    "one": "{count} changed",
+    "other": "{count} changed"
+  },
+  "{count} behoben": {
+    "one": "{count} fixed",
+    "other": "{count} fixed"
+  },
+  "{count} entfernt": {
+    "one": "{count} removed",
+    "other": "{count} removed"
+  },
+  "{count} zur Sicherheit": {
+    "one": "{count} security fix",
+    "other": "{count} security fixes"
+  }
 }
