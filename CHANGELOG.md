@@ -84,6 +84,8 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Behoben
 
+- **Abstand unter „Kalender abonnieren“**: Unter [Termine](app:termine) klebte der Knopf **Kalender abonnieren** am
+  Knopf darunter (z. B. **Öffentliche Termine verwalten**). Jetzt steht er mit demselben Abstand wie die anderen Knöpfe.
 - **Aufgeklappter Termin bleibt im Blick**: War unter [Termine](app:termine) ein Termin aufgeklappt und man tippte einen
   Termin darunter an, klappte der obere zu und der gerade geöffnete rutschte nach oben, teils aus dem Bild. Jetzt bleibt
   der angetippte Termin an seiner Stelle und klappt dort auf.

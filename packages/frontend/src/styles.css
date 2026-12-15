@@ -1950,7 +1950,9 @@ input[aria-invalid='true'] {
 .member-level {
   margin: -8px 0 14px;
 }
+/* „Kalender abonnieren“ steht über den Knöpfen zum Pflegen und braucht denselben Abstand */
 .manage-events,
+.calendar-feed-open,
 .add-event {
   margin-bottom: 16px;
 }
