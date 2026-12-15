@@ -105,8 +105,16 @@ export class CsrfToken {
     await this.refresh();
   }
 
-  /** Neues Token holen; gleichzeitige Aufrufe teilen sich eine Anfrage. */
-  refresh(): Promise<FetchResult> {
+  /**
+   * Neues Token holen; gleichzeitige Aufrufe teilen sich eine Anfrage. Mit `fresh` nicht an eine schon laufende Anfrage
+   * anhängen, sondern nach ihr neu fragen: Nach einem Passwortwechsel gilt eine neue Sitzung (neues Cookie). Hat eine
+   * Anfrage im Hintergrund (Vorabladen) kurz vorher noch mit dem alten Cookie ein Token geholt, bekäme der Wechsel sonst
+   * deren Ablehnung (401) und die App schickte die Person zur Anmeldung.
+   */
+  refresh(fresh = false): Promise<FetchResult> {
+    if (fresh && this.fetching) {
+      return this.fetching.then(() => this.refresh());
+    }
     this.fetching ??= this.o
       .fetchToken()
       .catch((): FetchResult => ({ ok: false, offline: true }))

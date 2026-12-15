@@ -102,3 +102,25 @@ test('refresh: gleichzeitige Aufrufe teilen sich eine Anfrage', async () => {
   await csrf.refresh();
   assert.equal(calls.fetch, 2, 'danach wieder eine neue Anfrage');
 });
+
+test('refresh(fresh): nicht an eine laufende Anfrage anhängen, sondern danach neu fragen (Passwortwechsel)', async () => {
+  let n = 0;
+  const csrf = new CsrfToken({
+    initial: { token: 'alt', expiresAt: null },
+    fetchToken: async () => {
+      const call = ++n;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      // Die erste Anfrage ging noch mit der alten Sitzung los und wird abgelehnt.
+      return call === 1 ? { ok: false, offline: false } : { ok: true, state: { token: 'neu', expiresAt: null } };
+    },
+  });
+  const background = csrf.refresh();
+  const afterPassword = csrf.refresh(true);
+  assert.deepEqual(await background, { ok: false, offline: false });
+  assert.deepEqual(await afterPassword, { ok: true, state: { token: 'neu', expiresAt: null } });
+  assert.equal(n, 2);
+  assert.equal(csrf.token(), 'neu');
+  // Ohne laufende Anfrage fragt fresh einfach einmal.
+  await csrf.refresh(true);
+  assert.equal(n, 3);
+});

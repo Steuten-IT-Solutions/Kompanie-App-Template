@@ -3193,8 +3193,8 @@ function sessionExpired(): never {
 }
 
 /** Holt ein neues CSRF-Token (nur mit dem Sitzungs-Cookie). quiet: ohne Weiterleitung zur Anmeldung. */
-export async function refreshCsrf(quiet = false): Promise<void> {
-  const res = await csrfState.refresh();
+export async function refreshCsrf(quiet = false, fresh = false): Promise<void> {
+  const res = await csrfState.refresh(fresh);
   if (res.ok) return;
   if (res.offline) throw new ApiError(t('Keine Verbindung. Bitte später erneut versuchen.'), 0);
   if (quiet) throw new ApiError(t('Sitzung abgelaufen.'), 401, 'not_logged_in');
@@ -3570,7 +3570,8 @@ export const api = {
   /** Ändert das eigene Passwort; danach gilt eine neue Sitzung, daher Token erneuern. */
   changePassword: async (current_password: string, new_password: string) => {
     await request<{ changed: boolean }>('POST', '/me/password', { current_password, new_password });
-    await refreshCsrf();
+    // fresh: keine Anfrage übernehmen, die noch mit der alten Sitzung losging (csrfToken.ts, refresh).
+    await refreshCsrf(false, true);
   },
   createUsers: (level: Level, people: NewPerson[], extraRoles: Level[] = []) =>
     request<BulkResult[]>('POST', '/users/bulk', { level, people, ...(extraRoles.length > 0 ? { extra_roles: extraRoles } : {}) }),

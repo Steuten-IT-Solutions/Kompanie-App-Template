@@ -89,6 +89,8 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Behoben
 
+- **Kein Abmelden mehr nach dem Passwortwechsel**: Wer im [Konto](app:meins/konto) sein Passwort änderte, während die
+  App im Hintergrund noch Seiten vorlud, landete manchmal auf der Anmeldeseite. Jetzt bleibt man angemeldet.
 - **Aufgeklappter Termin bleibt im Blick**: War unter [Termine](app:termine) ein Termin aufgeklappt und man tippte einen
   Termin darunter an, klappte der obere zu und der gerade geöffnete rutschte nach oben, teils aus dem Bild. Jetzt bleibt
   der angetippte Termin an seiner Stelle und klappt dort auf.
