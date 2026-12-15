@@ -32,10 +32,10 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 - **Anhänge an Terminen aus Google Kalender**: Hängt ihr in Google Kalender Dateien an einen Termin (z. B. die
   Tagesordnung), stehen sie in der App unter [Termine](app:termine) im aufgeklappten Termin mit 📎. Wer den Termin sieht,
   kann sie öffnen: PDFs, Bilder sowie Google Docs, Tabellen und Präsentationen (als PDF) in der App, andere Dateien zum
-  Herunterladen. Einmal geöffnet, sind sie auch offline da. Die App holt die Datei selbst über den
+  Herunterladen. Unter jeder geöffneten Datei steht **Herunterladen**. Einmal geöffnet, sind sie auch offline da. Die App holt die Datei selbst über den
   [Google-Zugang](app:einstellungen/google), Mitglieder brauchen also kein Google-Konto und keine Freigabe in Drive.
-  Dateien über 20 MB (bei Google Docs über 10 MB), Google-Formulare und Anhänge ohne Google-Zugang (nur Kalender-IDs mit
-  API-Schlüssel) öffnen sich in Google Drive. Bestehende Termine zeigen ihre Anhänge nach der nächsten Aktualisierung des Kalenders.
+  Dateien über 20 MB (bei Google Docs über 10 MB) lassen sich nicht über die App öffnen; Google-Formulare und Anhänge ohne
+  Google-Zugang (nur Kalender-IDs mit API-Schlüssel) öffnen sich in Google Drive. Bestehende Termine zeigen ihre Anhänge nach der nächsten Aktualisierung des Kalenders.
 - **Suche in den Dokumenten**: Über der Liste der [Dokumente](app:dokumente) und in **Dokumente verwalten** steht ein
   Suchfeld. Es findet Titel, Kategorien und den Text in PDF-, Word-, Excel-, PowerPoint- und OpenDocument-Dateien
   schon beim Tippen und zeigt die Stelle in der Datei. Die Suche verzeiht einiges: Groß-/Kleinschreibung, „ue“ statt

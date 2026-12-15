@@ -1,5 +1,7 @@
 // Art und Typ eines Anhangs an einem Termin aus Google Kalender (eventAttachments.tsx), ohne React zum Testen.
 
+import type { EventAttachment } from './api';
+import { safeFileName } from './downloadFiles';
 import { t } from './i18n';
 
 export type Kind = 'pdf' | 'image' | 'file';
@@ -20,4 +22,13 @@ export function attachmentType(mime: string): string {
   if (/spreadsheetml|ms-excel|opendocument\.spreadsheet/.test(mime)) return 'Excel';
   if (/presentationml|ms-powerpoint|opendocument\.presentation/.test(mime)) return 'PowerPoint';
   return '';
+}
+
+/**
+ * Dateiname zum Herunterladen: der Titel aus Google Kalender; als PDF exportierte Google Docs (Typ PDF, Titel ohne Endung)
+ * bekommen „.pdf“, damit das Handy die Datei mit einem PDF-Programm öffnet.
+ */
+export function attachmentFileName(attachment: Pick<EventAttachment, 'title' | 'mime'>): string {
+  const name = safeFileName(attachment.title, t('Anhang'));
+  return attachment.mime === 'application/pdf' && !/\.pdf$/i.test(name) ? `${name}.pdf` : name;
 }

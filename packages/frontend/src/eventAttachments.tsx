@@ -2,16 +2,15 @@
 //
 // Die App holt die Datei über ihre eigene Adresse (url): Der Server lädt sie mit dem Google-Zugang aus Drive, so braucht
 // niemand ein Google-Konto oder eine Freigabe in Drive. Geht das nicht (url null: Google-eigene Datei, kein
-// Google-Zugang), führt der Eintrag direkt zu Google (drive_url). Im Fenster steht der Link zu Google immer als Rückfall.
+// Google-Zugang), führt der Eintrag direkt zu Google (drive_url). Im Fenster steht unter jeder Datei „Herunterladen“.
 
 import { Suspense, useEffect, useState } from 'react';
 import type { CalendarEvent, EventAttachment } from './api';
 import { isEventFileCached, whenControlled } from './offline';
-import { safeFileName } from './downloadFiles';
 import { saveFile } from './saveFile';
 import { Loading, lazyView, Sheet } from './ui';
 import { t } from './i18n';
-import { attachmentKind, attachmentType } from './eventAttachmentTypes';
+import { attachmentFileName, attachmentKind, attachmentType } from './eventAttachmentTypes';
 
 const PdfViewer = lazyView(() => import('./views/PdfViewer'));
 
@@ -56,14 +55,17 @@ export function EventAttachments({ ev }: { ev: CalendarEvent }) {
     <>
       <ul className="attachment-list event-attachments" aria-label={t('Anhänge')}>
         {items.map((a, i) => {
-          const type = attachmentType(a.mime);
+          // Name in eigener Zeile, Typ und „offline verfügbar“ klein darunter: So bekommt der Name die volle Breite.
+          const meta = [attachmentType(a.mime), a.url && offline.has(a.url) ? t('offline verfügbar') : ''].filter(Boolean).join(' · ');
           const label = (
             <>
               <span className="attachment-icon" aria-hidden="true">
                 📎
               </span>
-              <span className="attachment-name">{a.title}</span>
-              {type && <span className="muted small"> ({type})</span>}
+              <span className="event-attachment-text">
+                <span className="attachment-name">{a.title}</span>
+                {meta && <span className="muted small event-attachment-meta">{meta}</span>}
+              </span>
             </>
           );
           return (
@@ -71,7 +73,6 @@ export function EventAttachments({ ev }: { ev: CalendarEvent }) {
               {a.url ? (
                 <button type="button" className="attachment-link" onClick={() => setOpen(a)}>
                   {label}
-                  {offline.has(a.url) && <span className="muted small"> · {t('offline verfügbar')}</span>}
                 </button>
               ) : a.drive_url ? (
                 <a className="attachment-link" href={a.drive_url} target="_blank" rel="noreferrer">
@@ -89,7 +90,7 @@ export function EventAttachments({ ev }: { ev: CalendarEvent }) {
   );
 }
 
-/** Fenster mit der Datei: PDF und Bilder angezeigt, sonst „Herunterladen“; darunter der Link zu Google. */
+/** Fenster mit der Datei: PDF und Bilder angezeigt, darunter „Herunterladen“; andere Dateien nur zum Herunterladen. */
 function AttachmentSheet({ attachment, url, onClose }: { attachment: EventAttachment; url: string; onClose: () => void }) {
   const kind = attachmentKind(attachment.mime);
   return (
@@ -101,15 +102,9 @@ function AttachmentSheet({ attachment, url, onClose }: { attachment: EventAttach
       ) : kind === 'image' ? (
         <ImageView url={url} title={attachment.title} />
       ) : (
-        <DownloadButton attachment={attachment} url={url} />
+        <p className="muted">{t('Diese Datei lässt sich nur herunterladen.')}</p>
       )}
-      {attachment.drive_url && (
-        <p className="small muted event-attachment-drive">
-          <a href={attachment.drive_url} target="_blank" rel="noreferrer">
-            {t('In Google Drive öffnen')}
-          </a>
-        </p>
-      )}
+      <DownloadButton attachment={attachment} url={url} />
     </Sheet>
   );
 }
@@ -144,7 +139,7 @@ function DownloadButton({ attachment, url }: { attachment: EventAttachment; url:
     setError(null);
     try {
       const blob = await fetchAttachment(url);
-      await saveFile(blob, safeFileName(attachment.title, t('Anhang')), { title: attachment.title, mime: attachment.mime || undefined });
+      await saveFile(blob, attachmentFileName(attachment), { title: attachment.title, mime: attachment.mime || undefined });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -152,12 +147,11 @@ function DownloadButton({ attachment, url }: { attachment: EventAttachment; url:
     }
   }
   return (
-    <>
-      <p className="muted">{t('Diese Datei lässt sich nur herunterladen.')}</p>
+    <div className="event-attachment-download">
       <button type="button" className="btn btn-block" disabled={busy} onClick={() => void download()}>
         {busy ? t('Lädt …') : t('Herunterladen')}
       </button>
       {error && <p className="error">{error}</p>}
-    </>
+    </div>
   );
 }

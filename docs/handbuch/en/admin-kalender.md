@@ -84,7 +84,7 @@ If your app has English switched on besides German, you enter the English names 
 1. Tap **Remove** and confirm the question. All calendar details are deleted.
 
 ## Good to know
-- The app opens attachments of events via Google access. The connected Google account must be allowed to read the file (e.g. because it is in its Drive or shared with it). The app shows Google Docs, Sheets and Slides as PDF. Files over 20 MB (Google Docs over 10 MB), Google Forms and attachments without Google access (calendar IDs with an API key only) open in Google Drive; members then need access there. No attachments come via an iCal address.
+- The app opens attachments of events via Google access. The connected Google account must be allowed to read the file (e.g. because it is in its Drive or shared with it). The app shows Google Docs, Sheets and Slides as PDF. The app can’t open files over 20 MB (Google Docs over 10 MB). Google Forms and attachments without Google access (calendar IDs with an API key only) open in Google Drive; members then need access there. No attachments come via an iCal address.
 - Changes in Google Calendar, e.g. a deleted event, appear in the app at the latest after the time you set. Shorter times show them sooner but mean more requests to Google, and opening the events then more often takes longer. In addition, the app refreshes the calendar hourly in the background. It reloads straight away when you save and with **Test calendar**.
 - The app doesn’t show the iCal address again after saving. A new address replaces the previous one.
 - If you set up the calendar before the choice of source existed, what was entered applies as before until you next save: calendar IDs before the iCal address.
