@@ -22,10 +22,10 @@ Tap **{bereich.events}** at the bottom. This is usually also the app’s start p
 2. If you like, tap one of the buttons below it (see below).
 3. Tap the event again to collapse it.
 
-![Expanded event with description and the “Add to my calendar” and “Map” buttons](bild:termine-und-kalender-termin)
+![Expanded event with description and the “Calendar” and “Map” buttons](bild:termine-und-kalender-termin)
 
-The buttons of an expanded event:
-- **Add to my calendar**: the app downloads a calendar file. Open it, and your phone or computer offers to add the event to your own calendar.
+The buttons of an expanded event sit side by side, each with a symbol and a short word:
+- **Calendar**: the app downloads a calendar file. Open it, and your phone or computer offers to add the event to your own calendar.
 - **More info**: opens a web page about the event. The button only appears if a link has been entered for the event.
 - **Map**: shows the location in a maps app: on Android you choose the app (e.g. Google Maps or Waze), on iPhone and Mac Apple Maps opens, on a PC Google Maps. The button only appears if a location is given.
 

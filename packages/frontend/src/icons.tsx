@@ -95,6 +95,35 @@ const ICONS = {
       <path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1" />
     </>
   ),
+  /** In den eigenen Kalender übernehmen (Termine) */
+  calendarAdd: (
+    <>
+      <rect x="4" y="5.5" width="16" height="14.5" rx="1.5" />
+      <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M12 12.5v5M9.5 15h5" />
+    </>
+  ),
+  /** Ort auf der Karte */
+  place: (
+    <>
+      <path d="M12 21s-6.5-6.2-6.5-11.5a6.5 6.5 0 0 1 13 0C18.5 14.8 12 21 12 21z" />
+      <circle cx="12" cy="9.5" r="2.3" />
+    </>
+  ),
+  /** Personen, z. B. Rückmeldungen zu einem Termin */
+  people: (
+    <>
+      <circle cx="9" cy="8" r="3.2" />
+      <path d="M3 19.5c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5" />
+      <path d="M15.5 5.2a3 3 0 0 1 0 5.6M17.5 14.3c2 .6 3.5 2.4 3.5 5.2" />
+    </>
+  ),
+  /** Weitere Informationen (Link) */
+  info: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5.5M12 7.5v.5" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

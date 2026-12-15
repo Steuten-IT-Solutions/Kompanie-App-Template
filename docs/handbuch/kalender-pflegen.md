@@ -44,7 +44,7 @@ Wer die App auf Englisch nutzt, sieht den Termin in dieser Fassung, auch in der 
 - Jeder Termin ist ein einzelner Termin. Termine, die sich wiederholen (z. B. jeden ersten Dienstag), legst du einzeln an.
 - Vergangene Termine verschwinden von selbst aus der Liste. Für Anwesenheitslisten stehen die Termine der letzten Wochen weiter zur Auswahl, ebenso alle kommenden.
 - Wer Benachrichtigungen für {bereich.events} eingeschaltet hat und den internen Kalender sieht, bekommt bei einem neuen Termin „{bereich.events}: neu“. Änderst du später Datum, Uhrzeit oder Ort, kommt „{bereich.events}: geändert“. Am Vortag erinnert die App an die Termine von morgen, wenn das eingeschaltet ist.
-- Bei jedem Termin können alle mit dem Recht dazu zu- oder absagen. Wer wie geantwortet hat, siehst du unter **{bereich.events}** im aufgeklappten Termin mit **Rückmeldungen ansehen**, siehe [Bei Terminen zu- und absagen](seite:zu-und-absagen).
+- Bei jedem Termin können alle mit dem Recht dazu zu- oder absagen. Wer wie geantwortet hat, siehst du unter **{bereich.events}** im aufgeklappten Termin mit **Rückmeldungen** (oder einem Tipp auf die Zahl der Zusagen), siehe [Bei Terminen zu- und absagen](seite:zu-und-absagen).
 - Wählt ein Admin später eine andere Quelle, bleiben die Termine hier gespeichert. Sie erscheinen wieder, sobald die Quelle wieder **In der App pflegen** ist.
 
 ## Siehe auch

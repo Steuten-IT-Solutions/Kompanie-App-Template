@@ -71,6 +71,12 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Geändert
 
+- **Aufgeräumte Terminkarte**: Ein aufgeklappter Termin unter [Termine](app:termine) hat eine feste Reihenfolge und
+  nutzt die volle Breite: erst Beschreibung und Anhänge, dann der Kasten **Deine Zusage** bzw. **Deine Absage**, darunter
+  gleich breite Knöpfe mit Symbol (**Kalender**, **Karte**, **Mehr Infos**, **Rückmeldungen**). Den Hinweis schreibt man
+  nach **+ Hinweis hinzufügen**, Begleitpersonen stellt man mit − und + ein (gespeichert ohne eigenen Knopf). Die Namen
+  der Rückmeldungen öffnen sich in einem Fenster, auch über einen Tipp auf die Zahl der Zusagen. Terminarten sowie
+  Begleitung und Plätze stehen für alle, die Termine pflegen, eingeklappt unter **Termin einstellen** am Ende der Karte.
 - **Einträge in [Was ist neu](app:einstellungen/neuerungen) zeigen eingeklappt nur ihren Titel**: Jede Änderung einer
   Version zeigt zuerst nur ihren Titel, ohne Anfang der Beschreibung. Ein Tipp auf den Pfeil daneben oder auf den Titel
   zeigt den ganzen Eintrag. Ein Eintrag, auf den ein geteilter Link zeigt, steht gleich ganz da. Die Titel sagen jetzt
@@ -78,6 +84,8 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Behoben
 
+- **Anhänge im dunklen Modus lesbar**: Die Namen von Anhängen (z. B. an Terminen und am Schwarzen Brett) standen im
+  dunklen Modus in der Hauptfarbe auf dunklem Grund und waren kaum zu lesen. Sie haben jetzt die Linkfarbe.
 - **Zurück an dieselbe Stelle, überall**: Wie schon in der Galerie und bei den Kompanien steht jetzt in allen Bereichen
   eine Seite nach dem Zurückgehen (z. B. aus einem Beitrag der News, einem Dokument oder einer Person) wieder an der
   Stelle, an der man sie verlassen hat, egal ob mit einem Knopf wie „‹ Alle Neuigkeiten“, der Zurück-Taste oder der

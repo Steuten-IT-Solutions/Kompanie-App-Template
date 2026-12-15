@@ -41,7 +41,7 @@ Those using the app in English see the event in this version, including in the n
 - Each event is a single event. Recurring events (e.g. every first Tuesday) you create one by one.
 - Past events disappear from the list by themselves. For attendance lists the events of the last weeks remain available, as do all upcoming ones.
 - Those who have switched on notifications for {bereich.events} and see the internal calendar get “{bereich.events}: new” for a new event. If you later change date, time or location, “{bereich.events}: changed” follows. The day before, the app reminds them of tomorrow’s events if this is switched on.
-- For every event, everyone with the permission can accept or decline. Who answered how you see under **{bereich.events}** in the opened event with **View replies**, see [Accept or decline events](seite:zu-und-absagen).
+- For every event, everyone with the permission can accept or decline. Who answered how you see under **{bereich.events}** in the opened event with **Replies** (or a tap on the number of acceptances), see [Accept or decline events](seite:zu-und-absagen).
 - If an admin later chooses another source, the events stay stored here. They reappear as soon as the source is **Maintain in the app** again.
 
 ## See also

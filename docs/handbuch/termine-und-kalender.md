@@ -24,10 +24,10 @@ Tippe unten auf **{bereich.events}**. Meist ist das auch die Startseite der App.
 2. Tippe bei Bedarf auf einen der Knöpfe darunter (siehe unten).
 3. Tippe noch einmal auf den Termin, um ihn wieder zuzuklappen.
 
-![Aufgeklappter Termin mit Beschreibung und den Knöpfen „In meinen Kalender“ und „Karte“](bild:termine-und-kalender-termin)
+![Aufgeklappter Termin mit Beschreibung und den Knöpfen „Kalender“ und „Karte“](bild:termine-und-kalender-termin)
 
-Die Knöpfe eines aufgeklappten Termins:
-- **In meinen Kalender**: Die App lädt eine Kalenderdatei herunter. Öffne sie, und dein Handy oder Computer bietet an, den Termin in deinen eigenen Kalender zu übernehmen.
+Die Knöpfe eines aufgeklappten Termins stehen nebeneinander, jeweils mit Symbol und kurzem Wort:
+- **Kalender**: Die App lädt eine Kalenderdatei herunter. Öffne sie, und dein Handy oder Computer bietet an, den Termin in deinen eigenen Kalender zu übernehmen.
 - **Mehr Infos**: öffnet eine Webseite zum Termin. Den Knopf gibt es nur, wenn beim Termin ein Link eingetragen ist.
 - **Karte**: zeigt den Ort in der Karten-App: Auf Android wählst du die App aus (z. B. Google Maps oder Waze), auf iPhone und Mac öffnet sich Apple Karten, am PC Google Maps. Den Knopf gibt es nur, wenn ein Ort angegeben ist.
 

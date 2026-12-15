@@ -1058,8 +1058,10 @@ p.small + p.small:not(.muted) {
 .event.open {
   border-color: var(--accent);
 }
+/* Aufgeklappt volle Breite unter einer Linie: Die Datumsspalte daneben bliebe sonst leer. */
 .event-body {
-  padding: 0 14px 14px 82px;
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--line);
   animation: fade 0.15s ease-out;
 }
 @keyframes fade {
@@ -1073,10 +1075,63 @@ p.small + p.small:not(.muted) {
   overflow-wrap: anywhere;
   color: var(--ink-2);
 }
+.event-desc + .event-attachments {
+  margin-top: -4px;
+}
+/* Aktionen (Kalender, Karte, Mehr Infos, Rückmeldungen): gleich breite Knöpfe in einer Reihe, Symbol über kurzem Wort */
 .event-actions {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 8px;
-  flex-wrap: wrap;
+  margin-top: 14px;
+}
+.event-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 60px;
+  min-width: 0;
+  padding: 8px 4px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  cursor: pointer;
+}
+.event-action:hover {
+  background: color-mix(in srgb, var(--accent-text) 10%, transparent);
+}
+.event-action:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* Einstellungen am Termin (nur wer Termine pflegt): eingeklappt am Ende, abgesetzt durch eine gestrichelte Linie */
+.event-settings {
+  margin-top: 14px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--line-strong);
+}
+.event-settings-toggle {
+  padding-left: 0;
+}
+.event-settings-summary {
+  margin: -6px 0 0 28px;
+}
+.event-places-form {
+  border: 0;
+  padding: 0;
+  margin: 0;
 }
 /* Terminart am Termin (z. B. Versammlung) und ihre Auswahl für alle, die Termine pflegen */
 .event-kind {
@@ -6574,7 +6629,8 @@ button.spotlight-person:focus-visible {
   align-items: baseline;
   gap: 6px;
   min-width: 0;
-  color: var(--primary);
+  /* Linkfarbe statt Hauptfarbe: Die Hauptfarbe war im dunklen Modus auf der Karte kaum lesbar (Kontrast 1,85 : 1). */
+  color: var(--accent-text);
   font-weight: 600;
   text-decoration: none;
 }
@@ -8686,11 +8742,69 @@ fieldset.countdown-banner-photo > :not(legend, .toggle) {
   margin-top: 0;
   color: var(--ink-2);
 }
-/* Hinweis und Rückmeldungen stapeln ihre Teile mit .stack (Abstand zwischen Feld, Knopf und Fehlermeldung); die Knöpfe
-   nehmen wie andere Text-Knöpfe die volle Breite (.btn-block). */
-.event-response-note,
-.event-response-list {
-  margin-bottom: 12px;
+/* „10 Zusagen ›“ öffnet die Rückmeldungen (für alle mit view_responses) */
+.event-counts-link {
+  padding: 0;
+  font-size: inherit;
+}
+/* Pfeil nur als Gestaltung (nicht im Text, den Screenreader vorlesen) */
+.event-counts-link::after {
+  content: ' ›';
+}
+/* Kasten „Deine Zusage“ im aufgeklappten Termin: Hinweis und Begleitung, leicht hinterlegt */
+.event-mine {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--muted) 10%, transparent);
+}
+.event-mine-title {
+  margin: 0 0 2px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.event-mine .inline-link {
+  padding: 4px 0;
+}
+.event-mine-note {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+/* Abstand nach oben setzt .stack; unten schließt der Kasten */
+.event-mine .button-row {
+  margin-bottom: 0;
+}
+.event-mine .stack + .event-guests-row {
+  margin-top: 12px;
+}
+.event-guests-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+}
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.stepper .icon-btn {
+  width: 40px;
+  height: 40px;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+.stepper-value {
+  min-width: 1.5em;
+  text-align: center;
+  font-weight: 700;
+}
+.event-response-sheet-title {
+  margin: 0 0 4px;
 }
 .event-response-group h4 {
   margin: 10px 0 4px;

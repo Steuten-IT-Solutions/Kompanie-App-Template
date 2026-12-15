@@ -278,7 +278,7 @@ test('Mitglied sieht Termine, aber keine Verwaltung', async ({ page }) => {
   await expect(page.locator('.tabbar').getByRole('button', { name: MANAGER })).toHaveCount(0);
   await page.getByText('Vereinsabend').click();
   await expect(page.getByText('Bitte pünktlich sein!')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'In meinen Kalender' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Kalender', exact: true })).toBeVisible();
   await page.waitForTimeout(300);
   await shot(page, '1-termine');
   if (SHOTS) {
@@ -291,7 +291,7 @@ test('Mitglied sieht Termine, aber keine Verwaltung', async ({ page }) => {
   await expect(page.locator('.topbar-title')).toHaveText('Termine');
 });
 
-test('Mehrere Terminarten am Termin ankreuzen (aufklappbar), je Art ein Schild', async ({ page }) => {
+test('Mehrere Terminarten am Termin ankreuzen (unter „Termin einstellen“), je Art ein Schild', async ({ page }) => {
   await login(page, 'admin', ADMIN_PASSWORD);
   const api = (path: string, method: string, body?: unknown) =>
     page.evaluate(
@@ -314,11 +314,11 @@ test('Mehrere Terminarten am Termin ankreuzen (aufklappbar), je Art ein Schild',
     await page.getByText('Vereinsabend').click();
     const card = page.locator('.card.event.open');
     const checks = card.getByRole('group', { name: 'Terminarten' });
-    const toggle = card.getByRole('button', { name: 'Terminarten' });
-    // Eingeklappt: nur die gewählten Arten (noch keine)
+    const toggle = card.getByRole('button', { name: 'Termin einstellen' });
+    // Eingeklappt am Ende der Karte: nur die gewählten Arten (noch keine)
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(checks).toHaveCount(0);
-    await expect(card.locator('.event-kind-summary')).toHaveText('keine');
+    await expect(card.locator('.event-settings-summary')).toHaveText('keine Terminart');
     await toggle.click();
     await checks.getByLabel('Versammlung').check();
     await expect(card.locator('.badge.event-kind')).toHaveText(['Versammlung']);
@@ -326,7 +326,7 @@ test('Mehrere Terminarten am Termin ankreuzen (aufklappbar), je Art ein Schild',
     await expect(card.locator('.badge.event-kind')).toHaveText(['Versammlung', 'Arbeitsdienst']);
     await shot(page, 'termin-mehrere-arten');
     await toggle.click();
-    await expect(card.locator('.event-kind-summary')).toHaveText('Versammlung, Arbeitsdienst');
+    await expect(card.locator('.event-settings-summary')).toHaveText('Versammlung, Arbeitsdienst');
     await shot(page, 'termin-mehrere-arten-zu');
     // Gespeichert: nach dem Neuladen beide angehakt; Haken heraus entfernt nur diese Art
     await page.reload();
@@ -413,7 +413,7 @@ test('Benachrichtigung führt zum Eintrag: Termin und Punkte (Issue #190)', asyn
     await expect(last).toBeInViewport();
     await expect(last).toHaveClass(/\bopen\b/);
     await expect(last).toHaveClass(/\bfocused\b/);
-    await expect(last.getByRole('button', { name: 'In meinen Kalender' })).toBeVisible();
+    await expect(last.getByRole('button', { name: 'Kalender', exact: true })).toBeVisible();
     await expect(last).not.toHaveClass(/\bfocused\b/, { timeout: 5000 }); // Hervorhebung nur kurz
   }
 
@@ -6165,14 +6165,30 @@ test('Admin stellt den internen Kalender auf „In der App pflegen“ um, legt e
   await expect(card.getByRole('button', { name: 'Zugesagt' })).toHaveAttribute('aria-pressed', 'true');
   await expect(card.locator('.event-response-counts')).toHaveText('1 Zusage');
   await shot(page, 'termin-zusagen');
-  // Aufgeklappt: Der Knopf „Hinweis speichern“ klebt nicht am Feld darüber und nimmt die volle Breite.
+  // Aufgeklappt: Kasten „Deine Zusage“; das Feld für den Hinweis erst nach „+ Hinweis hinzufügen“, der Knopf
+  // „Speichern“ klebt nicht am Feld darüber. Gespeichert steht der Hinweis als Text da.
   await card.locator('.event-head').click();
-  const noteBox = card.locator('.event-response-note');
-  await noteBox.getByLabel('Hinweis zu deiner Zusage (optional)').fill('komme später');
-  const saveNote = noteBox.getByRole('button', { name: 'Hinweis speichern' });
+  const mine = card.locator('.event-mine');
+  await expect(mine.locator('.event-mine-title')).toHaveText('Deine Zusage');
+  await expect(mine.getByLabel('Hinweis zu deiner Zusage')).toHaveCount(0);
+  await mine.getByRole('button', { name: '+ Hinweis hinzufügen' }).click();
+  await mine.getByLabel('Hinweis zu deiner Zusage').fill('komme später');
+  const saveNote = mine.getByRole('button', { name: 'Speichern', exact: true });
   await expect(saveNote).toBeVisible();
-  expect((await smallestStackGap(noteBox)).gap).toBeGreaterThanOrEqual(12);
-  expect((await saveNote.boundingBox())!.width).toBeCloseTo((await noteBox.boundingBox())!.width, 0);
+  expect((await smallestStackGap(mine.locator('.stack'))).gap).toBeGreaterThanOrEqual(12);
+  await saveNote.click();
+  await expect(mine.locator('.event-mine-note')).toContainText('komme später');
+  await expect(mine.getByLabel('Hinweis zu deiner Zusage')).toHaveCount(0);
+  // Aktionen gleich breit in einer Reihe, auch auf schmalen Handys (360 px)
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({ width: 360, height: 800 });
+  const actions = card.locator('.event-action');
+  const boxes = await Promise.all((await actions.all()).map((a) => a.boundingBox()));
+  expect(boxes.length).toBeGreaterThan(0);
+  expect(new Set(boxes.map((b) => Math.round(b!.y))).size).toBe(1);
+  expect(new Set(boxes.map((b) => Math.round(b!.width))).size).toBe(1);
+  await shot(page, 'termin-aufgeklappt');
+  await page.setViewportSize(viewport);
   await card.locator('.event-head').click();
   await card.getByRole('button', { name: 'Zugesagt' }).click();
   await expect(card.getByRole('button', { name: 'Zusagen' })).toHaveAttribute('aria-pressed', 'false');
@@ -6247,15 +6263,18 @@ test('Admin stellt den internen Kalender auf „In der App pflegen“ um, legt e
   await page.goto('/app/#/termine');
   const adminCard = page.locator('.card.event', { hasText: 'E2E Vorstandssitzung' });
   await adminCard.locator('.event-head').click();
-  await adminCard.getByRole('button', { name: 'Begleitung und Plätze' }).click();
+  const settings = adminCard.getByRole('button', { name: 'Termin einstellen' });
+  await settings.click();
   await adminCard.getByRole('checkbox', { name: 'Begleitpersonen erlauben' }).check();
   await adminCard.getByRole('checkbox', { name: 'Plätze begrenzen' }).check();
   await adminCard.getByLabel('Anzahl der Plätze (Zusagen und Begleitung)').fill('2');
   await adminCard.getByRole('button', { name: 'Speichern', exact: true }).click();
-  await expect(adminCard.getByRole('button', { name: 'Begleitung und Plätze: Begleitung erlaubt · 2 Plätze' })).toBeVisible();
+  await expect(adminCard.getByRole('checkbox', { name: 'Begleitpersonen erlauben' })).toBeChecked();
+  await settings.click();
+  await expect(adminCard.locator('.event-settings-summary')).toHaveText('Begleitung erlaubt · 2 Plätze');
   await adminCard.getByRole('button', { name: 'Zusagen' }).click();
-  await adminCard.getByLabel('Begleitpersonen (Anzahl)').fill('1');
-  await adminCard.getByRole('button', { name: 'Begleitung speichern' }).click();
+  // Begleitung mit + und −, gespeichert kurz nach dem letzten Tipp
+  await adminCard.getByRole('button', { name: 'Eine Begleitperson mehr' }).click();
   await expect(adminCard.locator('.event-response-counts')).toHaveText('1 Zusage (+1 Begleitung) · 2 von 2 Plätzen belegt');
   await shot(page, 'termin-plaetze');
   await login(page, 'mitglied1');
@@ -6269,11 +6288,16 @@ test('Admin stellt den internen Kalender auf „In der App pflegen“ um, legt e
   await login(page, 'admin', ADMIN_PASSWORD);
   await page.goto('/app/#/termine');
   await adminCard.locator('.event-head').click();
-  await adminCard.getByLabel('Begleitpersonen (Anzahl)').fill('0');
-  await adminCard.getByRole('button', { name: 'Begleitung speichern' }).click();
+  await adminCard.getByRole('button', { name: 'Eine Begleitperson weniger' }).click();
   await expect(adminCard.locator('.event-response-counts')).toHaveText('2 Zusagen · 2 von 2 Plätzen belegt');
-  await adminCard.getByRole('button', { name: 'Rückmeldungen ansehen' }).click();
-  await expect(adminCard.locator('.event-response-group', { hasText: 'Zugesagt' }).locator('li')).toHaveCount(2);
+  // Die Namen im Fenster: über die Zahl der Zusagen und über den Knopf „Rückmeldungen“
+  const names = page.getByRole('dialog', { name: 'Rückmeldungen' });
+  await adminCard.getByRole('button', { name: '2 Zusagen · 2 von 2 Plätzen belegt' }).click();
+  await expect(names.locator('.event-response-group', { hasText: 'Zugesagt' }).locator('li')).toHaveCount(2);
+  await names.getByRole('button', { name: 'Schließen' }).click();
+  await adminCard.getByRole('button', { name: 'Rückmeldungen', exact: true }).click();
+  await expect(names.locator('.event-response-group', { hasText: 'Zugesagt' }).locator('li')).toHaveCount(2);
+  await names.getByRole('button', { name: 'Schließen' }).click();
   await login(page, 'mitglied1');
   await page.goto('/app/#/termine');
   await expect(card.getByRole('button', { name: 'Zugesagt' })).toHaveAttribute('aria-pressed', 'true');

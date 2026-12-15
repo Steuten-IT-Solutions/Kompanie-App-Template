@@ -22,13 +22,15 @@ Tippe unten auf **{bereich.events}**. Meist ist das auch die Startseite der App.
 
 ## So gehst du vor
 ### Einen Termin ansehen
-1. Tippe auf den Termin. Er klappt auf und zeigt die Beschreibung, falls es eine gibt.
+1. Tippe auf den Termin. Er klappt auf und zeigt unter einer dünnen Linie die Beschreibung, falls es eine gibt.
 2. Hat der Termin Anhänge, z. B. eine Tagesordnung, stehen sie mit 📎 unter der Beschreibung. Tippe darauf: PDFs, Bilder und Google Docs oder Tabellen (als PDF) öffnen sich in der App, andere Dateien lädst du mit **Herunterladen** herunter. Einmal geöffnet, steht **offline verfügbar** dabei, und du kannst sie auch ohne Verbindung öffnen.
-3. Tippe auf **In meinen Kalender**, um den Termin in deinen eigenen Kalender zu übernehmen: Die App lädt eine Kalenderdatei herunter. Öffne sie, und dein Handy oder Computer bietet die Übernahme an.
+3. Darunter stehen die Knöpfe nebeneinander, jeweils mit Symbol und kurzem Wort. Tippe auf **Kalender**, um den Termin in deinen eigenen Kalender zu übernehmen: Die App lädt eine Kalenderdatei herunter. Öffne sie, und dein Handy oder Computer bietet die Übernahme an.
 4. Ist ein Ort angegeben, zeigt **Karte** ihn in der Karten-App: Auf Android wählst du die App aus (z. B. Google Maps oder Waze), auf iPhone und Mac öffnet sich Apple Karten, am PC Google Maps.
 5. Tippe noch einmal auf den Termin, um ihn wieder zuzuklappen.
 
-![Aufgeklappter Termin mit Beschreibung und dem Knopf „In meinen Kalender“](bild:kalender-termin)
+![Aufgeklappter Termin mit Beschreibung und den Knöpfen „Kalender“ und „Karte“](bild:kalender-termin)
+
+Hast du zu- oder abgesagt, steht im aufgeklappten Termin zusätzlich der Kasten **Deine Zusage** bzw. **Deine Absage**, siehe [Bei Terminen zu- und absagen](seite:zu-und-absagen). Wer Termine pflegt, findet ganz unten **Termin einstellen** mit den Terminarten und den Plätzen.
 
 ## Gut zu wissen
 - Die Termine kommen aus dem internen Kalender der {kompanie.name}, bis etwa ein Jahr im Voraus. Den pflegt die {kompanie.name} direkt in der App oder z. B. in einem Google Kalender. Termine, die in einem solchen Kalender als privat markiert oder abgesagt sind, erscheinen nicht.

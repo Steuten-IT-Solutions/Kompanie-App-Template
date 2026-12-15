@@ -1,6 +1,7 @@
-// Zu- und Absagen bei Terminen des internen Kalenders: Knöpfe unter dem Termin, Hinweis und (für alle, die Termine
-// pflegen) die Namen im aufgeklappten Termin. Der Server prüft Recht und Frist (EventResponseService).
-import { useState } from 'react';
+// Zu- und Absagen bei Terminen des internen Kalenders: Knöpfe unter dem Termin, im aufgeklappten Termin der Kasten
+// „Deine Zusage“ (Hinweis, Begleitung) und für alle mit view_responses die Namen in einem Fenster. Der Server prüft Recht
+// und Frist (EventResponseService).
+import { useEffect, useRef, useState } from 'react';
 import {
   api,
   ApiError,
@@ -15,7 +16,7 @@ import { shouldQueue } from './offlineQueue';
 import { askPersistentStorage } from './offlineRejectedStore';
 import { responseOutbox, usePendingResponse } from './responseSync';
 import { formatDate } from './format';
-import { ErrorBox, Loading } from './ui';
+import { ErrorBox, Loading, Sheet } from './ui';
 import { t, tn } from './i18n';
 
 /**
@@ -80,7 +81,16 @@ function PendingHint() {
   );
 }
 
-export function ResponseBar({ ev, onChange }: { ev: CalendarEvent; onChange: (ev: CalendarEvent) => void }) {
+/** `onShowList`: Die Zahlen („10 Zusagen“) öffnen für alle mit view_responses die Namen (ResponseListSheet). */
+export function ResponseBar({
+  ev,
+  onChange,
+  onShowList,
+}: {
+  ev: CalendarEvent;
+  onChange: (ev: CalendarEvent) => void;
+  onShowList?: () => void;
+}) {
   const pending = usePendingResponse(responseKey(ev));
   // Ausgeschaltet (Einstellungen → Kalender) keine Knöpfe, auch nicht aus offline gespeicherten Terminen
   const r = ev.responses && eventResponsesOn() ? applyPendingResponse(ev.responses, pending) : undefined;
@@ -141,8 +151,17 @@ export function ResponseBar({ ev, onChange }: { ev: CalendarEvent; onChange: (ev
           )}
         </p>
       )}
-      {(counts || (until && r.open)) && (
-        <p className="event-response-counts small muted">{[counts, r.open ? until : ''].filter(Boolean).join(' · ')}</p>
+      {counts && r.can_list && onShowList ? (
+        <p className="event-response-counts small">
+          <button type="button" className="btn btn-link inline-link event-counts-link" onClick={onShowList}>
+            {counts}
+          </button>
+          {r.open && until && <span className="muted"> · {until}</span>}
+        </p>
+      ) : (
+        (counts || (until && r.open)) && (
+          <p className="event-response-counts small muted">{[counts, r.open ? until : ''].filter(Boolean).join(' · ')}</p>
+        )
       )}
       {pending && <PendingHint />}
       {error && (
@@ -154,103 +173,163 @@ export function ResponseBar({ ev, onChange }: { ev: CalendarEvent; onChange: (ev
   );
 }
 
-/** Im aufgeklappten Termin: eigener Hinweis (nach der Antwort) und für alle, die Termine pflegen, wer wie geantwortet hat. */
+/** Wie lange nach dem letzten Tipp auf − oder + die Zahl der Begleitpersonen gespeichert wird (ms). */
+const GUESTS_SAVE_DELAY = 800;
+
+/**
+ * Im aufgeklappten Termin, nach der eigenen Antwort: Kasten „Deine Zusage“ bzw. „Deine Absage“. Der Hinweis steht erst
+ * hinter „+ Hinweis hinzufügen“ (die meisten geben keinen), ein gespeicherter Hinweis als Text mit „Ändern“. Die
+ * Begleitung stellt man mit − und + ein; gespeichert wird kurz nach dem letzten Tipp, damit mehrere Tipps eine Anfrage
+ * ergeben.
+ */
 export function ResponseDetails({ ev, onChange }: { ev: CalendarEvent; onChange: (ev: CalendarEvent) => void }) {
   const pending = usePendingResponse(responseKey(ev));
   // Ausgeschaltet (Einstellungen → Kalender) keine Knöpfe, auch nicht aus offline gespeicherten Terminen
   const r = ev.responses && eventResponsesOn() ? applyPendingResponse(ev.responses, pending) : undefined;
   const [note, setNote] = useState(r?.note ?? '');
-  const [guests, setGuests] = useState(String(r?.guests ?? 0));
+  const [editing, setEditing] = useState(false);
+  const [guests, setGuests] = useState(r?.guests ?? 0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [list, setList] = useState<EventResponseOverview | null>(null);
-  const [listError, setListError] = useState<string | null>(null);
-  const [listOpen, setListOpen] = useState(false);
-  if (!r) return null;
-  const canNote = r.can_respond && r.open && r.mine !== null;
-  // Begleitung (Issue #573): nach der Zusage im aufgeklappten Termin, nur als Zahl
-  const canGuests = canNote && r.mine !== 'no' && (!!r.guests_allowed || (r.guests ?? 0) > 0);
-  const guestCount = /^\d+$/.test(guests.trim()) ? Number(guests.trim()) : null;
+  const saved = r?.guests ?? 0;
+  // Neuester Stand für den verzögerten Speicherauftrag, ohne ihn bei jedem Neuzeichnen neu zu starten
+  const latest = useRef({ ev, note: r?.note ?? '', onChange });
+  latest.current = { ev, note: r?.note ?? '', onChange };
+
+  // Begleitung nicht offline vormerken: Ob die Plätze reichen, kann nur der Server sagen.
+  useEffect(() => {
+    if (guests === saved) return;
+    const timer = window.setTimeout(() => {
+      const { ev: current, note: currentNote, onChange: done } = latest.current;
+      setBusy(true);
+      setError(null);
+      api
+        .respondEvent(responseKey(current), 'yes', currentNote, undefined, guests)
+        .then(done, (e: Error) => {
+          setError(e.message);
+          setGuests(saved);
+        })
+        .finally(() => setBusy(false));
+    }, GUESTS_SAVE_DELAY);
+    return () => window.clearTimeout(timer);
+  }, [guests, saved]);
+
+  if (!r || !(r.can_respond && r.open && r.mine !== null)) return null;
+  // Begleitung (Issue #573): nach der Zusage, nur als Zahl
+  const canGuests = r.mine !== 'no' && (!!r.guests_allowed || saved > 0);
 
   async function saveNote() {
     const status = asStatus(r?.mine ?? null);
     if (!status) return;
     setBusy(true);
     setError(null);
-    await send(ev, status, note, onChange, setError);
+    if (await send(ev, status, note.trim(), onChange, setError)) setEditing(false);
     setBusy(false);
-  }
-
-  // Nicht offline vorgemerkt: Ob die Plätze reichen, kann nur der Server sagen.
-  async function saveGuests() {
-    if (guestCount === null) return;
-    setBusy(true);
-    setError(null);
-    try {
-      onChange(await api.respondEvent(responseKey(ev), 'yes', r?.note ?? '', undefined, guestCount));
-    } catch (e) {
-      setError((e as Error).message);
-    }
-    setBusy(false);
-  }
-
-  async function toggleList() {
-    if (listOpen) return setListOpen(false);
-    setListOpen(true);
-    setListError(null);
-    try {
-      setList(await api.eventResponses(ev.id));
-    } catch (e) {
-      setListError((e as Error).message);
-    }
   }
 
   return (
-    <>
-      {canNote && (
-        <div className="event-response-note stack">
+    <div className="event-mine">
+      <p className="event-mine-title">{r.mine === 'no' ? t('Deine Absage') : t('Deine Zusage')}</p>
+      {!editing &&
+        (r.note ? (
+          <p className="event-mine-note">
+            <span>{r.note}</span>{' '}
+            <button
+              type="button"
+              className="btn btn-link inline-link"
+              onClick={() => {
+                setNote(r.note);
+                setEditing(true);
+              }}
+            >
+              {t('Ändern')}
+            </button>
+          </p>
+        ) : (
+          <button
+            type="button"
+            className="btn btn-link inline-link"
+            onClick={() => {
+              setNote('');
+              setEditing(true);
+            }}
+          >
+            {t('+ Hinweis hinzufügen')}
+          </button>
+        ))}
+      {editing && (
+        <div className="stack">
           <label className="field">
-            <span>{r.mine === 'yes' ? t('Hinweis zu deiner Zusage (optional)') : t('Hinweis zu deiner Absage (optional)')}</span>
+            <span>{r.mine === 'no' ? t('Hinweis zu deiner Absage') : t('Hinweis zu deiner Zusage')}</span>
             <input
               type="text"
               maxLength={191}
               value={note}
               placeholder={t('z. B. komme später')}
+              autoFocus
               onChange={(e) => setNote(e.target.value)}
             />
           </label>
-          {note.trim() !== r.note && (
-            <button type="button" className="btn btn-secondary btn-block" disabled={busy} onClick={() => void saveNote()}>
-              {busy ? t('Speichert …') : t('Hinweis speichern')}
+          <div className="button-row">
+            <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setEditing(false)}>
+              {t('Abbrechen')}
             </button>
-          )}
-          {canGuests && (
-            <label className="field event-response-guests">
-              <span>{t('Begleitpersonen (Anzahl)')}</span>
-              <input type="number" inputMode="numeric" min={0} step={1} value={guests} onChange={(e) => setGuests(e.target.value)} />
-            </label>
-          )}
-          {canGuests && guestCount !== null && guestCount !== (r.guests ?? 0) && (
-            <button type="button" className="btn btn-secondary btn-block" disabled={busy} onClick={() => void saveGuests()}>
-              {busy ? t('Speichert …') : t('Begleitung speichern')}
+            <button type="button" className="btn btn-primary" disabled={busy || note.trim() === r.note} onClick={() => void saveNote()}>
+              {busy ? t('Speichert …') : t('Speichern')}
             </button>
-          )}
-          {error && (
-            <p className="form-error small" role="alert">
-              {error}
-            </p>
-          )}
+          </div>
         </div>
       )}
-      {r.can_list && (
-        <div className="event-response-list stack">
-          <button type="button" className="btn btn-secondary btn-block" aria-expanded={listOpen} onClick={() => void toggleList()}>
-            {listOpen ? t('Rückmeldungen ausblenden') : t('Rückmeldungen ansehen')}
-          </button>
-          {listOpen && (listError ? <ErrorBox message={listError} /> : !list ? <Loading shape="text" /> : <ResponseNames list={list} />)}
+      {canGuests && (
+        <div className="event-guests-row">
+          <span id={`event-guests-${ev.id}`}>{t('Begleitpersonen')}</span>
+          <span className="stepper" role="group" aria-labelledby={`event-guests-${ev.id}`}>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={t('Eine Begleitperson weniger')}
+              disabled={guests <= 0}
+              onClick={() => setGuests(Math.max(0, guests - 1))}
+            >
+              −
+            </button>
+            <output className="stepper-value" aria-live="polite">
+              {guests}
+            </output>
+            <button type="button" className="icon-btn" aria-label={t('Eine Begleitperson mehr')} onClick={() => setGuests(guests + 1)}>
+              +
+            </button>
+          </span>
         </div>
       )}
-    </>
+      {error && (
+        <p className="form-error small" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Wer wie geantwortet hat (view_responses), in einem Fenster: Die Liste kann lang sein und soll die Karte nicht strecken. */
+export function ResponseListSheet({ ev, onClose }: { ev: CalendarEvent; onClose: () => void }) {
+  const [list, setList] = useState<EventResponseOverview | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    api.eventResponses(ev.id).then(
+      (l) => alive && setList(l),
+      (e: Error) => alive && setError(e.message),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [ev.id]);
+  return (
+    <Sheet title={t('Rückmeldungen')} onClose={onClose}>
+      <p className="muted event-response-sheet-title">{ev.title}</p>
+      {error ? <ErrorBox message={error} /> : !list ? <Loading shape="text" /> : <ResponseNames list={list} />}
+    </Sheet>
   );
 }
 
