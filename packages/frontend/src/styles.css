@@ -4262,7 +4262,37 @@ select.attendance-response {
 .doc-sort {
   margin: 0 0 6px;
 }
-/* Ausschnitt aus dem Text einer Datei, wenn nur dort ein Suchwort steht */
+/* Fundstellen im Text einer Datei, wenn nur dort ein Suchwort steht: je eine Zeile, bei PDFs zum Antippen */
+.doc-snippets {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.doc-snippet-open {
+  display: block;
+  width: 100%;
+  padding: 4px 8px;
+  margin: 0 -8px;
+  box-sizing: content-box;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.doc-snippet-open:hover,
+.doc-snippet-open:focus-visible {
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+}
+.doc-snippets-more {
+  padding: 2px 0;
+  font-size: 0.85rem;
+}
 .doc-snippet mark {
   background: color-mix(in srgb, var(--accent) 35%, transparent);
   color: inherit;
@@ -4345,6 +4375,43 @@ select.attendance-response {
   border: 1px solid var(--line);
   border-radius: 4px;
   box-shadow: var(--shadow);
+}
+/* Seite mit den Markierungen der Fundstellen darüber (Lage in Prozent der Seite, findInPdf.ts) */
+.pdf-page-box {
+  position: relative;
+}
+.pdf-hit {
+  position: absolute;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+  pointer-events: none;
+}
+.pdf-hit-current {
+  background: color-mix(in srgb, var(--accent) 60%, transparent);
+  outline: 2px solid var(--accent);
+}
+/* Von Fundstelle zu Fundstelle: unten am Bildschirm über der Leiste, wie Speichern in langen Listen */
+.pdf-find {
+  position: sticky;
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 8px);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  align-self: center;
+  padding: 6px 8px;
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.pdf-find .btn {
+  min-width: 44px;
+  padding: 6px 12px;
+}
+.pdf-find-count {
+  font-weight: 600;
+  white-space: nowrap;
 }
 /* Platzhalter einer Seite, bis sie gezeichnet ist (Seitenverhältnis aus der Größe der Zeichenfläche). */
 .pdf-page.pdf-pending {

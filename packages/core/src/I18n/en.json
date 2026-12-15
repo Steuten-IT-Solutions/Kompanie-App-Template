@@ -5482,5 +5482,15 @@
   "{count} zur Sicherheit": {
     "one": "{count} security fix",
     "other": "{count} security fixes"
-  }
+  },
+  "Alle {count} Fundstellen zeigen": {
+    "one": "Show the {count} match",
+    "other": "Show all {count} matches"
+  },
+  "Fundstelle {n} im Dokument zeigen": "Show match {n} in the document",
+  "Fundstelle {n} von {count}": "Match {n} of {count}",
+  "Fundstellen": "Matches",
+  "Nächste Fundstelle": "Next match",
+  "Vorherige Fundstelle": "Previous match",
+  "Weniger Fundstellen zeigen": "Show fewer matches"
 }

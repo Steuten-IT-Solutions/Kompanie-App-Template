@@ -7505,6 +7505,14 @@ test('Dokumente: hochladen, Kategorien eingeklappt, PDF anzeigen, Sortierung gem
   await expect(textHit.locator('.doc-snippet mark')).toHaveText('Fahnenweihe');
   await expect(textHit.locator('.doc-snippet')).toHaveText(words);
   await shot(page, 'dokumente-suche-text');
+  // Tipp auf die Fundstelle: Die PDF geht auf, die Fundstelle ist markiert (findInPdf.ts).
+  await textHit.locator('.doc-snippet-open').click();
+  await expect(page.locator('.pdf-find-count')).toHaveText('Fundstelle 1 von 1');
+  await expect(page.locator('.pdf-hit-current')).toBeVisible();
+  await expect(page.getByAltText(`Protokoll ${id}, Seite 1 von 1`)).toBeVisible();
+  await shot(page, 'dokumente-fundstelle');
+  await page.getByRole('button', { name: '‹ Alle Dokumente' }).click();
+  await expect(search).toHaveValue(`fahnenwihe ${id}`);
   await search.fill('');
 
   await page.context().setOffline(true);
@@ -8798,8 +8806,8 @@ test('Inventar: anlegen, umlagern, Menge mit Grund ändern, Verlauf zeigt alle S
   await expect(group.locator('.inventory-sum')).toHaveText('12 Stück');
 
   // Vormerken für heute über alle Orte: mehr als frei geht nicht, dann „Jetzt ausgeben“ vom ersten Ort, zurücknehmen.
-  const now = new Date();
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  // Heute in der Zeitzone des Browsers (Europe/Berlin), nicht der des Testrechners: sonst scheitert der Test kurz nach Mitternacht.
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date());
   await group.getByRole('button', { name: 'Vormerken' }).click();
   const reserve = group.locator('.inventory-reserve-form');
   await reserve.getByLabel('Für').selectOption({ index: 1 });

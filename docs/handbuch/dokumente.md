@@ -23,8 +23,9 @@ Tippe unten auf **Intern** und dann auf **{bereich.documents}**; mit **‹ Inter
 ## So gehst du vor
 ### Ein Dokument suchen
 1. Tippe oben in das Suchfeld und gib ein Wort ein, z. B. „Satzung“, „2026“ oder ein Wort, das in einem Protokoll steht.
-2. Die Liste zeigt nur noch die Treffer, die besten zuerst; Kategorien mit Treffern sind aufgeklappt. Steht ein Wort nur in der Datei, zeigt die Liste unter dem Titel die Stelle, das Wort ist hervorgehoben.
-3. Löschst du die Eingabe wieder, siehst du wieder alle {bereich.documents}.
+2. Die Liste zeigt nur noch die Treffer, die besten zuerst; Kategorien mit Treffern sind aufgeklappt. Steht ein Wort nur in der Datei, zeigt die Liste unter dem Titel jede Fundstelle mit einem Ausschnitt, das Wort ist hervorgehoben. Gibt es mehr als drei, tippe auf **Alle … Fundstellen zeigen**.
+3. Tippe bei einer PDF auf einen Ausschnitt: Die Datei öffnet sich genau an dieser Stelle, das Wort ist markiert. Unten springst du mit **‹** und **›** zur vorigen oder nächsten Fundstelle. Auch **Öffnen** zeigt während einer Suche die Fundstellen, beginnend mit der ersten.
+4. Löschst du die Eingabe wieder, siehst du wieder alle {bereich.documents}.
 
 Die Suche verzeiht einiges: Groß- und Kleinschreibung spielen keine Rolle, „ue“ findet „ü“ und „ss“ findet „ß“. Ein Wortanfang reicht („Kasse“ findet „Kassenprüfer“), bei langen Wörtern auch ein Teil vom Ende („Prüfer“ findet „Kassenprüfer“). Findet sie nichts, sucht sie noch einmal und verzeiht dabei kleine Tippfehler („Kasenprüfer“). Gibst du mehrere Wörter ein, muss jedes vorkommen.
 

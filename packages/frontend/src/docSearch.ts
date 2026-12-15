@@ -17,7 +17,8 @@ import type { DocCategory, DocumentInfo } from './api';
  * Mehrere Wörter müssen alle vorkommen (in Titel, Kategorie oder Text, auch verteilt).
  *
  * Den Text der Dateien liest der Browser beim Hochladen aus (docText.ts); die App lädt ihn erst beim ersten Suchen
- * (GET /documents/texts). Steht ein Treffer nur im Text, zeigt die Liste einen Ausschnitt um das gefundene Wort.
+ * (GET /documents/texts). Steht ein Suchwort nur im Text, zeigt die Liste jede Fundstelle mit einem Ausschnitt; ein Tipp
+ * darauf öffnet eine PDF an dieser Stelle.
  */
 
 /** Was durchsucht wird. */
@@ -36,10 +37,15 @@ export interface Snippet {
   after: string;
 }
 
-/** Ein Treffer: Bewertung (höher = besser) und, wenn das Dokument nur über seinen Text gefunden wurde, ein Ausschnitt. */
+/**
+ * Ein Treffer: Bewertung (höher = besser) und, wenn Suchwörter im Text der Datei stehen, je Fundstelle ein Ausschnitt in
+ * der Reihenfolge im Text. terms: die Begriffe im Index, die im Text gefunden wurden; damit findet die Anzeige einer PDF
+ * dieselben Stellen (findInPdf.ts).
+ */
 export interface DocHit {
   score: number;
-  snippet: Snippet | null;
+  snippets: Snippet[];
+  terms: string[];
 }
 
 /** Wörter ab dieser Länge werden auch über ihre hinteren Teile gefunden. */
@@ -115,17 +121,31 @@ export function buildDocumentIndex(
 
 /** Zeichen vor und nach dem gefundenen Wort im Ausschnitt. */
 const CONTEXT = 60;
+/** Höchstens so viele Fundstellen je Dokument (ein Wort, das hundertfach vorkommt, hilft auch so nicht weiter). */
+export const MAX_SNIPPETS = 200;
+
+/** Steht das Wort unter einem der gefundenen Begriffe im Index (auch als Wortteil oder Wortanfang)? */
+export function wordMatches(word: string, terms: readonly string[]): boolean {
+  return indexTerms(word).some((it) => terms.some((term) => it.startsWith(term)));
+}
 
 /**
- * Ausschnitt um das erste Wort im Text, das unter einem der gefundenen Begriffe im Index steht (auch als Wortteil oder
- * Wortanfang). Der Ausschnitt beginnt und endet an Wortgrenzen.
+ * Wörter eines Textes in Reihenfolge, mit Stelle. Dieselbe Zählung nutzt die Anzeige der PDF (findInPdf.ts), damit
+ * „Fundstelle 3“ in der Liste auch in der Datei die dritte ist.
  */
-export function makeSnippet(text: string, terms: readonly string[]): Snippet | null {
-  if (terms.length === 0) return null;
-  const words = /[\p{L}\p{N}]+/gu;
-  for (let m = words.exec(text); m; m = words.exec(text)) {
+export const WORD = /[\p{L}\p{N}]+/gu;
+
+/**
+ * Ausschnitte um jedes Wort im Text, das unter einem der gefundenen Begriffe im Index steht, in der Reihenfolge im Text.
+ * Ein Ausschnitt beginnt und endet an Wortgrenzen.
+ */
+export function makeSnippets(text: string, terms: readonly string[], max = MAX_SNIPPETS): Snippet[] {
+  const found: Snippet[] = [];
+  if (terms.length === 0) return found;
+  const words = new RegExp(WORD.source, WORD.flags);
+  for (let m = words.exec(text); m && found.length < max; m = words.exec(text)) {
     const word = m[0];
-    if (!indexTerms(word).some((it) => terms.some((term) => it.startsWith(term)))) continue;
+    if (!wordMatches(word, terms)) continue;
     const start = m.index;
     const end = start + word.length;
     let from = Math.max(0, start - CONTEXT);
@@ -133,20 +153,20 @@ export function makeSnippet(text: string, terms: readonly string[]): Snippet | n
     if (from > 0) from = text.indexOf(' ', from) + 1 || from;
     if (from > start) from = start;
     if (to < text.length) to = Math.max(end, text.lastIndexOf(' ', to));
-    return {
+    found.push({
       before: (from > 0 ? '…' : '') + text.slice(from, start),
       match: word,
       after: text.slice(end, to) + (to < text.length ? '…' : ''),
-    };
+    });
   }
-  return null;
+  return found;
 }
 
 /**
  * Treffer zu einer Eingabe je Kennung des Dokuments. null bei leerer Eingabe, also: nicht filtern. Erst exakt und mit
  * Wortanfängen; nur wenn das nichts findet, mit Tippfehlern.
  *
- * texts: der Text je Dokument für den Ausschnitt. Einen Ausschnitt gibt es für Wörter, die nur im Text stehen; was im
+ * texts: der Text je Dokument für die Ausschnitte. Ausschnitte gibt es für Wörter, die nur im Text stehen; was im
  * Titel steht, sieht man ja schon.
  */
 export function searchDocuments(
@@ -164,8 +184,8 @@ export function searchDocuments(
         .filter(([, f]) => f.includes('text') && !f.includes('title'))
         .map(([term]) => term);
       const text = texts?.get(r.id as number) ?? '';
-      const snippet = text ? makeSnippet(text, textTerms) : null;
-      return [r.id as number, { score: r.score, snippet }];
+      const snippets = text ? makeSnippets(text, textTerms) : [];
+      return [r.id as number, { score: r.score, snippets, terms: textTerms }];
     }),
   );
 }

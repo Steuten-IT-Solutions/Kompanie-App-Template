@@ -43,7 +43,9 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Google-Zugang (nur Kalender-IDs mit API-Schlüssel) öffnen sich in Google Drive. Bestehende Termine zeigen ihre Anhänge nach der nächsten Aktualisierung des Kalenders.
 - **Suche in den Dokumenten**: Über der Liste der [Dokumente](app:dokumente) und in **Dokumente verwalten** steht ein
   Suchfeld. Es findet Titel, Kategorien und den Text in PDF-, Word-, Excel-, PowerPoint- und OpenDocument-Dateien
-  schon beim Tippen und zeigt die Stelle in der Datei. Die Suche verzeiht einiges: Groß-/Kleinschreibung, „ue“ statt
+  schon beim Tippen und zeigt jede Fundstelle in der Datei mit einem Ausschnitt (die ersten drei, weitere auf Tipp). Ein
+  Tipp auf eine Fundstelle öffnet die PDF genau dort, das Wort ist markiert; mit ‹ › springst du zur vorigen oder nächsten
+  Fundstelle. Die Suche verzeiht einiges: Groß-/Kleinschreibung, „ue“ statt
   „ü“, Wortanfänge („Kasse“ findet „Kassenprüfer“), Teile langer Wörter („Prüfer“) und kleine Tippfehler. Sie läuft auf
   dem Gerät und klappt auch offline. Den Text liest die App beim Hochladen aus; für schon vorhandene Dateien holt sie das
   beim Öffnen von [Dokumente verwalten](app:dokumente/verwalten) im Hintergrund nach. Gescannte PDFs und Bilder findet
