@@ -206,7 +206,7 @@ final class Tools
             self::tool('get_passive_settings', 'Get passive member settings', 'Yearly fee and payment methods for passive members.', 'GET', '/passive-members/settings', false, false, $none),
             self::tool('list_mails', 'List sent e-mails', 'E-mails sent from the app, newest first.', 'GET', '/mails', false, true, $listOnly),
             self::tool('get_mail', 'Get sent e-mail', 'One sent e-mail with recipients and content.', 'GET', '/mails/{id}', false, false, self::object($id('Id of the e-mail (from list_mails).'), ['id'])),
-            self::tool('get_activity', 'Get activity overview', 'Usage of the app: active people and areas in a period (default: recent days).', 'GET', '/admin/activity', false, false, self::object([
+            self::tool('get_activity', 'Get activity overview', 'Usage of the app: active people and areas in a period (default: recent days); with per-person tracking each account with last activity, role, extra roles and whether it is a former member or has no access.', 'GET', '/admin/activity', false, false, self::object([
                 'from' => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$', 'description' => 'From YYYY-MM-DD.'],
                 'to' => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$', 'description' => 'To YYYY-MM-DD.'],
             ]), Areas::ADMIN),

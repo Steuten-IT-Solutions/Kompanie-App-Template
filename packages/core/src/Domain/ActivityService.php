@@ -166,7 +166,7 @@ final class ActivityService
             $last = $this->repo->lastActive();
             [$start, $end] = $this->bounds($fromDay, $toDay);
             $counts = $this->repo->countsByUser($start, $end);
-            $members = array_map(static fn (User $u): array => ['id' => $u->id, 'name' => $u->name, 'last_active' => $last[$u->id] ?? null, 'actions' => $counts[$u->id] ?? 0], $this->app->users->list(false));
+            $members = $this->members($last, $counts);
         }
         return [
             'personal' => $this->personal(),
@@ -179,6 +179,47 @@ final class ActivityService
             'areas' => array_values($areas),
             'members' => $members,
         ];
+    }
+
+    /**
+     * Konten für die Liste der Auswertung: alle mit einer Rolle in der App und die Ehemaligen (ihre Einträge von vor dem
+     * Ausscheiden bleiben bis KEEP_DAYS). Gäste fehlen: Für sie wird nichts erfasst. Dazu, wonach die Liste filtert: Grund-
+     * und Zusatzrollen (Schlüssel), ehemalig und ohne Zugang (Mitglied ohne Konto zum Anmelden, kann nicht aktiv sein).
+     *
+     * @param array<int, int> $last ID => zuletzt aktiv
+     * @param array<int, int> $counts ID => Einträge im Zeitraum
+     * @return list<array{id: int, name: string, last_active: int|null, actions: int, role: string, extra_roles: list<string>, former: bool, no_access: bool}>
+     */
+    private function members(array $last, array $counts): array
+    {
+        $users = [];
+        foreach ($this->app->users->list(false) as $u) {
+            $users[$u->id] = $u;
+        }
+        $former = $this->app->formerMembers();
+        $formerIds = [];
+        foreach ($this->app->users->findMany(array_values(array_diff($former->ids(), array_keys($users)))) as $id => $u) {
+            if ($former->previousRole($u) !== null) {
+                $users[$id] = $u;
+                $formerIds[$id] = true;
+            }
+        }
+        $noAccess = $this->app->members()->noAccessIds();
+        $roles = $this->app->roles();
+        $out = [];
+        foreach ($users as $u) {
+            $out[] = [
+                'id' => $u->id,
+                'name' => $u->name,
+                'last_active' => $last[$u->id] ?? null,
+                'actions' => $counts[$u->id] ?? 0,
+                'role' => $u->role,
+                'extra_roles' => isset($formerIds[$u->id]) ? [] : array_values($roles->extraRolesOf($u)),
+                'former' => isset($formerIds[$u->id]),
+                'no_access' => isset($noAccess[$u->id]),
+            ];
+        }
+        return $out;
     }
 
     /**

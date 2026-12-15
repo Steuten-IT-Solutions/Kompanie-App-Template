@@ -17,12 +17,14 @@ Tippe unten auf **Verwaltung**, dann auf **Einstellungen** und auf **Nutzung**.
 - **Nutzung je Bereich**: welcher Bereich wie oft genutzt wurde und von wie vielen Personen in den letzten 30 Tagen. **Allgemein** sind Seiten wie die Verwaltung, das eigene Konto und die Einstellungen. Ein **gelöscht** unter **Allgemein** ist z. B. ein gelöschtes Geburtsdatum oder eine gelöschte Signatur im eigenen Konto, eine gelöschte Rolle oder ein gelöschtes Mitglied. Was genau gelöscht wurde, steht nicht hier, sondern bei **Änderungen** in der Verwaltung, wenn du das Recht **Änderungen ansehen** hast. Das An- und Abmelden der Benachrichtigungen auf einem Gerät zählt nicht als Nutzung.
 - **Als CSV-Datei herunterladen**: alle Einträge im Zeitraum mit Zeit, Name, Bereich und Aktion, z. B. für Excel.
 - **Mitglieder**: alle Konten, die im gewählten Zeitraum aktiv waren, mit dem Zeitpunkt, an dem sie zuletzt aktiv waren. Wer am längsten nicht aktiv war, steht oben.
+- **Kontoart** und **Rolle** über der Liste: Am Anfang siehst du nur **Aktive Konten**. Wähle **Ohne Zugang** für Mitglieder, die sich nicht anmelden können, **Ehemalige** für ausgeschiedene Mitglieder oder **Alle**. Bei **Rolle** zählen auch Zusatzrollen.
 - **Erfassung je Person**: der Schalter, ob die App sich merkt, wer wann was genutzt hat.
 
 ## So gehst du vor
 ### Sehen, wer lange nicht in der App war
-1. Setze bei **Mitglieder** das Häkchen **Nur, wer seit 30 Tagen nicht aktiv war**.
-2. Tippe auf eine Person, um ihren Verlauf im gewählten Zeitraum zu sehen: wann sie welchen Bereich angesehen oder geändert hat.
+1. Lass bei **Kontoart** **Aktive Konten** stehen und wähle bei Bedarf eine **Rolle**.
+2. Setze bei **Mitglieder** das Häkchen **Nur, wer seit 30 Tagen nicht aktiv war**. Die Zahl dahinter zählt nur Personen, die zu den Filtern passen.
+3. Tippe auf eine Person, um ihren Verlauf im gewählten Zeitraum zu sehen: wann sie welchen Bereich angesehen oder geändert hat.
 
 ### Die Zahlen als Datei mitnehmen
 1. Wähle bei **Zeitraum** den Beginn und das Ende.

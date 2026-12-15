@@ -8,9 +8,11 @@ use KompanieApp\Core\App;
 use KompanieApp\Core\Auth\Capability;
 use KompanieApp\Core\Auth\Roles;
 use KompanieApp\Core\Domain\ActivityService;
+use KompanieApp\Core\Domain\MemberService;
 use KompanieApp\Core\Http\Request;
 use KompanieApp\Core\Http\Response;
 use KompanieApp\Core\Storage\Backup;
+use KompanieApp\Core\Storage\UserSettings;
 use KompanieApp\Core\Tests\Support\FakeHttpClient;
 use KompanieApp\Core\Tests\Support\FakeUsers;
 use KompanieApp\Core\Tests\Support\FixedClock;
@@ -277,6 +279,25 @@ final class ActivityTest extends TestCase
         $this->assertSame(400, $this->call('GET', '/admin/activity', [], ['from' => 'gestern'])->status);
         $this->assertSame(400, $this->call('GET', '/admin/activity/entries', [], ['user_id' => 'x'])->status);
         $this->assertSame(403, $this->call('PUT', '/admin/activity/settings', ['personal' => false], [], Roles::MEMBER)->status, 'Vorschau: nur ansehen');
+    }
+
+    /** Die Liste filtert nach Kontoart und Rolle: Ehemalige gehören dazu, ebenso, wer keinen Zugang hat. */
+    public function testMembersCarryRoleFormerAndNoAccess(): void
+    {
+        $this->as($this->member);
+        $this->call('GET', '/me/points');
+        $this->as($this->admin);
+        $this->assertSame(200, $this->call('PUT', "/members/{$this->member}/former", ['reason' => 'left'])->status);
+        $guest = $this->users->add('gast', Roles::GUEST);
+        $candidate = $this->users->add('anwaerter', Roles::CANDIDATE);
+        (new UserSettings($this->app->db))->set($candidate, MemberService::NO_ACCESS, '1');
+
+        $members = array_column($this->call('GET', '/admin/activity')->data['members'], null, 'id');
+        $this->assertArrayNotHasKey($guest, $members, 'Gäste werden nicht erfasst');
+        $this->assertSame(['role' => Roles::GUEST, 'extra_roles' => [], 'former' => true, 'no_access' => false], array_intersect_key($members[$this->member], array_flip(['role', 'extra_roles', 'former', 'no_access'])));
+        $this->assertNotNull($members[$this->member]['last_active'], 'Einträge von vor dem Ausscheiden bleiben');
+        $this->assertSame([Roles::CANDIDATE, false, true], [$members[$candidate]['role'], $members[$candidate]['former'], $members[$candidate]['no_access']]);
+        $this->assertSame([Roles::MEMBER, false, false], [$members[$this->other]['role'], $members[$this->other]['former'], $members[$this->other]['no_access']]);
     }
 
     public function testPruneKeepsDailyCounts(): void

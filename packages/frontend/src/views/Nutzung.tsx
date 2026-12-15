@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { api, type ActivityAction, type ActivityEntry, type ActivityOverview } from '../api';
+import { api, levelLabel, type ActivityAction, type ActivityEntry, type ActivityOverview } from '../api';
 import { formatDate, todayYmd } from '../format';
 import { toCsv } from '../lists';
 import { ErrorBox, Loading, Sheet, StatCard, useAsync } from '../ui';
 import { confirmAsk } from '../ask';
 import { localeTag, t, tn } from '../i18n';
+import { USAGE_KINDS, matchesUsageFilter, usageKind, usageRoles, type UsageKind, type UsageKindFilter } from '../usageFilter';
 
 const ACTION_TEXT: Record<ActivityAction, string> = {
   view: t('angesehen'),
@@ -13,6 +14,12 @@ const ACTION_TEXT: Record<ActivityAction, string> = {
   delete: t('gelöscht'),
   vote: t('abgestimmt'),
   login: t('angemeldet'),
+};
+
+const KIND_TEXT: Record<UsageKind, string> = {
+  active: t('Aktive Konten'),
+  no_access: t('Ohne Zugang'),
+  former: t('Ehemalige'),
 };
 
 /** Ab so vielen Tagen ohne Nutzung gilt jemand als „lange nicht aktiv“. */
@@ -192,7 +199,9 @@ function CsvExport({ from, to, onToast }: { from: string; to: string; onToast: (
 
 /**
  * Konten, die im Zeitraum aktiv waren, mit „zuletzt aktiv“; wer am längsten nicht aktiv war, zuerst. Der Schalter zeigt
- * stattdessen alle, die seit INACTIVE_DAYS Tagen nicht aktiv waren (unabhängig vom Zeitraum).
+ * stattdessen alle, die seit INACTIVE_DAYS Tagen nicht aktiv waren (unabhängig vom Zeitraum). Filter nach Kontoart und
+ * Rolle; Vorgabe „Aktive Konten“, denn Ehemalige und Mitglieder ohne Zugang können die App nicht (mehr) nutzen und würden
+ * die Liste der lange nicht Aktiven sonst füllen.
  */
 function Members({
   members,
@@ -202,40 +211,80 @@ function Members({
   onOpen: (p: { id: number; name: string }) => void;
 }) {
   const [onlyInactive, setOnlyInactive] = useState(false);
+  const [kind, setKind] = useState<UsageKindFilter>('active');
+  const [role, setRole] = useState('');
   const limit = Date.now() / 1000 - INACTIVE_DAYS * 86400;
   const inactive = (m: { last_active: number | null }) => m.last_active === null || m.last_active < limit;
-  const sorted = [...members].sort((a, b) => (a.last_active ?? 0) - (b.last_active ?? 0) || a.name.localeCompare(b.name, 'de'));
+  // Ältere Server schicken keine Kontoart: dann gibt es nichts zu filtern und keine Auswahl.
+  const filterable = members.some((m) => m.role !== undefined);
+  const kinds = USAGE_KINDS.filter((k) => members.some((m) => usageKind(m) === k));
+  const roles = usageRoles(members, kind)
+    .map((key) => ({ key, label: levelLabel(key) }))
+    .sort((a, b) => a.label.localeCompare(b.label, localeTag()));
+  // Eine gewählte Rolle, die es in der neuen Kontoart nicht gibt, zählt als „alle Rollen“.
+  const roleShown = roles.some((r) => r.key === role) ? role : '';
+  const filtered = filterable ? members.filter((m) => matchesUsageFilter(m, kind, roleShown)) : members;
+  const sorted = [...filtered].sort((a, b) => (a.last_active ?? 0) - (b.last_active ?? 0) || a.name.localeCompare(b.name, 'de'));
   const shown = sorted.filter(onlyInactive ? inactive : (m) => m.actions > 0);
   return (
     <section className="card settings-section" aria-labelledby="usage-members-title">
       <h3 id="usage-members-title">{t('Mitglieder')}</h3>
+      {filterable && (
+        <div className="usage-range">
+          <label className="field">
+            <span>{t('Kontoart')}</span>
+            <select value={kind} onChange={(e) => setKind(e.target.value as UsageKindFilter)}>
+              <option value="all">{t('Alle')}</option>
+              {kinds.map((k) => (
+                <option key={k} value={k}>
+                  {KIND_TEXT[k]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>{t('Rolle')}</span>
+            <select value={roleShown} onChange={(e) => setRole(e.target.value)} disabled={roles.length === 0}>
+              <option value="">{t('Alle')}</option>
+              {roles.map((r) => (
+                <option key={r.key} value={r.key}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
       <label className="toggle">
         <input type="checkbox" checked={onlyInactive} onChange={(e) => setOnlyInactive(e.target.checked)} />
         <span>
-          {t('Nur, wer seit {days} Tagen nicht aktiv war ({count})', { days: INACTIVE_DAYS, count: members.filter(inactive).length })}
+          {t('Nur, wer seit {days} Tagen nicht aktiv war ({count})', { days: INACTIVE_DAYS, count: filtered.filter(inactive).length })}
         </span>
       </label>
       {shown.length === 0 && (
         <p className="small muted">{onlyInactive ? t('Alle waren in dieser Zeit aktiv.') : t('Im Zeitraum war niemand aktiv.')}</p>
       )}
       <ul className="card-list usage-members">
-        {shown.map((m) => (
-          <li key={m.id}>
-            <button type="button" className="card row clickable settings-link" onClick={() => onOpen(m)}>
-              <span className="row-main">
-                <span className="row-title">{m.name}</span>
-                <span className="row-sub">
-                  {m.last_active
-                    ? t('zuletzt aktiv: {time}', { time: dateTime(m.last_active) })
-                    : t('nicht aktiv, seit die Erfassung läuft')}
+        {shown.map((m) => {
+          const mk = usageKind(m);
+          const last = m.last_active
+            ? t('zuletzt aktiv: {time}', { time: dateTime(m.last_active) })
+            : t('nicht aktiv, seit die Erfassung läuft');
+          return (
+            <li key={m.id}>
+              <button type="button" className="card row clickable settings-link" onClick={() => onOpen(m)}>
+                <span className="row-main">
+                  <span className="row-title">{m.name}</span>
+                  {/* Kontoart nur nennen, wenn die Liste mehrere zeigt */}
+                  <span className="row-sub">{kind === 'all' && mk !== 'active' ? `${KIND_TEXT[mk]} · ${last}` : last}</span>
                 </span>
-              </span>
-              <span className="settings-chevron" aria-hidden="true">
-                ›
-              </span>
-            </button>
-          </li>
-        ))}
+                <span className="settings-chevron" aria-hidden="true">
+                  ›
+                </span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

@@ -29,6 +29,11 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Neu
 
+- **Filter in der Nutzungsliste**: In [Einstellungen → Nutzung](app:einstellungen/nutzung) lässt sich die Liste
+  **Mitglieder** nach **Kontoart** (aktive Konten, ohne Zugang, Ehemalige) und nach **Rolle**, auch Zusatzrollen,
+  filtern. Am Anfang zeigt sie nur aktive Konten: Mitglieder ohne Zugang und Ehemalige können die App nicht nutzen und
+  standen bisher bei „Nur, wer seit 30 Tagen nicht aktiv war“ mit drin. Ehemalige fehlten bisher ganz und lassen sich
+  jetzt mit ihrer Nutzung von vor dem Ausscheiden ansehen.
 - **Anhänge an Terminen aus Google Kalender**: Hängt ihr in Google Kalender Dateien an einen Termin (z. B. die
   Tagesordnung), stehen sie in der App unter [Termine](app:termine) im aufgeklappten Termin mit 📎. Wer den Termin sieht,
   kann sie öffnen: PDFs, Bilder sowie Google Docs, Tabellen und Präsentationen (als PDF) in der App, andere Dateien zum
@@ -88,6 +93,8 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Behoben
 
+- **Kein Abmelden mehr nach dem Passwortwechsel**: Wer im [Konto](app:meins/konto) sein Passwort änderte, während die
+  App im Hintergrund noch Seiten vorlud, landete manchmal auf der Anmeldeseite. Jetzt bleibt man angemeldet.
 - **Abstand unter „Kalender abonnieren“**: Unter [Termine](app:termine) klebte der Knopf **Kalender abonnieren** am
   Knopf darunter (z. B. **Öffentliche Termine verwalten**). Jetzt steht er mit demselben Abstand wie die anderen Knöpfe.
 - **Aufgeklappter Termin bleibt im Blick**: War unter [Termine](app:termine) ein Termin aufgeklappt und man tippte einen

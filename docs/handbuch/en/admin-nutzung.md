@@ -15,12 +15,14 @@ Tap **Admin** at the bottom, then **Settings** and **Usage**.
 - **Usage per area**: which section was used how often and by how many people in the last 30 days. **General** covers pages such as the admin area, your own account and the settings. A **deleted** under **General** is e.g. a deleted date of birth or signature in someone’s own account, a deleted role or a deleted member. What exactly was deleted isn’t shown here but under **Changes** in the admin area, if you have the permission **View changes**. Turning notifications on and off on a device doesn’t count as usage.
 - **Download as CSV file**: all entries in the period with time, name, section and action, e.g. for Excel.
 - **Members**: all accounts that were active in the chosen period, with the time they were last active. Whoever has been inactive longest is at the top.
+- **Account type** and **Role** above the list: at first you only see **Active accounts**. Choose **No access** for members who cannot sign in, **Former members** for members who have left, or **All**. **Role** also covers additional roles.
 - **Tracking per person**: the switch for whether the app records who used what and when.
 
 ## Step by step
 ### See who hasn’t been in the app for a long time
-1. Under **Members**, tick **Only those not active for 30 days**.
-2. Tap a person to see their history in the chosen period: when they viewed or changed which section.
+1. Leave **Account type** at **Active accounts** and pick a **Role** if you like.
+2. Under **Members**, tick **Only those not active for 30 days**. The number behind it only counts people who match the filters.
+3. Tap a person to see their history in the chosen period: when they viewed or changed which section.
 
 ### Take the figures with you as a file
 1. Choose the start and end under **Period**.
