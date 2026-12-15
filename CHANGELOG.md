@@ -84,6 +84,9 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Behoben
 
+- **Aufgeklappter Termin bleibt im Blick**: War unter [Termine](app:termine) ein Termin aufgeklappt und man tippte einen
+  Termin darunter an, klappte der obere zu und der gerade geöffnete rutschte nach oben, teils aus dem Bild. Jetzt bleibt
+  der angetippte Termin an seiner Stelle und klappt dort auf.
 - **Anhänge im dunklen Modus lesbar**: Die Namen von Anhängen (z. B. an Terminen und am Schwarzen Brett) standen im
   dunklen Modus in der Hauptfarbe auf dunklem Grund und waren kaum zu lesen. Sie haben jetzt die Linkfarbe.
 - **Zurück an dieselbe Stelle, überall**: Wie schon in der Galerie und bei den Kompanien steht jetzt in allen Bereichen

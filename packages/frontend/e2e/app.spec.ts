@@ -286,6 +286,25 @@ test('Mitglied sieht Termine, aber keine Verwaltung', async ({ page }) => {
     await shot(page, '1-termine-dunkel');
     await page.emulateMedia({ colorScheme: 'light' });
   }
+  // Termin darunter aufklappen: Der obere klappt zu, der angetippte bleibt trotzdem an seiner Stelle.
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 360, height: 640 });
+  try {
+    const next = page.locator('.card.event', { hasText: 'Frühlingsfest' }).locator('.event-head');
+    // Platz darunter, wie bei einer langen Liste: sonst begrenzt das Seitenende das Scrollen
+    await page.addStyleTag({ content: 'body { padding-bottom: 2000px }' });
+    // Der aufgeklappte Termin oben angeschnitten, sein Inhalt noch zu sehen: So rutschte der angetippte bisher nach oben
+    await page.evaluate(() => window.scrollBy(0, document.querySelector('.card.event.open')!.getBoundingClientRect().top + 150));
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await expect(next).toBeInViewport();
+    const before = (await next.boundingBox())!.y;
+    await next.click();
+    await expect(next).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByText('Bitte pünktlich sein!')).toHaveCount(0);
+    expect(Math.abs((await next.boundingBox())!.y - before)).toBeLessThan(2);
+  } finally {
+    if (size) await page.setViewportSize(size);
+  }
   // Direkter Aufruf der Verwaltung fällt auf die erste Ansicht zurück.
   await page.goto('/app/#/verwaltung');
   await expect(page.locator('.topbar-title')).toHaveText('Termine');

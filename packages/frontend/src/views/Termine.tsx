@@ -19,6 +19,7 @@ import { EventAttachments } from '../eventAttachments';
 import { pruneEventFileCache } from '../offline';
 import { previewRole } from '../preview';
 import { CalendarFeedButton } from '../calendarFeed';
+import { useKeepInPlace } from '../keepInPlace';
 import type { CalendarEvent } from '../api';
 
 /** Interne Termine in der App pflegen: Quelle „In der App“ und das Recht dazu. */
@@ -57,6 +58,8 @@ function EventList({ focus, onToast }: { focus?: string; onToast: (msg: string) 
   const upcoming = useUpcomingBirthdays(showBirthdays);
   const birthdays = showBirthdays ? <UpcomingBirthdaysCard state={upcoming} /> : null;
   const [open, setOpen] = useEntryState<string | null>('events-open', null);
+  // Klappt beim Antippen ein Termin darüber zu, bleibt der angetippte Termin trotzdem an seiner Stelle.
+  const keepInPlace = useKeepInPlace([open]);
   // Rückmeldungen (Namen) eines Termins im Fenster
   const [listFor, setListFor] = useState<CalendarEvent | null>(null);
   // Offline gespeicherte Anhänge nur behalten, solange sie an einem kommenden Termin hängen. Nicht in der Vorschau:
@@ -158,7 +161,14 @@ function EventList({ focus, onToast }: { focus?: string; onToast: (msg: string) 
               const map = isOpen ? mapSearchUrl(ev.location, platform) : null;
               return (
                 <li key={ev.id} className={`card event ${isOpen ? 'open' : ''} ${flash === ev.id ? 'focused' : ''}`} data-focus-id={ev.id}>
-                  <button className="event-head" onClick={() => setOpen(isOpen ? null : ev.id)} aria-expanded={isOpen}>
+                  <button
+                    className="event-head"
+                    onClick={(e) => {
+                      keepInPlace(e.currentTarget);
+                      setOpen(isOpen ? null : ev.id);
+                    }}
+                    aria-expanded={isOpen}
+                  >
                     <div className="date-badge" aria-hidden="true">
                       <span className="day">{s.getDate()}</span>
                       <span className="mon">{shortMonth(s)}</span>
