@@ -222,11 +222,12 @@ function isPreview(request, url) {
 }
 
 /**
- * Downloads: Dateianhang (Schwarzes Brett, E-Mails, <App>/anhang/<Kennung>) und Datensicherung (<App>/sicherung), auch als
+ * Downloads: Dateianhang (Schwarzes Brett, E-Mails, <App>/anhang/<Kennung>), Anhang eines Termins aus Google
+ * (<App>/terminanhang/<Termin>/<Datei>) und Datensicherung (<App>/sicherung), auch als
  * ?kompanie_app=… oder ?r=/…. Immer durchreichen: Ein Download-Link ist eine Navigation, darf aber nie als App-Seite
  * gespeichert oder durch sie ersetzt werden; die Rechte prüft jedes Mal der Server.
  */
-const DOWNLOAD = /^(anhang\/[a-f0-9]{32}|sicherung)\/?$/;
+const DOWNLOAD = /^(anhang\/[a-f0-9]{32}|terminanhang\/[a-f0-9]{32}\/[A-Za-z0-9_-]{1,200}|sicherung)\/?$/;
 function isAttachment(url) {
   const scope = new URL(self.registration.scope);
   if (url.pathname.startsWith(scope.pathname) && DOWNLOAD.test(url.pathname.slice(scope.pathname.length))) return true;

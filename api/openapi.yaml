@@ -1576,7 +1576,7 @@ paths:
       summary: Alle Termine des internen Kalenders (Mitglieder und Anwärter)
       description: |
         Aus der gewählten Quelle: in der App gepflegt (`app`, Kennungen mit `i` davor, direkt aus der Datenbank),
-        Google Kalender oder eine iCal-Adresse. Jeder Termin hat `responses` (Zu- und Absagen). Bei Google und iCal hält der Server die letzte gute Fassung bereit (bis `calendar_cache_minutes` frisch) und erneuert sie
+        Google Kalender oder eine iCal-Adresse. Jeder Termin hat `responses` (Zu- und Absagen), Termine aus Google auch ihre Anhänge (`attachments`). Bei Google und iCal hält der Server die letzte gute Fassung bereit (bis `calendar_cache_minutes` frisch) und erneuert sie
         im Hintergrund. Ist sie veraltet und der Kalender gerade nicht erreichbar, kommt die alte Fassung
         mit 200. 502 nur, wenn es noch keine Fassung gibt; ein solcher Fehler wird etwa 60 Sekunden gemerkt.
       x-capability: calendar
@@ -13241,6 +13241,24 @@ components:
           type: array
           items: { type: string }
           description: 'Nur mit manage_calendar und ohne gesetzte Art: alle Vorschläge aus dem Titel'
+        attachments:
+          type: array
+          description: |
+            Nur in `GET /calendar` und nur bei der Quelle Google: in Google Kalender angehängte Dateien (Google Drive), in der
+            Reihenfolge von Google; fehlt ohne Anhänge. Sehen darf sie jeder, der den Termin sieht (Recht calendar).
+          items:
+            type: object
+            properties:
+              title: { type: string }
+              mime: { type: string, description: 'MIME-Typ laut Google; leer, wenn unbekannt' }
+              url:
+                type: [string, 'null']
+                description: |
+                  Datei über die App: `<App>/terminanhang/<Termin>/<Datei>`, ausgeliefert nach Prüfung der Anmeldung und des Rechts
+                  calendar, immer als Download (401, 403, 404 nicht angehängt oder für den Google-Zugang nicht lesbar, 413 größer als
+                  20 MB, 502 Drive nicht erreichbar). null: nur über Google (Quelle Google mit API-Schlüssel, Google-eigene Dateien wie
+                  Docs und Tabellen, Anhänge anderer Dienste).
+              drive_url: { type: string, description: 'Adresse der Datei bei Google (braucht dort eine Freigabe); leer, wenn Google keine nennt' }
 
     EventResponsePerson:
       type: object

@@ -69,6 +69,12 @@ interface Environment
     public function attachmentUrl(string $uid): string;
 
     /**
+     * Adresse eines Anhangs an einem Termin des internen Kalenders (Datei aus Google Drive, EventAttachmentService),
+     * ausgeliefert nach Prüfung der Anmeldung und des Rechts calendar: <App>/terminanhang/<Termin>/<Datei>.
+     */
+    public function eventAttachmentUrl(string $eventId, string $fileId): string;
+
+    /**
      * Adresse des Logos eines Sponsors (Issue #279), ausgeliefert nach Prüfung der Rechte (view_sponsors, ohne Anmeldung
      * die von Gast): <App>/sponsorlogo/<id>?v=<Fassung>. Die Adresse wechselt mit jedem Logo.
      */

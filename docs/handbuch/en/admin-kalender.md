@@ -39,6 +39,12 @@ Tap **Admin** at the bottom, then **Settings** and, under **Events and calendar*
 3. In the app, under **Source** choose **Google Calendar (calendar IDs)** and enter the ID in **Google Calendar IDs**. Separate several with commas.
 4. Tap **Save**.
 
+### Attach files to events (Google Calendar)
+1. Open the event in Google Calendar on a computer and click **Edit**.
+2. Below the description, click the **attachment** icon and choose a file from Google Drive or upload one, e.g. the agenda as a PDF.
+3. Save the event. If Google asks about sharing with the guests, you can choose **Don’t share**: the app fetches the file itself via Google access.
+4. After the next refresh, the file appears with the event in the app. Everyone who sees the event can open it without a Google account.
+
 ### Change the source
 1. Under **Source** choose another source and add what it needs.
 2. Tap **Save**. From then on the app only shows the events of the new source. The details and the events maintained in the app for the previous source stay saved and appear again if you switch back.
@@ -78,6 +84,7 @@ If your app has English switched on besides German, you enter the English names 
 1. Tap **Remove** and confirm the question. All calendar details are deleted.
 
 ## Good to know
+- The app opens attachments of events via Google access. The connected Google account must be allowed to read the file (e.g. because it is in its Drive or shared with it). Files over 20 MB, Google Docs and Sheets, and attachments without Google access (calendar IDs with an API key only) open in Google Drive; members then need access there. No attachments come via an iCal address.
 - Changes in Google Calendar, e.g. a deleted event, appear in the app at the latest after the time you set. Shorter times show them sooner but mean more requests to Google, and opening the events then more often takes longer. In addition, the app refreshes the calendar hourly in the background. It reloads straight away when you save and with **Test calendar**.
 - The app doesn’t show the iCal address again after saving. A new address replaces the previous one.
 - If you set up the calendar before the choice of source existed, what was entered applies as before until you next save: calendar IDs before the iCal address.

@@ -83,6 +83,11 @@ final class FakeEnvironment implements Environment
         return 'https://example.org/app/anhang/' . $uid;
     }
 
+    public function eventAttachmentUrl(string $eventId, string $fileId): string
+    {
+        return 'https://example.org/app/terminanhang/' . $eventId . '/' . $fileId;
+    }
+
     public function calendarFeedUrl(string $token): string
     {
         return 'https://example.org/app/kalender/' . $token . '.ics';

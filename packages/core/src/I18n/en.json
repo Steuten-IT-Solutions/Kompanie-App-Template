@@ -5452,5 +5452,10 @@
   },
   "Bitte den Text angeben.": "Please provide the text.",
   "Suche vorbereiten: {done} von {count} Dateien gelesen …": "Preparing search: {done} of {count} files read …",
-  "Nicht durchsuchbar": "Not searchable"
+  "Nicht durchsuchbar": "Not searchable",
+  "Anhang": "Attachment",
+  "Die App kann diese Datei in Google Drive nicht lesen (gelöscht oder nicht freigegeben).": "The app cannot read this file in Google Drive (deleted or not shared).",
+  "Die Datei ist zu groß, um sie über die App zu öffnen.": "The file is too large to open through the app.",
+  "Diese Datei lässt sich nur herunterladen.": "This file can only be downloaded.",
+  "Google Drive ist gerade nicht erreichbar.": "Google Drive cannot be reached right now."
 }

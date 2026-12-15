@@ -28,6 +28,7 @@ use KompanieApp\Core\I18n\I18n;
  * /app/kompanielogo/<id>?v=… → Logo einer Kompanie (wer die Kompanien sehen darf, anfangs auch ohne Anmeldung)
  * /app/bild/<kennung>        → Bild in formatiertem Inhalt (Signatur, Schwarzes Brett; wer den Inhalt sehen darf)
  * /app/anhang/<kennung>      → Dateianhang (Schwarzes Brett, E-Mails; wer den Inhalt sehen darf), immer als Download
+ * /app/terminanhang/<termin>/<datei> → Anhang eines Google-Termins aus Drive (wer den internen Kalender sieht)
  * /app/sicherung             → Datensicherung herunterladen (nur Admins), Stück für Stück geschrieben;
  *                              ?datei=<Name>: eine Sicherung, die auf dem Server liegt
  * /app/csrf                  → neues CSRF-Token (REST-Nonce) für angemeldete Benutzer
@@ -176,6 +177,8 @@ final class AppPage
             self::sendBody($app->backupDownload()->forDelivery($app->authContext->currentUser(), ($_GET['verschluesselt'] ?? '') === '1', is_string($_GET['datei'] ?? null) ? $_GET['datei'] : null));
         } elseif (preg_match('#^anhang/([a-f0-9]{32})/?$#', $path, $m)) {
             self::sendBody($app->attachments()->forDelivery($app->authContext->currentUser(), $m[1]));
+        } elseif (preg_match('#^terminanhang/([a-f0-9]{32})/([A-Za-z0-9_-]{1,200})/?$#', $path, $m)) {
+            self::sendBody($app->eventAttachments()->forDelivery($app->authContext->currentUser(), $m[1], $m[2]));
         } else {
             self::sendApp($app);
         }

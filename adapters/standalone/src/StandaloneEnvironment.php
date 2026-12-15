@@ -119,6 +119,11 @@ final class StandaloneEnvironment implements Environment
         return $this->route('anhang/' . $uid);
     }
 
+    public function eventAttachmentUrl(string $eventId, string $fileId): string
+    {
+        return $this->route('terminanhang/' . $eventId . '/' . $fileId);
+    }
+
     public function backupUrl(): string
     {
         return $this->route('sicherung');

@@ -48,6 +48,7 @@ use KompanieApp\Core\Storage\Sql\PdoConnection;
  *   /kompanielogo/<id>?v=…   Logo einer Kompanie (index.php?r=/kompanielogo/…&v=…)
  *   /bild/<kennung>          Bild in formatiertem Inhalt (index.php?r=/bild/…)
  *   /anhang/<kennung>        Dateianhang (index.php?r=/anhang/…), immer als Download
+ *   /terminanhang/<termin>/<datei>  Anhang eines Google-Termins aus Drive (wer den internen Kalender sieht)
  *   /sicherung               Datensicherung herunterladen, nur Admins (index.php?r=/sicherung);
  *                            ?datei=<Name> eine Sicherung, die auf dem Server liegt
  *   /cron?key=…              Aufgaben         (index.php?r=/cron&key=…)
@@ -383,6 +384,10 @@ final class Kernel
             $this->beginPreview();
             $app = $this->app();
             $this->sendBody($app->attachments()->forDelivery($app->authContext->currentUser(), $m[1]));
+        } elseif (preg_match('#^/terminanhang/([a-f0-9]{32})/([A-Za-z0-9_-]{1,200})$#', $path, $m)) {
+            $this->beginPreview();
+            $app = $this->app();
+            $this->sendBody($app->eventAttachments()->forDelivery($app->authContext->currentUser(), $m[1], $m[2]));
         } elseif (preg_match('#^/kalender/(kcf_[A-Za-z0-9_-]{1,80})\.ics$#', $path, $m)) {
             // Kalender-Abo (Issue #571): ohne Anmeldung, das Token in der Adresse ist der Zugang
             $this->sendBody($this->app()->calendarFeed()->forDelivery($m[1]));

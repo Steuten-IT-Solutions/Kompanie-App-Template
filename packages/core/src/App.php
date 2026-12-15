@@ -30,6 +30,7 @@ use KompanieApp\Core\Domain\CalendarService;
 use KompanieApp\Core\Domain\DocumentService;
 use KompanieApp\Core\Domain\DriveClient;
 use KompanieApp\Core\Domain\AdmissionService;
+use KompanieApp\Core\Domain\EventAttachmentService;
 use KompanieApp\Core\Domain\EventKindService;
 use KompanieApp\Core\Domain\EventResponseService;
 use KompanieApp\Core\Domain\EventService;
@@ -798,6 +799,12 @@ final class App
     public function attachments(): AttachmentService
     {
         return $this->service(AttachmentService::class, fn () => new AttachmentService($this));
+    }
+
+    /** Anhänge an Terminen aus Google Kalender (Dateien aus Drive) */
+    public function eventAttachments(): EventAttachmentService
+    {
+        return $this->service(EventAttachmentService::class, fn () => new EventAttachmentService($this));
     }
 
     /** E-Mails aus der Verwaltung (Bereich mail) */

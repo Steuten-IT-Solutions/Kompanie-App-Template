@@ -14,6 +14,7 @@ import { useFocusEntry } from '../focus';
 import { Empty, ErrorBox, Loading, useAsync } from '../ui';
 import { hasEvents, prefetcher, prefetchOnTap, sources, type EventLike } from '../viewData';
 import { ResponseBar, ResponseDetails } from '../eventResponses';
+import { EventAttachments } from '../eventAttachments';
 import { CalendarFeedButton } from '../calendarFeed';
 import type { CalendarEvent } from '../api';
 
@@ -171,6 +172,7 @@ function EventList({ focus, onToast }: { focus?: string; onToast: (msg: string) 
                     <div className="event-body">
                       <UntranslatedNote untranslated={ev.untranslated} />
                       {ev.description && <p className="event-desc">{ev.description}</p>}
+                      <EventAttachments ev={ev} />
                       {canSetKind() && <KindPicker ev={ev} onChange={replaceKinds} />}
                       {canSetPlaces(ev) && <PlacesPicker ev={ev} onChange={replace} />}
                       <ResponseDetails ev={ev} onChange={replace} />

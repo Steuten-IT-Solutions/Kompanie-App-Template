@@ -1265,6 +1265,19 @@ export interface CalendarEvent {
   kind_suggestions?: string[];
   /** Fehlt (ganz oder teilweise) in der Sprache der App; dann deutsch (nur Termine aus der App) */
   untranslated?: 'all' | 'some';
+  /** In Google Kalender angehängte Dateien (nur Quelle Google; fehlt ohne Anhänge und bei älteren Servern) */
+  attachments?: EventAttachment[];
+}
+
+/** Anhang eines Termins aus Google Kalender (Datei in Google Drive) */
+export interface EventAttachment {
+  title: string;
+  /** MIME-Typ laut Google, z. B. application/pdf; leer, wenn unbekannt */
+  mime: string;
+  /** Über die App öffnen (Server holt die Datei aus Drive); null: nur über Google (drive_url) */
+  url: string | null;
+  /** Adresse der Datei bei Google (braucht dort eine Freigabe); leer, wenn Google keine nennt */
+  drive_url: string;
 }
 
 export type ResponseStatus = 'yes' | 'no';
