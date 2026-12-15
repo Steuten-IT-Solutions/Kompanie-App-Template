@@ -12,7 +12,7 @@ import {
   type DocGroup,
   type DocSort,
 } from '../documents';
-import { buildDocumentIndex, searchDocuments, type DocHit, type Snippet } from '../docSearch';
+import { buildDocumentIndex, searchDocuments, type DocHit } from '../docSearch';
 import { formatBytes, formatDate } from '../format';
 import { pruneDocumentCache, whenControlled } from '../offline';
 import { goBack, navigate, useEntryState } from '../router';
@@ -21,11 +21,24 @@ import { saveFile } from '../saveFile';
 import { Caps, Empty, ErrorBox, FoldSection, lazyView, Loading, useAsync } from '../ui';
 import { sources } from '../viewData';
 import { t, tn } from '../i18n';
+import type { PdfFind } from './PdfViewer';
 
 const PdfViewer = lazyView(() => import('./PdfViewer'));
 
 /** Zuletzt angezeigtes Dokument: Seine Kategorie ist beim Zurückkehren zur Liste aufgeklappt. */
 let lastOpened: number | null = null;
+
+/**
+ * Fundstelle, an der die Anzeige eines Dokuments beginnt (Tipp auf einen Ausschnitt oder „Öffnen“ während einer Suche).
+ * Im Modul statt in der Adresse: Ein Link auf das Dokument soll ohne Suche aufgehen.
+ */
+let openAt: { docId: number; find: PdfFind } | null = null;
+
+/** Dokument öffnen, bei einer Suche mit den Fundstellen im Text (n: die Fundstelle, die zuerst zu sehen ist). */
+function openDocument(doc: DocumentInfo, hit: DocHit | undefined, n = 0) {
+  openAt = hit && hit.snippets.length > 0 ? { docId: doc.id, find: { terms: hit.terms, n } } : null;
+  navigate(`dokumente/${doc.id}`);
+}
 
 /** Dateitypen für die Auswahl beim Hochladen (prüft auch der Server). */
 export const ACCEPT = '.pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp';
@@ -137,15 +150,55 @@ function useDocTexts(docs: DocumentInfo[], wanted: boolean): ReadonlyMap<number,
   }, [loaded, docs]);
 }
 
-/** Ausschnitt aus dem Text, das gefundene Wort hervorgehoben. */
-export function DocSnippet({ snippet }: { snippet: Snippet | null | undefined }) {
-  if (!snippet) return null;
+/** So viele Fundstellen zeigt die Liste sofort, die übrigen nach einem Tipp auf „Alle … zeigen“. */
+const SNIPPETS_SHOWN = 3;
+
+/**
+ * Fundstellen im Text einer Datei, je eine Zeile mit Ausschnitt und hervorgehobenem Wort. Mit onOpen ist jede Zeile ein
+ * Knopf, der das Dokument an dieser Fundstelle öffnet (nur PDFs; andere Dateien zeigt die App nicht an).
+ */
+export function DocSnippets({ hit, onOpen }: { hit: DocHit | undefined; onOpen?: (n: number) => void }) {
+  const [all, setAll] = useState(false);
+  const snippets = hit?.snippets ?? [];
+  if (snippets.length === 0) return null;
+  const shown = all ? snippets : snippets.slice(0, SNIPPETS_SHOWN);
   return (
-    <div className="row-sub doc-snippet">
-      {snippet.before}
-      <mark>{snippet.match}</mark>
-      {snippet.after}
-    </div>
+    <ol className="doc-snippets">
+      {shown.map((snippet, n) => {
+        const text = (
+          <>
+            {snippet.before}
+            <mark>{snippet.match}</mark>
+            {snippet.after}
+          </>
+        );
+        return (
+          <li key={n} className="row-sub doc-snippet">
+            {onOpen ? (
+              <button
+                type="button"
+                className="doc-snippet-open"
+                title={t('Fundstelle {n} im Dokument zeigen', { n: n + 1 })}
+                onClick={() => onOpen(n)}
+              >
+                {text}
+              </button>
+            ) : (
+              text
+            )}
+          </li>
+        );
+      })}
+      {snippets.length > SNIPPETS_SHOWN && (
+        <li>
+          <button type="button" className="btn btn-link doc-snippets-more" aria-expanded={all} onClick={() => setAll(!all)}>
+            {all
+              ? t('Weniger Fundstellen zeigen')
+              : tn('Alle {count} Fundstellen zeigen', 'Alle {count} Fundstellen zeigen', snippets.length)}
+          </button>
+        </li>
+      )}
+    </ol>
   );
 }
 
@@ -312,6 +365,11 @@ export default function Dokumente({ docId, onToast }: { docId?: number; onToast:
     }
   }, [data, docId, show]);
 
+  // Ohne Suche in der Liste: Ein Dokument geht danach ohne Fundstellen auf (auch über einen Link).
+  useEffect(() => {
+    if (!docId && !hits) openAt = null;
+  }, [docId, hits]);
+
   // Nur Dokumente aus der aktuellen Liste offline behalten (gelöscht, nicht mehr sichtbar, ältere Fassung).
   // Nicht in der Vorschau (Issue #63): Dort sähe die Liste weniger, die gespeicherten Dokumente des Admins blieben aber.
   useEffect(() => {
@@ -345,7 +403,7 @@ export default function Dokumente({ docId, onToast }: { docId?: number; onToast:
         <p className="muted small doc-stand">{t('Stand: {date}', { date: formatDate(open.date) })}</p>
         {open.kind === 'pdf' ? (
           <Suspense fallback={<Loading shape="text" chunk />}>
-            <PdfViewer url={open.url} title={open.title} />
+            <PdfViewer url={open.url} title={open.title} find={openAt?.docId === open.id ? openAt.find : undefined} />
           </Suspense>
         ) : open.kind === 'image' ? (
           <ImageView doc={open} />
@@ -407,13 +465,16 @@ export default function Dokumente({ docId, onToast }: { docId?: number; onToast:
                         size: formatBytes(doc.size),
                       })}
                     </div>
-                    <DocSnippet snippet={hits?.get(doc.id)?.snippet} />
+                    <DocSnippets
+                      hit={hits?.get(doc.id)}
+                      onOpen={doc.kind === 'pdf' ? (n) => openDocument(doc, hits?.get(doc.id), n) : undefined}
+                    />
                     {offline[doc.id] && <div className="doc-offline">{t('✓ Auch offline verfügbar')}</div>}
                   </div>
                 </div>
                 <div className={doc.kind === 'file' ? 'button-row single' : 'button-row'}>
                   {doc.kind !== 'file' && (
-                    <button className="btn" onClick={() => navigate(`dokumente/${doc.id}`)}>
+                    <button className="btn" onClick={() => openDocument(doc, hits?.get(doc.id))}>
                       {t('Öffnen')}
                     </button>
                   )}

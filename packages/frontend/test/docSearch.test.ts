@@ -1,7 +1,7 @@
 // Suche in der Dokumentenliste (src/docSearch.ts): Umlaute, Wortanfänge, Wortteile, Tippfehler, mehrere Wörter.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildIndex, indexTerms, makeSnippet, normalizeTerm, searchDocuments, tokenize, typoDistance } from '../src/docSearch.ts';
+import { buildIndex, indexTerms, makeSnippets, normalizeTerm, searchDocuments, tokenize, typoDistance } from '../src/docSearch.ts';
 
 const docs = [
   { id: 1, title: 'Satzung 2026', category: 'Satzungen', text: '' },
@@ -87,22 +87,37 @@ test('Suche im Text der Datei mit Ausschnitt um das gefundene Wort', () => {
   ]);
   const hits = searchDocuments(ix, 'fahne', texts)!;
   assert.deepEqual([...hits.keys()], [1]);
-  const snippet = hits.get(1)!.snippet!;
+  const snippet = hits.get(1)!.snippets[0];
+  assert.deepEqual(hits.get(1)!.terms, ['fahne']);
   assert.equal(snippet.match, 'Fahne');
   assert.ok(snippet.before.startsWith('…'), snippet.before);
   assert.ok(snippet.before.endsWith('neue '), snippet.before);
   assert.equal(snippet.after, '. Die nächste Versammlung ist im Oktober.');
   // Wortteil und Tippfehler auch im Text, Ausschnitt mit dem Wort, wie es dort steht
-  assert.equal(searchDocuments(ix, 'prüfer', texts)!.get(1)!.snippet!.match, 'Kassenprüfern');
-  assert.equal(searchDocuments(ix, 'schützenfst', texts)!.get(1)!.snippet!.match, 'Schützenfest');
+  assert.equal(searchDocuments(ix, 'prüfer', texts)!.get(1)!.snippets[0].match, 'Kassenprüfern');
+  assert.equal(searchDocuments(ix, 'schützenfst', texts)!.get(1)!.snippets[0].match, 'Schützenfest');
   // Wörter verteilt auf Titel und Text
   assert.deepEqual([...searchDocuments(ix, 'Mai Oktober', texts)!.keys()], [1]);
   // Steht ein Suchwort im Titel, kein Ausschnitt
-  assert.equal(searchDocuments(ix, 'Protokoll', texts)!.get(1)!.snippet, null);
+  assert.deepEqual(searchDocuments(ix, 'Protokoll', texts)!.get(1)!.snippets, []);
+});
+
+test('Alle Fundstellen im Text, in der Reihenfolge im Text', () => {
+  const text = 'Die Fahne wurde geweiht. Danach trug Max die Fahne. Fahnenträger ist Max.';
+  const ix = buildIndex([{ id: 1, title: 'Bericht', category: '', text }]);
+  const hit = searchDocuments(ix, 'fahne', new Map([[1, text]]))!.get(1)!;
+  assert.deepEqual(
+    hit.snippets.map((s) => s.match),
+    ['Fahne', 'Fahne', 'Fahnenträger'],
+  );
+  // Jeder Ausschnitt mit eigenem Umfeld
+  assert.ok(hit.snippets[1].before.endsWith('Max die '), hit.snippets[1].before);
 });
 
 test('Ausschnitt an Wortgrenzen, am Anfang und Ende ohne „…“', () => {
-  assert.deepEqual(makeSnippet('Kurzer Text mit Fahne.', ['fahne']), { before: 'Kurzer Text mit ', match: 'Fahne', after: '.' });
-  assert.equal(makeSnippet('Nichts davon', ['fahne']), null);
-  assert.equal(makeSnippet('Fahne', []), null);
+  assert.deepEqual(makeSnippets('Kurzer Text mit Fahne.', ['fahne']), [{ before: 'Kurzer Text mit ', match: 'Fahne', after: '.' }]);
+  assert.deepEqual(makeSnippets('Nichts davon', ['fahne']), []);
+  assert.deepEqual(makeSnippets('Fahne', []), []);
+  // Höchstzahl
+  assert.equal(makeSnippets('Fahne Fahne Fahne', ['fahne'], 2).length, 2);
 });

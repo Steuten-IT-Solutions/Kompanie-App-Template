@@ -20,8 +20,9 @@ Tap **Internal** at the bottom and then **{bereich.documents}**; **‹ Internal*
 ## Step by step
 ### Search for a document
 1. Tap the search field at the top and enter a word, e.g. “statutes”, “2026” or a word that appears in some minutes.
-2. The list now only shows the matches, best first; categories with matches are open. If a word only appears in the file, the list shows the passage below the title, with the word highlighted.
-3. When you delete your entry, you see all {bereich.documents} again.
+2. The list now only shows the matches, best first; categories with matches are open. If a word only appears in the file, the list shows every match below the title with a passage, the word highlighted. If there are more than three, tap **Show all … matches**.
+3. For a PDF, tap a passage: the file opens right at that spot with the word marked. At the bottom, **‹** and **›** take you to the previous or next match. During a search, **Open** also shows the matches, starting with the first.
+4. When you delete your entry, you see all {bereich.documents} again.
 
 The search is forgiving: upper and lower case don’t matter, and in German “ue” finds “ü” and “ss” finds “ß”. The start of a word is enough (“treas” finds “treasurer”), for long words also a part from the end (in German “Prüfer” finds “Kassenprüfer”). If it finds nothing, it searches again and forgives small typos (“treasurre”). If you enter several words, each one has to appear.
 

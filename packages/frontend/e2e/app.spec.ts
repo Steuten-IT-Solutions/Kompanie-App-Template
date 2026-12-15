@@ -7505,6 +7505,14 @@ test('Dokumente: hochladen, Kategorien eingeklappt, PDF anzeigen, Sortierung gem
   await expect(textHit.locator('.doc-snippet mark')).toHaveText('Fahnenweihe');
   await expect(textHit.locator('.doc-snippet')).toHaveText(words);
   await shot(page, 'dokumente-suche-text');
+  // Tipp auf die Fundstelle: Die PDF geht auf, die Fundstelle ist markiert (findInPdf.ts).
+  await textHit.locator('.doc-snippet-open').click();
+  await expect(page.locator('.pdf-find-count')).toHaveText('Fundstelle 1 von 1');
+  await expect(page.locator('.pdf-hit-current')).toBeVisible();
+  await expect(page.getByAltText(`Protokoll ${id}, Seite 1 von 1`)).toBeVisible();
+  await shot(page, 'dokumente-fundstelle');
+  await page.getByRole('button', { name: '‹ Alle Dokumente' }).click();
+  await expect(search).toHaveValue(`fahnenwihe ${id}`);
   await search.fill('');
 
   await page.context().setOffline(true);

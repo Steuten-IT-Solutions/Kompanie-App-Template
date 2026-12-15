@@ -15,11 +15,12 @@
 // Benachrichtigungen ab iOS 16.4). Gemessen: modern wären es 19,8 kB (Anzeige) bzw. 16,4 kB (Worker) gzip weniger.
 
 import { useEffect, useRef, useState } from 'react';
-import { GlobalWorkerOptions, getDocument, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { GlobalWorkerOptions, Util, getDocument, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { whenControlled } from '../offline';
 import { Loading } from '../ui';
 import { t } from '../i18n';
+import { findHits, type PdfHit, type TextPiece } from '../findInPdf';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -68,12 +69,83 @@ async function renderPage(pdf: PDFDocumentProxy, n: number, targetWidth: number)
   }
 }
 
-export default function PdfViewer({ url, title }: { url: string; title: string }) {
+/** Höchstens so viele Seiten nach Fundstellen durchsuchen (wie beim Auslesen des Textes, pdfText.ts). */
+const MAX_FIND_PAGES = 500;
+
+/**
+ * Wo jedes Zeichen eines Stücks beginnt, als Anteil seiner Breite, gemessen in einer ähnlichen Schrift (pdf.js nennt
+ * nur die Schriftfamilie, z. B. sans-serif). So sitzt die Markierung auch bei schmalen und breiten Buchstaben.
+ */
+function charEdges(ctx: CanvasRenderingContext2D | null, cache: Map<string, number>, str: string, family: string): number[] | undefined {
+  if (!ctx || str.length === 0) return undefined;
+  // Je Zeichen einmal messen (ohne Unterschneidung, genau genug) statt jedes Anfangsstück: lange PDFs bleiben schnell.
+  const edges = [0];
+  for (const ch of str) {
+    const key = `${family}\u0000${ch}`;
+    let w = cache.get(key);
+    if (w === undefined) {
+      ctx.font = `100px ${family}`;
+      w = ctx.measureText(ch).width;
+      cache.set(key, w);
+    }
+    // Zeichen außerhalb der Grundebene (zwei UTF-16-Einheiten) tragen ihre Breite auf beide Stellen
+    for (let k = 0; k < ch.length; k++) edges.push(edges[edges.length - 1] + (k === ch.length - 1 ? w : 0));
+  }
+  const total = edges[edges.length - 1];
+  return total > 0 ? edges.map((e) => e / total) : undefined;
+}
+
+/** Textstücke aller Seiten mit ihrer Lage in Prozent der Seite (für die Markierung der Fundstellen). */
+async function textPieces(pdf: PDFDocumentProxy): Promise<TextPiece[]> {
+  const pieces: TextPiece[] = [];
+  const ctx = document.createElement('canvas').getContext('2d');
+  const widths = new Map<string, number>();
+  for (let n = 1; n <= Math.min(pdf.numPages, MAX_FIND_PAGES); n++) {
+    const page = await pdf.getPage(n);
+    const viewport = page.getViewport({ scale: 1 });
+    const content = await page.getTextContent();
+    for (const item of content.items) {
+      if (!('str' in item)) continue;
+      // Lage wie in der Textebene von pdf.js: Grundlinie und Schrifthöhe aus der Matrix des Stücks
+      const tx = Util.transform(viewport.transform, item.transform);
+      const height = Math.hypot(tx[2], tx[3]);
+      pieces.push({
+        page: n,
+        str: item.str,
+        eol: item.hasEOL,
+        edges: charEdges(ctx, widths, item.str, content.styles[item.fontName]?.fontFamily ?? 'sans-serif'),
+        box: {
+          x: (tx[4] / viewport.width) * 100,
+          y: ((tx[5] - height) / viewport.height) * 100,
+          w: ((item.width * viewport.scale) / viewport.width) * 100,
+          // etwas höher als die Schrift, damit Unterlängen mit markiert sind
+          h: ((height * 1.25) / viewport.height) * 100,
+        },
+      });
+    }
+    page.cleanup();
+  }
+  return pieces;
+}
+
+/** Fundstellen der Suche, die die Anzeige markiert: Begriffe aus dem Suchindex und die Fundstelle, die zuerst zu sehen ist. */
+export interface PdfFind {
+  terms: string[];
+  /** Nummer der Fundstelle, ab 0 */
+  n: number;
+}
+
+export default function PdfViewer({ url, title, find }: { url: string; title: string; find?: PdfFind }) {
   const box = useRef<HTMLDivElement>(null);
   const [pages, setPages] = useState<Page[]>([]);
   const [error, setError] = useState<string | null>(null);
   /** Seite zum Zeichnen vormerken (gesetzt, solange das Dokument geladen ist) */
   const request = useRef<((n: number) => void) | null>(null);
+  /** Fundstellen der Suche (null: keine Suche oder noch nicht gesucht) und die gerade gezeigte */
+  const [hits, setHits] = useState<PdfHit[] | null>(null);
+  const [current, setCurrent] = useState(0);
+  const terms = find?.terms.join(' ') ?? '';
+  const startAt = find?.n ?? 0;
 
   useEffect(() => {
     let cancelled = false;
@@ -154,6 +226,13 @@ export default function PdfViewer({ url, title }: { url: string; title: string }
       pdf = doc;
       setPages(sizes);
       void pump();
+      // Fundstellen erst nach den Platzhaltern suchen: Die Seiten erscheinen sofort, die Markierungen kurz danach.
+      if (terms) {
+        const found = findHits(await textPieces(doc), terms.split(' '));
+        if (cancelled) return;
+        setCurrent(Math.min(startAt, Math.max(0, found.length - 1)));
+        setHits(found);
+      }
     })().catch(fail);
 
     return () => {
@@ -163,8 +242,16 @@ export default function PdfViewer({ url, title }: { url: string; title: string }
       created.forEach((src) => URL.revokeObjectURL(src));
       setPages([]);
       setError(null);
+      setHits(null);
     };
-  }, [url]);
+  }, [url, terms, startAt]);
+
+  // Zur gezeigten Fundstelle rollen; die Seite wird dann gezeichnet, sobald sie in die Nähe kommt.
+  useEffect(() => {
+    if (!hits || hits.length === 0) return;
+    const mark = box.current?.querySelector<HTMLElement>(`[data-hit="${current}"]`);
+    mark?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [hits, current]);
 
   // Platzhalter beobachten: Kommt eine Seite in die Nähe des sichtbaren Bereichs, wird sie gezeichnet.
   const count = pages.length;
@@ -190,6 +277,8 @@ export default function PdfViewer({ url, title }: { url: string; title: string }
     return () => observer.disconnect();
   }, [count]);
 
+  const step = (by: number) => hits && setCurrent((c) => (c + by + hits.length) % hits.length);
+
   return (
     <div className="pdf-viewer" ref={box}>
       {error && (
@@ -198,28 +287,53 @@ export default function PdfViewer({ url, title }: { url: string; title: string }
         </p>
       )}
       {!error && count === 0 && <Loading shape="text" />}
-      {pages.map((p, i) =>
-        p.src ? (
-          <img
-            key={i}
-            className="pdf-page"
-            src={p.src}
-            width={p.width}
-            height={p.height}
-            alt={t('{title}, Seite {page} von {count}', { title, page: i + 1, count })}
-          />
-        ) : (
-          // Leere Zeichenfläche im Seitenverhältnis der Seite (skaliert per CSS wie das Bild), bis sie gezeichnet ist.
-          <canvas
-            key={i}
-            className="pdf-page pdf-pending"
-            data-pdf-page={i + 1}
-            width={Math.max(1, Math.round(p.width / 10))}
-            height={Math.max(1, Math.round(p.height / 10))}
-            role="img"
-            aria-label={t('{title}, Seite {page} von {count} wird aufbereitet', { title, page: i + 1, count })}
-          />
-        ),
+      {pages.map((p, i) => (
+        <div key={i} className="pdf-page-box">
+          {p.src ? (
+            <img
+              className="pdf-page"
+              src={p.src}
+              width={p.width}
+              height={p.height}
+              alt={t('{title}, Seite {page} von {count}', { title, page: i + 1, count })}
+            />
+          ) : (
+            // Leere Zeichenfläche im Seitenverhältnis der Seite (skaliert per CSS wie das Bild), bis sie gezeichnet ist.
+            <canvas
+              className="pdf-page pdf-pending"
+              data-pdf-page={i + 1}
+              width={Math.max(1, Math.round(p.width / 10))}
+              height={Math.max(1, Math.round(p.height / 10))}
+              role="img"
+              aria-label={t('{title}, Seite {page} von {count} wird aufbereitet', { title, page: i + 1, count })}
+            />
+          )}
+          {hits?.map((hit, h) =>
+            hit.page === i + 1
+              ? hit.boxes.map((b, k) => (
+                  <span
+                    key={`${h}-${k}`}
+                    className={h === current ? 'pdf-hit pdf-hit-current' : 'pdf-hit'}
+                    data-hit={h}
+                    style={{ left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%`, height: `${b.h}%` }}
+                  />
+                ))
+              : null,
+          )}
+        </div>
+      ))}
+      {hits && hits.length > 0 && (
+        <div className="pdf-find" role="group" aria-label={t('Fundstellen')}>
+          <button className="btn btn-secondary" aria-label={t('Vorherige Fundstelle')} onClick={() => step(-1)}>
+            ‹
+          </button>
+          <span className="pdf-find-count" aria-live="polite">
+            {t('Fundstelle {n} von {count}', { n: current + 1, count: hits.length })}
+          </span>
+          <button className="btn btn-secondary" aria-label={t('Nächste Fundstelle')} onClick={() => step(1)}>
+            ›
+          </button>
+        </div>
       )}
     </div>
   );

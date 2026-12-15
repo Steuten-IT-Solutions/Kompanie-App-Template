@@ -10,7 +10,7 @@ import {
   ACCEPT,
   DocGroupSection,
   DocSearchField,
-  DocSnippet,
+  DocSnippets,
   fetchFile,
   DocSortSelect,
   typeLabel,
@@ -359,7 +359,7 @@ export default function DokumenteVerwalten({ onToast }: { onToast: (msg: string)
                         {formatBytes(doc.size)}
                       </div>
                       <div className="row-sub">{VISIBILITY_LABELS[doc.visibility]}</div>
-                      <DocSnippet snippet={hits?.get(doc.id)?.snippet} />
+                      <DocSnippets hit={hits?.get(doc.id)} />
                       <div className="row-actions">
                         <IconButton
                           icon="edit"
