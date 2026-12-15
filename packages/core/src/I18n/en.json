@@ -5457,5 +5457,7 @@
   "Die App kann diese Datei in Google Drive nicht lesen (gelöscht oder nicht freigegeben).": "The app cannot read this file in Google Drive (deleted or not shared).",
   "Die Datei ist zu groß, um sie über die App zu öffnen.": "The file is too large to open through the app.",
   "Diese Datei lässt sich nur herunterladen.": "This file can only be downloaded.",
-  "Google Drive ist gerade nicht erreichbar.": "Google Drive cannot be reached right now."
+  "Google Drive ist gerade nicht erreichbar.": "Google Drive cannot be reached right now.",
+  "Google Drive: Die Datei ist zu groß für den Export.": "Google Drive: The file is too large to export.",
+  "offline verfügbar": "available offline"
 }

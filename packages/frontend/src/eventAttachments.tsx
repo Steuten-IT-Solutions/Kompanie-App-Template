@@ -6,7 +6,7 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import type { CalendarEvent, EventAttachment } from './api';
-import { whenControlled } from './offline';
+import { isEventFileCached, whenControlled } from './offline';
 import { safeFileName } from './downloadFiles';
 import { saveFile } from './saveFile';
 import { Loading, lazyView, Sheet } from './ui';
@@ -38,7 +38,19 @@ async function fetchAttachment(url: string): Promise<Blob> {
 /** Liste der Anhänge am geöffneten Termin; nichts, wenn es keine gibt. */
 export function EventAttachments({ ev }: { ev: CalendarEvent }) {
   const [open, setOpen] = useState<EventAttachment | null>(null);
+  const [offline, setOffline] = useState<ReadonlySet<string>>(new Set());
   const items = ev.attachments ?? [];
+  // Welche Anhänge schon offline liegen; auch nach dem Schließen des Fensters neu prüfen (Geöffnetes liegt jetzt dort).
+  useEffect(() => {
+    let alive = true;
+    const urls = (ev.attachments ?? []).flatMap((a) => (a.url ? [a.url] : []));
+    void Promise.all(urls.map(async (u) => ((await isEventFileCached(u)) ? u : null))).then(
+      (found) => alive && setOffline(new Set(found.filter((u): u is string => u !== null))),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [ev.attachments, open]);
   if (items.length === 0) return null;
   return (
     <>
@@ -59,6 +71,7 @@ export function EventAttachments({ ev }: { ev: CalendarEvent }) {
               {a.url ? (
                 <button type="button" className="attachment-link" onClick={() => setOpen(a)}>
                   {label}
+                  {offline.has(a.url) && <span className="muted small"> · {t('offline verfügbar')}</span>}
                 </button>
               ) : a.drive_url ? (
                 <a className="attachment-link" href={a.drive_url} target="_blank" rel="noreferrer">

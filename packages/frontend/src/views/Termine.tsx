@@ -15,6 +15,8 @@ import { Empty, ErrorBox, Loading, useAsync } from '../ui';
 import { hasEvents, prefetcher, prefetchOnTap, sources, type EventLike } from '../viewData';
 import { ResponseBar, ResponseDetails } from '../eventResponses';
 import { EventAttachments } from '../eventAttachments';
+import { pruneEventFileCache } from '../offline';
+import { previewRole } from '../preview';
 import { CalendarFeedButton } from '../calendarFeed';
 import type { CalendarEvent } from '../api';
 
@@ -54,6 +56,12 @@ function EventList({ focus, onToast }: { focus?: string; onToast: (msg: string) 
   const upcoming = useUpcomingBirthdays(showBirthdays);
   const birthdays = showBirthdays ? <UpcomingBirthdaysCard state={upcoming} /> : null;
   const [open, setOpen] = useEntryState<string | null>('events-open', null);
+  // Offline gespeicherte Anhänge nur behalten, solange sie an einem kommenden Termin hängen. Nicht in der Vorschau:
+  // Dort sähe die Liste vielleicht weniger, die gespeicherten Anhänge des Admins blieben aber.
+  useEffect(() => {
+    if (data && !previewRole())
+      void pruneEventFileCache(data.flatMap((ev) => (ev.attachments ?? []).flatMap((a) => (a.url ? [a.url] : []))));
+  }, [data]);
 
   const groups = useMemo(() => {
     const now = new Date();
