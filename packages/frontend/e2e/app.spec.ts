@@ -8806,8 +8806,8 @@ test('Inventar: anlegen, umlagern, Menge mit Grund ändern, Verlauf zeigt alle S
   await expect(group.locator('.inventory-sum')).toHaveText('12 Stück');
 
   // Vormerken für heute über alle Orte: mehr als frei geht nicht, dann „Jetzt ausgeben“ vom ersten Ort, zurücknehmen.
-  const now = new Date();
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  // Heute in der Zeitzone des Browsers (Europe/Berlin), nicht der des Testrechners: sonst scheitert der Test kurz nach Mitternacht.
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date());
   await group.getByRole('button', { name: 'Vormerken' }).click();
   const reserve = group.locator('.inventory-reserve-form');
   await reserve.getByLabel('Für').selectOption({ index: 1 });
