@@ -13256,8 +13256,9 @@ components:
                 description: |
                   Datei über die App: `<App>/terminanhang/<Termin>/<Datei>`, ausgeliefert nach Prüfung der Anmeldung und des Rechts
                   calendar, immer als Download (401, 403, 404 nicht angehängt oder für den Google-Zugang nicht lesbar, 413 größer als
-                  20 MB, 502 Drive nicht erreichbar). null: nur über Google (Quelle Google mit API-Schlüssel, Google-eigene Dateien wie
-                  Docs und Tabellen, Anhänge anderer Dienste).
+                  20 MB bzw. Export über 10 MB, 502 Drive nicht erreichbar). Google Docs, Tabellen, Präsentationen und Zeichnungen
+                  kommen als PDF (`mime` dann application/pdf). null: nur über Google (Quelle Google mit API-Schlüssel, andere
+                  Google-eigene Dateien wie Formulare, Anhänge anderer Dienste).
               drive_url: { type: string, description: 'Adresse der Datei bei Google (braucht dort eine Freigabe); leer, wenn Google keine nennt' }
 
     EventResponsePerson:

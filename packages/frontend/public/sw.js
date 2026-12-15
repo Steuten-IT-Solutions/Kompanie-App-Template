@@ -66,6 +66,8 @@ const STATIC_CACHE = 'kompanie-static-' + BUILD;
 // v2: v1 konnte Antworten von /admin/ enthalten (z. B. eine Datensicherung); beim Aktivieren gelöscht.
 const DATA_CACHE = 'kompanie-data-v2';
 const DOCS_CACHE = 'kompanie-docs-v1';
+/** Anhänge an Terminen aus Google Kalender (<App>/terminanhang/…), offline verfügbar, sobald einmal geöffnet. */
+const EVENT_FILES_CACHE = 'kompanie-terminanhaenge-v1';
 const BADGES_CACHE = 'kompanie-badges-v1';
 const HELP_IMAGES_CACHE = 'kompanie-hilfebilder-v1';
 const PHOTOS_CACHE = 'kompanie-fotos-v1';
@@ -161,8 +163,16 @@ self.addEventListener('activate', (event) => {
           keys
             .filter(
               (k) =>
-                ![STATIC_CACHE, DATA_CACHE, DOCS_CACHE, BADGES_CACHE, HELP_IMAGES_CACHE, PHOTOS_CACHE, IMAGES_CACHE].includes(k) &&
-                !k.startsWith(VIEWS_CACHE),
+                ![
+                  STATIC_CACHE,
+                  DATA_CACHE,
+                  DOCS_CACHE,
+                  EVENT_FILES_CACHE,
+                  BADGES_CACHE,
+                  HELP_IMAGES_CACHE,
+                  PHOTOS_CACHE,
+                  IMAGES_CACHE,
+                ].includes(k) && !k.startsWith(VIEWS_CACHE),
             )
             .map((k) => caches.delete(k)),
         ),
@@ -222,16 +232,46 @@ function isPreview(request, url) {
 }
 
 /**
- * Downloads: Dateianhang (Schwarzes Brett, E-Mails, <App>/anhang/<Kennung>), Anhang eines Termins aus Google
- * (<App>/terminanhang/<Termin>/<Datei>) und Datensicherung (<App>/sicherung), auch als
+ * Downloads: Dateianhang (Schwarzes Brett, E-Mails, <App>/anhang/<Kennung>) und Datensicherung (<App>/sicherung), auch als
  * ?kompanie_app=… oder ?r=/…. Immer durchreichen: Ein Download-Link ist eine Navigation, darf aber nie als App-Seite
  * gespeichert oder durch sie ersetzt werden; die Rechte prüft jedes Mal der Server.
  */
-const DOWNLOAD = /^(anhang\/[a-f0-9]{32}|terminanhang\/[a-f0-9]{32}\/[A-Za-z0-9_-]{1,200}|sicherung)\/?$/;
+const DOWNLOAD = /^(anhang\/[a-f0-9]{32}|sicherung)\/?$/;
 function isAttachment(url) {
   const scope = new URL(self.registration.scope);
   if (url.pathname.startsWith(scope.pathname) && DOWNLOAD.test(url.pathname.slice(scope.pathname.length))) return true;
   return DOWNLOAD.test((url.searchParams.get('kompanie_app') || url.searchParams.get('r') || '').replace(/^\//, ''));
+}
+
+/** Anhang eines Termins aus Google Kalender: <App>/terminanhang/<Termin>/<Datei>, auch als ?kompanie_app=… oder ?r=/…. */
+const EVENT_FILE = /^terminanhang\/[a-f0-9]{32}\/[A-Za-z0-9_-]{1,200}\/?$/;
+function isEventFile(url) {
+  const scope = new URL(self.registration.scope);
+  if (url.pathname.startsWith(scope.pathname) && EVENT_FILE.test(url.pathname.slice(scope.pathname.length))) return true;
+  return EVENT_FILE.test((url.searchParams.get('kompanie_app') || url.searchParams.get('r') || '').replace(/^\//, ''));
+}
+
+/**
+ * Anhänge an Terminen: zuerst vom Server (die Datei in Google Drive kann sich ändern, die Rechte auch), die Antwort
+ * offline aufheben; ohne Verbindung die aufgehobene. Lehnt der Server ab (nicht mehr angehängt, keine Rechte), fällt die
+ * aufgehobene weg. Die App räumt Anhänge, die an keinem kommenden Termin mehr hängen, weg (offline.ts).
+ */
+async function eventFileNetworkFirst(request) {
+  const cache = await caches.open(EVENT_FILES_CACHE);
+  let res;
+  try {
+    res = await fetch(request);
+  } catch (e) {
+    const cached = await cache.match(request, MATCH);
+    if (cached) return cached;
+    throw e;
+  }
+  if (cacheable(res)) {
+    await cache.put(request, res.clone());
+  } else if ([401, 403, 404].includes(res.status)) {
+    await cache.delete(request, MATCH);
+  }
+  return res;
 }
 
 /** Kennung eines Dokuments aus seiner Adresse: <App>/dokument/<id>, ?kompanie_app=dokument/<id> oder ?r=/dokument/<id> */
@@ -713,6 +753,11 @@ self.addEventListener('fetch', (event) => {
   if (isGoogleCallback(url)) return;
   if (isPreview(request, url)) return;
   if (isAttachment(url)) return;
+  if (isEventFile(url)) {
+    // Direkt aufgerufen (neuer Tab, Download-Link): durchreichen, nicht als App-Seite speichern.
+    if (request.mode !== 'navigate') event.respondWith(eventFileNetworkFirst(request));
+    return;
+  }
 
   const doc = documentId(url);
   const badge = doc === null ? badgeKey(url) : null;

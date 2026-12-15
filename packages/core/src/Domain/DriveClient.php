@@ -1028,6 +1028,32 @@ final class DriveClient implements GallerySource
         throw new \RuntimeException(I18n::t('Google Drive: Das Hochladen ist fehlgeschlagen (unvollständig).'));
     }
 
+    /**
+     * Exportiert eine Google-eigene Datei (Docs, Tabellen, Präsentationen, Zeichnungen) als $mime in eine temporäre Datei;
+     * der Aufrufer löscht sie. Google exportiert höchstens 10 MB; ist es mehr, kommt ExportTooLargeException.
+     *
+     * @throws \RuntimeException wenn der Export scheitert
+     */
+    public function export(string $fileId, string $mime): string
+    {
+        $url = self::FILES_URL . '/' . rawurlencode($fileId) . '/export?mimeType=' . rawurlencode($mime);
+        $res = $this->http->request('GET', $url, ['Authorization' => 'Bearer ' . $this->accessToken()], null, 90);
+        if ($res['status'] !== 200) {
+            $body = json_decode($res['body'], true);
+            $reason = is_array($body) ? (string) ($body['error']['errors'][0]['reason'] ?? '') : '';
+            if ($reason === 'exportSizeLimitExceeded') {
+                throw new ExportTooLargeException(I18n::t('Google Drive: Die Datei ist zu groß für den Export.'));
+            }
+            throw new \RuntimeException(I18n::t('Google Drive: {error}', ['error' => self::errorMessage($body, $res['status'])]));
+        }
+        $tmp = $this->files->tempFile();
+        if (@file_put_contents($tmp, $res['body']) !== strlen($res['body'])) {
+            @unlink($tmp);
+            throw new \RuntimeException(I18n::t('Der Anhang konnte nicht gespeichert werden (Speicherplatz, Schreibrechte?).'));
+        }
+        return $tmp;
+    }
+
     /** Lädt eine Datei in eine temporäre Datei; der Aufrufer löscht sie. */
     public function download(string $fileId): string
     {

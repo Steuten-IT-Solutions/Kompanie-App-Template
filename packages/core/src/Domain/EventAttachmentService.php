@@ -18,8 +18,10 @@ use KompanieApp\Core\Http\ApiError;
  *   aus Drive. So brauchen Mitglieder weder ein Google-Konto noch eine Freigabe in Drive. Ausgeliefert wird nur eine
  *   Datei, die gerade an einem Termin hängt, den die Person sieht; sonst ließe sich über die App jede Datei des
  *   verbundenen Drive abrufen.
- * - Ohne Google-Zugang (API-Schlüssel), bei Google-eigenen Dateien (Docs, Tabellen), bei Anhängen fremder Dienste und bei
- *   Dateien über MAX_BYTES bleibt nur der Link zu Google (drive_url); dafür braucht es dann eine Freigabe in Drive.
+ * - Google-eigene Dateien (Docs, Tabellen, Präsentationen, Zeichnungen, EXPORT_PDF) haben keine Datei zum Herunterladen;
+ *   die App exportiert sie als PDF (Google: höchstens 10 MB) und meldet sie der App als application/pdf.
+ * - Ohne Google-Zugang (API-Schlüssel), bei anderen Google-eigenen Dateien (z. B. Formulare), bei Anhängen fremder Dienste
+ *   und bei Dateien über MAX_BYTES bleibt nur der Link zu Google (drive_url); dafür braucht es dann eine Freigabe in Drive.
  */
 final class EventAttachmentService
 {
@@ -27,6 +29,13 @@ final class EventAttachmentService
     public const MAX_BYTES = DocumentService::MAX_BYTES;
     /** Typ Google-eigener Dateien (Docs, Tabellen, Präsentationen …); sie haben keine Datei zum Herunterladen. */
     public const GOOGLE_APPS_PREFIX = 'application/vnd.google-apps.';
+    /** Google-eigene Dateien, die Google als PDF exportiert (Entscheidung 14.12.2026: als PDF zeigen). */
+    public const EXPORT_PDF = [
+        'application/vnd.google-apps.document',
+        'application/vnd.google-apps.spreadsheet',
+        'application/vnd.google-apps.presentation',
+        'application/vnd.google-apps.drawing',
+    ];
     /** Typen, die der Browser mit ihrem Typ bekommt; alles andere als Bytes (wie AttachmentService). */
     private const SAFE_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 
@@ -58,7 +67,8 @@ final class EventAttachmentService
             $id = (string) $e['id'];
             $e['attachments'] = array_values(array_map(fn (array $a): array => [
                 'title' => (string) $a['title'],
-                'mime' => (string) $a['mime'],
+                // Als PDF exportierte Google-Dateien zeigt die App wie PDFs an.
+                'mime' => $viaApp && self::exported($a) ? 'application/pdf' : (string) $a['mime'],
                 'url' => $viaApp && self::fetchable($a) ? $this->app->env->eventAttachmentUrl($id, (string) $a['file_id']) : null,
                 'drive_url' => (string) $a['url'],
             ], $e['attachments']));
@@ -99,20 +109,30 @@ final class EventAttachmentService
         $drive = $this->app->drive();
         try {
             $info = $drive->fileInfo($fileId);
-            if ($info === null || $info['size'] === null || str_starts_with($info['mime'], self::GOOGLE_APPS_PREFIX)) {
-                // Gelöscht, für den Google-Zugang nicht lesbar oder eine Google-eigene Datei: nur über Google
+            if ($info === null) {
+                // Gelöscht oder für den Google-Zugang nicht lesbar: nur über Google
                 return $deny(404);
             }
-            if ($info['size'] > self::MAX_BYTES) {
+            $export = in_array($info['mime'], self::EXPORT_PDF, true);
+            if (!$export && ($info['size'] === null || str_starts_with($info['mime'], self::GOOGLE_APPS_PREFIX))) {
+                // Google-eigene Datei, die sich nicht als PDF exportieren lässt (z. B. ein Formular)
+                return $deny(404);
+            }
+            if (!$export && $info['size'] > self::MAX_BYTES) {
                 return $deny(413);
             }
-            $tmp = $drive->download($fileId);
+            $tmp = $export ? $drive->export($fileId, 'application/pdf') : $drive->download($fileId);
+        } catch (ExportTooLargeException) {
+            return $deny(413);
         } catch (\RuntimeException $e) {
             error_log('Kompanie-App: Anhang eines Termins nicht aus Drive geholt: ' . $e->getMessage());
             return $deny(502);
         }
-        $mime = $info['mime'] !== '' ? $info['mime'] : (string) $attachment['mime'];
+        $mime = $export ? 'application/pdf' : ($info['mime'] !== '' ? $info['mime'] : (string) $attachment['mime']);
         $name = (string) $attachment['title'];
+        if ($export && !str_ends_with(strtolower($name), '.pdf')) {
+            $name .= '.pdf';
+        }
         return [
             'status' => 200,
             'headers' => [
@@ -160,9 +180,20 @@ final class EventAttachmentService
         return null;
     }
 
-    /** @param array<string, mixed> $a */
+    /**
+     * Über die App zu öffnen: Datei in Drive, keine Google-eigene Datei oder eine, die Google als PDF exportiert.
+     *
+     * @param array<string, mixed> $a
+     */
     private static function fetchable(array $a): bool
     {
-        return ($a['file_id'] ?? '') !== '' && !str_starts_with((string) ($a['mime'] ?? ''), self::GOOGLE_APPS_PREFIX);
+        $mime = (string) ($a['mime'] ?? '');
+        return ($a['file_id'] ?? '') !== '' && (!str_starts_with($mime, self::GOOGLE_APPS_PREFIX) || self::exported($a));
+    }
+
+    /** @param array<string, mixed> $a */
+    private static function exported(array $a): bool
+    {
+        return ($a['file_id'] ?? '') !== '' && in_array((string) ($a['mime'] ?? ''), self::EXPORT_PDF, true);
     }
 }
