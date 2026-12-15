@@ -11,7 +11,8 @@ Hier steht, was sich von Version zu Version der App geändert hat, bis zu der Ve
 Tippe unten auf **Verwaltung**, dann auf **Einstellungen** und auf **Was ist neu**. Du erreichst sie auch über den Verweis **Was ist neu** unter **Zustand und Updates** neben der installierten Version.
 
 ## Was du hier siehst
-- **Version …**: je Version ein Abschnitt mit Datum, Anzahl der Änderungen und den Änderungen, die neueste oben. Die installierte Version trägt das Zeichen **installiert** und ist aufgeklappt; ältere Versionen sind eingeklappt und öffnen sich beim Antippen. Läuft eine Vorabversion, sind alle Versionen darunter eingeklappt.
+- **Version …**: je Version ein Abschnitt mit Datum, der Anzahl je Art (z. B. **8 neu · 2 geändert · 3 behoben**) und den Änderungen, die neueste oben. Die installierte Version trägt das Zeichen **installiert** und ist aufgeklappt; ältere Versionen sind eingeklappt und öffnen sich beim Antippen. Läuft eine Vorabversion, sind alle Versionen darunter eingeklappt.
+- **Neu, Geändert, Behoben**: Innerhalb einer Version stehen die Änderungen nach Art getrennt, jede Art unter einem farbigen Schild mit ihrer Anzahl, immer in dieser Reihenfolge: **Neu** (neue Funktionen), **Geändert** (Bestehendes funktioniert anders), **Behoben** (Fehler, die nicht mehr auftreten), **Entfernt** und **Sicherheit**. So siehst du auf einen Blick, was neu dazukommt und was nur repariert wurde.
 - **Die einzelnen Änderungen** sind ebenfalls eingeklappt: Du siehst von jeder zuerst nur ihren Titel, der sagt, was sich geändert hat. Ein Tipp auf den Pfeil **›** daneben oder auf den Titel zeigt die ganze Änderung, ein weiterer Tipp klappt sie wieder ein.
 - **Vorabversion** mit dem Zeichen **noch nicht für alle freigegeben**: steht ganz oben, wenn bei euch eine Vorabversion läuft (siehe [Zustand und Updates](seite:admin-zustand)). Hier steht, was dort schon dabei ist, aber noch nicht für alle freigegeben wurde.
 
