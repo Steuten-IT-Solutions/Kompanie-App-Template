@@ -11786,15 +11786,19 @@ components:
                   people: { type: integer, description: Personen in den letzten 30 Tagen }
             members:
               type: [array, 'null']
-              description: Nur mit Erfassung je Person; alle Konten mit einer Rolle in der App
+              description: Nur mit Erfassung je Person; alle Konten mit einer Rolle in der App und die Ehemaligen (Gäste werden nicht erfasst)
               items:
                 type: object
-                required: [id, name, last_active, actions]
+                required: [id, name, last_active, actions, role, extra_roles, former, no_access]
                 properties:
                   id: { type: integer }
                   name: { type: string }
                   last_active: { type: [integer, 'null'], description: 'Unix-Zeit; null = nicht aktiv, seit die Erfassung je Person läuft' }
                   actions: { type: integer, description: 'Einträge je Person im Zeitraum (0 = im Zeitraum nicht aktiv)' }
+                  role: { type: string, description: 'Grundrolle (Schlüssel); bei Ehemaligen guest' }
+                  extra_roles: { type: array, items: { type: string }, description: Zusatzrollen (Schlüssel) }
+                  former: { type: boolean, description: Ehemalig }
+                  no_access: { type: boolean, description: 'Ohne Zugang (Mitglied ohne Anmeldung, kann nicht aktiv sein)' }
     ChangeLogSettings:
       type: object
       required: [enabled, keep_days, keep_min, keep_max]
