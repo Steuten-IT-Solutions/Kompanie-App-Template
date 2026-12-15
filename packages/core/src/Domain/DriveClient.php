@@ -661,6 +661,27 @@ final class DriveClient implements GallerySource
         return ($body['trashed'] ?? false) !== true;
     }
 
+    /**
+     * Größe und Typ einer Datei (Anhänge an Terminen, EventAttachmentService): null, wenn es sie nicht gibt oder das
+     * verbundene Konto sie nicht lesen darf (404/403). size ist null bei Google-eigenen Dateien (Docs, Tabellen).
+     *
+     * @return array{size: int|null, mime: string}|null
+     * @throws \RuntimeException bei anderen Fehlern
+     */
+    public function fileInfo(string $fileId): ?array
+    {
+        $res = $this->http->request('GET', self::FILES_URL . '/' . rawurlencode($fileId) . '?fields=size,mimeType&supportsAllDrives=true', ['Authorization' => 'Bearer ' . $this->accessToken()], null, 20);
+        if ($res['status'] === 404 || $res['status'] === 403) {
+            return null;
+        }
+        $body = json_decode($res['body'], true);
+        if ($res['status'] !== 200 || !is_array($body)) {
+            throw new \RuntimeException(I18n::t('Google Drive: {error}', ['error' => self::errorMessage($body, $res['status'])]));
+        }
+        $size = $body['size'] ?? null;
+        return ['size' => is_numeric($size) ? (int) $size : null, 'mime' => is_string($body['mimeType'] ?? null) ? $body['mimeType'] : ''];
+    }
+
     /** Legt einen Ordner in „Meine Ablage“ (oder in $parent) an und gibt seine ID zurück. */
     public function createFolder(string $name, ?string $parent = null): string
     {

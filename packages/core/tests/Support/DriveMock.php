@@ -53,6 +53,8 @@ final class DriveMock
     public array $contents = [];
     /** Drive-Datei-IDs, für die Google ein Vorschaubild (thumbnailLink) hat. */
     public array $thumbnails = [];
+    /** @var array<string, array<string, mixed>> Datei-ID => Antwort auf fields=size,mimeType (z. B. Google-eigene Dateien ohne size) */
+    public array $fileInfo = [];
     /** @var string[] Range-Kopfzeilen der Abrufe von Ausschnitten */
     public array $ranges = [];
     /** @var string[] abgerufene Vorschaubild-Adressen */
@@ -319,6 +321,15 @@ final class DriveMock
             if (str_contains($url, 'alt=media')) {
                 $this->downloads++;
                 return $this->downloadFails ? ['status' => 500, 'body' => ''] : ['status' => 200, 'body' => $this->contents[$id] ?? self::jpeg()];
+            }
+            if (str_contains($url, 'fields=size,mimeType')) {
+                // Größe und Typ (Anhänge an Terminen): aus fileInfo, sonst aus contents; unbekannt = 404
+                if (isset($this->fileInfo[$id])) {
+                    return ['status' => 200, 'body' => (string) json_encode($this->fileInfo[$id])];
+                }
+                return isset($this->contents[$id])
+                    ? ['status' => 200, 'body' => (string) json_encode(['size' => (string) strlen($this->contents[$id]), 'mimeType' => 'application/pdf'])]
+                    : ['status' => 404, 'body' => '{"error":{"message":"File not found"}}'];
             }
             if (str_contains($url, 'fields=thumbnailLink')) {
                 return ['status' => 200, 'body' => (string) json_encode(in_array($id, $this->thumbnails, true)

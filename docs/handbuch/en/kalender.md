@@ -20,14 +20,16 @@ Tap **{bereich.events}** at the bottom. This is usually also the app’s start p
 ## Step by step
 ### View an event
 1. Tap the event. It opens and shows the description, if there is one.
-2. Tap **Add to my calendar** to add the event to your own calendar: the app downloads a calendar file. Open it, and your phone or computer offers to add it.
-3. If a location is given, **Map** shows it in the maps app: on Android you choose the app (e.g. Google Maps or Waze), on iPhone and Mac Apple Maps opens, on a PC Google Maps.
-4. Tap the event again to close it.
+2. If the event has attachments, e.g. an agenda, they are listed with 📎 below the description. Tap one: PDFs and pictures open in the app, other files you get with **Download**.
+3. Tap **Add to my calendar** to add the event to your own calendar: the app downloads a calendar file. Open it, and your phone or computer offers to add it.
+4. If a location is given, **Map** shows it in the maps app: on Android you choose the app (e.g. Google Maps or Waze), on iPhone and Mac Apple Maps opens, on a PC Google Maps.
+5. Tap the event again to close it.
 
 ![Opened event with description and the “Add to my calendar” button](bild:kalender-termin)
 
 ## Good to know
 - The events come from the internal calendar of {kompanie.name}, up to about a year ahead. {kompanie.name} maintains it directly in the app or e.g. in a Google Calendar. Events marked as private or cancelled in such a calendar don’t appear.
+- Attachments appear when {kompanie.name} keeps its calendar in Google Calendar and attaches files to events there. Google Docs and Sheets open in Google Drive; you need access there.
 - If the calendar comes from outside (e.g. Google Calendar), new or changed events don’t appear immediately but after a short time. Events maintained in the app appear immediately.
 - The public events that guests see without logging in are not listed here in addition. You only see them if they are also entered in the internal calendar of {kompanie.name}.
 - This view is for logged-in {rolle.member} accounts and people with access to the internal calendar (e.g. candidates). Guests who are not logged in only see the public events under **{bereich.events}**.

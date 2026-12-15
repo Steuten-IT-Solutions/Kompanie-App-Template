@@ -361,7 +361,7 @@ final class AttachmentService
         return $r;
     }
 
-    private static function asciiName(string $name): string
+    public static function asciiName(string $name): string
     {
         $base = strtr($name, ['ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'Ä' => 'Ae', 'Ö' => 'Oe', 'Ü' => 'Ue', 'ß' => 'ss']);
         $base = trim((string) preg_replace('/[^A-Za-z0-9 ._-]+/', '', $base));

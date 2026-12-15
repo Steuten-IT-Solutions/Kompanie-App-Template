@@ -6581,6 +6581,20 @@ button.spotlight-person:focus-visible {
 .attachment-name {
   overflow-wrap: anywhere;
 }
+/* Anhänge an Terminen aus Google Kalender (eventAttachments.tsx): Knopf, der wie ein Link aussieht */
+button.attachment-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.event-attachment-drive {
+  margin-top: 12px;
+  text-align: center;
+}
 .attachment-list-edit li {
   padding: 4px 4px 4px 10px;
   border-radius: 10px;
