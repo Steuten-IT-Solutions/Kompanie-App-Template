@@ -19,13 +19,15 @@ Tap **{bereich.events}** at the bottom. This is usually also the app’s start p
 
 ## Step by step
 ### View an event
-1. Tap the event. It opens and shows the description, if there is one.
+1. Tap the event. It opens and shows the description below a thin line, if there is one.
 2. If the event has attachments, e.g. an agenda, they are listed with 📎 below the description. Tap one: PDFs, pictures and Google Docs or Sheets (as PDF) open in the app, other files you get with **Download**. Once opened, it says **available offline**, and you can open it without a connection too.
-3. Tap **Add to my calendar** to add the event to your own calendar: the app downloads a calendar file. Open it, and your phone or computer offers to add it.
+3. Below that, the buttons sit side by side, each with a symbol and a short word. Tap **Calendar** to add the event to your own calendar: the app downloads a calendar file. Open it, and your phone or computer offers to add it.
 4. If a location is given, **Map** shows it in the maps app: on Android you choose the app (e.g. Google Maps or Waze), on iPhone and Mac Apple Maps opens, on a PC Google Maps.
 5. Tap the event again to close it.
 
-![Opened event with description and the “Add to my calendar” button](bild:kalender-termin)
+![Opened event with description and the “Calendar” and “Map” buttons](bild:kalender-termin)
+
+Once you have accepted or declined, the opened event also shows the box **Your acceptance** or **Your decline**, see [Accept or decline events](seite:zu-und-absagen). Those who maintain events find **Event settings** with the event types and places at the very bottom.
 
 ## Good to know
 - The events come from the internal calendar of {kompanie.name}, up to about a year ahead. {kompanie.name} maintains it directly in the app or e.g. in a Google Calendar. Events marked as private or cancelled in such a calendar don’t appear.

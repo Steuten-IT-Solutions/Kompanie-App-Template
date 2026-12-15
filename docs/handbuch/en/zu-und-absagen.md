@@ -8,12 +8,12 @@ Tap **{bereich.events}** at the bottom. Below every upcoming event are the **Acc
 
 ## What you see here
 - **Accept** and **Decline**: after your answer the chosen button says **Accepted** (green) or **Declined** (red).
-- **Counter**: e.g. “5 accepted · 2 declined”. It shows how many have already answered.
+- **Counter**: e.g. “5 accepted · 2 declined”. It shows how many have already answered. With the permission **See RSVPs** it is a link (with ›) that opens the replies.
 - **Reply by …**: shown if the event has a deadline.
-- **Note on your acceptance** or **decline**: appears in the opened event as soon as you have answered.
+- **Your acceptance** or **Your decline**: a lightly shaded box in the opened event as soon as you have answered. It holds **+ Add a note**, or your saved note with **Edit**.
 - **Places and waiting list**: if the event has limited places, below it you see e.g. “46 of 80 places taken · 3 on the waiting list”. If all are taken and you accept, your button says **Waiting list**, and below it your position on the waiting list.
-- **Guests (number)**: in the opened event after you have accepted, if guests are allowed for the event.
-- **View replies**: only with the permission **See RSVPs** (those who may maintain calendar events always have it). It shows who accepted or declined and who hasn’t replied yet, with the notes.
+- **Guests** with **−** and **+**: in the box **Your acceptance**, if guests are allowed for the event.
+- **Replies**: a button in the opened event, only with the permission **See RSVPs** (those who may maintain calendar events always have it). It opens a window with everyone who accepted or declined and everyone who hasn’t replied yet, with the notes.
 
 ## Step by step
 ### Accept or decline
@@ -22,13 +22,13 @@ Tap **{bereich.events}** at the bottom. Below every upcoming event are the **Acc
 
 ### Add a note
 1. Tap the event to open it.
-2. Under **Note on your acceptance** or **decline**, write e.g. “coming later”.
-3. Tap **Save note**.
+2. In the box **Your acceptance** or **Your decline**, tap **+ Add a note** (or **Edit** if there is a note already).
+3. Write e.g. “coming later” and tap **Save**. The note then shows as text in the box.
 
 ### Accept with guests
 1. Accept the event and then tap it to open it.
-2. Under **Guests (number)**, enter how many people you bring. You can write names in the note.
-3. Tap **Save guests**.
+2. In the box **Your acceptance**, set under **Guests** with **+** and **−** how many people you bring. You can write names in the note.
+3. The app saves the number by itself shortly after your last tap. If it no longer fits the free places, the app says so and sets the previous number again.
 
 ### Change your mind or take it back
 - Tap the other button to switch from accepting to declining or vice versa.
