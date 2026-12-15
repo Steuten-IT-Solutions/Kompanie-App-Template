@@ -6647,9 +6647,8 @@ button.attachment-link {
   text-align: left;
   cursor: pointer;
 }
-.event-attachment-drive {
+.event-attachment-download {
   margin-top: 12px;
-  text-align: center;
 }
 .attachment-list-edit li {
   padding: 4px 4px 4px 10px;
