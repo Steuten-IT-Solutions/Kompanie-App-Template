@@ -6650,6 +6650,18 @@ button.attachment-link {
 .event-attachment-download {
   margin-top: 12px;
 }
+/* Name oben über die ganze Breite, Typ und „offline verfügbar“ klein darunter */
+.event-attachments .attachment-link {
+  align-items: flex-start;
+}
+.event-attachment-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.event-attachment-meta {
+  font-weight: 400;
+}
 .attachment-list-edit li {
   padding: 4px 4px 4px 10px;
   border-radius: 10px;

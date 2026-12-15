@@ -55,14 +55,17 @@ export function EventAttachments({ ev }: { ev: CalendarEvent }) {
     <>
       <ul className="attachment-list event-attachments" aria-label={t('Anhänge')}>
         {items.map((a, i) => {
-          const type = attachmentType(a.mime);
+          // Name in eigener Zeile, Typ und „offline verfügbar“ klein darunter: So bekommt der Name die volle Breite.
+          const meta = [attachmentType(a.mime), a.url && offline.has(a.url) ? t('offline verfügbar') : ''].filter(Boolean).join(' · ');
           const label = (
             <>
               <span className="attachment-icon" aria-hidden="true">
                 📎
               </span>
-              <span className="attachment-name">{a.title}</span>
-              {type && <span className="muted small"> ({type})</span>}
+              <span className="event-attachment-text">
+                <span className="attachment-name">{a.title}</span>
+                {meta && <span className="muted small event-attachment-meta">{meta}</span>}
+              </span>
             </>
           );
           return (
@@ -70,7 +73,6 @@ export function EventAttachments({ ev }: { ev: CalendarEvent }) {
               {a.url ? (
                 <button type="button" className="attachment-link" onClick={() => setOpen(a)}>
                   {label}
-                  {offline.has(a.url) && <span className="muted small"> · {t('offline verfügbar')}</span>}
                 </button>
               ) : a.drive_url ? (
                 <a className="attachment-link" href={a.drive_url} target="_blank" rel="noreferrer">
