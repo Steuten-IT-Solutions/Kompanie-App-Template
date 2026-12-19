@@ -219,7 +219,7 @@ export function MemberJoinYear({
       <h3 className="section-title">{t('Eintritt')}</h3>
       <div className="card member-join-year-card">
         <p className="member-join-year-current">{joinYear ? joinedSentence(joinYear) : t('Nicht eingetragen.')}</p>
-        {joinYear && config?.features.directory && (
+        {joinYear?.profile && config?.features.directory && (
           <p className="muted small">
             {t('Auf der Seite unter „{directory}“: {choice} (wählt nur die Person selbst)', {
               directory: sec.directory,

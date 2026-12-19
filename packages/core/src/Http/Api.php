@@ -528,6 +528,36 @@ final class Api
         return array_values(array_map(static fn (array $r): array => $r + $admissions->describeRole((string) $r['key']), $this->app->roles()->describe()));
     }
 
+    /**
+     * Eintritt je Person für die Mitgliederliste der Verwaltung: mit view_accounts alle eingetragenen, sonst nur die, welche
+     * die Person dem Betrachter auf ihrer Seite zeigt (Mitgliedern bzw. öffentlich), wie in der Mitgliederliste unter „Intern“.
+     *
+     * @return array<int, string> Benutzer-ID => Eintritt (JJJJ-MM-TT oder JJJJ)
+     */
+    private function joinedShown(): array
+    {
+        $joinYears = $this->app->joinYears();
+        if ($this->user()->can(Cap::ViewAccounts)) {
+            return $joinYears->repository()->all();
+        }
+        return array_map(static fn (array $j): string => $j['date'], $joinYears->shownTo($this->user()));
+    }
+
+    /**
+     * Eintritt einer Person in ihren Details (Verwaltung): mit view_accounts samt Anzeige, sonst nur, soweit sie ihn dem
+     * Betrachter zeigt (ohne die Anzeige); null ohne (sichtbaren) Eintrag.
+     *
+     * @return array{year: int, date: string, profile?: string}|null
+     */
+    private function joinYearShown(int $id): ?array
+    {
+        $joinYears = $this->app->joinYears();
+        if ($this->user()->can(Cap::ViewAccounts)) {
+            return $joinYears->of($id);
+        }
+        return $joinYears->shownTo($this->user())[$id] ?? null;
+    }
+
     /** Höchstzahl Personen je GET /members/details. */
     public const MEMBER_DETAILS_MAX = 25;
 
@@ -549,8 +579,9 @@ final class Api
             // view_personal: Wer etwa nur Punkte verwaltet oder Konten anlegt, sieht kein Geburtsdatum, auch kein verborgenes
             + ($this->user()->can(Cap::ViewPersonal) ? ['personal' => $a->members()->personal($id)] : [])
             + ($a->features()->enabled('birthdays') && $this->user()->can(Cap::ViewPersonal) ? ['birthday' => $a->birthdays()->of($id)] : [])
-            // Eintrittsjahr mit Anzeige, nur wer Konten sieht (view_accounts); ändern mit create_users
-            + ($this->user()->can(Cap::ViewAccounts) ? ['join_year' => $a->joinYears()->of($id)] : [])
+            // Eintritt: mit view_accounts jeder eingetragene samt Anzeige (ändern mit create_users, setzt view_accounts voraus),
+            // sonst nur, soweit die Person ihn auf ihrer Seite in der Mitgliederliste zeigt (ohne die Anzeige)
+            + ['join_year' => $this->joinYearShown($id)]
             // Aufnahme als Mitglied: Anwärter-Rolle, „Anwärter seit“ und Stand der Voraussetzung (null, wenn kein Anwärter)
             + ($this->user()->can(Cap::ViewAccounts) ? ['admission' => $a->admissions()->statusOf($id)] : [])
             // Anwesenheit (gespeicherte Einträge und Summen) mit Bereich und Recht view_attendance
@@ -1710,12 +1741,10 @@ final class Api
                     $titles = $a->titles()->byUser();
                     $list = array_map(static fn (array $m): array => $m + ['titles' => $titles[$m['id']] ?? []], $list);
                 }
-                // Eintritt (zum Sortieren), wie in den Mitgliedsdetails nur für view_accounts
-                if ($this->user()->can(Cap::ViewAccounts)) {
-                    $joined = $a->joinYears()->repository()->all();
-                    $list = array_map(static fn (array $m): array => $m + ['joined_on' => isset($joined[$m['id']]) ? (string) $joined[$m['id']] : ''], $list);
-                }
-                return $list;
+                // Eintritt (zum Sortieren), wie in den Mitgliedsdetails: mit view_accounts jeder eingetragene, sonst der, den die
+                // Person auf ihrer Seite in der Mitgliederliste zeigt (wie unter „Intern“), damit alle mit Zugang zur Liste ihn sehen
+                $joined = $this->joinedShown();
+                return array_map(static fn (array $m): array => $m + ['joined_on' => $joined[$m['id']] ?? ''], $list);
             }, null, $denyManage),
             new Route('GET', '/members/{id}', $manage, fn (Request $r) => $this->memberDetail($r->id()), null, $denyManage),
             // Mehrere Personen auf einmal (Vorladen beim Blättern in der App): eine Anfrage statt einer je Person. Ids als
