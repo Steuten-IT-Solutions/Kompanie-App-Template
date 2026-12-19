@@ -17,6 +17,7 @@ Tippe unten auf **Intern** und auf **{bereich.documents}**, klappe die Kategorie
 - **Inhalt**: Ein PDF steht Seite für Seite untereinander; wische nach oben, um weiterzulesen. Ein Bild steht in voller Breite da.
 
 ## Gut zu wissen
+- Links in einem PDF kannst du direkt antippen: Webadressen und E-Mail-Adressen öffnen sich außerhalb der App (im Browser bzw. im Mail-Programm), Verweise auf eine andere Seite des PDFs springen dorthin. Das gilt auch für Adressen, die nur als Text im PDF stehen (z. B. „www.beispiel.de“).
 - Lange PDFs baut die App nach und nach auf: Weiter unten liegende Seiten erscheinen, sobald du dorthin scrollst.
 - Ein geöffnetes Dokument speichert die App auf deinem Gerät. Danach kannst du es auch ohne Netz öffnen.
 - Steht dort **Dieses Dokument gibt es nicht (mehr).**, wurde es gelöscht, oder du darfst es nicht sehen.
