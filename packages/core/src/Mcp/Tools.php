@@ -166,7 +166,7 @@ final class Tools
             self::tool('get_my_equipment', 'Get my equipment', 'Inventory items currently issued to the person.', 'GET', '/me/equipment', false, true, $listOnly),
             self::tool('list_my_passive_members', 'List my passive members', 'Passive members the person looks after.', 'GET', '/me/passive-members', false, true, $listOnly),
             self::tool('list_my_bug_reports', 'List my bug reports', 'Bug reports the person sent from the app and their state.', 'GET', '/reports/mine', false, true, $listOnly, Areas::GENERAL),
-            self::tool('list_members_admin', 'List members (administration)', 'Members as in the administration with role, rank, titles and, with the permission to see accounts, the join date. all true adds accounts without member role; candidates true lists candidates. E-mail addresses come with get_member or get_account.', 'GET', '/members', false, true, self::object($limit + [
+            self::tool('list_members_admin', 'List members (administration)', 'Members as in the administration with role, rank, titles and the join date (with the permission to see accounts every entered one, otherwise only as far as the person shows it on their page). all true adds accounts without member role; candidates true lists candidates. E-mail addresses come with get_member or get_account.', 'GET', '/members', false, true, self::object($limit + [
                 'all' => ['type' => 'boolean', 'description' => 'Also accounts without member role (needs the permission to see accounts).'],
                 'candidates' => ['type' => 'boolean', 'description' => 'Candidates instead of members.'],
             ]), Areas::ACCOUNTS),
