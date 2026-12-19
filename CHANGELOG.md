@@ -78,6 +78,10 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Geändert
 
+- **Eintritt in der Mitgliederliste der Verwaltung für alle**: In [Verwaltung → Mitglieder](app:verwaltung/mitglieder)
+  sehen jetzt alle mit Zugang zur Liste den Eintritt auf der Seite einer Person und können nach **Eintritt** sortieren,
+  nicht mehr nur, wer Konten sieht. Ohne das Recht **Konten sehen** steht dort der Eintritt, den die Person auf ihrer
+  Seite zeigt, wie in der Mitgliederliste unter Intern.
 - **Aufgeräumte Terminkarte**: Ein aufgeklappter Termin unter [Termine](app:termine) hat eine feste Reihenfolge und
   nutzt die volle Breite: erst Beschreibung und Anhänge, dann der Kasten **Deine Zusage** bzw. **Deine Absage**, darunter
   gleich breite Knöpfe mit Symbol (**Kalender**, **Karte**, **Mehr Infos**, **Rückmeldungen**). Den Hinweis schreibt man

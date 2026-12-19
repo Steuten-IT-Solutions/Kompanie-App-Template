@@ -1529,7 +1529,7 @@ export interface MemberSummary {
   /** null: Punkte bzw. Strafen sieht nur, wer sie vergeben darf */
   points: number | null;
   open_cents: number | null;
-  /** Eintritt als JJJJ-MM-TT oder JJJJ (nur für create_users; leer ohne Eintrag, fehlt bei älteren Servern) */
+  /** Eintritt als JJJJ-MM-TT oder JJJJ (ohne view_accounts nur, soweit die Person ihn zeigt; leer ohne, fehlt bei älteren Servern) */
   joined_on?: string;
 }
 
@@ -1577,7 +1577,8 @@ export interface JoinYear {
   year: number;
   /** JJJJ-MM-TT oder nur das Jahr JJJJ; fehlt bei älteren Servern (nur year) */
   date?: string;
-  profile: ProfileVisibility;
+  /** Wem die Person den Eintritt auf ihrer Seite zeigt; fehlt in den Mitgliedsdetails ohne view_accounts */
+  profile?: ProfileVisibility;
 }
 
 /** Ehemalige in der öffentlichen Mitgliederliste: wie DirectoryEntry, dazu nur Gründungsmitglied, Eintritt und Ausscheiden. */
@@ -1603,7 +1604,7 @@ export interface MemberDetail extends MemberSummary {
   birthday?: Birthday | null;
   /** E-Mail-Adresse, Handynummer und Adresse (nur mit view_personal) */
   personal?: PersonalInfo;
-  /** Eintritt mit Anzeige (nur für create_users; null ohne Eintrag) */
+  /** Eintritt: mit view_accounts samt Anzeige, sonst nur, soweit die Person ihn zeigt (null ohne sichtbaren Eintrag) */
   join_year?: JoinYear | null;
   /** Ausnahmen bei den Rechten; null für Admins, Gäste, sich selbst und wer sie nicht ändern darf */
   rights?: MemberRights | null;

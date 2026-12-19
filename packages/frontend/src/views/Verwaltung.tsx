@@ -324,13 +324,11 @@ function ImportPage() {
 }
 
 /**
- * Sortierungen der Mitgliederliste: nach Punkten nur, wer sie sieht, nach Eintritt nur, wer die Jahre sieht
- * (view_accounts); nach Austritt nur bei den Ehemaligen.
+ * Sortierungen der Mitgliederliste: nach Punkten nur, wer sie sieht; nach Eintritt alle (ohne view_accounts zählt der
+ * Eintritt, den die Person auf ihrer Seite zeigt, wie unter „Intern“); nach Austritt nur bei den Ehemaligen.
  */
 const memberSorts = (): MemberSort[] =>
-  (Object.keys(MEMBER_SORT_LABELS) as MemberSort[]).filter(
-    (s) => s !== 'left' && (s !== 'points' || seePoints()) && (s !== 'joined' || can('view_accounts')),
-  );
+  (Object.keys(MEMBER_SORT_LABELS) as MemberSort[]).filter((s) => s !== 'left' && (s !== 'points' || seePoints()));
 
 /** Rolle als Titel in der Liste, solange die Person noch als Mitglied aufzunehmen ist (Häkchen an der Rolle, z. B. Anwärter). */
 const admitRole = (level: Level) => {
@@ -1017,7 +1015,7 @@ function MemberDetailView({
   const birthdayOn = m.birthday !== undefined && (m.member || m.birthday !== null || canSetBirthdays());
   // Der Geburtstag steht bei den persönlichen Angaben, soweit es sie gibt (view_personal), sonst bei Eintritt und Austritt.
   const birthdayPersonal = birthdayOn && !!m.personal;
-  // Eintritt aktiver Mitglieder (create_users); Ehemalige haben ihren Eintritt bei den Angaben zum Ausscheiden, Gäste keinen.
+  // Eintritt aktiver Mitglieder (ohne view_accounts nur, soweit die Person ihn zeigt; ändern mit create_users); Ehemalige haben ihren Eintritt bei den Angaben zum Ausscheiden, Gäste keinen.
   const joinOn = m.join_year !== undefined && !m.former && m.level !== 'guest';
   // Als ehemalig eintragen bzw. die Angaben ändern; m.former fehlt bei älteren Servern (dann nicht).
   const formerEditable = can('manage_former') && !self && m.former !== undefined && (m.former !== null || m.level !== 'guest');

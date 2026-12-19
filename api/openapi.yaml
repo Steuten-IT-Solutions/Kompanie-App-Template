@@ -13493,7 +13493,7 @@ components:
           type: array
           items: { $ref: '#/components/schemas/TitleRef' }
         joined_on:
-          description: Eintritt als JJJJ-MM-TT oder nur das Jahr JJJJ (unabhängig von der Anzeige auf der eigenen Seite), leer ohne Eintrag; nur mit Recht view_accounts
+          description: Eintritt als JJJJ-MM-TT oder nur das Jahr JJJJ, leer ohne Eintrag; mit Recht view_accounts unabhängig von der Anzeige auf der eigenen Seite, sonst nur, soweit die Person ihn dem Betrachter dort zeigt (wie in GET /directory)
           type: string
         no_access:
           description: 'Mitglied ohne Zugang (meldet sich noch nicht an, z. B. für Chroniken angelegt); nur mit Recht view_accounts, auch in GET /members/{id}'
@@ -13558,11 +13558,14 @@ components:
 
     JoinYear:
       type: object
-      required: [year, date, profile]
+      required: [year, date]
       properties:
         year: { type: integer }
         date: { type: string, description: 'Eintritt als JJJJ-MM-TT oder nur das Jahr JJJJ' }
-        profile: { $ref: '#/components/schemas/ProfileVisibility' }
+        profile:
+          description: Wem die Person den Eintritt auf ihrer Seite zeigt; fehlt in GET /members/{id} ohne Recht view_accounts
+          allOf:
+            - $ref: '#/components/schemas/ProfileVisibility'
 
     JoinYearResponse:
       type: object
@@ -13623,7 +13626,7 @@ components:
               allOf:
                 - $ref: '#/components/schemas/PersonalInfo'
             join_year:
-              description: Eintrittsjahr mit Anzeige (nur mit Recht view_accounts, ändern mit create_users; null ohne Eintrag)
+              description: Eintritt; mit Recht view_accounts samt Anzeige (profile), sonst ohne profile und nur, soweit die Person ihn dem Betrachter auf ihrer Seite zeigt; ändern mit create_users; null ohne (sichtbaren) Eintrag
               oneOf:
                 - $ref: '#/components/schemas/JoinYear'
                 - type: 'null'

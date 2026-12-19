@@ -19,7 +19,7 @@ Tap **Admin** at the bottom and then **Members**. If the member list is your onl
 ### Filter and sort
 1. Tap **Filter and sorting**.
 2. Under **All roles**, choose a role to see only people with that role (as main or additional role). If there are {bereich.titles}, filter by a title under **All {bereich.titles}**.
-3. Under **Sorting**, choose **Surname** or **First name**. Those who see accounts can also sort by **Joining date**, those who award {bereich.points} by **{bereich.points}**.
+3. Under **Sorting**, choose **Surname** or **First name**. You can also sort by **Joining date** (without the permission **See accounts**, the joining date the person shows on their page counts), those who award {bereich.points} by **{bereich.points}**.
 4. Tap the button under **Order** to reverse the direction (e.g. **A → Z** or **Z → A**, **Earliest first** or **Latest first**, **Most first** or **Fewest first**).
 
 ![Opened filter and sorting](bild:mitgliederliste-filter)
