@@ -24,7 +24,7 @@ Du siehst nur, wofür du das Recht hast und was die Kompanie nutzt.
 - **Geburtstag**: nur mit dem Recht **Persönliche Angaben sehen**. **Eintritt**: für alle, die Konten sehen; alle anderen sehen ihn, soweit die Person ihn auf ihrer Seite zeigt (wie in der Mitgliederliste unter Intern). Ändern darf ihn nur, wer Mitglieder anlegen darf; **Austritt** (und bei Ehemaligen auch ihr Eintritt): für alle, die Ehemalige verwalten dürfen. „Nicht eingetragen“ heißt: Es fehlt noch.
 - **Persönliche Angaben**: E-Mail-Adresse, Handynummer und Adresse der Person, nur mit dem Recht **Persönliche Angaben sehen**. Ein Tipp auf die E-Mail-Adresse oder Handynummer schreibt bzw. ruft an.
 - **{bereich.attendance}** (mit dem Recht **{bereich.attendance} sehen**): wie oft die Person **anwesend** war, wie oft sie **entschuldigt** und wie oft sie **unentschuldigt** gefehlt hat. Rechts daneben wählst du das Jahr oder **Gesamt**; vorgegeben ist das laufende Jahr. Ein Tipp auf die Zahlen öffnet die Termine dazu.
-- **{bereich.offices}**: die Ämter der Person als Zeitstrahl, nur zum Ansehen.
+- **{bereich.offices}**: die Ämter der Person als Zeitstrahl, nur zum Ansehen. Ihr Eintritt steht als eigener Punkt an seinem Jahr dabei, soweit du ihn oben unter **Eintritt** siehst.
 - **Ausrüstung** (mit dem Recht, das {bereich.inventory} zu sehen): was die Person aus dem {bereich.inventory} bekommen hat, mit Menge, Datum und Notiz, darunter **Vorgemerkt** mit dem, was noch abzuholen ist. Ausgeben, vormerken und zurücknehmen geht im {bereich.inventory}.
 - **Konto und Rolle** ganz unten: klappt beim Antippen auf (siehe [Konto und Rolle](seite:rollen-vergeben)).
 

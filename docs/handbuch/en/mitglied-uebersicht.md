@@ -21,7 +21,7 @@ You only see what you have the permission for and what the company uses.
 - **Birthday**: only with the permission **See personal details**. **Joining date**: for everyone who sees accounts; everyone else sees it as far as the person shows it on their page (as in the list under Internal). Changed only by those who may create members; **Leaving date** (and for former members also their joining date): for everyone who may manage former members. “Not entered” means: still missing.
 - **Personal details**: the person’s email address, mobile number and address, only with the permission **See personal details**. A tap on the email address or mobile number writes or calls.
 - **{bereich.attendance}** (with the permission **See {bereich.attendance}**): how often the person was **present**, how often **excused** and how often **unexcused** absent. On the right you choose the year or **Total**; the current year is preset. A tap on the numbers opens the events behind them.
-- **{bereich.offices}**: the person’s offices as a timeline, for viewing only.
+- **{bereich.offices}**: the person’s offices as a timeline, for viewing only. Their joining date appears as a separate point in its year, as far as you see it above under **Joining date**.
 - **Equipment** (with the permission to see the {bereich.inventory}): what the person has been given from the {bereich.inventory}, with quantity, date and note, below it **Reserved** with what is still to be collected. Issuing, reserving and taking back is done in the {bereich.inventory}.
 - **Account and role** at the very bottom: opens when tapped (see [Account and role](seite:rollen-vergeben)).
 

@@ -1175,6 +1175,8 @@ function MemberDetailView({
                 userId={m.id}
                 empty={t('Keine {offices} eingetragen.', { offices: sec.offices })}
                 to={(other) => `verwaltung/mitglied/${other}`}
+                // Eintritt wie in den Angaben oben: ohne view_accounts nur, soweit die Person ihn zeigt (prüft der Server)
+                joined={m.former ? m.former.joined_on : joinOn && m.join_year ? (m.join_year.date ?? String(m.join_year.year)) : null}
               />
             </section>
           )}

@@ -28,6 +28,10 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 ## [Unveröffentlicht]
 
 ### Neu
+- **Eintritt im persönlichen Zeitstrahl**: Auf der Seite einer Person unter [Mitglieder](app:mitglieder), in
+  [Meins](app:meins) und in den Mitgliedsdetails der Verwaltung steht der Eintritt jetzt als eigener Punkt zwischen den
+  Ämtern, an seinem Jahr (mit Datum, wenn eins eingetragen ist). Er erscheint nur, wo man den Eintritt auch oben bei
+  den Angaben sieht, also soweit die Person ihn zeigt.
 
 - **Filter in der Nutzungsliste**: In [Einstellungen → Nutzung](app:einstellungen/nutzung) lässt sich die Liste
   **Mitglieder** nach **Kontoart** (aktive Konten, ohne Zugang, Ehemalige) und nach **Rolle**, auch Zusatzrollen,

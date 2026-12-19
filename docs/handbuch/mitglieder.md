@@ -21,7 +21,7 @@ Tippe unten in der Leiste auf **Intern** und dann auf **{bereich.directory}**; m
 
 ## So gehst du vor
 ### Die Seite einer Person öffnen
-1. Tippe auf den Namen. Es öffnet sich ihre Seite: Foto, Name, {bereich.titles} und {begriff.rank}, Geburtstag und Eintritt (soweit die Person sie zeigt), ihre {bereich.companies} und darunter ihre {bereich.offices} als Zeitstrahl.
+1. Tippe auf den Namen. Es öffnet sich ihre Seite: Foto, Name, {bereich.titles} und {begriff.rank}, Geburtstag und Eintritt (soweit die Person sie zeigt), ihre {bereich.companies} und darunter ihre {bereich.offices} als Zeitstrahl. Zeigt die Person ihren Eintritt, steht er dort als eigener Punkt an seinem Jahr.
 2. **‹ Zurück** führt wieder zur Liste.
 
 ### Zur nächsten Person blättern

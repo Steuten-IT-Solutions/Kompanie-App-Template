@@ -6007,6 +6007,11 @@ button.spotlight-person:focus-visible {
   color: var(--on-accent);
   font-size: 0.85rem;
 }
+/* Eintritt im persönlichen Zeitstrahl: Ausgangspunkt, gefüllt in der Akzentfarbe */
+.tl-item.join .tl-dot {
+  background: var(--accent);
+  border-color: var(--accent);
+}
 .tl-card {
   grid-column: 3;
   grid-row: 1;

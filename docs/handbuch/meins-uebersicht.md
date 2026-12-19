@@ -18,7 +18,7 @@ Tippe unten auf **Meins**. Die Übersicht ist die erste Seite. Steht oben im Men
 - **Kachel Offen**: wie viel bei den {bereich.penalties} noch offen ist.
 - **Kachel {bereich.titles}**: deine Ehrentitel und Ämter, sonst „Keine“.
 - **Geburtstag** und **Eintritt**: was du eingetragen hast, sonst „Nicht eingetragen“.
-- **{bereich.offices}**: deine Ämter als Zeitstrahl, sonst „Du hast keine {bereich.offices} eingetragen.“
+- **{bereich.offices}**: deine Ämter als Zeitstrahl, dazu dein Eintritt als eigener Punkt an seinem Jahr, sonst „Du hast keine {bereich.offices} eingetragen.“
 
 Kacheln und Zeilen erscheinen nur, wenn es den Bereich bei euch gibt.
 
