@@ -18,7 +18,7 @@ Tap **Internal** in the bar at the bottom and then **{bereich.directory}**; **�
 
 ## Step by step
 ### Open a person’s page
-1. Tap the name. Their page opens: photo, name, {bereich.titles} and {begriff.rank}, birthday and joining date (as far as the person shows them), their {bereich.companies} and below that their {bereich.offices} as a timeline.
+1. Tap the name. Their page opens: photo, name, {bereich.titles} and {begriff.rank}, birthday and joining date (as far as the person shows them), their {bereich.companies} and below that their {bereich.offices} as a timeline. If the person shows their joining date, it appears there as a separate point in its year.
 2. **‹ Back** takes you back to the list.
 
 ### Go to the next person

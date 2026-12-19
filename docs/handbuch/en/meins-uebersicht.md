@@ -16,7 +16,7 @@ Tap **My area** at the bottom. The overview is the first page. If the menu at th
 - **Open tile**: how much is still open for {bereich.penalties}.
 - **{bereich.titles} tile**: your honorary titles and offices, otherwise “None”.
 - **Birthday** and **Joining date**: what you entered, otherwise “Not entered”.
-- **{bereich.offices}**: your offices as a timeline, otherwise “You have no {bereich.offices} entered.”
+- **{bereich.offices}**: your offices as a timeline, plus your joining date as a separate point in its year, otherwise “You have no {bereich.offices} entered.”
 
 Tiles and rows only appear if you use the section.
 

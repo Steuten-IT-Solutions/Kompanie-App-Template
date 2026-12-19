@@ -32,7 +32,7 @@ Tap **Internal** in the bar at the bottom, then **{bereich.directory}** and at t
 
 ### See a person’s offices
 1. Tap their name in the chronicle or under **In office**.
-2. Their page opens with all their offices as a timeline.
+2. Their page opens with all their offices as a timeline, plus their joining date as a separate point if they show it.
 
 ## Good to know
 - The newest term is at the top. In long lists, markers such as **2000s** divide the decades. An honour has a star and the note **Honour**. A single year without an honour, e.g. a king’s year, appears like any other term.

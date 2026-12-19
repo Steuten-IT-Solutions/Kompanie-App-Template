@@ -193,7 +193,11 @@ function Uebersicht({ me }: { me: Me }) {
           {offices && (
             <section className="member-offices">
               <h3 className="section-title">{sec.offices}</h3>
-              <PersonOffices userId={config!.user!.id} empty={t('Du hast keine {offices} eingetragen.', { offices: sec.offices })} />
+              <PersonOffices
+                userId={config!.user!.id}
+                empty={t('Du hast keine {offices} eingetragen.', { offices: sec.offices })}
+                joined={joinYear.data?.join_year ? (joinYear.data.join_year.date ?? String(joinYear.data.join_year.year)) : null}
+              />
             </section>
           )}
           {config?.features.attendance && <MyAdmission />}
