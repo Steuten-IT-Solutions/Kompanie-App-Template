@@ -42,10 +42,8 @@ export interface PdfHit {
 /** Ein Wort; am Zeilenende mit Bindestrich getrennte Wörter zählen als eines (wie tidyText in docText.ts). */
 const WORD = /[\p{L}\p{N}]*\p{L}(?:-\s*\n\s*\p{Ll}[\p{L}\p{N}]*)+|[\p{L}\p{N}]+/gu;
 
-/** Fundstellen der Begriffe (aus dem Suchindex) in der Reihenfolge im Text. */
-export function findHits(pieces: readonly TextPiece[], terms: readonly string[], max = MAX_SNIPPETS): PdfHit[] {
-  if (terms.length === 0) return [];
-  // Text wie beim Hochladen (pdfText.ts) und dazu, wo jedes Stück darin beginnt
+/** Text wie beim Hochladen (pdfText.ts) und dazu, wo jedes Stück darin beginnt. */
+export function joinPieces(pieces: readonly TextPiece[]): { text: string; starts: number[] } {
   let text = '';
   const starts: number[] = [];
   pieces.forEach((p, i) => {
@@ -53,29 +51,51 @@ export function findHits(pieces: readonly TextPiece[], terms: readonly string[],
     starts.push(text.length);
     text += p.str + (p.eol ? '\n' : '');
   });
+  return { text, starts };
+}
 
+/**
+ * Seite und Rechtecke für den Text von `from` bis `to` (Stellen im Text aus joinPieces). `first` ist ein Stück, das nicht
+ * hinter `from` liegt (zum schnellen Weitersuchen, wenn die Stellen der Reihe nach kommen); zurück kommt das Stück, in
+ * dem `from` steht.
+ */
+export function boxesFor(
+  pieces: readonly TextPiece[],
+  starts: readonly number[],
+  from: number,
+  to: number,
+  first = 0,
+): PdfHit & { first: number } {
+  // Stücke, in denen der Text steht (die Stücke liegen der Reihe nach im Text)
+  while (first < pieces.length - 1 && starts[first] + pieces[first].str.length <= from) first++;
+  const boxes: Box[] = [];
+  let page = pieces[first]?.page ?? 1;
+  for (let i = first; i < pieces.length && starts[i] < to; i++) {
+    const p = pieces[i];
+    const a = Math.max(from, starts[i]) - starts[i];
+    const b = Math.min(to, starts[i] + p.str.length) - starts[i];
+    if (b <= a || p.str.length === 0) continue;
+    if (boxes.length === 0) page = p.page;
+    // Breite anteilig: nach gemessener Breite der Zeichen, sonst nach ihrer Zahl
+    const at = (k: number) => p.box.w * (p.edges?.[k] ?? k / p.str.length);
+    if (p.page === page) boxes.push({ x: p.box.x + at(a), y: p.box.y, w: at(b) - at(a), h: p.box.h });
+  }
+  return { page, boxes, first };
+}
+
+/** Fundstellen der Begriffe (aus dem Suchindex) in der Reihenfolge im Text. */
+export function findHits(pieces: readonly TextPiece[], terms: readonly string[], max = MAX_SNIPPETS): PdfHit[] {
+  if (terms.length === 0) return [];
+  const { text, starts } = joinPieces(pieces);
   const hits: PdfHit[] = [];
   let first = 0;
   for (const m of text.matchAll(WORD)) {
     if (hits.length >= max) break;
     if (!wordMatches(m[0].replace(/-\s*\n\s*/g, ''), terms)) continue;
     const from = m.index ?? 0;
-    const to = from + m[0].length;
-    // Stücke, in denen das Wort steht (die Stücke liegen der Reihe nach im Text)
-    while (first < pieces.length - 1 && starts[first] + pieces[first].str.length <= from) first++;
-    const boxes: Box[] = [];
-    let page = pieces[first]?.page ?? 1;
-    for (let i = first; i < pieces.length && starts[i] < to; i++) {
-      const p = pieces[i];
-      const a = Math.max(from, starts[i]) - starts[i];
-      const b = Math.min(to, starts[i] + p.str.length) - starts[i];
-      if (b <= a || p.str.length === 0) continue;
-      if (boxes.length === 0) page = p.page;
-      // Breite anteilig: nach gemessener Breite der Zeichen, sonst nach ihrer Zahl
-      const at = (k: number) => p.box.w * (p.edges?.[k] ?? k / p.str.length);
-      if (p.page === page) boxes.push({ x: p.box.x + at(a), y: p.box.y, w: at(b) - at(a), h: p.box.h });
-    }
-    hits.push({ page, boxes });
+    const found = boxesFor(pieces, starts, from, from + m[0].length, first);
+    first = found.first;
+    hits.push({ page: found.page, boxes: found.boxes });
   }
   return hits;
 }

@@ -28,6 +28,10 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 ## [Unveröffentlicht]
 
 ### Neu
+- **Links in PDFs antippen**: In einer PDF, die die App selbst anzeigt (unter [Dokumente](app:dokumente) und bei Anhängen
+  an [Terminen](app:termine)), lassen sich Links jetzt direkt antippen. Webadressen und E-Mail-Adressen öffnen sich
+  außerhalb der App, Verweise auf eine andere Seite der PDF springen dorthin. Auch Adressen, die nur als Text dastehen
+  („www.…“, „name@…“), sind anklickbar. Die PDF muss dafür nicht mehr extern geöffnet werden.
 - **Eintritt im persönlichen Zeitstrahl**: Auf der Seite einer Person unter [Mitglieder](app:mitglieder), in
   [Meins](app:meins) und in den Mitgliedsdetails der Verwaltung steht der Eintritt jetzt als eigener Punkt zwischen den
   Ämtern, an seinem Jahr (mit Datum, wenn eins eingetragen ist). Er erscheint nur, wo man den Eintritt auch oben bei

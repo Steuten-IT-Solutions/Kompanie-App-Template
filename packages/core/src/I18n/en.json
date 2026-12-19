@@ -5492,5 +5492,7 @@
   "Fundstellen": "Matches",
   "Nächste Fundstelle": "Next match",
   "Vorherige Fundstelle": "Previous match",
-  "Weniger Fundstellen zeigen": "Show fewer matches"
+  "Weniger Fundstellen zeigen": "Show fewer matches",
+  "Link öffnen: {address}": "Open link: {address}",
+  "Zu Seite {page}": "Go to page {page}"
 }

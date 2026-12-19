@@ -4390,6 +4390,23 @@ select.attendance-response {
   background: color-mix(in srgb, var(--accent) 60%, transparent);
   outline: 2px solid var(--accent);
 }
+/* Links in der PDF (pdfLinks.ts): unsichtbare Fläche über dem gezeichneten Link, über den Markierungen der Suche */
+.pdf-link {
+  position: absolute;
+  z-index: 1;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  cursor: pointer;
+}
+.pdf-link:hover,
+.pdf-link:focus-visible {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  outline: 2px solid var(--accent);
+}
 /* Von Fundstelle zu Fundstelle: unten am Bildschirm über der Leiste, wie Speichern in langen Listen */
 .pdf-find {
   position: sticky;

@@ -7620,6 +7620,70 @@ test('Dokumente: Kategorien per Ziehen am Griff umsortieren, bleibt nach dem Neu
   expect(await order()).toEqual([names[2], names[0], names[1]]);
 });
 
+test('Dokumente: Links in einer PDF lassen sich antippen (echte Links, Adressen im Text, Sprung zu einer Seite)', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const content =
+    'BT /F1 12 Tf 20 150 Td (Satzung online) Tj 0 -40 Td (Mehr unter www.example.org.) Tj 0 -40 Td (Weiter auf Seite 2) Tj ET';
+  // Seite 1: Link auf eine Adresse über „Satzung online“, Sprung zu Seite 2 über „Weiter auf Seite 2“, eine javascript:-Adresse
+  // (darf nicht anklickbar werden) und „www.example.org“ nur als Text.
+  const pdf = Buffer.from(
+    '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R 6 0 R]/Count 2>>endobj\n' +
+      '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Resources<</Font<</F1 5 0 R>>>>/Contents 4 0 R' +
+      '/Annots[7 0 R 8 0 R 9 0 R]>>endobj\n' +
+      `4 0 obj<</Length ${content.length}>>stream\n${content}\nendstream endobj\n` +
+      '5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n' +
+      '6 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]>>endobj\n' +
+      '7 0 obj<</Type/Annot/Subtype/Link/Rect[18 145 110 162]/Border[0 0 0]/A<</S/URI/URI(https://example.org/satzung)>>>>endobj\n' +
+      '8 0 obj<</Type/Annot/Subtype/Link/Rect[18 65 130 82]/Border[0 0 0]/Dest[6 0 R/Fit]>>endobj\n' +
+      '9 0 obj<</Type/Annot/Subtype/Link/Rect[200 10 280 30]/Border[0 0 0]/A<</S/URI/URI(javascript:alert\\(1\\))>>>>endobj\n' +
+      'trailer<</Root 1 0 R>>\n%%EOF\n',
+  );
+  await login(page, 'admin', ADMIN_PASSWORD);
+  await internMenu(page, 'Dokumente');
+  await page.getByRole('button', { name: 'Dokumente verwalten' }).click();
+  await page.getByLabel('Neue Kategorie').fill(`Links ${id}`);
+  await page.getByRole('button', { name: 'Kategorie hinzufügen' }).click();
+  await expect(page.locator('.toast')).toHaveText('Kategorie angelegt');
+  await page.getByLabel('Datei').setInputFiles({ name: 'links.pdf', mimeType: 'application/pdf', buffer: pdf });
+  await page.getByLabel('Titel').fill(`Links ${id}`);
+  await page.getByLabel('Kategorie', { exact: true }).selectOption({ label: `Links ${id}` });
+  await page.getByRole('button', { name: 'Hochladen' }).click();
+  await expect(page.locator('.toast')).toHaveText(`„Links ${id}“ hochgeladen`);
+
+  await login(page, 'mitglied1');
+  await internMenu(page, 'Dokumente');
+  const group = page.locator('.doc-group', { hasText: `Links ${id}` });
+  await group.getByRole('button', { name: `Links ${id} (1)` }).click();
+  await group
+    .locator('.doc-card', { hasText: `Links ${id}` })
+    .getByRole('button', { name: 'Öffnen' })
+    .click();
+  await expect(page.getByAltText(`Links ${id}, Seite 1 von 2`)).toBeVisible();
+
+  // Echter Link der Datei und Adresse aus dem Text: öffnen außerhalb der App
+  const fileLink = page.getByRole('link', { name: 'Link öffnen: https://example.org/satzung' });
+  await expect(fileLink).toHaveAttribute('href', 'https://example.org/satzung');
+  await expect(fileLink).toHaveAttribute('target', '_blank');
+  await expect(fileLink).toHaveAttribute('rel', 'noopener noreferrer');
+  await expect(page.getByRole('link', { name: 'Link öffnen: https://www.example.org/' })).toHaveAttribute(
+    'href',
+    'https://www.example.org/',
+  );
+  // Nur diese beiden: javascript: wird nicht anklickbar
+  await expect(page.locator('a.pdf-link')).toHaveCount(2);
+  // Die Fläche liegt über dem Text des Links (oberes Drittel der Seite, links)
+  const pageBox = (await page.getByAltText(`Links ${id}, Seite 1 von 2`).boundingBox())!;
+  const linkBox = (await fileLink.boundingBox())!;
+  expect(linkBox.y - pageBox.y).toBeLessThan(pageBox.height / 3);
+  expect(linkBox.x - pageBox.x).toBeLessThan(pageBox.width / 4);
+
+  // Sprung innerhalb der PDF: rollt zu Seite 2, die Adresse der App bleibt
+  const before = page.url();
+  await page.getByRole('button', { name: 'Zu Seite 2' }).click();
+  await expect(page.locator('[data-page-box="2"]')).toBeInViewport();
+  expect(page.url()).toBe(before);
+});
+
 test('PDF: Seiten erst zeichnen, wenn sie ins Bild scrollen, als JPEG', async ({ page }) => {
   const id = Date.now().toString(36);
   // Zehn A4-Seiten mit je einer Zeile Text

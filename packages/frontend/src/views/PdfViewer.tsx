@@ -10,6 +10,10 @@
 // (IntersectionObserver), immer nur eine gleichzeitig, und als JPEG statt PNG abgelegt.
 // Bis dahin hält ein leerer Platzhalter im Seitenverhältnis der Seite den Platz frei.
 //
+// Links: Über jeden Link der Seite legt die Anzeige ein unsichtbares <a> (pdfLinks.ts), echte Links der Datei und
+// Adressen, die nur als Text dastehen. Externe Adressen öffnen außerhalb der App, Sprünge innerhalb der PDF rollen
+// zur Zielseite.
+//
 // Legacy-Build von pdf.js mit Absicht: Der moderne Build nutzt ohne Ersatz Promise.withResolvers (iOS 17.4)
 // und URL.parse (iOS 18). Die App läuft aber auch auf älteren iPhones (Build-Ziel ES2020, Safari 14;
 // Benachrichtigungen ab iOS 16.4). Gemessen: modern wären es 19,8 kB (Anzeige) bzw. 16,4 kB (Worker) gzip weniger.
@@ -21,6 +25,7 @@ import { whenControlled } from '../offline';
 import { Loading } from '../ui';
 import { t } from '../i18n';
 import { findHits, type PdfHit, type TextPiece } from '../findInPdf';
+import { findTextLinks, mergeLinks, percentBox, safeHref, type PdfLink } from '../pdfLinks';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -128,6 +133,44 @@ async function textPieces(pdf: PDFDocumentProxy): Promise<TextPiece[]> {
   return pieces;
 }
 
+/** Seite (ab 1), auf die ein Sprungziel in der PDF zeigt, oder null. */
+async function destPage(pdf: PDFDocumentProxy, dest: unknown): Promise<number | null> {
+  try {
+    const explicit = typeof dest === 'string' ? await pdf.getDestination(dest) : dest;
+    if (!Array.isArray(explicit) || explicit.length === 0) return null;
+    const ref: unknown = explicit[0];
+    // Meist ein Verweis auf das Seitenobjekt, in manchen Dateien die Seitennummer ab 0
+    if (typeof ref === 'number') return ref + 1;
+    if (ref && typeof ref === 'object') return (await pdf.getPageIndex(ref as Parameters<PDFDocumentProxy['getPageIndex']>[0])) + 1;
+  } catch {
+    /* kaputtes Ziel: Link bleibt dann einfach ohne Wirkung weg */
+  }
+  return null;
+}
+
+/** Echte Links einer Seite (Link-Anmerkungen): Adresse oder Seite in derselben PDF, mit Lage in Prozent. */
+async function fileLinks(pdf: PDFDocumentProxy, n: number): Promise<PdfLink[]> {
+  const page = await pdf.getPage(n);
+  const viewport = page.getViewport({ scale: 1 });
+  const links: PdfLink[] = [];
+  for (const a of await page.getAnnotations({ intent: 'display' })) {
+    if (a?.subtype !== 'Link' || !Array.isArray(a.rect)) continue;
+    // Zwei gegenüberliegende Ecken in die Lage auf der gezeichneten Seite umrechnen (berücksichtigt auch gedrehte Seiten)
+    const [x1, y1] = viewport.convertToViewportPoint(a.rect[0], a.rect[1]) as number[];
+    const [x2, y2] = viewport.convertToViewportPoint(a.rect[2], a.rect[3]) as number[];
+    const box = percentBox([x1, y1, x2, y2], viewport.width, viewport.height);
+    if (!box) continue;
+    const href = safeHref(a.url ?? a.unsafeUrl);
+    if (href) {
+      links.push({ page: n, boxes: [box], href });
+      continue;
+    }
+    const target = a.dest ? await destPage(pdf, a.dest) : null;
+    if (target && target >= 1 && target <= pdf.numPages) links.push({ page: n, boxes: [box], target });
+  }
+  return links;
+}
+
 /** Fundstellen der Suche, die die Anzeige markiert: Begriffe aus dem Suchindex und die Fundstelle, die zuerst zu sehen ist. */
 export interface PdfFind {
   terms: string[];
@@ -144,6 +187,8 @@ export default function PdfViewer({ url, title, find }: { url: string; title: st
   /** Fundstellen der Suche (null: keine Suche oder noch nicht gesucht) und die gerade gezeigte */
   const [hits, setHits] = useState<PdfHit[] | null>(null);
   const [current, setCurrent] = useState(0);
+  /** Links aller Seiten (leer, bis sie gelesen sind) */
+  const [links, setLinks] = useState<PdfLink[]>([]);
   const terms = find?.terms.join(' ') ?? '';
   const startAt = find?.n ?? 0;
 
@@ -226,13 +271,21 @@ export default function PdfViewer({ url, title, find }: { url: string; title: st
       pdf = doc;
       setPages(sizes);
       void pump();
-      // Fundstellen erst nach den Platzhaltern suchen: Die Seiten erscheinen sofort, die Markierungen kurz danach.
+      // Text und Links erst nach den Platzhaltern lesen: Die Seiten erscheinen sofort, Markierungen und Links kurz danach.
+      const pieces = await textPieces(doc);
+      if (cancelled) return;
       if (terms) {
-        const found = findHits(await textPieces(doc), terms.split(' '));
-        if (cancelled) return;
+        const found = findHits(pieces, terms.split(' '));
         setCurrent(Math.min(startAt, Math.max(0, found.length - 1)));
         setHits(found);
       }
+      const inFile: PdfLink[] = [];
+      for (let n = 1; n <= Math.min(doc.numPages, MAX_FIND_PAGES); n++) {
+        // Eine Seite mit kaputten Anmerkungen soll die Links der anderen nicht verhindern
+        inFile.push(...(await fileLinks(doc, n).catch(() => [])));
+        if (cancelled) return;
+      }
+      setLinks(mergeLinks(inFile, findTextLinks(pieces)));
     })().catch(fail);
 
     return () => {
@@ -243,6 +296,7 @@ export default function PdfViewer({ url, title, find }: { url: string; title: st
       setPages([]);
       setError(null);
       setHits(null);
+      setLinks([]);
     };
   }, [url, terms, startAt]);
 
@@ -277,6 +331,11 @@ export default function PdfViewer({ url, title, find }: { url: string; title: st
     return () => observer.disconnect();
   }, [count]);
 
+  /** Zu einer Seite derselben PDF rollen (Link mit Sprungziel). */
+  const goToPage = (n: number) => {
+    box.current?.querySelector(`[data-page-box="${n}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  };
+
   const step = (by: number) => hits && setCurrent((c) => (c + by + hits.length) % hits.length);
 
   return (
@@ -288,7 +347,7 @@ export default function PdfViewer({ url, title, find }: { url: string; title: st
       )}
       {!error && count === 0 && <Loading shape="text" />}
       {pages.map((p, i) => (
-        <div key={i} className="pdf-page-box">
+        <div key={i} className="pdf-page-box" data-page-box={i + 1}>
           {p.src ? (
             <img
               className="pdf-page"
@@ -318,6 +377,34 @@ export default function PdfViewer({ url, title, find }: { url: string; title: st
                     style={{ left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%`, height: `${b.h}%` }}
                   />
                 ))
+              : null,
+          )}
+          {links.map((link, l) =>
+            link.page === i + 1
+              ? link.boxes.map((b, k) => {
+                  const style = { left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%`, height: `${b.h}%` };
+                  return link.href ? (
+                    <a
+                      key={`${l}-${k}`}
+                      className="pdf-link"
+                      href={link.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={link.href.replace(/^mailto:/, '')}
+                      aria-label={t('Link öffnen: {address}', { address: link.href.replace(/^mailto:/, '') })}
+                      style={style}
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      key={`${l}-${k}`}
+                      className="pdf-link"
+                      aria-label={t('Zu Seite {page}', { page: link.target ?? 1 })}
+                      style={style}
+                      onClick={() => link.target && goToPage(link.target)}
+                    />
+                  );
+                })
               : null,
           )}
         </div>
