@@ -25,9 +25,21 @@ export function navigate(path: string): void {
 export function redirect(path: string): void {
   beforeLeave(() => {
     init();
-    if (normalize(path) !== currentPath().join('/')) replacing = true;
+    const changed = normalize(path) !== currentPath().join('/');
+    if (changed) replacing = true;
+    const before = current?.id ?? null;
     window.location.replace('#/' + path);
+    // Safari (WebKit) behält beim Ersetzen der Adresse den Zustand des alten Eintrags (history.state), Chrome setzt ihn auf
+    // null. Mit der alten Kennung hielte sync() den Wechsel für einen Schritt innerhalb derselben Seite und meldete ihn
+    // nicht: Die Ansicht bliebe stehen (z. B. öffnete ein geteiltes Bild nur das Album). Darum den Zustand hier leeren,
+    // wie in Chrome. Hat sync() den neuen Eintrag schon geschrieben (Chrome meldet den Wechsel sofort), bleibt er.
+    if (changed && staleEntry(readEntry(), before)) window.history.replaceState(null, '');
   });
+}
+
+/** Steht nach dem Ersetzen der Adresse noch der Eintrag der vorigen Seite im Verlauf (Safari, siehe redirect)? */
+export function staleEntry(found: Entry | null, beforeId: string | null): boolean {
+  return found !== null && beforeId !== null && found.id === beforeId;
 }
 
 /**

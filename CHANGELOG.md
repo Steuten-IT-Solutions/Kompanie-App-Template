@@ -119,6 +119,10 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   aufgeklappte Abschnitte bleiben dabei erhalten. Über die Leiste unten öffnet ein Bereich dagegen immer mit seiner
   Startseite, oben; auch ein Tippen auf den schon offenen Bereich führt dorthin zurück.
 
+### Behoben
+- **Geteilte Bild-Links auf iPhone und iPad**: Ein geteilter Link auf ein Bild der [Galerie](app:galerie) öffnet auf
+  Apple-Geräten jetzt das Bild in der Großansicht statt nur das Album.
+
 ## [0.15.0] – 2026-12-11
 
 ### Neu

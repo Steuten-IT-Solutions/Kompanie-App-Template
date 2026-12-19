@@ -1,7 +1,7 @@
 // Schlüssel der Ansichten (src/router.ts): Unterseiten eines Mitglieds und von „Meins“ bauen die Ansicht nicht neu auf.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { nextEntry, viewKey } from '../src/router.ts';
+import { nextEntry, staleEntry, viewKey } from '../src/router.ts';
 
 test('Seiten eines Mitglieds teilen sich den Schlüssel', () => {
   assert.equal(viewKey(['verwaltung', 'mitglied', '12']), viewKey(['verwaltung', 'mitglied', '12', 'punkte']));
@@ -52,4 +52,13 @@ test('Zurück im Verlauf: der Eintrag behält Kennung und Herkunft', () => {
   const list = nextEntry(null, null, 'galerie', false, 'a');
   const album = nextEntry(null, list, 'galerie/3', false, 'b');
   assert.deepEqual(nextEntry(list, album, 'galerie', false, 'neu'), list);
+});
+
+test('Weiterleitung in Safari: alter Eintrag mit derselben Kennung gilt als überholt', () => {
+  const album = nextEntry(null, null, 'galerie/3/bild/42', false, 'a');
+  assert.equal(staleEntry(album, 'a'), true);
+  // Chrome: Zustand schon leer, oder der Router hat den neuen Eintrag schon geschrieben
+  assert.equal(staleEntry(null, 'a'), false);
+  assert.equal(staleEntry(nextEntry(null, album, 'galerie/3', true, 'b'), 'a'), false);
+  assert.equal(staleEntry(album, null), false);
 });
