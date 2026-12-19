@@ -121,7 +121,11 @@ final class ServerBackupTest extends TestCase
         $this->assertCount(1, $this->weekly(), 'erst nach einer Woche wieder');
 
         // Sicherung vor einem Update bleibt beim Aufräumen liegen.
-        file_put_contents($this->folder() . '/vor-update-000001-20261101-100000-0.9.0.1-' . str_repeat('a', 32) . '.json', '{}');
+        $updateFile = $this->folder() . '/vor-update-000001-20261101-100000-0.9.0.1-' . str_repeat('a', 32) . '.json';
+        file_put_contents($updateFile, '{}');
+        // Zeit der Datei wie im Namen: Sonst zählt die echte Uhr, und ab dem Tag, den die Testuhr am Ende erreicht
+        // (19.12.2026), stünde die Update-Sicherung vor der neuesten wöchentlichen.
+        touch($updateFile, (int) gmmktime(10, 0, 0, 11, 1, 2026));
         for ($i = 0; $i < 5; $i++) {
             $this->days(7);
             $this->app->runTask(ServerBackupService::TASK);
