@@ -117,22 +117,50 @@ async function upload<T extends GalleryAdminAlbumDetail | GallerySubmission>(
   const meta = await videoMeta(file);
   const session = await api.startVideoUpload({ album_id: albumId, name: file.name, size: file.size, purpose });
   try {
-    let offset = 0;
     onProgress?.(0);
-    while (offset < file.size) {
-      const data = await readBase64(file.slice(offset, offset + session.chunk_size));
+    // Ein Stück schicken, bei Netzproblemen oder überlastetem Server noch einmal (der Server nimmt es nur einmal).
+    const send = async (offset: number, data: string) => {
       for (let attempt = 1; ; attempt++) {
         try {
-          offset = (await api.videoUploadChunk(session.id, offset, data)).received;
-          break;
+          return (await api.videoUploadChunk(session.id, offset, data)).received;
         } catch (e) {
-          // Netz weg oder Server überlastet: dasselbe Stück noch einmal (der Server nimmt es nur einmal)
           const retry = e instanceof ApiError && (e.status === 0 || e.status >= 500);
           if (!retry || attempt >= ATTEMPTS) throw e;
           await wait(1000 * attempt);
         }
       }
-      onProgress?.(offset / file.size);
+    };
+    if (session.parallel && session.parallel > 1) {
+      // Mehrere Stücke zugleich: Jede Anfrage kostet auf langsamem Webspace rund eine Sekunde, bevor PHP überhaupt
+      // läuft; nacheinander wartet das Hochladen die meiste Zeit darauf. Jedes Stück beginnt an einer Grenze von
+      // chunk_size, der Server setzt sie an der richtigen Stelle zusammen.
+      const offsets: number[] = [];
+      for (let at = 0; at < file.size; at += session.chunk_size) offsets.push(at);
+      let next = 0;
+      let sent = 0;
+      let failed = false;
+      const worker = async () => {
+        while (next < offsets.length && !failed) {
+          const at = offsets[next++];
+          const piece = file.slice(at, at + session.chunk_size);
+          try {
+            await send(at, await readBase64(piece));
+          } catch (e) {
+            failed = true; // die anderen schicken nichts Neues mehr los
+            throw e;
+          }
+          sent += piece.size;
+          onProgress?.(sent / file.size);
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(session.parallel, offsets.length) }, worker));
+    } else {
+      // Ältere Server: nur in Reihenfolge
+      let offset = 0;
+      while (offset < file.size) {
+        offset = await send(offset, await readBase64(file.slice(offset, offset + session.chunk_size)));
+        onProgress?.(offset / file.size);
+      }
     }
     return await api.finishVideoUpload<T>({
       upload: session.id,
