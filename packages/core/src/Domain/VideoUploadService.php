@@ -15,8 +15,13 @@ use KompanieApp\Core\I18n\I18n;
  * ein Standbild mit (JPEG, aus dem Video gezeichnet), aus dem die Galerie ihre Größen erzeugt.
  *
  * Ablauf: start() legt eine Sitzung an (im geschützten Bereich der Dateiablage, DIR/<Kennung>.json und .part), chunk()
- * hängt Stück für Stück an (in Reihenfolge; das letzte Stück darf noch einmal kommen, falls die Antwort verloren
- * ging), finish() übernimmt die Datei in den MediaStore und legt sie an:
+ * schreibt Stück für Stück (das letzte Stück darf noch einmal kommen, falls die Antwort verloren ging), finish()
+ * übernimmt die Datei in den MediaStore und legt sie an. Stücke dürfen auch gleichzeitig und außer der Reihe kommen
+ * (bis zu PARALLEL; jede Anfrage kostet auf langsamem Webspace rund eine Sekunde, nacheinander wartet das Hochladen
+ * die meiste Zeit darauf): Ein Stück hinter dem Angekommenen muss dann genau an einer Grenze von chunk_size beginnen und
+ * so lang sein; es wird an seiner Stelle in die Datei geschrieben und zählt zu „received“, sobald alles davor da ist.
+ * Damit sich gleichzeitige Anfragen die Sitzung nicht gegenseitig überschreiben, ist sie währenddessen gesperrt.
+ * Nach dem Hochladen:
  * - Zweck „album“ (manage_settings): direkt als Video ins Album (wie GalleryUploadService::upload).
  * - Zweck „submission“ (submit_gallery): als offene Einreichung (GallerySubmissionService, mit Einverständnis).
  * Abgebrochene Sitzungen löscht cancel(), liegengebliebene prune() nach STALE Sekunden.
@@ -27,6 +32,8 @@ final class VideoUploadService
     /** Größtes Stück (Rohdaten); kleiner, wenn post_max_size es verlangt (Base64 braucht ein Drittel mehr). */
     public const CHUNK_MAX = 4 * 1024 * 1024;
     private const CHUNK_MIN = 256 * 1024;
+    /** So viele Stücke darf der Browser gleichzeitig schicken (siehe oben). */
+    public const PARALLEL = 3;
     public const DIR = '.video-uploads';
     /** Sitzungen ohne neues Stück seit dieser Zeit gelten als abgebrochen. */
     public const STALE = 86400;
@@ -46,7 +53,7 @@ final class VideoUploadService
      * Sitzung anlegen.
      *
      * @param mixed $in {album_id, name, size, purpose: album|submission}
-     * @return array{id: string, chunk_size: int, max_bytes: int}
+     * @return array{id: string, chunk_size: int, max_bytes: int, parallel: int}
      */
     public function start(User $user, mixed $in, bool $mayManage, bool $maySubmit): array
     {
@@ -88,56 +95,89 @@ final class VideoUploadService
             'size' => $size,
             'received' => 0,
             'last' => 0,
+            // Grenze für Stücke außer der Reihe und Stücke hinter „received“ (Anfang => Länge)
+            'chunk' => self::chunkSize(),
+            'pieces' => [],
         ];
         if (@file_put_contents($part, '') === false) {
             throw new \RuntimeException(I18n::t('Das Video lässt sich nicht zwischenspeichern.'));
         }
         $this->save($id, $session);
-        return ['id' => $id, 'chunk_size' => self::chunkSize(), 'max_bytes' => self::MAX_BYTES];
+        return ['id' => $id, 'chunk_size' => (int) $session['chunk'], 'max_bytes' => self::MAX_BYTES, 'parallel' => self::PARALLEL];
     }
 
     /**
-     * Ein Stück anhängen.
+     * Ein Stück schreiben: direkt hinter dem Angekommenen (beliebig lang bis CHUNK_MAX) oder weiter hinten an einer
+     * Grenze von chunk_size (Stücke gleichzeitig, siehe oben).
      *
      * @return array{received: int}
      */
     public function chunk(User $user, mixed $upload, mixed $offset, mixed $data): array
     {
-        [$id, $session] = $this->load($user, $upload);
         $offset = Input::integer($offset);
         $bytes = is_string($data) ? base64_decode($data, true) : false;
-        if ($offset === null || $bytes === false || $bytes === '') {
-            throw ApiError::invalid(I18n::t('Es ist kein Stück des Videos angekommen.'));
-        }
-        $len = strlen($bytes);
-        $received = (int) $session['received'];
-        if ($offset < $received && $offset + $len === $received && $len === (int) $session['last']) {
-            return ['received' => $received]; // das letzte Stück noch einmal (Antwort verloren): schon da
-        }
-        if ($offset !== $received) {
-            throw ApiError::invalid(I18n::t('Das Stück passt nicht (erwartet ab Byte {offset}). Bitte das Video neu hochladen.', ['offset' => $received]));
-        }
-        if ($len > self::CHUNK_MAX || $received + $len > (int) $session['size']) {
-            throw ApiError::invalid(I18n::t('Das Stück ist größer als angekündigt.'));
-        }
-        if ($offset === 0 && !self::signatureOk((string) $session['ext'], $bytes)) {
-            throw ApiError::invalid(I18n::t('Die Datei ist kein gültiges {format}-Video.', ['format' => strtoupper((string) $session['ext'])]));
-        }
-        $fp = @fopen($this->path($id, 'part'), 'ab');
-        if ($fp === false) {
-            throw ApiError::invalid(I18n::t('Die Sitzung zum Hochladen ist abgelaufen. Bitte das Video neu hochladen.'));
-        }
-        try {
-            if (@fwrite($fp, $bytes) !== $len) {
-                throw ApiError::invalid(I18n::t('Das Stück lässt sich nicht speichern (Platte voll?).'));
+        $id = is_string($upload) && preg_match('/^[a-f0-9]{32}$/', $upload) === 1 ? $upload : '';
+        // Die Sitzung nur gesperrt lesen: Ein gleichzeitiges Stück könnte sie gerade neu schreiben.
+        return $this->locked($user, $id, function (array $session) use ($id, $offset, $bytes): array {
+            if ($offset === null || $bytes === false || $bytes === '') {
+                throw ApiError::invalid(I18n::t('Es ist kein Stück des Videos angekommen.'));
             }
-        } finally {
-            fclose($fp);
-        }
-        $session['received'] = $received + $len;
-        $session['last'] = $len;
-        $this->save($id, $session);
-        return ['received' => $received + $len];
+            $len = strlen($bytes);
+            $received = (int) $session['received'];
+            $size = (int) $session['size'];
+            $step = (int) ($session['chunk'] ?? 0); // 0: Sitzung aus einer älteren Version, nur in Reihenfolge
+            /** @var array<int|string, int> $pieces */
+            $pieces = is_array($session['pieces'] ?? null) ? $session['pieces'] : [];
+            $aligned = $step > 0 && $offset % $step === 0 && $len === min($step, $size - $offset);
+            if ($offset < $received && $offset + $len <= $received && (($len === (int) $session['last'] && $offset + $len === $received) || $aligned)) {
+                return [$session, ['received' => $received]]; // noch einmal geschickt (Antwort verloren): schon da
+            }
+            if ($offset > $received && isset($pieces[$offset]) && $pieces[$offset] === $len) {
+                return [$session, ['received' => $received]]; // Stück außer der Reihe noch einmal: schon da
+            }
+            if ($offset !== $received && !($offset > $received && $aligned && $offset < $size)) {
+                throw ApiError::invalid(I18n::t('Das Stück passt nicht (erwartet ab Byte {offset}). Bitte das Video neu hochladen.', ['offset' => $received]));
+            }
+            if ($len > self::CHUNK_MAX || $offset + $len > $size) {
+                throw ApiError::invalid(I18n::t('Das Stück ist größer als angekündigt.'));
+            }
+            foreach ($pieces as $at => $n) {
+                if ($offset < (int) $at + $n && (int) $at < $offset + $len) {
+                    throw ApiError::invalid(I18n::t('Das Stück passt nicht (erwartet ab Byte {offset}). Bitte das Video neu hochladen.', ['offset' => $received]));
+                }
+            }
+            if ($offset === 0 && !self::signatureOk((string) $session['ext'], $bytes)) {
+                throw ApiError::invalid(I18n::t('Die Datei ist kein gültiges {format}-Video.', ['format' => strtoupper((string) $session['ext'])]));
+            }
+            // c+b: nicht kürzen, an die Stelle des Stücks schreiben (die Datei wächst mit Lücken, bis alles da ist)
+            $fp = @fopen($this->path($id, 'part'), 'c+b');
+            if ($fp === false) {
+                throw ApiError::invalid(I18n::t('Die Sitzung zum Hochladen ist abgelaufen. Bitte das Video neu hochladen.'));
+            }
+            try {
+                if (fseek($fp, $offset) !== 0 || @fwrite($fp, $bytes) !== $len) {
+                    throw ApiError::invalid(I18n::t('Das Stück lässt sich nicht speichern (Platte voll?).'));
+                }
+            } finally {
+                fclose($fp);
+            }
+            if ($offset === $received) {
+                $received += $len;
+                $session['last'] = $len;
+            } else {
+                $pieces[$offset] = $len;
+            }
+            // Was außer der Reihe schon da ist und jetzt anschließt, zählt mit
+            while (isset($pieces[$received])) {
+                $n = $pieces[$received];
+                unset($pieces[$received]);
+                $session['last'] = $n;
+                $received += $n;
+            }
+            $session['received'] = $received;
+            $session['pieces'] = $pieces;
+            return [$session, ['received' => $received]];
+        });
     }
 
     /**
@@ -305,6 +345,38 @@ final class VideoUploadService
             throw ApiError::notFound(I18n::t('Die Sitzung zum Hochladen gibt es nicht (mehr). Bitte das Video neu hochladen.'));
         }
         return [$id, $session];
+    }
+
+    /**
+     * Sitzung gesperrt lesen, ändern und speichern, damit gleichzeitige Stücke einander nicht überschreiben.
+     *
+     * @template T
+     * @param \Closure(array<string, mixed>): array{0: array<string, mixed>, 1: T} $change neue Sitzung und Ergebnis
+     * @return T
+     */
+    private function locked(User $user, string $id, \Closure $change): mixed
+    {
+        $fp = $id !== '' ? @fopen($this->path($id, 'json'), 'r+b') : false;
+        if ($fp === false) {
+            throw ApiError::notFound(I18n::t('Die Sitzung zum Hochladen gibt es nicht (mehr). Bitte das Video neu hochladen.'));
+        }
+        try {
+            flock($fp, LOCK_EX);
+            $session = json_decode((string) stream_get_contents($fp), true);
+            if (!is_array($session) || (int) ($session['user'] ?? 0) !== $user->id) {
+                throw ApiError::notFound(I18n::t('Die Sitzung zum Hochladen gibt es nicht (mehr). Bitte das Video neu hochladen.'));
+            }
+            [$session, $result] = $change($session);
+            $json = (string) json_encode($session);
+            if (!ftruncate($fp, 0) || !rewind($fp) || fwrite($fp, $json) !== strlen($json)) {
+                throw new \RuntimeException(I18n::t('Die Sitzung zum Hochladen lässt sich nicht speichern.'));
+            }
+            fflush($fp);
+            return $result;
+        } finally {
+            flock($fp, LOCK_UN);
+            fclose($fp);
+        }
     }
 
     /** @param array<string, mixed> $session */

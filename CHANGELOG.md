@@ -86,6 +86,10 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Geändert
 
+- **Videos schneller herunter- und hochladen**: Ein Video aus der [Galerie](app:galerie) lädt die App jetzt in drei
+  Stücken gleichzeitig herunter statt nacheinander, und beim Hochladen in ein Album oder beim Einreichen schickt sie
+  ebenfalls drei Stücke zugleich. Vorher wartete jedes Stück, bis der Server das vorige fertig hatte; auf langsamem
+  Webspace kostet schon jede Anfrage rund eine Sekunde. Wie viel schneller es wird, hängt von Server und Leitung ab.
 - **Eintritt in der Mitgliederliste der Verwaltung für alle**: In [Verwaltung → Mitglieder](app:verwaltung/mitglieder)
   sehen jetzt alle mit Zugang zur Liste den Eintritt auf der Seite einer Person und können nach **Eintritt** sortieren,
   nicht mehr nur, wer Konten sieht. Ohne das Recht **Konten sehen** steht dort der Eintritt, den die Person auf ihrer

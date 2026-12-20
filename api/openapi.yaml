@@ -2201,8 +2201,9 @@ paths:
                 required: [id, chunk_size, max_bytes]
                 properties:
                   id: { type: string, description: Kennung der Sitzung (32 Hex-Zeichen) }
-                  chunk_size: { type: integer, description: Größte Länge eines Stücks in Bytes (vor Base64) }
+                  chunk_size: { type: integer, description: 'Größte Länge eines Stücks in Bytes (vor Base64); Grenze für Stücke außer der Reihe' }
                   max_bytes: { type: integer }
+                  parallel: { type: integer, description: 'So viele Stücke dürfen gleichzeitig unterwegs sein (fehlt bei älteren Versionen: nur nacheinander)' }
         '400': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
@@ -2211,7 +2212,7 @@ paths:
     post:
       tags: [Galerie]
       summary: Video hochladen, Schritt 2 von 3, ein Stück
-      description: 'Stücke in Reihenfolge (offset = bisher angekommene Bytes). Das letzte Stück darf noch einmal kommen (Antwort verloren); es zählt nur einmal. Nur die Person, die die Sitzung angelegt hat.'
+      description: 'Ein Stück direkt hinter dem Angekommenen (offset = received, beliebig lang bis chunk_size) oder, gleichzeitig mit anderen, weiter hinten: dann offset ein Vielfaches von chunk_size und genau chunk_size lang (das letzte kürzer). Es zählt zu received, sobald alles davor da ist. Ein Stück darf noch einmal kommen (Antwort verloren); es zählt nur einmal. Nur die Person, die die Sitzung angelegt hat.'
       x-capability: 'manage_settings, manage_gallery oder submit_gallery'
       requestBody:
         required: true
@@ -2233,7 +2234,7 @@ paths:
                 type: object
                 required: [received]
                 properties:
-                  received: { type: integer, description: Bisher angekommene Bytes }
+                  received: { type: integer, description: 'Bisher ohne Lücke angekommene Bytes' }
         '400': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }

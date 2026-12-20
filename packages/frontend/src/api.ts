@@ -4073,7 +4073,7 @@ export const api = {
   // Einreichungen (Issue #286)
   // Videos in Stücken hochladen (Issue #350), siehe videoUpload.ts
   startVideoUpload: (input: { album_id: number; name: string; size: number; purpose: 'album' | 'submission' }) =>
-    request<{ id: string; chunk_size: number; max_bytes: number }>('POST', '/gallery/video-uploads', input),
+    request<{ id: string; chunk_size: number; max_bytes: number; parallel?: number }>('POST', '/gallery/video-uploads', input),
   videoUploadChunk: (upload: string, offset: number, data: string) =>
     request<{ received: number }>('POST', '/gallery/video-uploads/chunk', { upload, offset, data }),
   finishVideoUpload: <T extends GalleryAdminAlbumDetail | GallerySubmission>(input: {
