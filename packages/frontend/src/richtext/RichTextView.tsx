@@ -29,6 +29,8 @@ export function cleanRichHtml(html: string): string {
     FORBID_ATTR: ['class', 'id'],
     RETURN_DOM_FRAGMENT: true,
   });
+  // DOMPurify 3.5 types sanitize() as nullable; without a fragment there is nothing safe to show.
+  if (!clean) return '';
   clean.querySelectorAll('a').forEach((a) => {
     a.setAttribute('target', '_blank');
     a.setAttribute('rel', 'noopener noreferrer');

@@ -40,6 +40,8 @@ function cleanHtml(html: string): string {
     FORBID_ATTR: ['style', 'class', 'id'],
     RETURN_DOM_FRAGMENT: true,
   });
+  // DOMPurify 3.5 types sanitize() as nullable; without a fragment there is nothing safe to show.
+  if (!clean) return '';
   clean.querySelectorAll('a[target]').forEach((a) => a.setAttribute('rel', 'noopener noreferrer'));
   const div = document.createElement('div');
   div.appendChild(clean);
