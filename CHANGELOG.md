@@ -111,6 +111,10 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Behoben
 
+- **Videos stocken beim Abspielen weniger**: Videos aus der [Galerie](app:galerie) kommen jetzt in Stücken von
+  16 MB statt 4 MB über die App. Jedes Stück kostet auf langsamem Webspace rund 2 Sekunden, bevor überhaupt Daten
+  fließen; mit größeren Stücken kommt deutlich mehr pro Sekunde an, sodass Handyvideos in Full HD flüssiger laufen.
+  Videos in 4K brauchen mehr, als ein normaler Webspace durchreichen kann, und können weiter stocken.
 - **Fotos und Videos nach Aufnahmezeit sortiert**: Bilder, die in der [Galerie](app:galerie) hochgeladen oder
   eingereicht werden, behalten jetzt ihre Aufnahmezeit. Bisher ging sie beim Speichern verloren: Die Bilder standen am
   Ende des Albums, und auch Google Drive kannte nur die Zeit des Hochladens. Weitere Angaben wie der Aufnahmeort werden
