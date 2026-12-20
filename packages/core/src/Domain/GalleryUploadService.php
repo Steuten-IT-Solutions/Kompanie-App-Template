@@ -308,9 +308,14 @@ final class GalleryUploadService
     public function insertPhoto(int $albumId, array $stored, bool $intern): int
     {
         $mime = VideoUploadService::TYPES[strtolower(pathinfo($stored['key'], PATHINFO_EXTENSION))] ?? null;
-        // Aufnahmezeit aus dem abgelegten JPEG (store() hat sie hineingeschrieben), für die Sortierung im Album
-        $path = $mime === null ? $this->app->gallery()->media()->path($stored['key']) : null;
-        $taken = $path !== null ? ExifTime::readFile($path) : null;
+        // Aufnahmezeit für die Sortierung im Album: aus dem abgelegten JPEG (store() hat sie hineingeschrieben) bzw.
+        // aus dem Kopf des Videos (Ortszeit wie bei Fotos)
+        $path = $this->app->gallery()->media()->path($stored['key']);
+        $taken = match (true) {
+            $path === null => null,
+            $mime === null => GalleryService::takenAt(ExifTime::readFile($path)),
+            default => VideoTime::local(VideoTime::readFile($path), $this->app->time()->timezone()),
+        };
         $id = $this->repo()->insertPhoto([
             'album_id' => $albumId,
             'drive_file_id' => GalleryService::UPLOAD_PREFIX . $stored['key'],
@@ -318,7 +323,7 @@ final class GalleryUploadService
             'is_intern' => $intern ? 1 : 0,
             'width' => $stored['width'],
             'height' => $stored['height'],
-            'taken_at' => GalleryService::takenAt($taken),
+            'taken_at' => $taken,
             'md5' => $stored['md5'],
             'file_key' => bin2hex(random_bytes(16)),
             'status' => GalleryRepository::PENDING,

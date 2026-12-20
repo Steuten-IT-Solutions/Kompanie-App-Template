@@ -270,6 +270,19 @@ final class GalleryRepository
     }
 
     /**
+     * Fertige Videos ohne Aufnahmezeit nach $afterId, zum einmaligen Nachtragen (GalleryService::fillVideoTimes).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function videosWithoutTime(int $afterId, int $limit): array
+    {
+        return $this->db->select(
+            "SELECT * FROM {photos} WHERE media = 'video' AND taken_at IS NULL AND status = ? AND id > ? ORDER BY id ASC LIMIT " . max(1, $limit),
+            [self::READY, $afterId],
+        );
+    }
+
+    /**
      * Alben mit Anzahl sichtbarer Bilder und Videos (video_cnt) und Titelbild, in einer Abfrage (keine je Album).
      * Titelbild: das in der App gewählte (albums.cover_photo_id), wenn es ein Bild dieses Albums ist und der Betrachter
      * es sehen darf (ein internes nie für Gäste); sonst automatisch: öffentlich vor intern, Bilder vor Videos, fertige

@@ -105,6 +105,15 @@ final class VideoUploadTest extends TestCase
         return array_map('basename', glob($this->dir . '/private/einreichungen/*') ?: []);
     }
 
+    /** Hochgeladene Videos bekommen ihre Aufnahmezeit aus dem Kopf der Datei (Ortszeit wie bei Fotos). */
+    public function testUploadedVideoKeepsCaptureTime(): void
+    {
+        $video = VideoTimeTest::mp4((int) gmmktime(10, 15, 0, 1, 6, 2026), false, false, 4000);
+        $id = $this->send($video, 'album', 'Neujahr.mp4');
+        $this->ok('POST', '/gallery/video-uploads/finish', ['upload' => $id, 'width' => 1920, 'height' => 1080, 'duration' => 3.0]);
+        $this->assertSame('2026-01-06 11:15:00', $this->app->db->scalar("SELECT taken_at FROM {photos} WHERE name = 'Neujahr.mp4'"));
+    }
+
     public function testAdminUploadsVideoIntoAlbumInChunksAndItPlaysFromTheServer(): void
     {
         // Rechte: ohne manage_settings nicht ins Album, ohne beide Rechte gar nicht
