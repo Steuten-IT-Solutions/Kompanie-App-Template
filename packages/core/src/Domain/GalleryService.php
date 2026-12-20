@@ -52,6 +52,8 @@ final class GalleryService
     public const ROOT_SETTING = 'gallery_root';
     /** Quelle der Galerie (Issue #285): Google Drive (Abgleich, dazu Alben der App) oder nur der eigene Server. */
     public const SOURCE_SETTING = 'gallery_source';
+    /** Bis zu welcher ID schon vorhandene Videos auf ihre Aufnahmezeit angesehen sind (fillVideoTimes) */
+    public const VIDEO_TIME_SETTING = 'gallery_video_times';
     public const SOURCE_DRIVE = 'drive';
     public const SOURCE_SERVER = 'server';
     public const SOURCES = [self::SOURCE_DRIVE, self::SOURCE_SERVER];
@@ -446,8 +448,8 @@ final class GalleryService
         return new \RuntimeException($message);
     }
 
-    /** EXIF-Zeit „2026:06:27 18:45:10“ oder RFC 3339 → UTC 'Y-m-d H:i:s'. */
-    private static function driveTime(mixed $value): ?string
+    /** EXIF-Zeit „2026:06:27 18:45:10“ oder RFC 3339 → UTC 'Y-m-d H:i:s'; auch für hochgeladene Bilder (ExifTime). */
+    public static function takenAt(mixed $value): ?string
     {
         if (!is_string($value) || $value === '') {
             return null;
@@ -466,12 +468,12 @@ final class GalleryService
     {
         $dates = [];
         foreach ($images as [$file]) {
-            $taken = self::driveTime($file['imageMediaMetadata']['time'] ?? '');
+            $taken = self::takenAt($file['imageMediaMetadata']['time'] ?? '');
             if ($taken) {
                 $dates[] = $taken;
             }
         }
-        $sort = $dates ? min($dates) : self::driveTime($folder['createdTime'] ?? '');
+        $sort = $dates ? min($dates) : self::takenAt($folder['createdTime'] ?? '');
         return [
             'year' => mb_substr(trim($year), 0, 20),
             'title' => mb_substr(trim((string) $folder['name']), 0, 191),
@@ -498,10 +500,14 @@ final class GalleryService
                 'album_id' => $albumId,
                 'name' => mb_substr((string) $f['name'], 0, 255),
                 'is_intern' => $intern,
-                'taken_at' => self::driveTime($meta['time'] ?? ''),
+                'taken_at' => self::takenAt($meta['time'] ?? ''),
             ];
             $video = $this->source::isVideo($f);
             if ($video) {
+                if ($data['taken_at'] === null) {
+                    // Drive kennt bei Videos keine Aufnahmezeit: die aus dem Kopf der Datei behalten (generateVideo)
+                    unset($data['taken_at']);
+                }
                 $meta = $f['videoMediaMetadata'] ?? [];
                 $data += [
                     'media' => 'video',
@@ -656,6 +662,7 @@ final class GalleryService
                     self::unlock($imageLock);
                 }
             }
+            $this->fillVideoTimes($start + $budgetSeconds);
             $status = $this->status();
             $pending = $this->repo->countPending();
             if (($status['pending'] ?? null) !== $pending) {
@@ -730,6 +737,7 @@ final class GalleryService
         }
         $attempts = (int) ($photo['attempts'] ?? 0) + 1;
         $this->repo->updatePhoto((int) $photo['id'], ['attempts' => $attempts]);
+        $this->noteVideoTime($photo);
         $size = $this->fromDriveThumbnail($photo);
         if ($size === null && $attempts < self::MAX_ATTEMPTS) {
             return false;
@@ -749,6 +757,7 @@ final class GalleryService
         if ($this->media()->path($key) === null) {
             return $this->markFailed($photo, 'Die hochgeladene Datei fehlt.');
         }
+        $this->noteVideoTime($photo);
         $poster = $this->media()->posterPath($key);
         $size = null;
         if ($poster !== null) {
@@ -761,6 +770,77 @@ final class GalleryService
         }
         // Maße des Videos behalten (aus dem Browser); nur ohne sie die des Standbilds.
         return $this->markReady($photo, (int) $photo['width'] > 0 ? null : $size);
+    }
+
+    /**
+     * Aufnahmezeit eines Videos aus dem Kopf der Datei eintragen, wenn sie fehlt (VideoTime): bei hochgeladenen aus der
+     * Ablage, bei Videos in Drive aus wenigen kleinen Ausschnitten. Klappt das nicht, bleibt das Video ohne Zeit.
+     *
+     * @param array<string, mixed> $photo
+     * @return bool false, wenn Drive nicht erreichbar war (später noch einmal versuchen)
+     */
+    private function noteVideoTime(array $photo): bool
+    {
+        if (($photo['taken_at'] ?? null) !== null) {
+            return true;
+        }
+        $reached = true;
+        if (self::isUpload($photo)) {
+            $path = $this->media()->path(self::uploadKey($photo));
+            $ts = $path !== null ? VideoTime::readFile($path) : null;
+        } elseif (!$this->driveConfigured()) {
+            return false;
+        } else {
+            $id = (string) $photo['drive_file_id'];
+            $read = function (int $offset, int $length) use ($id, &$reached): string {
+                $out = '';
+                try {
+                    $this->source->streamRange($id, $offset, $offset + $length - 1, static function (): void {
+                    }, static function (string $chunk) use (&$out): bool {
+                        $out .= $chunk;
+                        return true;
+                    });
+                } catch (\RuntimeException $e) {
+                    // Hinter dem Dateiende (416) ist kein Fehler; sonst war Drive nicht erreichbar.
+                    $reached = $reached && str_contains($e->getMessage(), '416');
+                    return '';
+                }
+                return $out;
+            };
+            $ts = VideoTime::read($read, (int) ($photo['bytes'] ?? 0));
+        }
+        $taken = VideoTime::local($ts, $this->time->timezone());
+        if ($taken !== null) {
+            $this->repo->updatePhoto((int) $photo['id'], ['taken_at' => $taken]);
+        }
+        return $taken !== null || $reached;
+    }
+
+    /**
+     * Einmal für schon vorhandene Videos die Aufnahmezeit nachtragen, in kleinen Schritten je Lauf der Aufbereitung.
+     * Wie weit es gekommen ist, steht in VIDEO_TIME_SETTING (höchste angesehene ID), damit Videos ohne lesbare Zeit
+     * nicht bei jedem Lauf wieder drankommen.
+     *
+     * @return int angesehene Videos
+     */
+    public function fillVideoTimes(float $deadline, int $limit = 10): int
+    {
+        $after = (int) $this->settings->get(self::VIDEO_TIME_SETTING, '0');
+        $done = 0;
+        foreach ($this->repo->videosWithoutTime($after, $limit) as $video) {
+            if (microtime(true) >= $deadline) {
+                break;
+            }
+            if (!$this->noteVideoTime($video)) {
+                break; // Drive gerade nicht erreichbar: beim nächsten Lauf ab hier weiter
+            }
+            $after = (int) $video['id'];
+            $done++;
+        }
+        if ($done > 0) {
+            $this->settings->set(self::VIDEO_TIME_SETTING, (string) $after);
+        }
+        return $done;
     }
 
     /**

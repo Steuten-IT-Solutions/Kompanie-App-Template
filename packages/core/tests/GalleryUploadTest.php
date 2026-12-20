@@ -144,6 +144,33 @@ final class GalleryUploadTest extends TestCase
     }
 
     /**
+     * Aufnahmezeit bleibt beim Neukodieren erhalten (sonst nichts aus dem EXIF): Das Album sortiert nach ihr, nicht nach
+     * der Reihenfolge des Hochladens; Bilder ohne Aufnahmezeit kommen ans Ende.
+     */
+    public function testUploadsKeepCaptureTimeForSorting(): void
+    {
+        $this->ok('PATCH', '/admin/settings', ['gallery_source' => 'server']);
+        $id = (int) $this->ok('POST', '/admin/gallery/albums', ['title' => 'Fest', 'year' => 2026])['id'];
+        $withTime = fn (string $time): string => ExifTimeTest::jpeg(ExifTimeTest::tiff($time));
+        $this->ok('POST', "/admin/gallery/albums/{$id}/photos", ['file' => $this->file('Ohne.jpg')]);
+        $this->ok('POST', "/admin/gallery/albums/{$id}/photos", ['file' => $this->file('Abend.jpg', $withTime('2026:06:27 21:00:00'))]);
+        $this->ok('POST', "/admin/gallery/albums/{$id}/photos", ['file' => $this->file('Mittag.jpg', $withTime('2026:06:27 12:00:00'))]);
+        $this->assertSame(
+            ['Mittag.jpg' => '2026-06-27 12:00:00', 'Abend.jpg' => '2026-06-27 21:00:00', 'Ohne.jpg' => null],
+            array_column($this->app->db->select('SELECT name, taken_at FROM {photos} ORDER BY taken_at IS NULL, taken_at'), 'taken_at', 'name'),
+        );
+        $this->app->gallery()->processPending(30);
+        $this->assertSame(['Mittag.jpg', 'Abend.jpg', 'Ohne.jpg'], array_column($this->app->gallery()->album($id, true)['photos'], 'name'));
+
+        // Eingereicht und freigegeben: ebenso
+        $this->ok('PATCH', '/admin/settings', ['gallery_submissions' => '1']);
+        $s = $this->ok('POST', '/gallery/submissions', ['album_id' => $id, 'file' => $this->file('Morgen.jpg', $withTime('2026:06:27 08:00:00')), 'consent' => true]);
+        $this->ok('POST', '/gallery/review/' . $s['id'] . '/approve', ['intern' => false]);
+        $this->app->gallery()->processPending(30);
+        $this->assertSame(['Morgen.jpg', 'Mittag.jpg', 'Abend.jpg', 'Ohne.jpg'], array_column($this->app->gallery()->album($id, true)['photos'], 'name'));
+    }
+
+    /**
      * Nachträglich intern oder öffentlich stellen: PATCH /gallery/photos/{id} mit manage_settings oder review_gallery.
      * Öffentliche Größen verschwinden aus dem öffentlichen Verzeichnis, die alte Adresse liefert nichts mehr.
      */

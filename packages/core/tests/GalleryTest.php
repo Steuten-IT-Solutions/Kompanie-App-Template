@@ -607,6 +607,41 @@ final class GalleryTest extends TestCase
         $this->assertSame($downloads, $this->drive->downloads, 'das Original wird nicht noch einmal geladen');
     }
 
+    /**
+     * Aufnahmezeit von Videos in Drive: aus dem Kopf der Datei (Drive liefert keine), der Abgleich überschreibt sie
+     * nicht; schon fertige Videos bekommen sie einmal nachgetragen.
+     */
+    public function testVideoCaptureTimeFromFileHeader(): void
+    {
+        $gallery = $this->app->gallery();
+        $gallery->waitSeconds = 0;
+        $this->app->drive()->saveServiceAccount($this->drive->serviceAccountJson());
+        $gallery->setRoot('ROOT');
+        // Bilder des Albums: 18:00 und 19:00 (Ortszeit); Video um 18:30 Ortszeit (16:30 UTC)
+        $film = VideoTimeTest::mp4((int) gmmktime(16, 30, 0, 6, 27, 2026));
+        $this->drive->tree['A1'][] = ['id' => 'VID1', 'name' => 'film.mp4', 'mimeType' => 'video/mp4', 'md5Checksum' => 'v1', 'size' => (string) strlen($film), 'videoMediaMetadata' => ['width' => 1920, 'height' => 1080]];
+        $this->drive->contents = ['VID1' => $film];
+        $this->drive->thumbnails = ['VID1'];
+        $gallery->sync();
+        $gallery->processPending(60);
+        $db = $this->app->db;
+        $taken = static fn (): ?string => $db->scalar("SELECT taken_at FROM {photos} WHERE drive_file_id = 'VID1'");
+        $this->assertSame('2026-06-27 18:30:00', $taken());
+        $gallery->sync();
+        $this->assertSame('2026-06-27 18:30:00', $taken(), 'Abgleich behält die Zeit');
+        $album = (int) $db->scalar("SELECT album_id FROM {photos} WHERE drive_file_id = 'VID1'");
+        $this->assertSame(['a.jpg', 'film.mp4', 'b.jpg'], array_slice(array_column($gallery->album($album, true)['photos'], 'name'), 0, 3));
+
+        // Schon vorher fertig, ohne Zeit: wird einmal nachgetragen
+        $db->execute("UPDATE {photos} SET taken_at = NULL WHERE drive_file_id = 'VID1'");
+        $this->app->settings->set(GalleryService::VIDEO_TIME_SETTING, '0');
+        $gallery->processPending(60);
+        $this->assertSame('2026-06-27 18:30:00', $taken());
+        $db->execute("UPDATE {photos} SET taken_at = NULL WHERE drive_file_id = 'VID1'");
+        $gallery->processPending(60);
+        $this->assertNull($taken(), 'jedes Video nur einmal angesehen');
+    }
+
     /** Videos (Issue #182): MP4/WebM im Album, abgespielt in Ausschnitten aus Drive; andere Formate in der Liste für Admins. */
     public function testVideosAreListedAndStreamedFromDrive(): void
     {
