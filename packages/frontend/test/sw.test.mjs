@@ -110,6 +110,8 @@ function load({
     Headers,
     Promise,
     setTimeout,
+    ReadableStream,
+    AbortController,
     // Uhr zum Vorstellen (FRESH_MS); die übrigen Teile von Date wie gewohnt.
     Date: Object.assign(
       function (...a) {
@@ -124,7 +126,7 @@ function load({
       fetchOptions[u] = init;
       const make = net[u];
       if (!make) throw new TypeError('Netzfehler');
-      return make();
+      return make(init);
     },
   };
   vm.runInNewContext(timed, context);
@@ -142,12 +144,12 @@ function load({
     mode = 'cors',
     headers = {},
     method = 'GET',
-    { referrer = '', resultingClientId = '', clientId = windowId } = {},
+    { referrer = '', resultingClientId = '', clientId = windowId, destination = '' } = {},
   ) {
     let answer;
     const waits = [];
     listeners.fetch({
-      request: { url: u, method, mode, headers: new Headers(headers), referrer },
+      request: { url: u, method, mode, headers: new Headers(headers), referrer, destination },
       clientId,
       resultingClientId,
       respondWith: (p) => (answer = p),
@@ -802,4 +804,42 @@ test('Mitgliedsfotos, Logos und Bilder in Texten: zuerst aus dem Speicher, auch 
   // Ohne Fassung und in der Vorschau durchgereicht
   assert.equal(await sw.request(`${SCOPE}mitgliedsfoto/7?s=128`, 'no-cors'), undefined);
   assert.equal(await sw.request(`${photo('b')}&vorschau=member`, 'no-cors'), undefined);
+});
+
+test('Videos für den Player: mehrere Ausschnitte zugleich, als eine Antwort in Reihenfolge', async () => {
+  const MB = 1024 * 1024;
+  const data = new Uint8Array(7 * MB).map((_, i) => (i * 7) & 255);
+  const video = `${SCOPE}foto/5/video`;
+  const ranges = [];
+  const net = {
+    [video]: (init) => {
+      const range = new Headers(init?.headers).get('range') ?? '';
+      ranges.push(range);
+      const m = /bytes=(\d+)-(\d*)/.exec(range);
+      const from = Number(m[1]);
+      // Server liefert höchstens 2,5 MB je Antwort (wie VIDEO_CHUNK, hier kleiner): der Rest wird nachgeholt
+      const to = Math.min(m[2] ? Number(m[2]) : Infinity, from + 2.5 * MB - 1, data.length - 1);
+      return new Response(data.slice(from, to + 1), {
+        status: 206,
+        headers: { 'content-type': 'video/mp4', 'content-range': `bytes ${from}-${to}/${data.length}` },
+      });
+    },
+  };
+  const sw = load({ net });
+  const res = await sw.request(video, 'no-cors', { Range: 'bytes=0-' }, 'GET', { destination: 'video' });
+  assert.equal(res.status, 206);
+  assert.equal(res.headers.get('content-range'), `bytes 0-${data.length - 1}/${data.length}`);
+  assert.equal(res.headers.get('content-length'), String(data.length));
+  assert.deepEqual(new Uint8Array(await res.arrayBuffer()), data);
+  // Ausschnitte 2, 2 und 3 MB (bis zum Ende), alle gleich los; der letzte kommt in zwei Antworten
+  assert.deepEqual(ranges, ['bytes=0-2097151', 'bytes=2097152-4194303', 'bytes=4194304-7340031', 'bytes=6815744-7340031']);
+  assert.equal(sw.fetchOptions[video].cache, 'no-store', 'am Browser-Cache vorbei');
+
+  // Nur ein Teil gefragt (Safari fragt zuerst bytes=0-1)
+  const probe = await sw.request(video, 'no-cors', { Range: 'bytes=0-1' }, 'GET', { destination: 'video' });
+  assert.equal(probe.headers.get('content-range'), `bytes 0-1/${data.length}`);
+  assert.deepEqual([...new Uint8Array(await probe.arrayBuffer())], [0, 7]);
+
+  // fetch() der App (Herunterladen) geht direkt an den Server
+  assert.equal(await sw.request(video, 'cors', { Range: 'bytes=0-' }), undefined);
 });
