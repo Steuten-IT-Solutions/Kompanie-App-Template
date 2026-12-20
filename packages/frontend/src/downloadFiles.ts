@@ -87,13 +87,51 @@ const wait = (ms: number, signal?: AbortSignal) =>
     });
   });
 
-/** So oft fragt die App einen Ausschnitt erneut an (Server gerade ausgelastet: 503, oder die Verbindung riss ab). */
-const VIDEO_RETRIES = 5;
+/**
+ * So oft fragt die App einen Ausschnitt erneut an, ohne dass dazwischen etwas ankommt (Server gerade ausgelastet: 502/503,
+ * oder die Verbindung riss ab). Gewartet wird jedes Mal länger (1, 2, 4, 8 s, dann 10 s), damit eine kurze Störung im
+ * Mobilfunk oder beim Server vorbei sein kann.
+ */
+const VIDEO_RETRIES = 8;
+const retryDelay = (attempt: number) => Math.min(1000 * 2 ** (attempt - 1), 10_000);
+
+/**
+ * Inhalt einer Antwort lesen und dabei behalten, was schon angekommen ist. Reißt die Verbindung mitten im Ausschnitt ab
+ * (der Server schickt den Kopf mit der Länge, bevor die Daten aus der Quelle da sind), wirft res.blob() nur einen
+ * allgemeinen Fehler („Failed to fetch“) und alles Geladene wäre weg. So geht es ab dem letzten angekommenen Byte weiter.
+ */
+async function readBody(res: Response, onBytes: (n: number) => void, signal?: AbortSignal): Promise<{ part: Blob; broken: boolean }> {
+  if (!res.body) {
+    try {
+      const part = await res.blob();
+      onBytes(part.size);
+      return { part, broken: false };
+    } catch (e) {
+      if (signal?.aborted) throw e;
+      return { part: new Blob([]), broken: true };
+    }
+  }
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let broken = false;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      onBytes(value.length);
+    }
+  } catch (e) {
+    if (signal?.aborted) throw e;
+    broken = true;
+  }
+  return { part: new Blob(chunks as BlobPart[]), broken };
+}
 
 /**
  * Ein Video als Datei. Der Server reicht Videos in Ausschnitten (höchstens 4 MB, Antwort 206 mit Content-Range) aus der
  * Quelle durch und speichert sie nicht; die App fragt deshalb Stück für Stück an, bis das Video vollständig ist.
- * onProgress bekommt geladene und gesamte Bytes.
+ * onProgress bekommt geladene und gesamte Bytes, auch während ein Ausschnitt noch ankommt.
  */
 export async function fetchVideo(
   photo: GalleryPhoto,
@@ -107,29 +145,46 @@ export async function fetchVideo(
   let from = 0;
   let total = -1;
   let retries = 0;
+  const retry = async () => {
+    if (++retries > VIDEO_RETRIES) throw failed();
+    await wait(retryDelay(retries), signal);
+  };
   while (total < 0 || from < total) {
     let res: Response;
     try {
       res = await fetch(url, { credentials: 'same-origin', signal, headers: { Range: `bytes=${from}-` } });
     } catch (e) {
-      if ((e as Error).name === 'AbortError' || ++retries > VIDEO_RETRIES) throw (e as Error).name === 'AbortError' ? e : failed();
-      await wait(1000, signal);
+      if ((e as Error).name === 'AbortError') throw e;
+      await retry();
       continue;
     }
-    if ((res.status === 503 || res.status === 502) && ++retries <= VIDEO_RETRIES) {
-      await wait(1000, signal);
+    if (res.status === 503 || res.status === 502) {
+      await retry();
       continue;
     }
-    if (res.status === 200) return res.blob(); // ganz auf einmal (z. B. ein Server ohne Ausschnitte)
-    const size = /\/(\d+)\s*$/.exec(res.headers.get('content-range') ?? '');
-    if (res.status !== 206 || !size) throw failed();
-    const part = await res.blob();
-    if (part.size === 0) throw failed();
-    total = Number(size[1]);
-    parts.push(part);
-    from += part.size;
-    retries = 0;
-    onProgress?.(from, total);
+    if (res.status === 200 && from === 0) {
+      // Ganz auf einmal (z. B. ein Server ohne Ausschnitte)
+      const { part, broken } = await readBody(res, () => {}, signal);
+      if (broken) {
+        await retry();
+        continue;
+      }
+      return part;
+    }
+    const range = /^bytes (\d+)-\d+\/(\d+)\s*$/.exec((res.headers.get('content-range') ?? '').trim());
+    if (res.status !== 206 || !range || Number(range[1]) !== from) throw failed();
+    total = Number(range[2]);
+    let loaded = from;
+    const { part, broken } = await readBody(res, (n) => onProgress?.((loaded += n), total), signal);
+    if (part.size > 0) {
+      parts.push(part);
+      from += part.size;
+      retries = 0;
+    }
+    if (broken || part.size === 0) {
+      if (from >= total) break;
+      await retry();
+    }
   }
   return new Blob(parts, { type: photo.mime || 'video/mp4' });
 }
