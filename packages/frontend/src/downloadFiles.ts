@@ -137,7 +137,7 @@ async function readBody(res: Response, onBytes: (n: number) => void, signal?: Ab
 export const VIDEO_PARALLEL = 3;
 
 /**
- * Ein Video als Datei. Der Server reicht Videos in Ausschnitten (höchstens 4 MB, Antwort 206 mit Content-Range) aus der
+ * Ein Video als Datei. Der Server reicht Videos in Ausschnitten (höchstens 16 MB, Antwort 206 mit Content-Range) aus der
  * Quelle durch und speichert sie nicht. Die App fragt zuerst den Anfang an und erfährt daraus die Größe des Videos und
  * eines Ausschnitts; den Rest lädt sie in `parallel` Anfragen zugleich und setzt ihn in der richtigen Reihenfolge
  * zusammen. onProgress bekommt geladene und gesamte Bytes, auch während Ausschnitte noch ankommen.

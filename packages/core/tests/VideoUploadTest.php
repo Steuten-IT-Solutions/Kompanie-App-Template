@@ -331,6 +331,6 @@ final class VideoUploadTest extends TestCase
         $this->assertSame(404, $this->call('POST', '/gallery/video-uploads/finish', ['upload' => $id])->status);
         $this->assertTrue(VideoUploadService::signatureOk('webm', "\x1A\x45\xDF\xA3"));
         $this->assertFalse(VideoUploadService::signatureOk('mp4', "\x1A\x45\xDF\xA3abcdefgh"));
-        $this->assertSame(GalleryService::VIDEO_CHUNK, 4 * 1024 * 1024);
+        $this->assertSame(GalleryService::VIDEO_CHUNK, 16 * 1024 * 1024);
     }
 }

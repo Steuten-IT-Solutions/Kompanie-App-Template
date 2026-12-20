@@ -100,8 +100,14 @@ final class GalleryService
     public const ORIGINAL_RETRY = 86400;
     /** Adresse zum Abspielen eines Videos (über die App, auch bei öffentlichen). */
     public const VIDEO = 'video';
-    /** Höchstens so viele Bytes je Anfrage aus Drive: Jede Anfrage bleibt kurz, der Browser fordert den Rest nach. */
-    public const VIDEO_CHUNK = 4 * 1024 * 1024;
+    /**
+     * Höchstens so viele Bytes je Anfrage beim Abspielen und Herunterladen; der Browser fordert den Rest nach. Jede Anfrage
+     * kostet vor dem ersten Byte rund 2 s (PHP starten, Drive antworten; gemessen auf langsamem WordPress-Webspace am
+     * 20.12.2026). Bei 4 MB kamen so nur gut 1 MB/s an, weniger als ein Handyvideo in Full HD braucht, und das Abspielen
+     * stockte. 16 MB verteilen die Wartezeit auf viermal so viele Daten; die Daten werden durchgereicht, nicht im
+     * Speicher gesammelt (ohne StreamingHttpClient: einmal 16 MB).
+     */
+    public const VIDEO_CHUNK = 16 * 1024 * 1024;
     /** Höchstens so viele Ausschnitte gleichzeitig aus Drive; weitere warten kurz (VIDEO_WAIT Sekunden). */
     public const VIDEO_SLOTS = 6;
     public const VIDEO_WAIT = 5;

@@ -13396,7 +13396,7 @@ components:
           description: |
             Nur bei Videos (MP4, WebM): Adresse zum Abspielen über die App (`…/foto/<id>/video`, außerhalb der API, auch
             bei öffentlichen Videos). Der Server reicht den mit `Range` angefragten Bereich aus Google Drive durch und
-            speichert nichts: **206** mit `Content-Range`, `Accept-Ranges: bytes` und höchstens 4 MB je Antwort (ohne
+            speichert nichts: **206** mit `Content-Range`, `Accept-Ranges: bytes` und höchstens 16 MB je Antwort (ohne
             `Range` ab dem Anfang; der Browser fordert den Rest nach). 416 mit `Content-Range: bytes */<Größe>`, wenn der
             Bereich hinter dem Ende beginnt; interne Videos ohne Mitgliedschaft 401/403; 503 mit `Retry-After`, wenn
             gerade zu viele Abrufe laufen; 502, wenn Google den Bereich nicht liefert.

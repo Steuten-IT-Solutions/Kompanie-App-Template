@@ -649,7 +649,7 @@ final class GalleryTest extends TestCase
         $gallery->waitSeconds = 0;
         $this->app->drive()->saveServiceAccount($this->drive->serviceAccountJson());
         $gallery->setRoot('ROOT');
-        $film = str_repeat('0123456789', 900000); // 9 MB
+        $film = str_repeat('0123456789', 4000000); // 40 MB, mehr als VIDEO_CHUNK
         $this->drive->tree['A3'][] = ['id' => 'VID1', 'name' => 'film.mp4', 'mimeType' => 'video/mp4', 'md5Checksum' => 'v1', 'size' => (string) strlen($film), 'videoMediaMetadata' => ['width' => 1920, 'height' => 1080, 'durationMillis' => '61500']];
         $this->drive->tree['A3'][] = ['id' => 'VID3', 'name' => 'alt.mov', 'mimeType' => 'video/quicktime', 'md5Checksum' => 'v3', 'size' => '100'];
         $this->drive->tree['A3'][] = ['id' => 'I3', 'name' => 'intern', 'mimeType' => \KompanieApp\Core\Domain\DriveClient::FOLDER_MIME];
@@ -699,15 +699,15 @@ final class GalleryTest extends TestCase
         // Abspielen: Ausschnitte aus Drive, höchstens VIDEO_CHUNK Bytes je Anfrage.
         $guestAccess = static fn (): array => [false, false];
         $res = $gallery->deliverVideo($v1['id'], 'bytes=0-1', $guestAccess);
-        $this->assertSame([206, '01', 'bytes 0-1/9000000', 'video/mp4'], [$res['status'], $res['body'], $res['contentRange'], $res['mime']]);
+        $this->assertSame([206, '01', 'bytes 0-1/40000000', 'video/mp4'], [$res['status'], $res['body'], $res['contentRange'], $res['mime']]);
         $this->assertSame('bytes=0-1', end($this->drive->ranges), 'Range an Drive weitergereicht');
         $res = $gallery->deliverVideo($v1['id'], 'bytes=100-', $guestAccess);
-        $this->assertSame('bytes 100-' . (100 + GalleryService::VIDEO_CHUNK - 1) . '/9000000', $res['contentRange'], 'gekappt');
+        $this->assertSame('bytes 100-' . (100 + GalleryService::VIDEO_CHUNK - 1) . '/40000000', $res['contentRange'], 'gekappt');
         $this->assertSame(GalleryService::VIDEO_CHUNK, strlen($res['body']));
-        $this->assertSame('bytes 0-' . (GalleryService::VIDEO_CHUNK - 1) . '/9000000', $gallery->deliverVideo($v1['id'], null, $guestAccess)['contentRange'], 'ohne Range ab dem Anfang');
+        $this->assertSame('bytes 0-' . (GalleryService::VIDEO_CHUNK - 1) . '/40000000', $gallery->deliverVideo($v1['id'], null, $guestAccess)['contentRange'], 'ohne Range ab dem Anfang');
         $res = $gallery->deliverVideo($v1['id'], 'bytes=-10', $guestAccess);
-        $this->assertSame(['bytes 8999990-8999999/9000000', '0123456789'], [$res['contentRange'], $res['body']]);
-        $this->assertSame(['status' => 416, 'contentRange' => 'bytes */9000000'], $gallery->deliverVideo($v1['id'], 'bytes=9000000-', $guestAccess));
+        $this->assertSame(['bytes 39999990-39999999/40000000', '0123456789'], [$res['contentRange'], $res['body']]);
+        $this->assertSame(['status' => 416, 'contentRange' => 'bytes */40000000'], $gallery->deliverVideo($v1['id'], 'bytes=40000000-', $guestAccess));
 
         // Interne Videos nur für Mitglieder; Bilder und nicht unterstützte Formate gibt es hier nicht.
         $this->assertSame(401, $gallery->deliverVideo($v2['id'], 'bytes=0-', $guestAccess)['status']);
