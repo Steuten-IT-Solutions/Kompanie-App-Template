@@ -107,6 +107,11 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Behoben
 
+- **Video herunterladen bricht nicht mehr ab**: Riss beim Herunterladen eines Videos aus der [Galerie](app:galerie)
+  die Verbindung mitten in einem Stück ab (z. B. kurz schlechter Empfang oder der Server lieferte das Stück nicht zu
+  Ende), hörte der Download mit „Failed to fetch“ auf und alles Geladene war weg. Jetzt lädt die App ab der Stelle weiter,
+  an der es abriss, und versucht es bei einer Störung mehrmals mit wachsender Pause. Die Prozentanzeige läuft auch
+  innerhalb eines Stücks weiter.
 - **Kein Abmelden mehr nach dem Passwortwechsel**: Wer im [Konto](app:meins/konto) sein Passwort änderte, während die
   App im Hintergrund noch Seiten vorlud, landete manchmal auf der Anmeldeseite. Jetzt bleibt man angemeldet.
 - **Abstand unter „Kalender abonnieren“**: Unter [Termine](app:termine) klebte der Knopf **Kalender abonnieren** am
