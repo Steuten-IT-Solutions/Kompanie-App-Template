@@ -115,6 +115,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Abspielen jetzt in mehreren Stücken gleichzeitig und in Stücken bis 16 MB statt 4 MB. Vorher kam jedes Stück erst,
   wenn das vorige fertig war, und jedes kostet auf langsamem Webspace rund 2 Sekunden, bevor überhaupt Daten fließen;
   ein 4K-Handyvideo brauchte mehr, als so ankam. Wie flüssig es läuft, hängt weiter von Server und Leitung ab.
+  Solange ein Video beim Start oder zwischendurch auf Daten wartet, dreht sich jetzt mitten im Bild ein Ring.
 - **Fotos und Videos nach Aufnahmezeit sortiert**: Bilder, die in der [Galerie](app:galerie) hochgeladen oder
   eingereicht werden, behalten jetzt ihre Aufnahmezeit. Bisher ging sie beim Speichern verloren: Die Bilder standen am
   Ende des Albums, und auch Google Drive kannte nur die Zeit des Hochladens. Weitere Angaben wie der Aufnahmeort werden

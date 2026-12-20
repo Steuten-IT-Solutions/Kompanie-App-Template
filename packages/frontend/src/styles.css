@@ -2307,6 +2307,13 @@ code {
   position: absolute;
   inset: min(48px, 25%) 0 min(64px, 33%) 0;
 }
+/* Ladeanzeige über dem Video, solange es auf Daten wartet (Start, Nachladen); Tippen geht durch zum Player */
+.lightbox .lb-video-loading {
+  width: 56px;
+  height: 56px;
+  border-width: 4px;
+  filter: drop-shadow(0 0 4px rgb(0 0 0 / 60%));
+}
 .lightbox video {
   max-width: calc(100vw / var(--kompanie-zoom, 1));
   max-height: var(--lb-space, calc(80vh / var(--kompanie-zoom, 1)));

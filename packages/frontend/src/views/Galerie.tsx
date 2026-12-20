@@ -1028,6 +1028,9 @@ function Lightbox({
     }
   };
   const videoRef = useRef<HTMLVideoElement>(null);
+  // Ladeanzeige, solange das Video abspielen soll, aber noch auf Daten wartet (beim Start und beim Nachladen). Gilt nur
+  // für das Video mit dieser Kennung, damit sie beim Blättern nicht beim nächsten stehen bleibt.
+  const [buffering, setBuffering] = useState<number | null>(null);
   const togglePlay = () => {
     const v = videoRef.current;
     if (!v) return;
@@ -1085,8 +1088,18 @@ function Lightbox({
                 controls
                 playsInline
                 preload="auto"
-                onError={() => setUnplayable(p.id)}
+                onError={() => {
+                  setBuffering(null);
+                  setUnplayable(p.id);
+                }}
+                // HAVE_FUTURE_DATA (3): genug da, um weiterzuspielen; darunter wartet der Player
+                onPlay={(e) => setBuffering(e.currentTarget.readyState < 3 ? p.id : null)}
+                onWaiting={() => setBuffering(p.id)}
+                onPlaying={() => setBuffering(null)}
+                onPause={() => setBuffering(null)}
+                onEnded={() => setBuffering(null)}
               />
+              {buffering === p.id && <span className="img-loading lb-video-loading" role="status" aria-label={t('Video lädt …')} />}
               {/* Fläche über dem Bild des Videos (nicht über den Leisten oben und unten): Der Player des Browsers gibt
                   das Aufsetzen des Fingers nicht an die Seite weiter (so in Chromium), hier kommt es zum Wischen an. Tippen spielt ab bzw. hält an. */}
               <div
