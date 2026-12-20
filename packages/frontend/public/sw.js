@@ -56,6 +56,11 @@
  *   /members/<id>/data) → nie speichern. (Ein no-store der
  *   Server gilt hier nicht: Es soll Zwischenspeicher im Netz verhindern; für den Offline-Betrieb
  *   speichert die App ihre Daten bewusst selbst und löscht sie beim Abmelden.)
+ * - Videos der Galerie (<App>/foto/<id>/video und …/einreichung), die der Video-Player abspielt → mehrere Ausschnitte
+ *   zugleich (galleryVideo): Jede Anfrage wartet auf langsamem Webspace rund 2 s, bevor Daten kommen, und eine allein
+ *   liefert weniger, als ein 4K-Handyvideo braucht. Der Service Worker beantwortet die Anfrage des Players (Range ab einer
+ *   Stelle) mit vielen Ausschnitten am Stück, von denen VIDEO_PARALLEL gleichzeitig unterwegs sind. Nichts
+ *   wird gespeichert. Nur für den Player (destination video); fetch() der App (Herunterladen) geht direkt.
  * Wo API und Programmdateien liegen, steht in den Parametern ?api=…&assets=…
  * Beim Abmelden löscht die App alle Speicher.
  */
@@ -229,6 +234,156 @@ function isGoogleCallback(url) {
 /** Vorschau „App als Rolle ansehen“: Header der App oder Parameter in der Adresse (auch in ?r=… bzw. kodiert). */
 function isPreview(request, url) {
   return request.headers.has('X-Kompanie-Preview') || url.searchParams.has('vorschau');
+}
+
+/** Video der Galerie: <App>/foto/<id>/video bzw. …/einreichung, auch als ?kompanie_app=… oder ?r=/…. */
+const GALLERY_VIDEO = /^foto\/\d+\/(video|einreichung)\/?$/;
+function isGalleryVideo(url) {
+  const scope = new URL(self.registration.scope);
+  if (url.pathname.startsWith(scope.pathname) && GALLERY_VIDEO.test(url.pathname.slice(scope.pathname.length))) return true;
+  return GALLERY_VIDEO.test((url.searchParams.get('kompanie_app') || url.searchParams.get('r') || '').replace(/^\//, ''));
+}
+
+/**
+ * So viele Ausschnitte (je höchstens so groß, wie der Server sie liefert, GalleryService::VIDEO_CHUNK) sind für den
+ * Player gleichzeitig unterwegs. Der Server lässt höchstens VIDEO_SLOTS zugleich zu.
+ */
+const VIDEO_PARALLEL = 4;
+/**
+ * So viele Ausschnitte umfasst eine Antwort höchstens. Lang, damit zwischen zwei Anfragen des Players keine Pause
+ * entsteht (jede neue wartet erst wieder auf den Server); springt der Player, bricht er die Antwort ohnehin ab.
+ */
+const VIDEO_PIECES = 32;
+/** So oft fragt der Service Worker einen Ausschnitt erneut an, wenn der Server gerade ausgelastet ist (502/503). */
+const VIDEO_RETRIES = 3;
+
+/** Ausschnitt eines Videos holen; ausgelastet (502/503) oder Netz kurz weg: nach einer Sekunde noch einmal. */
+async function videoRange(url, range, signal) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      // no-store: am Browser-Cache vorbei, sonst warten Anfragen an dieselbe Adresse aufeinander (Cache-Sperre).
+      const res = await fetch(url, { credentials: 'same-origin', cache: 'no-store', headers: { Range: range }, signal });
+      if ((res.status !== 502 && res.status !== 503) || attempt >= VIDEO_RETRIES) return res;
+    } catch (e) {
+      if (signal.aborted || attempt >= VIDEO_RETRIES) throw e;
+    }
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+}
+
+/** Anfang, Ende und Größe aus Content-Range („bytes a-b/n“), sonst null. */
+function contentRange(res) {
+  const m = /^bytes (\d+)-(\d+)\/(\d+)$/.exec((res.headers.get('content-range') || '').trim());
+  return m ? { from: Number(m[1]), to: Number(m[2]), total: Number(m[3]) } : null;
+}
+
+/**
+ * Größen der Ausschnitte einer Antwort in MB, danach immer der letzte Wert. Am Anfang klein: Der Player liest der Reihe
+ * nach, und solange der erste Ausschnitt über eine einzelne Verbindung kommt, reicht das für ein 4K-Video nicht. Später
+ * groß, damit die Wartezeit jeder Anfrage (rund 2 s auf langsamem Webspace) auf viele Daten kommt. Höchstens so groß wie
+ * GalleryService::VIDEO_CHUNK (16 MB); liefert der Server weniger, holt der Service Worker den Rest nach.
+ */
+const VIDEO_PIECE_MB = [2, 2, 4, 4, 8, 8, 16];
+
+/**
+ * Bytes at bis to eines Videos, notfalls in mehreren Antworten (liefert der Server weniger als gefragt). Gibt die
+ * Antworten in Reihenfolge zurück; passt eine nicht (kein 206, falscher Anfang), ein Fehler.
+ */
+async function videoPiece(url, at, to, signal) {
+  const out = [];
+  for (let from = at; from <= to; ) {
+    const res = await videoRange(url, `bytes=${from}-${to}`, signal);
+    const r = res.status === 206 ? contentRange(res) : null;
+    if (!r || r.from !== from || r.to > to) throw new Error('Ausschnitt passt nicht');
+    out.push(res);
+    from = r.to + 1; // gleich weiter: Die Antwort davor bleibt offen, bis der Player sie liest
+  }
+  return out;
+}
+
+/**
+ * Anfrage des Video-Players (Range „bytes=a-“ oder „bytes=a-b“) mit gleichzeitig geholten Ausschnitten beantworten
+ * (Größen VIDEO_PIECE_MB). Der erste zeigt, wie groß das Video ist. Danach sind immer VIDEO_PARALLEL Ausschnitte
+ * unterwegs: Ist einer weitergegeben, startet der nächste. Die Antwort ist ein Stück am Stück (206 mit Content-Range
+ * über alle Ausschnitte, höchstens VIDEO_PIECES). Scheitert ein Ausschnitt, bricht die Antwort ab; der Player fragt
+ * dann ab der Stelle neu an, an der er ist. Springt der Player woandershin, bricht er die Antwort ab und alle Anfragen
+ * enden.
+ */
+async function galleryVideo(request) {
+  const m = /^bytes=(\d+)-(\d*)$/.exec((request.headers.get('range') || '').trim());
+  if (!m) return fetch(request);
+  const start = Number(m[1]);
+  const askedEnd = m[2] === '' ? null : Number(m[2]);
+  const pieceSize = (n) => VIDEO_PIECE_MB[Math.min(n, VIDEO_PIECE_MB.length - 1)] * 1024 * 1024;
+  const stop = new AbortController();
+  const firstTo = askedEnd === null ? start + pieceSize(0) - 1 : Math.min(askedEnd, start + pieceSize(0) - 1);
+  const first = await videoRange(request.url, `bytes=${start}-${firstTo}`, stop.signal);
+  const head = first.status === 206 ? contentRange(first) : null;
+  if (!head || head.from !== start) return first;
+  // Ende der Antwort: wie gefragt, höchstens VIDEO_PIECES Ausschnitte und das Ende des Videos
+  let end = head.to;
+  const ranges = [];
+  for (let n = 1, at = head.to + 1; n < VIDEO_PIECES && at <= Math.min(head.total - 1, askedEnd ?? Infinity); n++) {
+    const to = Math.min(at + pieceSize(n) - 1, head.total - 1, askedEnd ?? Infinity);
+    ranges.push([at, to]);
+    end = to;
+    at = to + 1;
+  }
+  const parts = [Promise.resolve([first])];
+  const launch = () => {
+    const [at, to] = ranges[parts.length - 1];
+    const part = videoPiece(request.url, at, to, stop.signal);
+    part.catch(() => undefined); // Fehler erst beim Weitergeben auswerten, sonst „unhandled rejection“
+    parts.push(part);
+  };
+  const fill = (index) => {
+    while (parts.length - 1 < ranges.length && parts.length < index + VIDEO_PARALLEL) launch();
+  };
+  fill(0);
+  let index = 0;
+  let queue = [];
+  let reader = null;
+  const body = new ReadableStream({
+    async pull(controller) {
+      try {
+        for (;;) {
+          if (!reader) {
+            if (queue.length === 0) {
+              if (index >= parts.length) {
+                controller.close();
+                return;
+              }
+              fill(index);
+              queue = await parts[index++];
+            }
+            reader = queue.shift().body.getReader();
+          }
+          const { done, value } = await reader.read();
+          if (!done) {
+            controller.enqueue(value);
+            return;
+          }
+          reader = null;
+          fill(index);
+        }
+      } catch (e) {
+        stop.abort();
+        controller.error(e);
+      }
+    },
+    cancel() {
+      stop.abort();
+    },
+  });
+  // Immer eine eigene Antwort, auch wenn ein Ausschnitt reicht: Chromium bricht das Abspielen ab, wenn Antworten auf
+  // dasselbe Video teils vom Server, teils vom Service Worker kommen („data source error“, nachgestellt).
+  const headers = new Headers({
+    'Content-Type': first.headers.get('content-type') || 'video/mp4',
+    'Content-Range': `bytes ${start}-${end}/${head.total}`,
+    'Content-Length': String(end - start + 1),
+    'Accept-Ranges': 'bytes',
+  });
+  return new Response(body, { status: 206, headers });
 }
 
 /**
@@ -752,6 +907,11 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (isGoogleCallback(url)) return;
   if (isPreview(request, url)) return;
+  if (isGalleryVideo(url)) {
+    // Nur der Video-Player; fetch() der App (Herunterladen, eigene Ausschnitte) geht direkt an den Server.
+    if (request.destination === 'video' && request.headers.has('range')) event.respondWith(galleryVideo(request));
+    return;
+  }
   if (isAttachment(url)) return;
   if (isEventFile(url)) {
     // Direkt aufgerufen (neuer Tab, Download-Link): durchreichen, nicht als App-Seite speichern.

@@ -108,8 +108,12 @@ final class GalleryService
      * Speicher gesammelt (ohne StreamingHttpClient: einmal 16 MB).
      */
     public const VIDEO_CHUNK = 16 * 1024 * 1024;
-    /** Höchstens so viele Ausschnitte gleichzeitig aus Drive; weitere warten kurz (VIDEO_WAIT Sekunden). */
-    public const VIDEO_SLOTS = 6;
+    /**
+     * Höchstens so viele Ausschnitte gleichzeitig aus Drive; weitere warten kurz (VIDEO_WAIT Sekunden). Der Service
+     * Worker holt für einen Zuschauer bis zu vier zugleich (sw.js VIDEO_PARALLEL), damit 4K-Videos flüssig laufen; acht
+     * lassen Platz für zwei.
+     */
+    public const VIDEO_SLOTS = 8;
     public const VIDEO_WAIT = 5;
     public const UNSUPPORTED_VIDEO = 'Videoformat nicht unterstützt (nur MP4 und WebM).';
     /** So oft wird ein Bild aufbereitet, bevor es als dauerhaft fehlerhaft gilt. */
