@@ -111,6 +111,11 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Behoben
 
+- **Hochgeladene Fotos nach Aufnahmezeit sortiert**: Bilder, die in der [Galerie](app:galerie) hochgeladen oder
+  eingereicht werden, behalten jetzt ihre Aufnahmezeit. Bisher ging sie beim Speichern verloren: Die Bilder standen am
+  Ende des Albums, und auch Google Drive kannte nur die Zeit des Hochladens. Weitere Angaben wie der Aufnahmeort werden
+  wie bisher entfernt. Schon hochgeladene Bilder haben keine Aufnahmezeit mehr; wer sie richtig einsortiert haben möchte,
+  löscht sie und lädt sie erneut hoch.
 - **Video herunterladen bricht nicht mehr ab**: Riss beim Herunterladen eines Videos aus der [Galerie](app:galerie)
   die Verbindung mitten in einem Stück ab (z. B. kurz schlechter Empfang oder der Server lieferte das Stück nicht zu
   Ende), hörte der Download mit „Failed to fetch“ auf und alles Geladene war weg. Jetzt lädt die App ab der Stelle weiter,

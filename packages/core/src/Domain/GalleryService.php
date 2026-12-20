@@ -446,8 +446,8 @@ final class GalleryService
         return new \RuntimeException($message);
     }
 
-    /** EXIF-Zeit „2026:06:27 18:45:10“ oder RFC 3339 → UTC 'Y-m-d H:i:s'. */
-    private static function driveTime(mixed $value): ?string
+    /** EXIF-Zeit „2026:06:27 18:45:10“ oder RFC 3339 → UTC 'Y-m-d H:i:s'; auch für hochgeladene Bilder (ExifTime). */
+    public static function takenAt(mixed $value): ?string
     {
         if (!is_string($value) || $value === '') {
             return null;
@@ -466,12 +466,12 @@ final class GalleryService
     {
         $dates = [];
         foreach ($images as [$file]) {
-            $taken = self::driveTime($file['imageMediaMetadata']['time'] ?? '');
+            $taken = self::takenAt($file['imageMediaMetadata']['time'] ?? '');
             if ($taken) {
                 $dates[] = $taken;
             }
         }
-        $sort = $dates ? min($dates) : self::driveTime($folder['createdTime'] ?? '');
+        $sort = $dates ? min($dates) : self::takenAt($folder['createdTime'] ?? '');
         return [
             'year' => mb_substr(trim($year), 0, 20),
             'title' => mb_substr(trim((string) $folder['name']), 0, 191),
@@ -498,7 +498,7 @@ final class GalleryService
                 'album_id' => $albumId,
                 'name' => mb_substr((string) $f['name'], 0, 255),
                 'is_intern' => $intern,
-                'taken_at' => self::driveTime($meta['time'] ?? ''),
+                'taken_at' => self::takenAt($meta['time'] ?? ''),
             ];
             $video = $this->source::isVideo($f);
             if ($video) {

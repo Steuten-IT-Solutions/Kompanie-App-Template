@@ -7,6 +7,7 @@ namespace KompanieApp\Core\Tests;
 use KompanieApp\Core\App;
 use KompanieApp\Core\Auth\Roles;
 use KompanieApp\Core\Domain\DriveClient;
+use KompanieApp\Core\Domain\ExifTime;
 use KompanieApp\Core\Domain\GalleryDriveService;
 use KompanieApp\Core\Http\Request;
 use KompanieApp\Core\Http\Response;
@@ -196,6 +197,19 @@ final class GalleryDriveTest extends TestCase
         $kept = $this->app->db->selectOne("SELECT * FROM {photos} WHERE name = 'Neu.jpg'");
         $this->assertSame([(int) $before['id'], 'ready'], [(int) $kept['id'], (string) $kept['status']], 'Abgleich behält das Bild');
         $this->assertSame($downloads, $this->drive->downloads, 'kein erneuter Download');
+    }
+
+    /** Die Datei in Drive trägt die Aufnahmezeit (sonst nichts aus dem EXIF): Drive liest sie, der Abgleich sortiert danach. */
+    public function testPhotoInDriveKeepsCaptureTime(): void
+    {
+        $a2 = $this->albumId('A2');
+        $jpeg = ExifTimeTest::jpeg(ExifTimeTest::tiff('2026:06:27 08:15:00'));
+        $this->ok('POST', "/admin/gallery/albums/$a2/photos", ['file' => ['name' => 'Morgen.jpg', 'data' => base64_encode($jpeg)]]);
+        $this->app->gallery()->processPending(30);
+        $this->assertSame(1, $this->app->galleryDrive()->runTask());
+        $row = $this->app->db->selectOne("SELECT * FROM {photos} WHERE name = 'Morgen.jpg'");
+        $this->assertSame('2026-06-27 08:15:00', (string) $row['taken_at']);
+        $this->assertSame('2026:06:27 08:15:00', ExifTime::read($this->drive->contents[(string) $row['drive_file_id']]));
     }
 
     public function testSyncRunningMeanwhileKeepsPushedPhoto(): void
