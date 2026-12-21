@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   api,
   ApiError,
@@ -21,7 +21,7 @@ import {
 } from '../api';
 import brand from '../generated/brand';
 import { formatDate, formatEuro, formatPoints, formatYearOrDate, parseEuroToCents, groupCounts as countLabels, todayYmd } from '../format';
-import { navigate, redirect as redirectTo } from '../router';
+import { goBack, navigate, redirect as redirectTo, useEntryState } from '../router';
 import { batchFrom, neighbors, prefetchOrder, usePrefetchChain, useSwipeDrag } from '../swipe';
 import { AdminBack, AdminMenu, adminTabs, setupTabs } from '../adminNav';
 import {
@@ -314,7 +314,7 @@ export default function Verwaltung({ path, onToast }: { path: string[]; onToast:
 function ImportPage() {
   return (
     <div>
-      <button type="button" className="btn btn-link back" onClick={() => navigate('verwaltung/neu')}>
+      <button type="button" className="btn btn-link back" onClick={() => goBack('verwaltung/neu')}>
         ‹ {t('Einzeln anlegen')}
       </button>
       <h2 className="member-name">{t('Mitglieder importieren')}</h2>
@@ -323,25 +323,12 @@ function ImportPage() {
   );
 }
 
-/** Stand der Mitgliederliste beim Öffnen eines Mitglieds: Beim Zurückkommen steht die Liste wieder an derselben Stelle. */
-type MembersState = {
-  query: string;
-  role: Level;
-  title: number | null;
-  showGuests: boolean;
-  filtersOpen: boolean;
-  scrollY: number;
-};
-let savedMembers: MembersState | null = null;
-
 /**
- * Sortierungen der Mitgliederliste: nach Punkten nur, wer sie sieht, nach Eintritt nur, wer die Jahre sieht
- * (view_accounts); nach Austritt nur bei den Ehemaligen.
+ * Sortierungen der Mitgliederliste: nach Punkten nur, wer sie sieht; nach Eintritt alle (ohne view_accounts zählt der
+ * Eintritt, den die Person auf ihrer Seite zeigt, wie unter „Intern“); nach Austritt nur bei den Ehemaligen.
  */
 const memberSorts = (): MemberSort[] =>
-  (Object.keys(MEMBER_SORT_LABELS) as MemberSort[]).filter(
-    (s) => s !== 'left' && (s !== 'points' || seePoints()) && (s !== 'joined' || can('view_accounts')),
-  );
+  (Object.keys(MEMBER_SORT_LABELS) as MemberSort[]).filter((s) => s !== 'left' && (s !== 'points' || seePoints()));
 
 /** Rolle als Titel in der Liste, solange die Person noch als Mitglied aufzunehmen ist (Häkchen an der Rolle, z. B. Anwärter). */
 const admitRole = (level: Level) => {
@@ -352,23 +339,19 @@ const admitRole = (level: Level) => {
 function Members() {
   // Rollen sehen und danach filtern (auch Gäste): wer Konten sieht
   const canPromote = can('view_accounts');
-  // Nur einmal übernehmen: Wer die Liste danach neu öffnet, fängt wieder oben an.
-  const [restore] = useState(() => {
-    const s = savedMembers;
-    savedMembers = null;
-    return s;
-  });
-  const [showGuests, setShowGuests] = useState(restore?.showGuests ?? false);
-  // Filter und Sortierung zunächst eingeklappt; beim Zurückkommen wie verlassen.
-  const [filtersOpen, setFiltersOpen] = useState(restore?.filtersOpen ?? false);
+  // Suche und Filter: beim Zurückkommen aus einem Mitglied wie verlassen (die Stelle in der Liste merkt router.ts);
+  // wer die Liste neu öffnet, fängt wieder oben an.
+  const [showGuests, setShowGuests] = useEntryState('members-guests', false);
+  // Filter und Sortierung zunächst eingeklappt
+  const [filtersOpen, setFiltersOpen] = useEntryState('members-filters', false);
   // Filter nach Rolle: Grundrolle oder Zusatzrolle (Issue #66). Gäste lassen sich auch ohne Häkchen wählen.
-  const [role, setRole] = useState<Level>(canPromote ? (restore?.role ?? '') : '');
+  const [role, setRole] = useEntryState<Level>('members-role', '');
   const loadGuests = showGuests || (canPromote && role === 'guest');
   // Rollen nur mit dem Kalender (z. B. Anwärter) immer: Sie stehen in der Liste und zählen im Zähler oben mit.
   const { data, error, loading, reload } = useAsync(() => api.members(loadGuests, true), [loadGuests], 'members');
   // Filter nach Titel (nur, wer Titel sieht)
-  const [title, setTitle] = useState<number | null>(restore?.title ?? null);
-  const [query, setQuery] = useState(restore?.query ?? '');
+  const [title, setTitle] = useEntryState<number | null>('members-title', null);
+  const [query, setQuery] = useEntryState('members-query', '');
   const [stored, setStored] = useState<MemberOrder>(loadMemberOrder);
   const sortOptions = memberSorts();
   const order = orderFor(stored, sortOptions);
@@ -412,16 +395,7 @@ function Members() {
     a.title.localeCompare(b.title, 'de'),
   );
 
-  // Scrollen, sobald die Liste steht (aus dem Speicher sofort, sonst nach dem Laden).
-  const pendingScroll = useRef(restore?.scrollY ?? null);
-  useLayoutEffect(() => {
-    if (pendingScroll.current === null || !data) return;
-    window.scrollTo(0, pendingScroll.current);
-    pendingScroll.current = null;
-  }, [data]);
-
   function open(id: number) {
-    savedMembers = { query, role, title, showGuests, filtersOpen, scrollY: window.scrollY };
     setBrowseOrder('mitglied', list);
     navigate(`verwaltung/mitglied/${id}`);
   }
@@ -976,11 +950,11 @@ function MemberDetailView({
         )}
         <div className="member-nav">
           {former ? (
-            <button className="btn btn-link back" onClick={() => navigate('verwaltung/ehemalige')}>
+            <button className="btn btn-link back" onClick={() => goBack('verwaltung/ehemalige')}>
               ‹ {t('Ehemalige')}
             </button>
           ) : (
-            <button className="btn btn-link back" onClick={() => navigate('verwaltung/mitglieder')}>
+            <button className="btn btn-link back" onClick={() => goBack('verwaltung/mitglieder')}>
               ‹ {t('Alle Mitglieder')}
             </button>
           )}
@@ -1041,7 +1015,7 @@ function MemberDetailView({
   const birthdayOn = m.birthday !== undefined && (m.member || m.birthday !== null || canSetBirthdays());
   // Der Geburtstag steht bei den persönlichen Angaben, soweit es sie gibt (view_personal), sonst bei Eintritt und Austritt.
   const birthdayPersonal = birthdayOn && !!m.personal;
-  // Eintritt aktiver Mitglieder (create_users); Ehemalige haben ihren Eintritt bei den Angaben zum Ausscheiden, Gäste keinen.
+  // Eintritt aktiver Mitglieder (ohne view_accounts nur, soweit die Person ihn zeigt; ändern mit create_users); Ehemalige haben ihren Eintritt bei den Angaben zum Ausscheiden, Gäste keinen.
   const joinOn = m.join_year !== undefined && !m.former && m.level !== 'guest';
   // Als ehemalig eintragen bzw. die Angaben ändern; m.former fehlt bei älteren Servern (dann nicht).
   const formerEditable = can('manage_former') && !self && m.former !== undefined && (m.former !== null || m.level !== 'guest');
@@ -1201,6 +1175,8 @@ function MemberDetailView({
                 userId={m.id}
                 empty={t('Keine {offices} eingetragen.', { offices: sec.offices })}
                 to={(other) => `verwaltung/mitglied/${other}`}
+                // Eintritt wie in den Angaben oben: ohne view_accounts nur, soweit die Person ihn zeigt (prüft der Server)
+                joined={m.former ? m.former.joined_on : joinOn && m.join_year ? (m.join_year.date ?? String(m.join_year.year)) : null}
               />
             </section>
           )}
@@ -1752,7 +1728,7 @@ function NewMember() {
                 },
               )}
             </p>
-            <button className="btn btn-block" onClick={() => navigate('verwaltung/mitglieder')}>
+            <button className="btn btn-block" onClick={() => goBack('verwaltung/mitglieder')}>
               ‹ {t('Zur Mitgliederliste')}
             </button>
           </div>
@@ -1785,7 +1761,7 @@ function NewMember() {
 
   return (
     <form className="form" onSubmit={submit}>
-      <button type="button" className="btn btn-link back" onClick={() => navigate('verwaltung/mitglieder')}>
+      <button type="button" className="btn btn-link back" onClick={() => goBack('verwaltung/mitglieder')}>
         ‹ {t('Alle Mitglieder')}
       </button>
       <button type="button" className="btn btn-secondary btn-block bulk-link" onClick={() => navigate('verwaltung/neu-mehrere')}>
@@ -1893,7 +1869,7 @@ function FromAttendance({ listId, kind, onToast }: { listId: number; kind: 'punk
   if (loading && !data) return <Loading shape="detail" />;
   if (error) return <ErrorBox message={error} onRetry={reload} />;
   const list = data!;
-  const back = () => navigate(`verwaltung/anwesenheit/${list.id}`);
+  const back = () => goBack(`verwaltung/anwesenheit/${list.id}`);
   const ids = list.people
     .filter((p) => p.member && (kind === 'punkte' ? p.status === 'present' && !p.booked : p.status === 'absent'))
     .map((p) => p.id);
@@ -2286,7 +2262,7 @@ function OpenPenalties({ onToast }: { onToast: (msg: string) => void }) {
 
   return (
     <div>
-      <button className="btn btn-link back" onClick={() => navigate('verwaltung/strafe')}>
+      <button className="btn btn-link back" onClick={() => goBack('verwaltung/strafe')}>
         ‹ {t('{penalties} eintragen', { penalties: sec.penalties })}
       </button>
       <StatCard

@@ -8,6 +8,7 @@ use KompanieApp\Core\App;
 use KompanieApp\Core\Auth\Capability;
 use KompanieApp\Core\Auth\User;
 use KompanieApp\Core\Domain\Input;
+use KompanieApp\Core\Domain\RichText;
 use KompanieApp\Core\Http\ApiError;
 use KompanieApp\Core\I18n\I18n;
 
@@ -21,6 +22,17 @@ use KompanieApp\Core\I18n\I18n;
  * - Zwischen Beginn und Ende steht running_text („läuft“), danach after_text oder (after hide) nichts mehr.
  * - Bei einem Termin kommen Beginn und Ende aus dem Termin; verschoben zählt der Countdown mit. Gelöscht oder für den
  *   Lesenden nicht sichtbar (Bereich events, view_events): wie nach dem Ende.
+ * - design bestimmt nur das Aussehen (card wie bisher, boxes, sheet, line, flip, rings). Ältere Blöcke ohne design
+ *   zeigen card.
+ * - Bei rings leert sich der Ring der größten Angabe vom Startzeitpunkt (from_date, from_time; Pflicht bei rings, im
+ *   Editor mit dem Zeitpunkt des Anlegens vorbelegt) bis zum Beginn; ring each = ein Ring je Angabe, one = ein Ring
+ *   für alles. from_at wird wie starts_at in UTC ausgegeben.
+ * - units: gewählte Angaben (day, hour, minute, second) in fester Reihenfolge; null (oder fehlt) = automatisch wie
+ *   bisher, immer zwei passende Angaben. Welche Angaben gerade null sind und ausgeblendet werden, rechnet die App.
+ * - banner zeigt die Zahlen auf einem Foto: entweder hochgeladen (image, Bildspeicher wie beim Bild-Block, Blocks::claim)
+ *   oder aus der Galerie (photo_id). image_url gibt es nur, wenn der Lesende das Foto sehen darf (Galerie: Rechte wie
+ *   beim Album-Block, interne Fotos nur mit view_gallery_internal); sonst null und die App zeigt die Hauptfarbe.
+ *   Andere Designs speichern kein Foto.
  */
 final class CountdownBlock implements BlockType
 {
@@ -29,6 +41,9 @@ final class CountdownBlock implements BlockType
     public const TEXT_MAX = 200;
     public const SOURCES = ['date', 'event'];
     public const AFTER = ['text', 'hide'];
+    public const DESIGNS = ['card', 'boxes', 'sheet', 'line', 'flip', 'rings', 'banner'];
+    public const RINGS = ['each', 'one'];
+    public const UNITS = ['day', 'hour', 'minute', 'second'];
 
     public function __construct(private readonly App $app)
     {
@@ -49,10 +64,33 @@ final class CountdownBlock implements BlockType
         if (!in_array($after, self::AFTER, true)) {
             throw ApiError::invalid(I18n::t('Was soll nach dem Countdown passieren? Erlaubt sind text und hide.'));
         }
+        $design = $in['design'] ?? 'card';
+        if (!in_array($design, self::DESIGNS, true)) {
+            throw ApiError::invalid(I18n::t('Unbekanntes Design für den Countdown. Erlaubt sind {designs}.', ['designs' => implode(', ', self::DESIGNS)]));
+        }
         $out = [
             'title' => Field::line($in['title'] ?? '', self::TITLE_MAX, I18n::t('Die Überschrift des Countdowns')),
             'source' => $source,
+            'design' => $design,
+            'units' => self::units($in['units'] ?? null),
         ];
+        $ring = $in['ring'] ?? 'each';
+        if (!in_array($ring, self::RINGS, true)) {
+            throw ApiError::invalid(I18n::t('Ungültige Art der Kreise: erlaubt sind each und one.'));
+        }
+        $fromDate = $in['from_date'] ?? null;
+        if ($fromDate === '' || $fromDate === null) {
+            $fromDate = null;
+        } elseif (!Input::isDate($fromDate)) {
+            throw ApiError::invalid(I18n::t('Ungültiger Startzeitpunkt der Kreise.'));
+        }
+        if ($design === 'rings' && $fromDate === null) {
+            throw ApiError::invalid(I18n::t('Bitte einen Startzeitpunkt für die Kreise angeben.'));
+        }
+        [$out['image'], $out['photo_id']] = $design === 'banner' ? $this->bannerPhoto($in) : [null, null];
+        $out['ring'] = $ring;
+        $out['from_date'] = $fromDate === null ? null : (string) $fromDate;
+        $out['from_time'] = $this->time($in['from_time'] ?? null);
         if ($source === 'event') {
             $id = Input::integer($in['event_id'] ?? null);
             if ($id === null || $id <= 0 || $this->app->events()->get($id) === null) {
@@ -77,6 +115,12 @@ final class CountdownBlock implements BlockType
                 throw ApiError::invalid(I18n::t('Das Ende des Countdowns muss nach dem Beginn liegen.'));
             }
         }
+        if ($design === 'rings' && $source === 'date') {
+            $from = $this->from($out);
+            if ($from !== null && $from >= $this->dateRange($out)[0]) {
+                throw ApiError::invalid(I18n::t('Der Startzeitpunkt der Kreise muss vor dem Ziel des Countdowns liegen.'));
+            }
+        }
         $out['running_text'] = Field::line($in['running_text'] ?? '', self::TEXT_MAX, I18n::t('Der Text, solange es läuft,'));
         $out['after'] = $after;
         $out['after_text'] = Field::line($in['after_text'] ?? '', self::TEXT_MAX, I18n::t('Der Text nach dem Ende'));
@@ -87,6 +131,16 @@ final class CountdownBlock implements BlockType
     {
         [$start, $end, $eventTitle] = $this->range($data, $viewer);
         $out = $data + [
+            // Blöcke von vor den Designs: wie bisher
+            'design' => 'card',
+            'units' => null,
+            'ring' => 'each',
+            'from_date' => null,
+            'from_time' => null,
+            'from_at' => self::iso($this->from($data)),
+            'image' => null,
+            'photo_id' => null,
+            'image_url' => ($data['design'] ?? 'card') === 'banner' ? $this->bannerUrl($data, $viewer) : null,
             'starts_at' => self::iso($start),
             'ends_at' => self::iso($end),
             'timezone' => $this->app->time()->timezone()->getName(),
@@ -170,12 +224,91 @@ final class CountdownBlock implements BlockType
         return [$start, new \DateTimeImmutable(($endDate ?? $data['date']) . ' ' . $endTime, $tz)];
     }
 
+    /**
+     * Startzeitpunkt der Kreise in der Zeitzone der Installation (ohne Uhrzeit: 0:00 Uhr); null ohne Datum.
+     *
+     * @param array<string, mixed> $data
+     */
+    private function from(array $data): ?\DateTimeImmutable
+    {
+        $date = $data['from_date'] ?? null;
+        if (!is_string($date) || !Input::isDate($date)) {
+            return null;
+        }
+        $time = is_string($data['from_time'] ?? null) ? $data['from_time'] : '00:00';
+        return new \DateTimeImmutable($date . ' ' . $time, $this->app->time()->timezone());
+    }
+
+    /**
+     * Foto des Banners: hochgeladen (image) oder aus der Galerie (photo_id), eines davon ist Pflicht; mit beiden zählt das
+     * hochgeladene.
+     *
+     * @param array<string, mixed> $in
+     * @return array{0: ?string, 1: ?int}
+     */
+    private function bannerPhoto(array $in): array
+    {
+        $uid = is_string($in['image'] ?? null) ? strtolower(trim($in['image'])) : '';
+        if ($uid !== '') {
+            if (preg_match(RichText::IMAGE_UID, $uid) !== 1 || $this->app->richImages()->repository()->find($uid) === null) {
+                throw ApiError::invalid(I18n::t('Das Foto für das Banner wurde nicht gefunden. Bitte noch einmal hochladen.'));
+            }
+            return [$uid, null];
+        }
+        $id = Input::integer($in['photo_id'] ?? null);
+        if ($id !== null && $id > 0 && $this->app->gallery()->bannerUrl($id, true) !== null) {
+            return [null, $id];
+        }
+        throw ApiError::invalid(I18n::t('Bitte für das Banner ein Foto hochladen oder aus der Galerie wählen.'));
+    }
+
+    /**
+     * Adresse des Banner-Fotos für $viewer; null, wenn es fehlt oder er es nicht sehen darf (dann die Hauptfarbe).
+     *
+     * @param array<string, mixed> $data
+     */
+    private function bannerUrl(array $data, ?User $viewer): ?string
+    {
+        $uid = (string) ($data['image'] ?? '');
+        if ($uid !== '') {
+            return preg_match(RichText::IMAGE_UID, $uid) === 1 && $this->app->richImages()->repository()->find($uid) !== null
+                ? $this->app->env->richImageUrl($uid) : null;
+        }
+        $id = (int) ($data['photo_id'] ?? 0);
+        $who = $viewer ?? $this->app->anonymous();
+        $internal = $who->can(Capability::ViewGalleryInternal);
+        if ($id <= 0 || !$this->app->features()->enabled('gallery') || !($internal || $who->can(Capability::ViewGallery))) {
+            return null;
+        }
+        return $this->app->gallery()->bannerUrl($id, $internal);
+    }
+
     /** @param array<string, mixed> $data */
     private function when(array $data, \DateTimeImmutable $start): string
     {
         $local = $start->setTimezone($this->app->time()->timezone());
         $withTime = ($data['source'] ?? '') === 'event' ? $local->format('H:i') !== '00:00' : ($data['time'] ?? null) !== null;
         return $withTime ? I18n::t('{date}, {time} Uhr', ['date' => $local->format('d.m.Y'), 'time' => $local->format('H:i')]) : $local->format('d.m.Y');
+    }
+
+    /**
+     * Gewählte Angaben in fester Reihenfolge (Tage vor Stunden …); null oder leer: automatisch.
+     *
+     * @return list<string>|null
+     */
+    private static function units(mixed $value): ?array
+    {
+        if ($value === null) {
+            return null;
+        }
+        $known = is_array($value) && $value !== [];
+        foreach (is_array($value) ? $value : [] as $unit) {
+            $known = $known && in_array($unit, self::UNITS, true);
+        }
+        if (!$known) {
+            throw ApiError::invalid(I18n::t('Bitte mindestens eine Angabe wählen: day, hour, minute oder second (oder null für automatisch).'));
+        }
+        return array_values(array_intersect(self::UNITS, $value));
     }
 
     private function time(mixed $value): ?string

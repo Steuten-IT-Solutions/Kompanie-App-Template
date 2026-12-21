@@ -278,7 +278,7 @@ test('Mitglied sieht Termine, aber keine Verwaltung', async ({ page }) => {
   await expect(page.locator('.tabbar').getByRole('button', { name: MANAGER })).toHaveCount(0);
   await page.getByText('Vereinsabend').click();
   await expect(page.getByText('Bitte pünktlich sein!')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'In meinen Kalender' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Kalender', exact: true })).toBeVisible();
   await page.waitForTimeout(300);
   await shot(page, '1-termine');
   if (SHOTS) {
@@ -286,12 +286,31 @@ test('Mitglied sieht Termine, aber keine Verwaltung', async ({ page }) => {
     await shot(page, '1-termine-dunkel');
     await page.emulateMedia({ colorScheme: 'light' });
   }
+  // Termin darunter aufklappen: Der obere klappt zu, der angetippte bleibt trotzdem an seiner Stelle.
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 360, height: 640 });
+  try {
+    const next = page.locator('.card.event', { hasText: 'Frühlingsfest' }).locator('.event-head');
+    // Platz darunter, wie bei einer langen Liste: sonst begrenzt das Seitenende das Scrollen
+    await page.addStyleTag({ content: 'body { padding-bottom: 2000px }' });
+    // Der aufgeklappte Termin oben angeschnitten, sein Inhalt noch zu sehen: So rutschte der angetippte bisher nach oben
+    await page.evaluate(() => window.scrollBy(0, document.querySelector('.card.event.open')!.getBoundingClientRect().top + 150));
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await expect(next).toBeInViewport();
+    const before = (await next.boundingBox())!.y;
+    await next.click();
+    await expect(next).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByText('Bitte pünktlich sein!')).toHaveCount(0);
+    expect(Math.abs((await next.boundingBox())!.y - before)).toBeLessThan(2);
+  } finally {
+    if (size) await page.setViewportSize(size);
+  }
   // Direkter Aufruf der Verwaltung fällt auf die erste Ansicht zurück.
   await page.goto('/app/#/verwaltung');
   await expect(page.locator('.topbar-title')).toHaveText('Termine');
 });
 
-test('Mehrere Terminarten am Termin ankreuzen (aufklappbar), je Art ein Schild', async ({ page }) => {
+test('Mehrere Terminarten am Termin ankreuzen (unter „Termin einstellen“), je Art ein Schild', async ({ page }) => {
   await login(page, 'admin', ADMIN_PASSWORD);
   const api = (path: string, method: string, body?: unknown) =>
     page.evaluate(
@@ -314,11 +333,11 @@ test('Mehrere Terminarten am Termin ankreuzen (aufklappbar), je Art ein Schild',
     await page.getByText('Vereinsabend').click();
     const card = page.locator('.card.event.open');
     const checks = card.getByRole('group', { name: 'Terminarten' });
-    const toggle = card.getByRole('button', { name: 'Terminarten' });
-    // Eingeklappt: nur die gewählten Arten (noch keine)
+    const toggle = card.getByRole('button', { name: 'Termin einstellen' });
+    // Eingeklappt am Ende der Karte: nur die gewählten Arten (noch keine)
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(checks).toHaveCount(0);
-    await expect(card.locator('.event-kind-summary')).toHaveText('keine');
+    await expect(card.locator('.event-settings-summary')).toHaveText('keine Terminart');
     await toggle.click();
     await checks.getByLabel('Versammlung').check();
     await expect(card.locator('.badge.event-kind')).toHaveText(['Versammlung']);
@@ -326,7 +345,7 @@ test('Mehrere Terminarten am Termin ankreuzen (aufklappbar), je Art ein Schild',
     await expect(card.locator('.badge.event-kind')).toHaveText(['Versammlung', 'Arbeitsdienst']);
     await shot(page, 'termin-mehrere-arten');
     await toggle.click();
-    await expect(card.locator('.event-kind-summary')).toHaveText('Versammlung, Arbeitsdienst');
+    await expect(card.locator('.event-settings-summary')).toHaveText('Versammlung, Arbeitsdienst');
     await shot(page, 'termin-mehrere-arten-zu');
     // Gespeichert: nach dem Neuladen beide angehakt; Haken heraus entfernt nur diese Art
     await page.reload();
@@ -413,7 +432,7 @@ test('Benachrichtigung führt zum Eintrag: Termin und Punkte (Issue #190)', asyn
     await expect(last).toBeInViewport();
     await expect(last).toHaveClass(/\bopen\b/);
     await expect(last).toHaveClass(/\bfocused\b/);
-    await expect(last.getByRole('button', { name: 'In meinen Kalender' })).toBeVisible();
+    await expect(last.getByRole('button', { name: 'Kalender', exact: true })).toBeVisible();
     await expect(last).not.toHaveClass(/\bfocused\b/, { timeout: 5000 }); // Hervorhebung nur kurz
   }
 
@@ -526,6 +545,50 @@ test('Mitgliederliste: Zurück aus einem Mitglied steht wieder an derselben Stel
   await adminMenu(page, 'Mitglieder');
   await expect(page.getByLabel('Mitglied suchen')).toHaveValue('');
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test('Galerie: Zurück aus einem Album steht wieder an derselben Stelle, die Leiste unten beginnt oben', async ({ page }) => {
+  await login(page, 'mitglied1');
+  // Niedriges Fenster, damit die wenigen Testalben schon scrollen.
+  await page.setViewportSize({ width: 390, height: 300 });
+  await page.locator('.tabbar').getByRole('button', { name: 'Galerie' }).click();
+  const album = page.locator('.album-card', { hasText: 'Sommerfest' });
+  await expect(album).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const y = await page.evaluate(() => window.scrollY);
+  expect(y).toBeGreaterThan(0);
+
+  for (const back of [() => page.getByRole('button', { name: '‹ Alle Alben' }).click(), () => page.goBack()]) {
+    await album.click();
+    await expect(page.locator('.photo').first()).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    await back();
+    await expect(page).toHaveURL(/#\/galerie$/);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(y);
+  }
+  // „‹ Alle Alben“ ging im Verlauf zurück: Vor dem Album liegt wieder die Seite davor, nicht noch einmal die Galerie.
+  await album.click();
+  await page.getByRole('button', { name: '‹ Alle Alben' }).click();
+  await page.goBack();
+  await expect(page).not.toHaveURL(/#\/galerie/);
+
+  // Über die Leiste unten: immer die Startansicht, auch aus einem Album und auf der schon offenen Seite.
+  await page.goForward();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(y);
+  await album.click();
+  await page.locator('.tabbar').getByRole('button', { name: 'Galerie' }).click();
+  await expect(page).toHaveURL(/#\/galerie$/);
+  await expect(album).toBeVisible();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.locator('.tabbar').getByRole('button', { name: 'Galerie' }).click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+
+  // Neu geladen: wieder an der Stelle von vorher.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.reload();
+  await expect(album).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(y);
 });
 
 /** Waagerecht über den Namen auf der Seite eines Mitglieds wischen (Touch-Ereignisse über CDP, wie ein Finger). */
@@ -3403,6 +3466,25 @@ test('Knopf in der Kopfzeile wechselt hell und dunkel, auch ohne Anmeldung', asy
 
 test('Admin pflegt öffentliche Termine', async ({ page }) => {
   await login(page, 'admin', ADMIN_PASSWORD);
+  // „Kalender abonnieren“ über den Knöpfen zum Pflegen klebt nicht am nächsten Knopf. Das Abo gibt es hier nur, wenn
+  // der Kalender eingerichtet ist: für die Prüfung in der Konfiguration der Seite einschalten.
+  await page.addInitScript(() => {
+    let cfg: unknown;
+    Object.defineProperty(window, 'KOMPANIE_CONFIG', {
+      configurable: true,
+      get: () => cfg,
+      set: (v: { calendarFeed?: boolean } | undefined) => {
+        if (v) v.calendarFeed = true;
+        cfg = v;
+      },
+    });
+  });
+  await page.reload();
+  const feed = page.getByRole('button', { name: 'Kalender abonnieren' });
+  const manage = page.getByRole('button', { name: 'Öffentliche Termine verwalten' });
+  await expect(feed).toBeVisible();
+  await expect(manage).toBeVisible();
+  expect((await manage.boundingBox())!.y - ((await feed.boundingBox())!.y + (await feed.boundingBox())!.height)).toBeGreaterThanOrEqual(12);
   await page.getByRole('button', { name: 'Öffentliche Termine verwalten' }).click();
   await page.getByRole('button', { name: '+ Öffentlichen Termin anlegen' }).click();
   const d = new Date(Date.now() + 10 * 86400000);
@@ -5572,6 +5654,24 @@ test('Was ist neu: Admin sieht das Changelog der gebauten Version, Mitglied nich
     await last.locator('summary').click();
     await expect(last.locator('.changelog-text')).toBeVisible();
   }
+  // Einzelne Einträge sind eingeklappt und zeigen nur ihren Titel (ohne Beschreibung); der Pfeil zeigt alles und klappt wieder ein
+  const foldEntry = page.locator('.changelog-entry:visible', { has: page.locator('.changelog-fold') }).first();
+  if ((await foldEntry.count()) > 0) {
+    const fold = foldEntry.locator('.changelog-fold');
+    const text = foldEntry.locator('.changelog-entry-text');
+    await expect(fold).toHaveAttribute('aria-expanded', 'false');
+    await expect(text).toHaveClass(/collapsed/);
+    const title = (await text.textContent()) ?? '';
+    const closedHeight = (await text.boundingBox())?.height ?? 0;
+    await fold.click();
+    await expect(fold).toHaveAttribute('aria-expanded', 'true');
+    await expect(text).not.toHaveClass(/collapsed/);
+    await expect(text).toContainText(`${title}:`);
+    expect((await text.boundingBox())?.height ?? 0).toBeGreaterThan(closedHeight);
+    await shot(page, '19-was-ist-neu-eintrag-offen');
+    await fold.click();
+    await expect(text).toHaveClass(/collapsed/);
+  }
   await shot(page, '19-was-ist-neu');
 
   // Link auf einen Eintrag der ältesten Version: Sie klappt auf, der Eintrag ist hervorgehoben und hat den Knopf zum Teilen
@@ -5583,6 +5683,8 @@ test('Was ist neu: Admin sieht das Changelog der gebauten Version, Mitglied nich
     await expect(target).toBeVisible();
     await expect(target).toHaveClass(/focused/);
     await expect(target.getByRole('button', { name: 'Link zu diesem Eintrag teilen' })).toBeVisible();
+    // Der verlinkte Eintrag steht ganz da
+    await expect(target.locator('.changelog-entry-text')).not.toHaveClass(/collapsed/);
     await expect(page.locator('details.changelog-version', { has: target })).toHaveAttribute('open', '');
     // Einen Eintrag, den es nicht (mehr) gibt: Hinweis, die Seite bleibt benutzbar
     await page.goto('/app/#/einstellungen/neuerungen/e00000000');
@@ -6101,14 +6203,30 @@ test('Admin stellt den internen Kalender auf „In der App pflegen“ um, legt e
   await expect(card.getByRole('button', { name: 'Zugesagt' })).toHaveAttribute('aria-pressed', 'true');
   await expect(card.locator('.event-response-counts')).toHaveText('1 Zusage');
   await shot(page, 'termin-zusagen');
-  // Aufgeklappt: Der Knopf „Hinweis speichern“ klebt nicht am Feld darüber und nimmt die volle Breite.
+  // Aufgeklappt: Kasten „Deine Zusage“; das Feld für den Hinweis erst nach „+ Hinweis hinzufügen“, der Knopf
+  // „Speichern“ klebt nicht am Feld darüber. Gespeichert steht der Hinweis als Text da.
   await card.locator('.event-head').click();
-  const noteBox = card.locator('.event-response-note');
-  await noteBox.getByLabel('Hinweis zu deiner Zusage (optional)').fill('komme später');
-  const saveNote = noteBox.getByRole('button', { name: 'Hinweis speichern' });
+  const mine = card.locator('.event-mine');
+  await expect(mine.locator('.event-mine-title')).toHaveText('Deine Zusage');
+  await expect(mine.getByLabel('Hinweis zu deiner Zusage')).toHaveCount(0);
+  await mine.getByRole('button', { name: '+ Hinweis hinzufügen' }).click();
+  await mine.getByLabel('Hinweis zu deiner Zusage').fill('komme später');
+  const saveNote = mine.getByRole('button', { name: 'Speichern', exact: true });
   await expect(saveNote).toBeVisible();
-  expect((await smallestStackGap(noteBox)).gap).toBeGreaterThanOrEqual(12);
-  expect((await saveNote.boundingBox())!.width).toBeCloseTo((await noteBox.boundingBox())!.width, 0);
+  expect((await smallestStackGap(mine.locator('.stack'))).gap).toBeGreaterThanOrEqual(12);
+  await saveNote.click();
+  await expect(mine.locator('.event-mine-note')).toContainText('komme später');
+  await expect(mine.getByLabel('Hinweis zu deiner Zusage')).toHaveCount(0);
+  // Aktionen gleich breit in einer Reihe, auch auf schmalen Handys (360 px)
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({ width: 360, height: 800 });
+  const actions = card.locator('.event-action');
+  const boxes = await Promise.all((await actions.all()).map((a) => a.boundingBox()));
+  expect(boxes.length).toBeGreaterThan(0);
+  expect(new Set(boxes.map((b) => Math.round(b!.y))).size).toBe(1);
+  expect(new Set(boxes.map((b) => Math.round(b!.width))).size).toBe(1);
+  await shot(page, 'termin-aufgeklappt');
+  await page.setViewportSize(viewport);
   await card.locator('.event-head').click();
   await card.getByRole('button', { name: 'Zugesagt' }).click();
   await expect(card.getByRole('button', { name: 'Zusagen' })).toHaveAttribute('aria-pressed', 'false');
@@ -6183,15 +6301,18 @@ test('Admin stellt den internen Kalender auf „In der App pflegen“ um, legt e
   await page.goto('/app/#/termine');
   const adminCard = page.locator('.card.event', { hasText: 'E2E Vorstandssitzung' });
   await adminCard.locator('.event-head').click();
-  await adminCard.getByRole('button', { name: 'Begleitung und Plätze' }).click();
+  const settings = adminCard.getByRole('button', { name: 'Termin einstellen' });
+  await settings.click();
   await adminCard.getByRole('checkbox', { name: 'Begleitpersonen erlauben' }).check();
   await adminCard.getByRole('checkbox', { name: 'Plätze begrenzen' }).check();
   await adminCard.getByLabel('Anzahl der Plätze (Zusagen und Begleitung)').fill('2');
   await adminCard.getByRole('button', { name: 'Speichern', exact: true }).click();
-  await expect(adminCard.getByRole('button', { name: 'Begleitung und Plätze: Begleitung erlaubt · 2 Plätze' })).toBeVisible();
+  await expect(adminCard.getByRole('checkbox', { name: 'Begleitpersonen erlauben' })).toBeChecked();
+  await settings.click();
+  await expect(adminCard.locator('.event-settings-summary')).toHaveText('Begleitung erlaubt · 2 Plätze');
   await adminCard.getByRole('button', { name: 'Zusagen' }).click();
-  await adminCard.getByLabel('Begleitpersonen (Anzahl)').fill('1');
-  await adminCard.getByRole('button', { name: 'Begleitung speichern' }).click();
+  // Begleitung mit + und −, gespeichert kurz nach dem letzten Tipp
+  await adminCard.getByRole('button', { name: 'Eine Begleitperson mehr' }).click();
   await expect(adminCard.locator('.event-response-counts')).toHaveText('1 Zusage (+1 Begleitung) · 2 von 2 Plätzen belegt');
   await shot(page, 'termin-plaetze');
   await login(page, 'mitglied1');
@@ -6205,11 +6326,16 @@ test('Admin stellt den internen Kalender auf „In der App pflegen“ um, legt e
   await login(page, 'admin', ADMIN_PASSWORD);
   await page.goto('/app/#/termine');
   await adminCard.locator('.event-head').click();
-  await adminCard.getByLabel('Begleitpersonen (Anzahl)').fill('0');
-  await adminCard.getByRole('button', { name: 'Begleitung speichern' }).click();
+  await adminCard.getByRole('button', { name: 'Eine Begleitperson weniger' }).click();
   await expect(adminCard.locator('.event-response-counts')).toHaveText('2 Zusagen · 2 von 2 Plätzen belegt');
-  await adminCard.getByRole('button', { name: 'Rückmeldungen ansehen' }).click();
-  await expect(adminCard.locator('.event-response-group', { hasText: 'Zugesagt' }).locator('li')).toHaveCount(2);
+  // Die Namen im Fenster: über die Zahl der Zusagen und über den Knopf „Rückmeldungen“
+  const names = page.getByRole('dialog', { name: 'Rückmeldungen' });
+  await adminCard.getByRole('button', { name: '2 Zusagen · 2 von 2 Plätzen belegt' }).click();
+  await expect(names.locator('.event-response-group', { hasText: 'Zugesagt' }).locator('li')).toHaveCount(2);
+  await names.getByRole('button', { name: 'Schließen' }).click();
+  await adminCard.getByRole('button', { name: 'Rückmeldungen', exact: true }).click();
+  await expect(names.locator('.event-response-group', { hasText: 'Zugesagt' }).locator('li')).toHaveCount(2);
+  await names.getByRole('button', { name: 'Schließen' }).click();
   await login(page, 'mitglied1');
   await page.goto('/app/#/termine');
   await expect(card.getByRole('button', { name: 'Zugesagt' })).toHaveAttribute('aria-pressed', 'true');
@@ -7335,15 +7461,29 @@ test('Dokumente: hochladen, Kategorien eingeklappt, PDF anzeigen, Sortierung gem
   await page.getByLabel('Kategorie', { exact: true }).selectOption({ label: `Satzungen ${id}` });
   await page.getByRole('button', { name: 'Hochladen' }).click();
   await expect(page.locator('.toast')).toHaveText(`„Satzung ${id}“ hochgeladen`);
+  // PDF mit Text: Den liest der Browser beim Hochladen für die Suche aus (docText.ts).
+  const words = `Beschluss zur Fahnenweihe ${id}`;
+  const content = `BT /F1 12 Tf 20 100 Td (${words}) Tj ET`;
+  const textPdf = Buffer.from(
+    '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n' +
+      '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Resources<</Font<</F1 5 0 R>>>>/Contents 4 0 R>>endobj\n' +
+      `4 0 obj<</Length ${content.length}>>stream\n${content}\nendstream endobj\n` +
+      '5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n',
+  );
+  await page.getByLabel('Datei').setInputFiles({ name: 'protokoll.pdf', mimeType: 'application/pdf', buffer: textPdf });
+  await page.getByLabel('Titel').fill(`Protokoll ${id}`);
+  await page.getByLabel('Kategorie', { exact: true }).selectOption({ label: `Satzungen ${id}` });
+  await page.getByRole('button', { name: 'Hochladen' }).click();
+  await expect(page.locator('.toast')).toHaveText(`„Protokoll ${id}“ hochgeladen`);
 
   await login(page, 'mitglied1');
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   await internMenu(page, 'Dokumente');
   const group = page.locator('.doc-group', { hasText: `Satzungen ${id}` });
   const doc = group.locator('.doc-card', { hasText: `Satzung ${id}` });
-  await expect(group.getByRole('button', { name: `Satzungen ${id} (1)` })).toHaveAttribute('aria-expanded', 'false');
+  await expect(group.getByRole('button', { name: `Satzungen ${id} (2)` })).toHaveAttribute('aria-expanded', 'false');
   await expect(doc).toBeHidden();
-  await group.getByRole('button', { name: `Satzungen ${id} (1)` }).click();
+  await group.getByRole('button', { name: `Satzungen ${id} (2)` }).click();
   await doc.getByRole('button', { name: 'Öffnen' }).click();
   await expect(page.getByAltText(`Satzung ${id}, Seite 1 von 1`)).toBeVisible();
   await page.getByRole('button', { name: '‹ Alle Dokumente' }).click();
@@ -7356,14 +7496,95 @@ test('Dokumente: hochladen, Kategorien eingeklappt, PDF anzeigen, Sortierung gem
   await page.reload();
   await expect(page.getByLabel('Sortierung')).toHaveValue('name-asc');
 
+  // Suche im Text der Datei, mit Ausschnitt und hervorgehobenem Wort (Tippfehler verziehen). Die Texte lädt die App
+  // beim ersten Suchen; danach liegen sie auch offline vor.
+  const search = page.getByLabel('In Dokumente suchen', { exact: true });
+  const textHit = group.locator('.doc-card', { hasText: `Protokoll ${id}` });
+  await search.fill(`fahnenwihe ${id}`);
+  await expect(page.locator('.doc-search-count')).toHaveText('1 Treffer');
+  await expect(textHit.locator('.doc-snippet mark')).toHaveText('Fahnenweihe');
+  await expect(textHit.locator('.doc-snippet')).toHaveText(words);
+  await shot(page, 'dokumente-suche-text');
+  // Tipp auf die Fundstelle: Die PDF geht auf, die Fundstelle ist markiert (findInPdf.ts).
+  await textHit.locator('.doc-snippet-open').click();
+  await expect(page.locator('.pdf-find-count')).toHaveText('Fundstelle 1 von 1');
+  await expect(page.locator('.pdf-hit-current')).toBeVisible();
+  await expect(page.getByAltText(`Protokoll ${id}, Seite 1 von 1`)).toBeVisible();
+  await shot(page, 'dokumente-fundstelle');
+  await page.getByRole('button', { name: '‹ Alle Dokumente' }).click();
+  await expect(search).toHaveValue(`fahnenwihe ${id}`);
+  await search.fill('');
+
   await page.context().setOffline(true);
   try {
-    await group.getByRole('button', { name: `Satzungen ${id} (1)` }).click();
+    await page.reload();
+    await group.getByRole('button', { name: `Satzungen ${id} (2)` }).click();
     await doc.getByRole('button', { name: 'Öffnen' }).click();
     await expect(page.getByAltText(`Satzung ${id}, Seite 1 von 1`)).toBeVisible();
+
+    // Suche (docSearch.ts) läuft auf dem Gerät, also auch offline: Treffer aufgeklappt, Tippfehler verziehen.
+    await page.getByRole('button', { name: '‹ Alle Dokumente' }).click();
+    await search.fill(`satzunk ${id}`);
+    await expect(page.locator('.doc-search-count')).toHaveText('1 Treffer');
+    await expect(doc).toBeVisible();
+    await shot(page, 'dokumente-suche');
+    // Text der Dateien auch offline (nach dem Neuladen aus dem Speicher des Service Workers)
+    await search.fill(`fahnenwihe ${id}`);
+    await expect(page.locator('.doc-search-count')).toHaveText('1 Treffer');
+    await expect(textHit.locator('.doc-snippet mark')).toHaveText('Fahnenweihe');
+    await expect(textHit.locator('.doc-snippet')).toHaveText(words);
+    await search.fill(`Gartenfest ${id}`);
+    await expect(page.locator('.doc-search-count')).toHaveText('Nichts gefunden.');
+    await expect(group).toHaveCount(0);
+    await search.fill('');
+    await expect(page.locator('.doc-search-count')).toHaveCount(0);
+    await expect(group).toBeVisible();
   } finally {
     await page.context().setOffline(false);
   }
+});
+
+test('Dokumente: Text älterer Dateien beim Öffnen der Verwaltung nachholen, ohne Text „Nicht durchsuchbar“', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const content = `BT /F1 12 Tf 20 100 Td (Kassenbericht Schatzmeister${id}) Tj ET`;
+  const pdf =
+    '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n' +
+    '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Resources<</Font<</F1 5 0 R>>>>/Contents 4 0 R>>endobj\n' +
+    `4 0 obj<</Length ${content.length}>>stream\n${content}\nendstream endobj\n` +
+    '5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n';
+  // Kleinstes PNG (1×1 Pixel)
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  await login(page, 'admin', ADMIN_PASSWORD);
+  // Hochgeladen wie aus einer älteren Version: ohne Text
+  await page.evaluate(
+    async ({ id, pdf, png }) => {
+      const cfg = window.KOMPANIE_CONFIG!;
+      const headers = { [cfg.csrf.header]: cfg.csrf.token, 'Content-Type': 'application/json' };
+      for (const [title, name, data] of [
+        [`Bericht ${id}`, 'bericht.pdf', btoa(pdf)],
+        [`Plakat ${id}`, 'plakat.png', png],
+      ]) {
+        await fetch(cfg.apiBase + 'documents', {
+          method: 'POST',
+          headers,
+          credentials: 'same-origin',
+          body: JSON.stringify({ title, date: '2026-01-01', file: { name, data } }),
+        });
+      }
+    },
+    { id, pdf, png },
+  );
+  await internMenu(page, 'Dokumente');
+  await page.getByRole('button', { name: 'Dokumente verwalten' }).click();
+  const poster = page.locator('.card.row', { hasText: `Plakat ${id}` });
+  const report = page.locator('.card.row', { hasText: `Bericht ${id}` });
+  const search = page.getByLabel('In Dokumente suchen', { exact: true });
+  await search.fill(id);
+  await expect(poster.locator('.badge', { hasText: 'Nicht durchsuchbar' })).toBeVisible();
+  await expect(report.locator('.badge', { hasText: 'Nicht durchsuchbar' })).toHaveCount(0);
+  await search.fill(`schatzmeister${id}`);
+  await expect(report.locator('.doc-snippet mark')).toHaveText(`Schatzmeister${id}`);
+  await expect(poster).toHaveCount(0);
 });
 
 test('Dokumente: Kategorien per Ziehen am Griff umsortieren, bleibt nach dem Neuladen', async ({ page }) => {
@@ -7397,6 +7618,70 @@ test('Dokumente: Kategorien per Ziehen am Griff umsortieren, bleibt nach dem Neu
   await page.reload();
   await expect(page.locator('.doc-categories .row', { hasText: names[1] })).toBeVisible();
   expect(await order()).toEqual([names[2], names[0], names[1]]);
+});
+
+test('Dokumente: Links in einer PDF lassen sich antippen (echte Links, Adressen im Text, Sprung zu einer Seite)', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const content =
+    'BT /F1 12 Tf 20 150 Td (Satzung online) Tj 0 -40 Td (Mehr unter www.example.org.) Tj 0 -40 Td (Weiter auf Seite 2) Tj ET';
+  // Seite 1: Link auf eine Adresse über „Satzung online“, Sprung zu Seite 2 über „Weiter auf Seite 2“, eine javascript:-Adresse
+  // (darf nicht anklickbar werden) und „www.example.org“ nur als Text.
+  const pdf = Buffer.from(
+    '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R 6 0 R]/Count 2>>endobj\n' +
+      '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Resources<</Font<</F1 5 0 R>>>>/Contents 4 0 R' +
+      '/Annots[7 0 R 8 0 R 9 0 R]>>endobj\n' +
+      `4 0 obj<</Length ${content.length}>>stream\n${content}\nendstream endobj\n` +
+      '5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n' +
+      '6 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]>>endobj\n' +
+      '7 0 obj<</Type/Annot/Subtype/Link/Rect[18 145 110 162]/Border[0 0 0]/A<</S/URI/URI(https://example.org/satzung)>>>>endobj\n' +
+      '8 0 obj<</Type/Annot/Subtype/Link/Rect[18 65 130 82]/Border[0 0 0]/Dest[6 0 R/Fit]>>endobj\n' +
+      '9 0 obj<</Type/Annot/Subtype/Link/Rect[200 10 280 30]/Border[0 0 0]/A<</S/URI/URI(javascript:alert\\(1\\))>>>>endobj\n' +
+      'trailer<</Root 1 0 R>>\n%%EOF\n',
+  );
+  await login(page, 'admin', ADMIN_PASSWORD);
+  await internMenu(page, 'Dokumente');
+  await page.getByRole('button', { name: 'Dokumente verwalten' }).click();
+  await page.getByLabel('Neue Kategorie').fill(`Links ${id}`);
+  await page.getByRole('button', { name: 'Kategorie hinzufügen' }).click();
+  await expect(page.locator('.toast')).toHaveText('Kategorie angelegt');
+  await page.getByLabel('Datei').setInputFiles({ name: 'links.pdf', mimeType: 'application/pdf', buffer: pdf });
+  await page.getByLabel('Titel').fill(`Links ${id}`);
+  await page.getByLabel('Kategorie', { exact: true }).selectOption({ label: `Links ${id}` });
+  await page.getByRole('button', { name: 'Hochladen' }).click();
+  await expect(page.locator('.toast')).toHaveText(`„Links ${id}“ hochgeladen`);
+
+  await login(page, 'mitglied1');
+  await internMenu(page, 'Dokumente');
+  const group = page.locator('.doc-group', { hasText: `Links ${id}` });
+  await group.getByRole('button', { name: `Links ${id} (1)` }).click();
+  await group
+    .locator('.doc-card', { hasText: `Links ${id}` })
+    .getByRole('button', { name: 'Öffnen' })
+    .click();
+  await expect(page.getByAltText(`Links ${id}, Seite 1 von 2`)).toBeVisible();
+
+  // Echter Link der Datei und Adresse aus dem Text: öffnen außerhalb der App
+  const fileLink = page.getByRole('link', { name: 'Link öffnen: https://example.org/satzung' });
+  await expect(fileLink).toHaveAttribute('href', 'https://example.org/satzung');
+  await expect(fileLink).toHaveAttribute('target', '_blank');
+  await expect(fileLink).toHaveAttribute('rel', 'noopener noreferrer');
+  await expect(page.getByRole('link', { name: 'Link öffnen: https://www.example.org/' })).toHaveAttribute(
+    'href',
+    'https://www.example.org/',
+  );
+  // Nur diese beiden: javascript: wird nicht anklickbar
+  await expect(page.locator('a.pdf-link')).toHaveCount(2);
+  // Die Fläche liegt über dem Text des Links (oberes Drittel der Seite, links)
+  const pageBox = (await page.getByAltText(`Links ${id}, Seite 1 von 2`).boundingBox())!;
+  const linkBox = (await fileLink.boundingBox())!;
+  expect(linkBox.y - pageBox.y).toBeLessThan(pageBox.height / 3);
+  expect(linkBox.x - pageBox.x).toBeLessThan(pageBox.width / 4);
+
+  // Sprung innerhalb der PDF: rollt zu Seite 2, die Adresse der App bleibt
+  const before = page.url();
+  await page.getByRole('button', { name: 'Zu Seite 2' }).click();
+  await expect(page.locator('[data-page-box="2"]')).toBeInViewport();
+  expect(page.url()).toBe(before);
 });
 
 test('PDF: Seiten erst zeichnen, wenn sie ins Bild scrollen, als JPEG', async ({ page }) => {
@@ -8563,14 +8848,78 @@ test('Inventar: anlegen, umlagern, Menge mit Grund ändern, Verlauf zeigt alle S
   await expect(all).toHaveCount(5);
   await expect(all.filter({ hasText: 'Halle' }).first()).toContainText('Menge: 4 Stück → 5 Stück');
 
-  // Aufräumen
+  // Zurück im Inventar ist die Gruppe noch aufgeklappt, wie beim Verlassen.
   await page.getByRole('button', { name: /Zurück zum Inventar/ }).click();
-  await group.locator('.inventory-group-head').click();
-  for (const place of ['Halle', 'Lager']) {
-    await group.locator(`.inventory-entry[data-location="${place}"]`).getByRole('button', { name: 'Löschen' }).click();
+  await expect(group.locator('.inventory-entry[data-location="Halle"]')).toBeVisible();
+
+  // Materialliste: Kategorie am Material gilt für alle Orte; ein weiterer Ort gehört zum selben Material.
+  await group.getByRole('button', { name: 'Material bearbeiten' }).click();
+  const material = group.locator('.inventory-material-form');
+  await material.getByLabel('Kategorie (optional)').fill('Feste');
+  await material.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.locator('.toast')).toHaveText('Material gespeichert');
+  await expect(group.locator('.inventory-entry[data-location="Halle"] .inventory-entry-meta')).toHaveText('Feste');
+  await expect(lager.locator('.inventory-entry-meta')).toHaveText('Feste');
+  await group.getByRole('button', { name: 'Ort hinzufügen' }).click();
+  const place = group.locator('.inventory-material .inventory-form');
+  await place.getByLabel(/Menge/).fill('2');
+  await place.getByLabel('Ort').fill('Keller');
+  await place.getByRole('button', { name: 'Anlegen' }).click();
+  await expect(page.locator('.toast')).toHaveText('Eintrag angelegt');
+  await expect(group.locator('.inventory-group-places')).toHaveText('an 3 Orten');
+  await expect(group.locator('.inventory-sum')).toHaveText('12 Stück');
+
+  // Vormerken für heute über alle Orte: mehr als frei geht nicht, dann „Jetzt ausgeben“ vom ersten Ort, zurücknehmen.
+  // Heute in der Zeitzone des Browsers (Europe/Berlin), nicht der des Testrechners: sonst scheitert der Test kurz nach Mitternacht.
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date());
+  await group.getByRole('button', { name: 'Vormerken' }).click();
+  const reserve = group.locator('.inventory-reserve-form');
+  await reserve.getByLabel('Für').selectOption({ index: 1 });
+  await reserve.getByLabel('Von').fill(today);
+  await reserve.getByLabel('Bis').fill(today);
+  await expect(reserve.locator('.inventory-free')).toHaveText('Im Zeitraum frei: 12 Stück');
+  await reserve.getByLabel(/Menge/).fill('13');
+  await reserve.getByRole('button', { name: 'Vormerken' }).click();
+  await expect(reserve.locator('.form-error')).toHaveText('Im Zeitraum sind nur 12 Stück frei.');
+  await reserve.getByLabel(/Menge/).fill('3');
+  await reserve.getByRole('button', { name: 'Vormerken' }).click();
+  await expect(page.locator('.toast')).toHaveText('Vorgemerkt');
+  await expect(group.locator('.inventory-group-places')).toHaveText('an 3 Orten · 1 vorgemerkt');
+  const reservation = group.locator('.inventory-reservation');
+  await expect(reservation.locator('.badge')).toHaveText('heute abzuholen');
+  // Normales Ausgeben warnt, wenn es danach für die Vormerkung nicht mehr reicht (12 − 3 = 9 frei), sperrt aber nicht.
+  await lager.getByRole('button', { name: 'Ausgeben' }).click();
+  const plainIssue = lager.locator('.inventory-issue-form');
+  await plainIssue.getByLabel('Menge').fill('5');
+  await expect(plainIssue.locator('.inventory-issue-warning')).toHaveCount(0);
+  await plainIssue.getByLabel('Menge').fill('10');
+  await expect(plainIssue.locator('.inventory-issue-warning')).toContainText('nur 9 Stück frei');
+  await plainIssue.getByRole('button', { name: 'Abbrechen' }).click();
+  await reservation.getByRole('button', { name: 'Jetzt ausgeben' }).click();
+  const issueNow = reservation.locator('.inventory-reservation-issue');
+  await expect(issueNow.locator('.inventory-issue-place[data-location="Halle"] input')).toHaveValue('3');
+  await issueNow.getByRole('button', { name: 'Ausgeben' }).click();
+  await expect(page.locator('.toast')).toHaveText('Ausgegeben');
+  await expect(group.locator('.inventory-sum')).toHaveText('9 Stück im Lager · 3 Stück ausgegeben');
+  const issuedRow = group.locator('.inventory-issued-entry');
+  await expect(issuedRow.locator('.inventory-entry-meta')).toContainText('zurück bis');
+  await page.getByRole('button', { name: 'Vormerkungen' }).click();
+  await expect(page.locator('.inventory-reservation-issued .inventory-reservation', { hasText: title })).toContainText('Halle');
+  await page.goBack();
+  await issuedRow.getByRole('button', { name: 'Zurücknehmen' }).click();
+  await issuedRow.locator('.inventory-return-form').getByRole('button', { name: 'Zurücknehmen' }).click();
+  await expect(page.locator('.toast')).toHaveText('Zurückgenommen');
+  await expect(group.locator('.inventory-sum')).toHaveText('12 Stück');
+
+  // Aufräumen: Einträge löschen; das Material bleibt ohne Bestand, bis es selbst gelöscht wird.
+  for (const where of ['Halle', 'Keller', 'Lager']) {
+    await group.locator(`.inventory-entry[data-location="${where}"]`).getByRole('button', { name: 'Löschen' }).click();
     await expect(page.locator('.toast')).toHaveText('Eintrag gelöscht');
-    await expect(group.locator(`.inventory-entry[data-location="${place}"]`)).toHaveCount(0);
+    await expect(group.locator(`.inventory-entry[data-location="${where}"]`)).toHaveCount(0);
   }
+  await expect(group.locator('.inventory-group-places')).toHaveText('kein Bestand');
+  await group.getByRole('button', { name: 'Material löschen' }).click();
+  await expect(page.locator('.toast')).toHaveText('Material gelöscht');
   await expect(page.locator('.inventory-group', { hasText: title })).toHaveCount(0);
 });
 

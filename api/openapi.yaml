@@ -230,6 +230,21 @@ paths:
                 items: { $ref: '#/components/schemas/InventoryIssue' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
+  /me/inventory-reservations:
+    get:
+      tags: [Eigene Daten]
+      summary: Für mich vorgemerkt (Inventar), nur lesen
+      description: Vormerkungen der angemeldeten Person, die noch abzuholen sind; auch ohne Recht für das Inventar. Nur mit Bereich Inventar (sonst 403).
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/InventoryReservation' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
   /me/attendance:
     get:
       tags: [Eigene Daten]
@@ -1561,7 +1576,7 @@ paths:
       summary: Alle Termine des internen Kalenders (Mitglieder und Anwärter)
       description: |
         Aus der gewählten Quelle: in der App gepflegt (`app`, Kennungen mit `i` davor, direkt aus der Datenbank),
-        Google Kalender oder eine iCal-Adresse. Jeder Termin hat `responses` (Zu- und Absagen). Bei Google und iCal hält der Server die letzte gute Fassung bereit (bis `calendar_cache_minutes` frisch) und erneuert sie
+        Google Kalender oder eine iCal-Adresse. Jeder Termin hat `responses` (Zu- und Absagen), Termine aus Google auch ihre Anhänge (`attachments`). Bei Google und iCal hält der Server die letzte gute Fassung bereit (bis `calendar_cache_minutes` frisch) und erneuert sie
         im Hintergrund. Ist sie veraltet und der Kalender gerade nicht erreichbar, kommt die alte Fassung
         mit 200. 502 nur, wenn es noch keine Fassung gibt; ein solcher Fehler wird etwa 60 Sekunden gemerkt.
       x-capability: calendar
@@ -2186,8 +2201,9 @@ paths:
                 required: [id, chunk_size, max_bytes]
                 properties:
                   id: { type: string, description: Kennung der Sitzung (32 Hex-Zeichen) }
-                  chunk_size: { type: integer, description: Größte Länge eines Stücks in Bytes (vor Base64) }
+                  chunk_size: { type: integer, description: 'Größte Länge eines Stücks in Bytes (vor Base64); Grenze für Stücke außer der Reihe' }
                   max_bytes: { type: integer }
+                  parallel: { type: integer, description: 'So viele Stücke dürfen gleichzeitig unterwegs sein (fehlt bei älteren Versionen: nur nacheinander)' }
         '400': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
@@ -2196,7 +2212,7 @@ paths:
     post:
       tags: [Galerie]
       summary: Video hochladen, Schritt 2 von 3, ein Stück
-      description: 'Stücke in Reihenfolge (offset = bisher angekommene Bytes). Das letzte Stück darf noch einmal kommen (Antwort verloren); es zählt nur einmal. Nur die Person, die die Sitzung angelegt hat.'
+      description: 'Ein Stück direkt hinter dem Angekommenen (offset = received, beliebig lang bis chunk_size) oder, gleichzeitig mit anderen, weiter hinten: dann offset ein Vielfaches von chunk_size und genau chunk_size lang (das letzte kürzer). Es zählt zu received, sobald alles davor da ist. Ein Stück darf noch einmal kommen (Antwort verloren); es zählt nur einmal. Nur die Person, die die Sitzung angelegt hat.'
       x-capability: 'manage_settings, manage_gallery oder submit_gallery'
       requestBody:
         required: true
@@ -2218,7 +2234,7 @@ paths:
                 type: object
                 required: [received]
                 properties:
-                  received: { type: integer, description: Bisher angekommene Bytes }
+                  received: { type: integer, description: 'Bisher ohne Lücke angekommene Bytes' }
         '400': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
@@ -3148,6 +3164,7 @@ paths:
                 visibility: { type: string, enum: [members, managers], default: members }
                 file: { $ref: '#/components/schemas/DocumentFile' }
                 translations: { $ref: '#/components/schemas/TitleTranslationsInput' }
+                text: { type: string, description: 'Text aus der Datei für die Suche (liest die App im Browser aus); ohne HTML gespeichert, höchstens 200000 Zeichen. Leer = Datei ohne Text, fehlt = noch nicht ausgelesen.' }
       responses:
         '201':
           description: Angelegt
@@ -3155,6 +3172,29 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/DocumentInfo' }
         '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /documents/texts:
+    get:
+      tags: [Verwaltung]
+      summary: Text aus den Dateien der sichtbaren Dokumente, für die Suche in der App
+      description: |
+        Wie die Liste nur Dokumente, die die Person sehen darf. Getrennt von `GET /documents`, damit die Liste klein bleibt; die App lädt die Texte erst beim Suchen.
+      x-capability: 'view_documents oder view_restricted_documents'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, version, text]
+                  properties:
+                    id: { type: integer }
+                    version: { type: string, description: 'Fassung der Datei wie in DocumentInfo' }
+                    text: { type: [string, 'null'], description: "'' = Datei ohne Text (Scan, Bild), null = noch nicht ausgelesen" }
         '403': { $ref: '#/components/responses/Error' }
 
   /documents/{id}:
@@ -3210,12 +3250,47 @@ paths:
               required: [file]
               properties:
                 file: { $ref: '#/components/schemas/DocumentFile' }
+                text: { type: string, description: 'Text der neuen Fassung für die Suche; fehlt er, gilt das Dokument als noch nicht ausgelesen.' }
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DocumentInfo' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /documents/{id}/text:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      tags: [Verwaltung]
+      summary: Text einer Datei für die Suche nachtragen (liest die App im Browser aus)
+      description: |
+        Für Dateien, die vor der Suche hochgeladen wurden. Gespeichert nur, wenn `version` die aktuelle Fassung ist (sonst `saved: false`).
+      x-capability: manage_documents
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text, version]
+              properties:
+                text: { type: string, description: "Text aus der Datei, '' = Datei ohne Text" }
+                version: { type: string, description: 'Fassung, aus der der Text stammt' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: integer }
+                  version: { type: string }
+                  saved: { type: boolean }
         '400': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
@@ -3858,13 +3933,14 @@ paths:
   /attachments:
     post:
       tags: [Schwarzes Brett]
-      summary: Dateianhang hochladen (Schwarzes Brett, E-Mails)
+      summary: Dateianhang hochladen (Schwarzes Brett, E-Mails, Termine der App)
       description: |
-        Für alle mit `post_board` oder `send_mail`. Jeder Dateityp, höchstens `max_bytes` (`GET /attachments/limits`,
+        Für alle mit `post_board`, `send_mail`, `manage_events` oder `manage_calendar`. Jeder Dateityp, höchstens `max_bytes` (`GET /attachments/limits`,
         20 MB oder weniger, wenn der Server kleinere Anfragen annimmt). Die Datei ist zunächst ein Entwurf des Kontos;
-        `POST /board`, `PATCH /board/{id}` bzw. `POST /mails` übernehmen sie über ihre Kennung. Nie gespeicherte
+        `POST /board`, `PATCH /board/{id}`, `POST /mails` bzw. `POST`/`PATCH` von `/events` und `/calendar/entries`
+        übernehmen sie über ihre Kennung. Nie gespeicherte
         Entwürfe werden nach 7 Tagen gelöscht.
-      x-capability: 'post_board oder send_mail'
+      x-capability: 'post_board, send_mail, manage_events oder manage_calendar'
       requestBody:
         required: true
         content:
@@ -3892,7 +3968,7 @@ paths:
     get:
       tags: [Schwarzes Brett]
       summary: Höchstgröße eines Anhangs
-      x-capability: 'post_board oder send_mail'
+      x-capability: 'post_board, send_mail, manage_events oder manage_calendar'
       responses:
         '200':
           description: OK
@@ -4595,8 +4671,8 @@ paths:
       summary: Alle Einträge des Inventars, nach Bezeichnung und Ort (Issue #6)
       description: |
         Ansehen mit `view_inventory`, ändern mit `manage_inventory` (Standardrolle „Inventar verwalten“, Admins); Mitglieder ohne das Recht → 403. Ein Ort je
-        Eintrag; dasselbe Material an zwei Orten sind zwei Einträge. Gelöschte Einträge fehlen. Die App gruppiert nach
-        Bezeichnung (ohne Unterschied in Groß- und Kleinschreibung) und summiert je Einheit.
+        Eintrag; dasselbe Material an zwei Orten sind zwei Einträge mit derselben `material_id` (Materialliste,
+        `GET /inventory/materials`). Gelöschte Einträge fehlen. Die App gruppiert nach Material und summiert je Einheit.
       x-capability: view_inventory
       responses:
         '200':
@@ -4612,9 +4688,11 @@ paths:
       tags: [Inventar]
       summary: Eintrag anlegen
       description: |
-        `title` und `location` sind Pflicht, `quantity` ≥ 0 (Standard 0). Unterscheidet sich ein Ort, eine Kategorie oder
-        Einheit nur in Groß- und Kleinschreibung von einer vorhandenen, gilt deren Schreibweise. Verlauf: ein Eintrag
-        `create` mit allen gesetzten Feldern (`old: null`).
+        `location` ist Pflicht, dazu `material_id` oder `title`; `quantity` ≥ 0 (Standard 0). Mit `title`: Gibt es ein
+        Material mit dieser Bezeichnung und Einheit (ohne Unterschied in Groß- und Kleinschreibung), kommt der Eintrag
+        dazu (Bezeichnung, Einheit und Kategorie vom Material), sonst entsteht ein neues Material. Unterscheidet sich ein
+        Ort nur in Groß- und Kleinschreibung von einem vorhandenen, gilt dessen Schreibweise. Unbekannte `material_id` →
+        404. Verlauf: ein Eintrag `create` mit allen gesetzten Feldern (`old: null`).
       x-capability: manage_inventory
       requestBody:
         required: true
@@ -4678,8 +4756,9 @@ paths:
       description: |
         Nur genannte Felder ändern sich. Menge absolut (`quantity`) oder als Änderung (`adjust`, z. B. 1 oder -1 für die
         Knöpfe − und +); beides zusammen → 400, unter 0 → 400. `location` berichtigt nur den Ort (ohne Zusammenführen);
-        Bestand an einen anderen Ort bringt `POST /inventory/{id}/move`. Verlauf: ein Eintrag `update` mit den geänderten
-        Feldern; ändert sich nichts, kein Eintrag. Gelöscht oder unbekannt → 404.
+        Bestand an einen anderen Ort bringt `POST /inventory/{id}/move`. `title`, `unit` und `category` gehören zum
+        Material und ändern sich für alle Orte (wie `PATCH /inventory/materials/{id}`). Verlauf: ein Eintrag `update` mit
+        den geänderten Feldern; ändert sich nichts, kein Eintrag. Gelöscht oder unbekannt → 404.
       x-capability: manage_inventory
       requestBody:
         required: true
@@ -4719,6 +4798,84 @@ paths:
                 type: object
                 properties:
                   deleted: { type: boolean }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /inventory/materials:
+    get:
+      tags: [Inventar]
+      summary: Materialliste
+      description: |
+        Jedes Material (Bezeichnung, Einheit, Kategorie) hat eine feste ID; die Einträge je Ort und die Ausgaben verweisen
+        darauf. Auch Materialien, die gerade an keinem Ort liegen. Einträge ohne Material (von vor der Materialliste oder
+        von einer älteren Version) ordnet der Server beim ersten Zugriff nach Bezeichnung und Einheit zu.
+      x-capability: view_inventory
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/InventoryMaterial' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /inventory/materials/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      tags: [Inventar]
+      summary: Material ändern (gilt für alle Orte)
+      description: |
+        Nur genannte Felder ändern sich. Jeder Eintrag des Materials bekommt einen Verlaufseintrag `update`. Ein anderes
+        Material mit derselben Bezeichnung und Einheit → 400. Gelöscht oder unbekannt → 404.
+      x-capability: manage_inventory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string, maxLength: 100 }
+                unit: { type: [string, 'null'], maxLength: 20 }
+                category: { type: [string, 'null'], maxLength: 100 }
+                reason: { type: [string, 'null'], maxLength: 255 }
+      responses:
+        '200':
+          description: Geändert
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InventoryMaterial' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Inventar]
+      summary: Material löschen
+      description: |
+        Nur, wenn an keinem Ort mehr etwas liegt und nichts ausgegeben ist (sonst 400). Leere Einträge an Orten werden mit
+        gelöscht (Verlaufseintrag `delete`). Optional `reason` im Inhalt (oder als Query-Parameter).
+      x-capability: manage_inventory
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, maxLength: 255 }
+      responses:
+        '200':
+          description: Gelöscht
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deleted: { type: boolean }
+        '400': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
 
@@ -4879,6 +5036,179 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/InventoryIssue' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /inventory/reservations:
+    get:
+      tags: [Inventar]
+      summary: Alle Vormerkungen
+      description: Nach Beginn sortiert, mit Zustand (state) und offenen Ausgaben daraus.
+      x-capability: view_inventory
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/InventoryReservation' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Inventar]
+      summary: Material für ein Mitglied vormerken
+      description: |
+        Für ganze Tage von–bis, über alle Orte des Materials. Reicht es im Zeitraum nicht (Bestand an allen Orten plus
+        was aus Vormerkungen unterwegs ist, minus die höchste Tagessumme anderer Vormerkungen und Ausgaben aus
+        Vormerkungen bis zu ihrem Rückgabedatum), gibt es 400 mit „nur X frei“. Keine Benachrichtigungen.
+      x-capability: manage_inventory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [material_id, user_id, quantity, starts_on, ends_on]
+              properties:
+                material_id: { type: integer }
+                user_id: { type: integer, description: Mitglied (wie beim Ausgeben) }
+                quantity: { type: [number, string], description: 'Größer als 0; Komma erlaubt' }
+                starts_on: { type: string, format: date, description: 'Nicht in der Vergangenheit' }
+                ends_on: { type: string, format: date, description: 'Nicht vor dem Beginn, höchstens 366 Tage' }
+                note: { type: [string, 'null'], maxLength: 1000 }
+      responses:
+        '201':
+          description: Vorgemerkt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InventoryReservation' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /inventory/availability:
+    get:
+      tags: [Inventar]
+      summary: Was von einem Material im Zeitraum frei ist
+      x-capability: view_inventory
+      parameters:
+        - { name: material_id, in: query, required: true, schema: { type: integer } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: exclude, in: query, required: false, description: 'Vormerkung, die nicht zählt (beim Ändern)', schema: { type: integer } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  material_id: { type: integer }
+                  title: { type: string }
+                  unit: { type: [string, 'null'] }
+                  stock: { type: number, description: Bestand an allen Orten }
+                  free: { type: number, description: Im ganzen Zeitraum frei }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /inventory/reservations/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      tags: [Inventar]
+      summary: Vormerkung ändern
+      description: Nur offene (nicht ausgegeben, nicht storniert, Zeitraum nicht vorbei). Ein laufender Beginn darf bleiben. Nicht genug frei → 400.
+      x-capability: manage_inventory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                user_id: { type: integer, description: Mitglied (wie beim Ausgeben) }
+                quantity: { type: [number, string], description: 'Größer als 0; Komma erlaubt' }
+                starts_on: { type: string, format: date, description: 'Nicht in der Vergangenheit' }
+                ends_on: { type: string, format: date, description: 'Nicht vor dem Beginn, höchstens 366 Tage' }
+                note: { type: [string, 'null'], maxLength: 1000 }
+      responses:
+        '200':
+          description: Geändert
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InventoryReservation' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /inventory/reservations/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Inventar]
+      summary: Vormerkung stornieren
+      description: Nur, solange nichts ausgegeben ist (sonst 400).
+      x-capability: manage_inventory
+      responses:
+        '200':
+          description: Storniert
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InventoryReservation' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /inventory/reservations/{id}/issue:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Inventar]
+      summary: Jetzt ausgeben (aus einer Vormerkung)
+      description: |
+        Vom ersten bis zum letzten Tag. Je Ort (Eintrag des Materials) eine Menge; zusammen höchstens die vorgemerkte
+        Menge. Jede Teilmenge wird eine Ausgabe an die Person mit `reservation_id` und `due_on` = letzter Tag.
+      x-capability: manage_inventory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [parts]
+              properties:
+                parts:
+                  type: array
+                  items:
+                    type: object
+                    required: [item_id, quantity]
+                    properties:
+                      item_id: { type: integer }
+                      quantity: { type: [number, string] }
+                note: { type: [string, 'null'], maxLength: 1000, description: 'Vorgabe: die Notiz der Vormerkung' }
+                reason: { type: [string, 'null'], maxLength: 255 }
+      responses:
+        '200':
+          description: Ausgegeben
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InventoryReservation' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /members/{id}/inventory-reservations:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Inventar]
+      summary: Vormerkungen einer Person
+      x-capability: view_inventory
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/InventoryReservation' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
   /inventory/{id}/move:
@@ -7222,12 +7552,15 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [end_year, terms, equipment]
+                required: [end_year, terms, equipment, reservations]
                 properties:
                   end_year: { type: integer }
                   equipment:
                     type: [number, 'null']
                     description: 'Ausrüstung, die die Person noch hat (Summe der Mengen, Issue #575); null ohne Bereich Inventar'
+                  reservations:
+                    type: [integer, 'null']
+                    description: 'Offene Vormerkungen aus dem Inventar für die Person (noch abzuholen); null ohne Bereich Inventar'
                   terms:
                     type: array
                     items:
@@ -10560,10 +10893,19 @@ components:
           additionalProperties:
             type: object
             additionalProperties: { type: string }
+    InventoryMaterial:
+      type: object
+      required: [id, title, unit, category]
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        unit: { type: [string, 'null'] }
+        category: { type: [string, 'null'] }
     InventoryItem:
       type: object
       properties:
         id: { type: integer }
+        material_id: { type: [integer, 'null'], description: Material der Materialliste }
         title: { type: string }
         quantity: { type: number, minimum: 0, description: 'Bis zu drei Nachkommastellen' }
         unit: { type: [string, 'null'] }
@@ -10576,8 +10918,10 @@ components:
         updated_at: { type: string, format: date-time }
     InventoryInput:
       type: object
-      required: [title, location]
+      required: [location]
+      description: Mit `material_id` oder `title`.
       properties:
+        material_id: { type: integer, description: Vorhandenes Material; dann zählen title, unit und category nicht }
         title: { type: string, maxLength: 100 }
         quantity:
           description: 0 oder mehr, höchstens drei Nachkommastellen; Zahl oder Text mit Komma oder Punkt.
@@ -10614,6 +10958,7 @@ components:
       properties:
         id: { type: integer }
         item_id: { type: integer, description: Eintrag, von dem es ausgegeben wurde }
+        material_id: { type: [integer, 'null'], description: Material der Materialliste }
         user_id: { type: [integer, 'null'], description: 'null: Konto gelöscht' }
         name: { type: string, description: Name des Kontos bzw. der gespeicherte Name nach dem Löschen }
         deleted: { type: boolean }
@@ -10625,6 +10970,43 @@ components:
         issued_on: { type: string, format: date }
         note: { type: [string, 'null'] }
         issued_by_name: { type: [string, 'null'] }
+        reservation_id: { type: [integer, 'null'], description: 'Aus dieser Vormerkung ausgegeben' }
+        due_on: { type: [string, 'null'], format: date, description: 'Zurück bis (letzter Tag der Vormerkung); ohne Vormerkung null' }
+        overdue: { type: boolean, description: 'Rückgabedatum vorbei, noch nicht zurück' }
+    InventoryReservation:
+      type: object
+      description: |
+        Vormerkung: Material der Materialliste (über alle Orte) für eine Person an ganzen Tagen. state: reserved (kommt
+        noch), due (heute abzuholen), expired (nicht abgeholt, Zeitraum vorbei), issued (ausgegeben, noch nicht ganz
+        zurück), returned (alles zurück), cancelled (storniert).
+      required: [id, material_id, user_id, name, deleted, title, category, unit, quantity, starts_on, ends_on, note, state, overdue, issues]
+      properties:
+        id: { type: integer }
+        material_id: { type: integer }
+        user_id: { type: [integer, 'null'], description: 'null: Konto gelöscht' }
+        name: { type: string }
+        deleted: { type: boolean }
+        title: { type: string }
+        category: { type: [string, 'null'] }
+        unit: { type: [string, 'null'] }
+        quantity: { type: number, description: 'Vorgemerkt; nach dem Ausgeben die ausgegebene Menge' }
+        starts_on: { type: string, format: date }
+        ends_on: { type: string, format: date, description: 'Letzter Tag (= Rückgabedatum der Ausgabe)' }
+        note: { type: [string, 'null'] }
+        state: { type: string, enum: [reserved, due, expired, issued, returned, cancelled] }
+        overdue: { type: boolean, description: 'Ausgegeben und Rückgabedatum vorbei' }
+        issues:
+          type: array
+          description: Offene Ausgaben aus dieser Vormerkung (je Ort)
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              item_id: { type: integer }
+              location: { type: string }
+              quantity: { type: number }
+        created_by_name: { type: [string, 'null'] }
+        created_at: { type: string }
     InventoryLogEntry:
       type: object
       properties:
@@ -10636,7 +11018,7 @@ components:
           description: |
             Feld => {old, new} für jedes geänderte Feld (title, quantity, unit, location, category, note; Mengen als Zahl,
             leere Texte als ""). Beim Umlagern zusätzlich `move` = {from, to, quantity, source_id, target_id, source_removed?};
-            beim Ausgeben `issue` = {issue_id, user_id, name, quantity, date, note?}, beim Zurücknehmen `return` = {issue_id,
+            beim Ausgeben `issue` = {issue_id, user_id, name, quantity, date, note?, reservation_id?, due_on?}, beim Zurücknehmen `return` = {issue_id,
             user_id, name, quantity}.
           additionalProperties: true
         reason: { type: [string, 'null'] }
@@ -11260,6 +11642,7 @@ components:
           registrations,
           reports_review,
           reports,
+          updates,
           penalties,
           points,
           ranks,
@@ -11405,15 +11788,19 @@ components:
                   people: { type: integer, description: Personen in den letzten 30 Tagen }
             members:
               type: [array, 'null']
-              description: Nur mit Erfassung je Person; alle Konten mit einer Rolle in der App
+              description: Nur mit Erfassung je Person; alle Konten mit einer Rolle in der App und die Ehemaligen (Gäste werden nicht erfasst)
               items:
                 type: object
-                required: [id, name, last_active, actions]
+                required: [id, name, last_active, actions, role, extra_roles, former, no_access]
                 properties:
                   id: { type: integer }
                   name: { type: string }
                   last_active: { type: [integer, 'null'], description: 'Unix-Zeit; null = nicht aktiv, seit die Erfassung je Person läuft' }
                   actions: { type: integer, description: 'Einträge je Person im Zeitraum (0 = im Zeitraum nicht aktiv)' }
+                  role: { type: string, description: 'Grundrolle (Schlüssel); bei Ehemaligen guest' }
+                  extra_roles: { type: array, items: { type: string }, description: Zusatzrollen (Schlüssel) }
+                  former: { type: boolean, description: Ehemalig }
+                  no_access: { type: boolean, description: 'Ohne Zugang (Mitglied ohne Anmeldung, kann nicht aktiv sein)' }
     ChangeLogSettings:
       type: object
       required: [enabled, keep_days, keep_min, keep_max]
@@ -12549,6 +12936,9 @@ components:
         myEquipment:
           type: [number, 'null']
           description: 'Ausrüstung der angemeldeten Person (Summe der Mengen, Issue #575; „Meine Ausrüstung“ nur bei > 0); null ohne Anmeldung, in der Vorschau oder ohne Bereich Inventar'
+        myReservations:
+          type: [integer, 'null']
+          description: 'Vormerkungen aus dem Inventar, die für die angemeldete Person noch abzuholen sind („Meine Ausrüstung“ auch bei > 0); null wie myEquipment'
         jubileesDue:
           type: [integer, 'null']
           description: 'Jubiläen im laufenden Jahr, noch nicht als geehrt abgehakt (Kachel „Jubiläen“, Issue #574); nur mit view_jubilees, sonst null'
@@ -12857,6 +13247,29 @@ components:
           type: array
           items: { type: string }
           description: 'Nur mit manage_calendar und ohne gesetzte Art: alle Vorschläge aus dem Titel'
+        attachments:
+          type: array
+          description: |
+            Nur in `GET /calendar`: bei der Quelle Google in Google Kalender angehängte Dateien (Google Drive), in der
+            Reihenfolge von Google; bei der Quelle App erst die verknüpften Dokumente (`documents`), dann die angehängten
+            Dateien (`files` von `/calendar/entries`, `url` = `<App>/anhang/<Kennung>`), jeweils `drive_url` null, dazu `size`. Fehlt ohne Anhänge. Sehen darf sie jeder, der
+            den Termin sieht (Recht calendar).
+          items:
+            type: object
+            properties:
+              title: { type: string }
+              mime: { type: string, description: 'MIME-Typ laut Google; leer, wenn unbekannt' }
+              url:
+                type: [string, 'null']
+                description: |
+                  Datei über die App: `<App>/terminanhang/<Termin>/<Datei>`, ausgeliefert nach Prüfung der Anmeldung und des Rechts
+                  calendar, immer als Download (401, 403, 404 nicht angehängt oder für den Google-Zugang nicht lesbar, 413 größer als
+                  20 MB bzw. Export über 10 MB, 502 Drive nicht erreichbar). Google Docs, Tabellen, Präsentationen und Zeichnungen
+                  kommen als PDF (`mime` dann application/pdf). null: nur über Google (Quelle Google mit API-Schlüssel, andere
+                  Google-eigene Dateien wie Formulare, Anhänge anderer Dienste).
+              drive_url: { type: [string, 'null'], description: 'Adresse der Datei bei Google (braucht dort eine Freigabe); leer, wenn Google keine nennt; null bei Dateien der App' }
+              size: { type: integer, description: 'Nur Dateien der App: Größe in Bytes' }
+              document_id: { type: integer, description: 'Nur verknüpfte Dokumente (`url` = Adresse des Dokuments); sie stehen vor den Dateien' }
 
     EventResponsePerson:
       type: object
@@ -12894,6 +13307,20 @@ components:
           type: object
           description: 'Nur zum Bearbeiten (`?source=1`, `/calendar/entries`, Antwort auf POST und PATCH, mit weiterer Sprache): deutsche Fassung oben, hier die Fassungen je weiterer Sprache'
           additionalProperties: { $ref: '#/components/schemas/EventTranslation' }
+        files:
+          type: array
+          description: |
+            Dateien am Termin (hochgeladen mit `POST /attachments`). Sehen und herunterladen (`url`) darf sie jeder, der den
+            Termin sieht: bei öffentlichen Terminen auch ohne Anmeldung (Recht view_events von Gast), bei
+            `/calendar/entries` wer den internen Kalender sieht (Recht calendar).
+          items: { $ref: '#/components/schemas/Attachment' }
+        documents:
+          type: array
+          description: |
+            Verknüpfte Dokumente aus „Dokumente“ (wie `GET /documents`). Sehen und öffnen (`url`) darf sie jeder, der den
+            Termin sieht, auch eingeschränkte (`visibility` managers) und bei öffentlichen Terminen auch ohne Anmeldung.
+            Leer, wenn der Bereich documents aus ist.
+          items: { $ref: '#/components/schemas/DocumentInfo' }
 
     EventTranslation:
       type: object
@@ -12921,6 +13348,14 @@ components:
           type: object
           description: 'Fassungen je weiterer eingeschalteter Sprache (nicht de, sonst → 400); nur die genannten Felder ändern sich, leeres Feld = deutsch. Antwort von POST und PATCH: die deutsche Fassung mit translations.'
           additionalProperties: { $ref: '#/components/schemas/EventTranslation' }
+        attachments:
+          type: array
+          items: { type: string }
+          description: 'Kennungen aller Dateien danach: eigene Entwürfe aus `POST /attachments` oder schon an diesem Termin; nicht genannte werden gelöscht. Fehlt: Dateien bleiben. Fremde oder unbekannte → 400.'
+        documents:
+          type: array
+          items: { type: integer }
+          description: 'IDs aller verknüpften Dokumente danach, in dieser Reihenfolge (höchstens 20): sichtbar für die Person in „Dokumente“ oder schon an diesem Termin. Fehlt: bleiben. Unbekannte, nicht sichtbare oder Bereich documents aus → 400.'
 
     NewsItem:
       type: object
@@ -12988,7 +13423,7 @@ components:
           description: |
             Nur bei Videos (MP4, WebM): Adresse zum Abspielen über die App (`…/foto/<id>/video`, außerhalb der API, auch
             bei öffentlichen Videos). Der Server reicht den mit `Range` angefragten Bereich aus Google Drive durch und
-            speichert nichts: **206** mit `Content-Range`, `Accept-Ranges: bytes` und höchstens 4 MB je Antwort (ohne
+            speichert nichts: **206** mit `Content-Range`, `Accept-Ranges: bytes` und höchstens 16 MB je Antwort (ohne
             `Range` ab dem Anfang; der Browser fordert den Rest nach). 416 mit `Content-Range: bytes */<Größe>`, wenn der
             Bereich hinter dem Ende beginnt; interne Videos ohne Mitgliedschaft 401/403; 503 mit `Retry-After`, wenn
             gerade zu viele Abrufe laufen; 502, wenn Google den Bereich nicht liefert.
@@ -13086,7 +13521,7 @@ components:
           type: array
           items: { $ref: '#/components/schemas/TitleRef' }
         joined_on:
-          description: Eintritt als JJJJ-MM-TT oder nur das Jahr JJJJ (unabhängig von der Anzeige auf der eigenen Seite), leer ohne Eintrag; nur mit Recht view_accounts
+          description: Eintritt als JJJJ-MM-TT oder nur das Jahr JJJJ, leer ohne Eintrag; mit Recht view_accounts unabhängig von der Anzeige auf der eigenen Seite, sonst nur, soweit die Person ihn dem Betrachter dort zeigt (wie in GET /directory)
           type: string
         no_access:
           description: 'Mitglied ohne Zugang (meldet sich noch nicht an, z. B. für Chroniken angelegt); nur mit Recht view_accounts, auch in GET /members/{id}'
@@ -13151,11 +13586,14 @@ components:
 
     JoinYear:
       type: object
-      required: [year, date, profile]
+      required: [year, date]
       properties:
         year: { type: integer }
         date: { type: string, description: 'Eintritt als JJJJ-MM-TT oder nur das Jahr JJJJ' }
-        profile: { $ref: '#/components/schemas/ProfileVisibility' }
+        profile:
+          description: Wem die Person den Eintritt auf ihrer Seite zeigt; fehlt in GET /members/{id} ohne Recht view_accounts
+          allOf:
+            - $ref: '#/components/schemas/ProfileVisibility'
 
     JoinYearResponse:
       type: object
@@ -13216,7 +13654,7 @@ components:
               allOf:
                 - $ref: '#/components/schemas/PersonalInfo'
             join_year:
-              description: Eintrittsjahr mit Anzeige (nur mit Recht view_accounts, ändern mit create_users; null ohne Eintrag)
+              description: Eintritt; mit Recht view_accounts samt Anzeige (profile), sonst ohne profile und nur, soweit die Person ihn dem Betrachter auf ihrer Seite zeigt; ändern mit create_users; null ohne (sichtbaren) Eintrag
               oneOf:
                 - $ref: '#/components/schemas/JoinYear'
                 - type: 'null'
@@ -14495,6 +14933,43 @@ components:
                 description: 'Nach dem Ende (ohne Ende: nach dem Beginn): after_text zeigen oder Block ausblenden',
               }
             after_text: { type: string, maxLength: 200 }
+            design:
+              {
+                type: string,
+                enum: [card, boxes, sheet, line, flip, rings, banner],
+                default: card,
+                description: 'Aussehen: card (Karte), boxes (Kästen), sheet (Kalenderblatt), line (eine Zeile), flip (Klappzahlen), rings (Kreise), banner (Banner mit Foto). Ältere Blöcke ohne design: card',
+              }
+            image:
+              {
+                type: [string, 'null'],
+                pattern: '^[a-f0-9]{32}$',
+                description: 'Nur bei banner: hochgeladenes Foto (Kennung aus POST /rich-images); gehört nach dem Speichern dem Inhalt. Mit image zählt photo_id nicht',
+              }
+            photo_id: { type: [integer, 'null'], description: 'Nur bei banner: Foto aus der Galerie (kein Video). Bei banner ist image oder photo_id Pflicht' }
+            image_url:
+              {
+                type: [string, 'null'],
+                readOnly: true,
+                description: 'Nur in Antworten: Adresse des Banner-Fotos; null, wenn der Lesende es nicht sehen darf (internes Galerie-Foto, Galerie aus) – dann die Hauptfarbe',
+              }
+            ring: { type: string, enum: [each, one], default: each, description: 'Nur bei rings: ein Kreis je Angabe (each) oder einer für alles (one)' }
+            from_date:
+              {
+                type: [string, 'null'],
+                format: date,
+                description: 'Startzeitpunkt der Kreise (Pflicht bei rings, vor dem Ziel): Ab hier leert sich der Kreis der größten Angabe bis zum Ziel',
+              }
+            from_time: { type: [string, 'null'], pattern: '^\d{2}:\d{2}$', description: 'Uhrzeit des Startzeitpunkts; ohne: 0:00 Uhr' }
+            from_at: { type: [string, 'null'], format: date-time, readOnly: true, description: 'Nur in Antworten: Startzeitpunkt der Kreise in UTC' }
+            units:
+              {
+                type: [array, 'null'],
+                items: { type: string, enum: [day, hour, minute, second] },
+                minItems: 1,
+                default: null,
+                description: 'Gewählte Angaben, in Antworten in fester Reihenfolge (day, hour, minute, second). null: automatisch immer zwei passende. Die größte gewählte nimmt den Rest auf; Angaben, die gerade null sind, blendet die App aus',
+              }
             starts_at:
               {
                 type: [string, 'null'],
@@ -14822,7 +15297,7 @@ components:
         mime: { type: string }
         size: { type: integer }
         version: { type: string, description: Wechselt mit jeder neuen Fassung }
-        url: { type: string, description: 'Auslieferung mit Prüfung der Anmeldung: <App>/dokument/<id>?v=<version>' }
+        url: { type: string, description: 'Auslieferung mit Prüfung der Anmeldung: <App>/dokument/<id>?v=<version>; an einem Termin der App verknüpft auch für alle, die den Termin sehen' }
         updated_at: { type: string }
         translations:
           type: object

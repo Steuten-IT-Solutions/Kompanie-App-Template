@@ -435,10 +435,41 @@ final class CalendarService
                     'all_day' => $allDay,
                     'location' => (string) ($item['location'] ?? ''),
                     'description' => Text::fromHtml((string) ($item['description'] ?? '')),
-                ];
+                ] + (($files = self::googleAttachments($item)) !== [] ? ['attachments' => $files] : []);
             }
         }
         return $events;
+    }
+
+    /**
+     * Anhänge eines Google-Termins (Feld attachments, höchstens 25 je Termin): Titel, Typ, Kennung der Datei in Drive und
+     * Adresse in Google. Ohne fileId (Anhang eines fremden Dienstes) bleibt nur die Adresse; ohne beides fällt er weg.
+     * Ausgeliefert werden sie über EventAttachmentService.
+     *
+     * @param array<string, mixed> $item
+     * @return list<array{file_id: string, title: string, mime: string, url: string}>
+     */
+    private static function googleAttachments(array $item): array
+    {
+        $out = [];
+        foreach (is_array($item['attachments'] ?? null) ? $item['attachments'] : [] as $a) {
+            if (!is_array($a)) {
+                continue;
+            }
+            $fileId = is_string($a['fileId'] ?? null) && preg_match('/^[A-Za-z0-9_-]{1,200}$/', $a['fileId']) === 1 ? $a['fileId'] : '';
+            $url = is_string($a['fileUrl'] ?? null) && preg_match('#^https://#i', $a['fileUrl']) === 1 ? $a['fileUrl'] : '';
+            if ($fileId === '' && $url === '') {
+                continue;
+            }
+            $title = trim(is_string($a['title'] ?? null) ? $a['title'] : '');
+            $out[] = [
+                'file_id' => $fileId,
+                'title' => $title !== '' ? mb_substr($title, 0, 200) : I18n::t('Anhang'),
+                'mime' => is_string($a['mimeType'] ?? null) ? mb_substr($a['mimeType'], 0, 120) : '',
+                'url' => $url,
+            ];
+        }
+        return $out;
     }
 
     /** Ganztägig: 'Y-m-d' (Ende exklusiv). Mit Uhrzeit: ISO 8601 in der Zeitzone der Kompanie. */

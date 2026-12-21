@@ -14,7 +14,7 @@ Tippe unten auf **Intern**, dann auf **{bereich.documents}** und oben auf **{ber
 ## Was du hier siehst
 - **‹ Alle {bereich.documents}**: zurück zur Liste, wie die {rolle.member} sie sehen.
 - **Dokument hochladen**: Formular für ein neues Dokument.
-- **Dokumente**: alle {bereich.documents}, nach Kategorien geordnet, mit **Sortierung**. Bei jedem stehen Kategorie, Stand, Art und Größe der Datei und für wen es sichtbar ist, dazu **Bearbeiten** (Stift), **Neue Fassung** und **Löschen** (Mülleimer).
+- **Dokumente**: alle {bereich.documents}, nach Kategorien geordnet, mit Suchfeld und **Sortierung** wie in der Liste für die {rolle.member} (siehe [{bereich.documents}](seite:dokumente)). Bei jedem stehen Kategorie, Stand, Art und Größe der Datei und für wen es sichtbar ist, dazu **Bearbeiten** (Stift), **Neue Fassung** und **Löschen** (Mülleimer).
 - **Kategorien**: Feld **Neue Kategorie** mit dem Knopf **Kategorie hinzufügen** und darunter die Liste der Kategorien mit der Zahl ihrer {bereich.documents}, **Umbenennen** und **Löschen**.
 
 ## So gehst du vor
@@ -60,11 +60,15 @@ In dieser Reihenfolge stehen die Kategorien auch bei den {rolle.member}n.
 Hat der Admin unter **Einstellungen → Sprachen** Englisch eingeschaltet, trägt ein Admin die englischen Titel der {bereich.documents} und Namen der Kategorien dort im Abschnitt **Übersetzungen** in den Gruppen **{bereich.documents}** und **Kategorien der Dokumente** ein. Hier im Formular steht dazu nur ein Hinweis mit Link dorthin. Wer die App auf Englisch nutzt, sieht diese Namen; ohne Eintrag erscheint der deutsche. Die Datei selbst ist für alle Sprachen dieselbe. Hier bearbeitest du immer die deutschen Namen, auch wenn du die App selbst auf Englisch benutzt.
 
 ## Gut zu wissen
+- Wer Termine pflegt, kann ein Dokument mit einem Termin verknüpfen. Am Termin sieht es dann jeder, der den Termin sieht, auch wenn es hier eingeschränkt ist. Löschst du das Dokument, verschwindet es auch am Termin.
 - Erlaubt sind PDF, Word, Excel, PowerPoint, OpenDocument sowie JPG- und PNG-Bilder, höchstens 20 MB. Nimmt der Server nur kleinere Dateien an, steht die Grenze unter dem Formular.
 - Der Titel darf höchstens 191 Zeichen lang sein. Zwei Kategorien dürfen nicht gleich heißen.
 - **Nur wer eingeschränkte {bereich.documents} sehen darf** eignet sich z. B. für Kassenberichte. Das sind alle, die {bereich.documents} pflegen, und alle mit dem Recht **Eingeschränkte {bereich.documents} sehen**. Andere {rolle.member} sehen solche {bereich.documents} gar nicht; in der Liste steht bei ihnen **Eingeschränkt**.
 - Löschst du eine Kategorie, bleiben ihre {bereich.documents} erhalten und stehen danach unter **Weitere {bereich.documents}**.
 - Wer ein Dokument auf dem Gerät gespeichert hatte, bekommt nach einer neuen Fassung beim nächsten Öffnen die neue. Gelöschte {bereich.documents} entfernt die App auch von den Geräten der {rolle.member}, sobald sie dort die Liste der {bereich.documents} öffnen.
+- Beim Hochladen liest die App den Text aus PDF-, Word-, Excel-, PowerPoint- und OpenDocument-Dateien, damit die Suche ihn findet. Das passiert auf deinem Gerät und kann bei langen Dateien ein paar Sekunden dauern. Gescannte PDFs und Bilder haben keinen Text.
+- Bei Dateien, die hochgeladen wurden, bevor es die Suche gab, holt die App das nach: Öffnest du diese Seite, liest sie im Hintergrund eine Datei nach der anderen. Solange das läuft, steht unter dem Suchfeld „Suche vorbereiten: … von … Dateien gelesen“. Brichst du ab oder hast kein Netz, macht sie beim nächsten Öffnen weiter.
+- **Nicht durchsuchbar** steht bei Dateien ohne Text (Scan, Bild, alte Office-Formate .doc, .xls, .ppt). Die Suche findet sie nur über Titel und Kategorie. Lädst du z. B. statt eines Scans eine PDF mit Text als **Neue Fassung** hoch, ist sie durchsuchbar. Den Hinweis sieht nur, wer {bereich.documents} pflegt.
 - Beim Hochladen gibt es keine Benachrichtigung.
 
 ## Siehe auch

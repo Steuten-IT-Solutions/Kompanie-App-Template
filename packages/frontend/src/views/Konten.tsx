@@ -15,7 +15,7 @@ import {
 import brand from '../generated/brand';
 import { todayYmd } from '../format';
 import { installUrl } from '../install';
-import { navigate } from '../router';
+import { goBack, navigate } from '../router';
 import { AddressFields, bold, Caps, EmailField, Loading, NameFields, PhoneField, trimName, useAsync } from '../ui';
 import { normalizeEmail } from '../email';
 import { normalizePhone } from '../phone';
@@ -323,14 +323,14 @@ export function BulkNewMembers({ canPoints }: { canPoints: boolean }) {
             )}
           </div>
         )}
-        {created.length > 0 && <Credentials people={created} onDone={() => navigate('verwaltung/mitglieder')} />}
+        {created.length > 0 && <Credentials people={created} onDone={() => goBack('verwaltung/mitglieder')} />}
       </div>
     );
   }
 
   return (
     <form className="form bulk-new" onSubmit={submit}>
-      <button type="button" className="btn btn-link back" onClick={() => navigate('verwaltung/neu')}>
+      <button type="button" className="btn btn-link back" onClick={() => goBack('verwaltung/neu')}>
         {t('‹ Einzeln anlegen')}
       </button>
       <NewAccountRole label={t('Rolle für alle')} value={level} onChange={setLevel} />

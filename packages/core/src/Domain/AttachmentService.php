@@ -10,7 +10,8 @@ use KompanieApp\Core\Http\ApiError;
 use KompanieApp\Core\I18n\I18n;
 
 /**
- * Dateianhänge am Schwarzen Brett und an E-Mails aus der Verwaltung, allgemeiner Baustein wie RichImageService.
+ * Dateianhänge am Schwarzen Brett, an E-Mails aus der Verwaltung und an Terminen der App (EventAttachmentService),
+ * allgemeiner Baustein wie RichImageService.
  *
  * - Hochladen (POST /attachments, Datei Base64 im JSON) legt einen Entwurf (OWNER_DRAFT) des Kontos an. Beim Speichern
  *   einer Nachricht bzw. Mail übernimmt sie die genannten Anhänge (assign); fremde Entwürfe gehen nicht. Entwürfe, die
@@ -27,6 +28,9 @@ final class AttachmentService
     public const OWNER_DRAFT = 'draft';
     public const OWNER_BOARD = 'board';
     public const OWNER_MAIL = 'mail';
+    /** Öffentlicher Termin (events) bzw. Termin des internen Kalenders in der App (internal_events) */
+    public const OWNER_EVENT = 'event';
+    public const OWNER_CALENDAR = 'calendar_entry';
     public const DRAFT_KEEP_DAYS = 7;
     public const NAME_MAX = 200;
     private const DIR = 'anhaenge/';
@@ -244,12 +248,15 @@ final class AttachmentService
 
     /**
      * Darf $viewer den Anhang sehen? Entwürfe nur ihr Konto, am Brett wie die Nachricht (öffentliche auch ohne Anmeldung),
-     * an Mails wer sie versendet.
+     * an Mails wer sie versendet, an Terminen wer den Termin sieht (öffentliche auch ohne Anmeldung).
      *
      * @param array<string, mixed> $row
      */
     public function canView(?User $viewer, array $row): bool
     {
+        if (in_array($row['owner_type'], [self::OWNER_EVENT, self::OWNER_CALENDAR], true)) {
+            return $this->app->eventAttachments()->canSeeAppEvent($viewer, (string) $row['owner_type'], (int) $row['owner_id']);
+        }
         if ($viewer === null) {
             return $row['owner_type'] === self::OWNER_BOARD && $this->app->board()->canSeeImage(null, (int) $row['owner_id']);
         }
@@ -274,7 +281,7 @@ final class AttachmentService
         }
         $uid = is_string($uid) ? strtolower($uid) : '';
         $row = preg_match('/^[a-f0-9]{32}$/', $uid) === 1 ? $this->find($uid) : null;
-        // Ohne Anmeldung nur Anhänge öffentlicher Nachrichten am Brett; die Antwort verrät nicht, ob es andere gibt (401).
+        // Ohne Anmeldung nur Anhänge öffentlicher Nachrichten am Brett und öffentlicher Termine; die Antwort verrät nicht, ob es andere gibt (401).
         if ($row === null) {
             return $deny($viewer === null ? 401 : 404);
         }
@@ -361,7 +368,7 @@ final class AttachmentService
         return $r;
     }
 
-    private static function asciiName(string $name): string
+    public static function asciiName(string $name): string
     {
         $base = strtr($name, ['ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'Ä' => 'Ae', 'Ö' => 'Oe', 'Ü' => 'Ue', 'ß' => 'ss']);
         $base = trim((string) preg_replace('/[^A-Za-z0-9 ._-]+/', '', $base));

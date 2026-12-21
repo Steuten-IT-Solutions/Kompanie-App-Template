@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, can, config, eventKindTag, eventKinds, eventResponsesOn } from '../api';
-import { CollapsibleKindChecks, kindsOf } from '../eventKindChecks';
+import { EventKindChecks, kindsOf } from '../eventKindChecks';
 import { kindName } from '../names';
 import GuestPushButton from '../GuestPushButton';
 import { birthdaysVisible, UpcomingBirthdays, UpcomingBirthdaysCard, useUpcomingBirthdays } from '../upcomingBirthdays';
-import { navigate } from '../router';
+import { navigate, useEntryState } from '../router';
 import { eventEnd, eventStart, formatEventWhen, formatMonth, shortMonth } from '../format';
 import { downloadIcs } from '../ics';
 import { t, tn } from '../i18n';
@@ -13,8 +13,13 @@ import { mapLinkTarget, mapPlatform, mapSearchUrl } from '../address';
 import { useFocusEntry } from '../focus';
 import { Empty, ErrorBox, Loading, useAsync } from '../ui';
 import { hasEvents, prefetcher, prefetchOnTap, sources, type EventLike } from '../viewData';
-import { ResponseBar, ResponseDetails } from '../eventResponses';
+import { ResponseBar, ResponseDetails, ResponseListSheet } from '../eventResponses';
+import { Icon } from '../icons';
+import { EventAttachments } from '../eventAttachments';
+import { pruneEventFileCache } from '../offline';
+import { previewRole } from '../preview';
 import { CalendarFeedButton } from '../calendarFeed';
+import { useKeepInPlace } from '../keepInPlace';
 import type { CalendarEvent } from '../api';
 
 /** Interne Termine in der App pflegen: Quelle „In der App“ und das Recht dazu. */
@@ -52,7 +57,17 @@ function EventList({ focus, onToast }: { focus?: string; onToast: (msg: string) 
   const showBirthdays = birthdaysVisible();
   const upcoming = useUpcomingBirthdays(showBirthdays);
   const birthdays = showBirthdays ? <UpcomingBirthdaysCard state={upcoming} /> : null;
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useEntryState<string | null>('events-open', null);
+  // Klappt beim Antippen ein Termin darüber zu, bleibt der angetippte Termin trotzdem an seiner Stelle.
+  const keepInPlace = useKeepInPlace([open]);
+  // Rückmeldungen (Namen) eines Termins im Fenster
+  const [listFor, setListFor] = useState<CalendarEvent | null>(null);
+  // Offline gespeicherte Anhänge nur behalten, solange sie an einem kommenden Termin hängen. Nicht in der Vorschau:
+  // Dort sähe die Liste vielleicht weniger, die gespeicherten Anhänge des Admins blieben aber.
+  useEffect(() => {
+    if (data && !previewRole())
+      void pruneEventFileCache(data.flatMap((ev) => (ev.attachments ?? []).flatMap((a) => (a.url ? [a.url] : []))));
+  }, [data]);
 
   const groups = useMemo(() => {
     const now = new Date();
@@ -146,7 +161,14 @@ function EventList({ focus, onToast }: { focus?: string; onToast: (msg: string) 
               const map = isOpen ? mapSearchUrl(ev.location, platform) : null;
               return (
                 <li key={ev.id} className={`card event ${isOpen ? 'open' : ''} ${flash === ev.id ? 'focused' : ''}`} data-focus-id={ev.id}>
-                  <button className="event-head" onClick={() => setOpen(isOpen ? null : ev.id)} aria-expanded={isOpen}>
+                  <button
+                    className="event-head"
+                    onClick={(e) => {
+                      keepInPlace(e.currentTarget);
+                      setOpen(isOpen ? null : ev.id);
+                    }}
+                    aria-expanded={isOpen}
+                  >
                     <div className="date-badge" aria-hidden="true">
                       <span className="day">{s.getDate()}</span>
                       <span className="mon">{shortMonth(s)}</span>
@@ -166,29 +188,40 @@ function EventList({ focus, onToast }: { focus?: string; onToast: (msg: string) 
                       {ev.location && <div className="event-where">{ev.location}</div>}
                     </div>
                   </button>
-                  <ResponseBar ev={ev} onChange={replace} />
+                  <ResponseBar ev={ev} onChange={replace} onShowList={() => setListFor(ev)} />
                   {isOpen && (
+                    // Aufgeklappt in fester Reihenfolge: zum Termin, deine Antwort, Aktionen, Einstellungen (nur wer
+                    // Termine pflegt). Volle Breite unter einer Linie statt eingerückt neben der leeren Datumsspalte.
                     <div className="event-body">
                       <UntranslatedNote untranslated={ev.untranslated} />
                       {ev.description && <p className="event-desc">{ev.description}</p>}
-                      {canSetKind() && <KindPicker ev={ev} onChange={replaceKinds} />}
-                      {canSetPlaces(ev) && <PlacesPicker ev={ev} onChange={replace} />}
+                      <EventAttachments ev={ev} />
                       <ResponseDetails ev={ev} onChange={replace} />
                       <div className="event-actions">
-                        <button className="btn btn-secondary" onClick={() => downloadIcs(ev)}>
-                          {t('In meinen Kalender')}
+                        <button type="button" className="event-action" onClick={() => downloadIcs(ev)}>
+                          <Icon name="calendarAdd" />
+                          <span>{t('Kalender')}</span>
                         </button>
-                        {ev.url && (
-                          <a className="btn btn-secondary" href={ev.url} target="_blank" rel="noreferrer">
-                            {t('Mehr Infos')}
+                        {map && (
+                          <a className="event-action" href={map} {...mapLinkTarget(map)}>
+                            <Icon name="place" />
+                            <span>{t('Karte')}</span>
                           </a>
                         )}
-                        {map && (
-                          <a className="btn btn-secondary" href={map} {...mapLinkTarget(map)}>
-                            {t('Karte')}
+                        {ev.url && (
+                          <a className="event-action" href={ev.url} target="_blank" rel="noreferrer">
+                            <Icon name="info" />
+                            <span>{t('Mehr Infos')}</span>
                           </a>
+                        )}
+                        {ev.responses?.can_list && eventResponsesOn() && (
+                          <button type="button" className="event-action" onClick={() => setListFor(ev)}>
+                            <Icon name="people" />
+                            <span>{t('Rückmeldungen')}</span>
+                          </button>
                         )}
                       </div>
+                      {(canSetKind() || canSetPlaces(ev)) && <EventSettings ev={ev} onKinds={replaceKinds} onChange={replace} />}
                     </div>
                   )}
                 </li>
@@ -198,13 +231,75 @@ function EventList({ focus, onToast }: { focus?: string; onToast: (msg: string) 
         </section>
       ))}
       {notify}
+      {listFor && <ResponseListSheet ev={listFor} onClose={() => setListFor(null)} />}
     </div>
   );
 }
 
 /**
- * Terminarten eines Termins ankreuzen (mehrere möglich); speichert sofort. Eingeklappt, bis man auf „Terminarten“ tippt;
- * dann stehen nur die gewählten Arten da. Ohne Art mit Vorschlag aus dem Titel (zählt erst übernommen).
+ * Einstellungen am Termin für alle, die Termine pflegen (Terminarten, Begleitung und Plätze): eingeklappt am Ende der
+ * Karte, damit Mitglieder und Admins oben dieselbe Karte sehen. Zugeklappt fasst eine Zeile zusammen, was eingestellt ist.
+ */
+function EventSettings({
+  ev,
+  onKinds,
+  onChange,
+}: {
+  ev: CalendarEvent;
+  onKinds: (id: string, kinds: string[]) => void;
+  onChange: (ev: CalendarEvent) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const r = ev.responses;
+  const id = `event-settings-${ev.id}`;
+  const summary = [
+    canSetKind()
+      ? kindsOf(ev)
+          .map((k) => kindName(k))
+          .join(', ') || t('keine Terminart')
+      : '',
+    canSetPlaces(ev) ? placesSummary(ev) : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return (
+    <div className="event-settings">
+      <button
+        type="button"
+        className="member-filters-toggle event-settings-toggle"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+      >
+        <Icon name="edit" />
+        {t('Termin einstellen')}
+        <span className="member-filters-arrow" aria-hidden="true">
+          ›
+        </span>
+      </button>
+      {!open && summary && <p className="small muted event-settings-summary">{summary}</p>}
+      {open && (
+        <div id={id} className="stack">
+          {canSetKind() && <KindPicker ev={ev} onChange={onKinds} />}
+          {canSetPlaces(ev) && r && <PlacesPicker ev={ev} onChange={onChange} />}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** „Begleitung erlaubt · 40 Plätze“; leer ohne Begleitung und ohne Grenze. */
+function placesSummary(ev: CalendarEvent): string {
+  const r = ev.responses;
+  if (!r) return '';
+  return [r.guests_allowed ? t('Begleitung erlaubt') : '', r.capacity ? tn('{count} Platz', '{count} Plätze', r.capacity) : '']
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/**
+ * Terminarten eines Termins ankreuzen (mehrere möglich); speichert sofort. Steht in „Termin einstellen“, das schon
+ * eingeklappt ist, daher die Häkchen direkt. Ohne Art mit Vorschlag aus dem Titel (zählt erst übernommen).
  */
 function KindPicker({ ev, onChange }: { ev: CalendarEvent; onChange: (id: string, kinds: string[]) => void }) {
   const [busy, setBusy] = useState(false);
@@ -233,7 +328,7 @@ function KindPicker({ ev, onChange }: { ev: CalendarEvent; onChange: (id: string
 
   return (
     <div className="event-kind-picker">
-      <CollapsibleKindChecks id={listId} value={shown} disabled={busy} onChange={(kinds) => void choose(kinds)} />
+      <EventKindChecks id={listId} value={shown} disabled={busy} onChange={(kinds) => void choose(kinds)} />
       {current.length === 0 && suggestions.length > 0 && (
         <p className="small muted">
           {t('Vorschlag aus dem Titel: {kinds}.', { kinds: suggestions.map((k) => kindName(k)).join(', ') })}{' '}
@@ -252,20 +347,16 @@ function KindPicker({ ev, onChange }: { ev: CalendarEvent; onChange: (id: string
 }
 
 /**
- * Begleitung und Plätze eines Termins (Issue #573): eingeklappt, bis man auf „Begleitung und Plätze“ tippt. Plätze
+ * Begleitung und Plätze eines Termins (Issue #573), in „Termin einstellen“. Plätze
  * begrenzen zählt jede Zusage und jede Begleitperson; wer nicht mehr passt, kommt auf die Warteliste.
  */
 function PlacesPicker({ ev, onChange }: { ev: CalendarEvent; onChange: (ev: CalendarEvent) => void }) {
   const r = ev.responses!;
-  const [open, setOpen] = useState(false);
   const [guests, setGuests] = useState(!!r.guests_allowed);
   const [limit, setLimit] = useState(r.capacity != null);
   const [capacity, setCapacity] = useState(r.capacity != null ? String(r.capacity) : '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const summary = [r.guests_allowed ? t('Begleitung erlaubt') : '', r.capacity ? tn('{count} Platz', '{count} Plätze', r.capacity) : '']
-    .filter(Boolean)
-    .join(' · ');
 
   async function save() {
     const n = limit ? Number(capacity) : null;
@@ -277,7 +368,6 @@ function PlacesPicker({ ev, onChange }: { ev: CalendarEvent; onChange: (ev: Cale
     setError(null);
     try {
       onChange(await api.setEventPlaces(ev.id, guests, n));
-      setOpen(false);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -286,35 +376,31 @@ function PlacesPicker({ ev, onChange }: { ev: CalendarEvent; onChange: (ev: Cale
 
   return (
     <div className="event-places stack">
-      <button type="button" className="btn btn-secondary btn-block" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {summary ? t('Begleitung und Plätze: {summary}', { summary }) : t('Begleitung und Plätze')}
-      </button>
-      {open && (
-        <div className="event-places-form stack">
-          <label className="toggle">
-            <input type="checkbox" checked={guests} onChange={(e) => setGuests(e.target.checked)} />
-            <span>{t('Begleitpersonen erlauben')}</span>
+      <fieldset className="field event-places-form stack">
+        <legend className="field-label">{t('Begleitung und Plätze')}</legend>
+        <label className="toggle">
+          <input type="checkbox" checked={guests} onChange={(e) => setGuests(e.target.checked)} />
+          <span>{t('Begleitpersonen erlauben')}</span>
+        </label>
+        <label className="toggle">
+          <input type="checkbox" checked={limit} onChange={(e) => setLimit(e.target.checked)} />
+          <span>{t('Plätze begrenzen')}</span>
+        </label>
+        {limit && (
+          <label className="field">
+            <span>{t('Anzahl der Plätze (Zusagen und Begleitung)')}</span>
+            <input type="number" inputMode="numeric" min={1} step={1} value={capacity} onChange={(e) => setCapacity(e.target.value)} />
           </label>
-          <label className="toggle">
-            <input type="checkbox" checked={limit} onChange={(e) => setLimit(e.target.checked)} />
-            <span>{t('Plätze begrenzen')}</span>
-          </label>
-          {limit && (
-            <label className="field">
-              <span>{t('Anzahl der Plätze (Zusagen und Begleitung)')}</span>
-              <input type="number" inputMode="numeric" min={1} step={1} value={capacity} onChange={(e) => setCapacity(e.target.value)} />
-            </label>
-          )}
-          <button type="button" className="btn btn-primary btn-block" disabled={busy} onClick={() => void save()}>
-            {busy ? t('Speichert …') : t('Speichern')}
-          </button>
-          {error && (
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-          )}
-        </div>
-      )}
+        )}
+        <button type="button" className="btn btn-primary btn-block" disabled={busy} onClick={() => void save()}>
+          {busy ? t('Speichert …') : t('Speichern')}
+        </button>
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+      </fieldset>
     </div>
   );
 }

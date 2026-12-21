@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { can, config, type Company } from '../api';
 import {
   COMPANY_SORT_LABELS,
@@ -17,7 +17,7 @@ import { t, tn } from '../i18n';
 import RichTextView from '../richtext/RichTextView';
 import { setBrowseOrder } from '../memberSort';
 import { MemberRow } from '../MemberRow';
-import { navigate } from '../router';
+import { goBack, navigate, useEntryState } from '../router';
 import { Caps, Empty, ErrorBox, Loading, useAsync } from '../ui';
 import { sources } from '../viewData';
 
@@ -48,14 +48,6 @@ function facts(c: Company): string {
 }
 
 /**
- * Scrollposition der Liste beim Öffnen einer Kompanie: Zurück (im Browser, per Wischen oder mit „‹ Alle …“) führt wieder
- * dorthin statt an den Anfang (wie bei den Alben der Galerie).
- */
-let listScroll: number | null = null;
-/** Suche der Liste: bleibt beim Öffnen einer Kompanie und beim Zurückkehren stehen (bis zum Neuladen der App). */
-let listQuery = '';
-
-/**
  * Kompanien (Issue #280): Liste mit Logo, Suche und Sortierung (wie in der Mitgliederliste; Standard: Reihenfolge der
  * Verwaltung); Antippen öffnet die eigene Seite der Kompanie (#/kompanien/<id>). Aufgelöste stehen unten als „ehemalig“.
  */
@@ -65,11 +57,8 @@ export default function Kompanien({ id }: { id?: number }) {
 
 function CompanyList() {
   const { data, error, loading, reload } = useAsync(sources.companies.load, sources.companies.deps, sources.companies.key);
-  const [query, setQueryState] = useState(listQuery);
-  const setQuery = (q: string) => {
-    listQuery = q;
-    setQueryState(q);
-  };
+  // Suche: beim Zurückkommen aus einer Kompanie wie verlassen (die Stelle in der Liste merkt router.ts)
+  const [query, setQuery] = useEntryState('companies-query', '');
   const [stored, setStored] = useState<CompanyOrder>(loadCompanyOrder);
   // Nach Mitgliedern nur, wenn der Server die Zahlen schickt (wer die Mitgliederliste sieht).
   const sorts: CompanySort[] = (data ?? []).some((c) => c.member_count !== undefined)
@@ -89,12 +78,6 @@ function CompanyList() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [data, query, order.sort, order.dir],
   );
-  const ready = !!data;
-  useLayoutEffect(() => {
-    if (!ready || listScroll === null) return;
-    window.scrollTo(0, listScroll);
-    listScroll = null;
-  }, [ready]);
   if (loading && !data) return <Loading />;
   if (error || !data)
     return (
@@ -164,14 +147,7 @@ function CompanyList() {
       <ul className="card-list company-list">
         {list.map((c) => (
           <li key={c.id} className={`card company-card${c.active ? '' : ' inactive'}`} data-focus-id={c.id}>
-            <button
-              type="button"
-              className="company-summary"
-              onClick={() => {
-                listScroll = window.scrollY;
-                navigate(`kompanien/${c.id}`);
-              }}
-            >
+            <button type="button" className="company-summary" onClick={() => navigate(`kompanien/${c.id}`)}>
               <span className="company-logo-box">
                 <CompanyLogo company={c} />
               </span>
@@ -204,7 +180,7 @@ function CompanyDetail({ id }: { id: number }) {
   // Seite der Person: gibt es mit der Mitgliederliste, also immer, wenn der Server Mitglieder schickt.
   const linked = !!config?.features.directory && can('view_directory');
   const back = (
-    <button type="button" className="btn btn-link back" onClick={() => navigate('kompanien')}>
+    <button type="button" className="btn btn-link back" onClick={() => goBack('kompanien')}>
       {t('‹ Alle {companies}', { companies: sec.companies })}
     </button>
   );

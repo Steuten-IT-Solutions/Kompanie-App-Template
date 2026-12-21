@@ -43,7 +43,7 @@ export async function downloadAlbum(
     while (next < photos.length) {
       const i = next++;
       try {
-        blobs[i] = await fetchMedia(photos[i], signal);
+        blobs[i] = await fetchMedia(photos[i], signal, undefined, 1); // schon zwei Dateien zugleich: je Video ein Ausschnitt
       } catch (e) {
         if ((e as Error).name === 'AbortError') throw e;
       }

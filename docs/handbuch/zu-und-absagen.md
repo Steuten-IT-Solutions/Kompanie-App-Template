@@ -11,12 +11,12 @@ Tippe unten auf **{bereich.events}**. Unter jedem kommenden Termin stehen die Kn
 
 ## Was du hier siehst
 - **Zusagen** und **Absagen**: Nach deiner Antwort heißt der gewählte Knopf **Zugesagt** (grün) oder **Abgesagt** (rot).
-- **Zähler**: z. B. „5 Zusagen · 2 Absagen“. Er zeigt, wie viele schon geantwortet haben.
+- **Zähler**: z. B. „5 Zusagen · 2 Absagen“. Er zeigt, wie viele schon geantwortet haben. Mit dem Recht **Zu- und Absagen sehen** ist er ein Link (mit ›) und öffnet die Rückmeldungen.
 - **Zu- und absagen bis …**: steht da, wenn es für den Termin einen Anmeldeschluss gibt.
-- **Hinweis zu deiner Zusage** bzw. **Absage**: erscheint im aufgeklappten Termin, sobald du geantwortet hast.
+- **Deine Zusage** bzw. **Deine Absage**: leicht hinterlegter Kasten im aufgeklappten Termin, sobald du geantwortet hast. Darin **+ Hinweis hinzufügen** bzw. dein gespeicherter Hinweis mit **Ändern**.
 - **Plätze und Warteliste**: Hat der Termin begrenzte Plätze, steht unter ihm z. B. „46 von 80 Plätzen belegt · 3 auf der Warteliste“. Sind alle belegt und du sagst zu, heißt dein Knopf **Warteliste**, darunter steht dein Platz auf der Warteliste.
-- **Begleitpersonen (Anzahl)**: im aufgeklappten Termin nach deiner Zusage, wenn bei dem Termin Begleitung erlaubt ist.
-- **Rückmeldungen ansehen**: nur mit dem Recht **Zu- und Absagen sehen** (wer Termine des Kalenders pflegen darf, hat es immer). Es zeigt, wer zugesagt oder abgesagt hat und wer sich noch nicht gemeldet hat, mit den Hinweisen.
+- **Begleitpersonen** mit **−** und **+**: im Kasten **Deine Zusage**, wenn bei dem Termin Begleitung erlaubt ist.
+- **Rückmeldungen**: Knopf im aufgeklappten Termin, nur mit dem Recht **Zu- und Absagen sehen** (wer Termine des Kalenders pflegen darf, hat es immer). Er öffnet ein Fenster mit allen, die zugesagt oder abgesagt haben, und allen, die sich noch nicht gemeldet haben, mit den Hinweisen.
 
 ## So gehst du vor
 ### Zusagen oder absagen
@@ -25,13 +25,13 @@ Tippe unten auf **{bereich.events}**. Unter jedem kommenden Termin stehen die Kn
 
 ### Einen Hinweis dazuschreiben
 1. Tippe auf den Termin, damit er aufklappt.
-2. Schreibe unter **Hinweis zu deiner Zusage** bzw. **Absage** z. B. „komme später“.
-3. Tippe auf **Hinweis speichern**.
+2. Tippe im Kasten **Deine Zusage** bzw. **Deine Absage** auf **+ Hinweis hinzufügen** (steht schon ein Hinweis da, auf **Ändern**).
+3. Schreibe z. B. „komme später“ und tippe auf **Speichern**. Der Hinweis steht danach als Text im Kasten.
 
 ### Mit Begleitung zusagen
 1. Sage beim Termin zu und tippe dann auf den Termin, damit er aufklappt.
-2. Trage unter **Begleitpersonen (Anzahl)** ein, wie viele Personen du mitbringst. Namen kannst du in den Hinweis schreiben.
-3. Tippe auf **Begleitung speichern**.
+2. Stelle im Kasten **Deine Zusage** unter **Begleitpersonen** mit **+** und **−** ein, wie viele Personen du mitbringst. Namen kannst du in den Hinweis schreiben.
+3. Die App speichert die Zahl kurz nach dem letzten Tipp von selbst. Passt sie nicht mehr in die freien Plätze, meldet die App das und stellt die bisherige Zahl wieder ein.
 
 ### Umentscheiden oder zurücknehmen
 - Tippe auf den anderen Knopf, um von einer Zusage zu einer Absage zu wechseln oder umgekehrt.

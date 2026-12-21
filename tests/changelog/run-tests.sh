@@ -21,17 +21,17 @@ Einleitung mit [Link](https://example.org).
 
 ## [1.2.0] – 2026-11-03
 ### Neu
-- **Fett** und `Code` <script>alert(1)</script>
+- **Fett**: und `Code` <script>alert(1)</script>
   mit Fortsetzung
-- [Verweis](https://example.org) und [kein Verweis](javascript:alert)
-- Unter [Einstellungen → Rollen](app:einstellungen/rollen) und [Verwaltung →
+- **Verweise**: [Verweis](https://example.org) und [kein Verweis](javascript:alert)
+- **Titel mit [Weg](app:einstellungen/rollen) <b>**: Unter [Einstellungen → Rollen](app:einstellungen/rollen) und [Verwaltung →
   Einrichtungen → Ämter](app:verwaltung/aemter) etwas Neues
 ### Behoben
-- Etwas
+- **Etwas behoben**: Etwas
 
 ## [1.1.0] - 2026-11-01
 ### Geändert
-- Anders
+- **Anders**: Anders
 MD
 OUT="$(check gut.md --version=1.2.0)" || fail "Gültiges Beispiel abgelehnt: $OUT"
 OUT="$(check gut.md --version=1.2.0 --require-version)" || fail "Release mit passender Version abgelehnt: $OUT"
@@ -57,15 +57,18 @@ Text ohne Unterabschnitt
 #### Zu tief
 ### Neu
 Kein Listenpunkt
-- [Hilfe](seite:kalender)
+- **Hilfe**: [Hilfe](seite:kalender)
+- Ohne Titel
+- **Titel ohne Doppelpunkt** danach
 
 ## [2.0] – 2026-10-03
 MD
 OUT="$(check kaputt.md --version=1.1.0 || true)"
-for want in '[Unveröffentlicht] muss der erste Abschnitt sein' 'Abschnitt [Unveröffentlicht] fehlt' 'ungültiges Datum 2026-02-30' 'unbekannter Unterabschnitt „Verbessert“' '„### Behoben“ in [1.1.0] hat keine Einträge' 'Eintrag ohne Unterabschnitt' 'nur Überschriften mit ## und ###' 'Einträge als Liste mit „- “' 'Verweise auf Handbuchseiten (seite:)' 'muss „## [Unveröffentlicht]“ oder „## [x.y.z] – JJJJ-MM-TT“ sein' '[1.1.0] muss älter sein als [1.1.0] darüber' '[1.1.0] muss älter sein als [1.0.0] darüber'; do
+for want in '[Unveröffentlicht] muss der erste Abschnitt sein' 'Abschnitt [Unveröffentlicht] fehlt' 'ungültiges Datum 2026-02-30' 'unbekannter Unterabschnitt „Verbessert“' '„### Behoben“ in [1.1.0] hat keine Einträge' 'Eintrag ohne Unterabschnitt' 'nur Überschriften mit ## und ###' 'Einträge als Liste mit „- “' 'Verweise auf Handbuchseiten (seite:)' 'muss „## [Unveröffentlicht]“ oder „## [x.y.z] – JJJJ-MM-TT“ sein' '[1.1.0] muss älter sein als [1.1.0] darüber' '[1.1.0] muss älter sein als [1.0.0] darüber' 'Zeile 20: Eintrag ohne Titel' 'Zeile 21: Eintrag ohne Titel'; do
   grep -qF "$want" <<< "$OUT" || fail "Fehler nicht erkannt: $want – $OUT"
 done
-ok "Reihenfolge, doppelte Versionen, Datum, Unterabschnitte, leere Abschnitte und Verweise werden gemeldet"
+grep -qF 'Zeile 19: Eintrag ohne Titel' <<< "$OUT" && fail "Eintrag mit Titel abgelehnt: $OUT"
+ok "Reihenfolge, doppelte Versionen, Datum, Unterabschnitte, leere Abschnitte, Verweise und Einträge ohne Titel werden gemeldet"
 
 printf '# Changelog\n\n## [Unveröffentlicht]\n\n## [1.3.0] – 2026-11-05\n### Neu\n- Zu früh\n\n## [1.2.0] – 2026-11-06\n### Neu\n- Datum später\n' > "$T/zukunft.md"
 OUT="$(check zukunft.md --version=1.2.0 || true)"
@@ -77,7 +80,7 @@ ok "Version über der Kern-Version und Datum nach einer neueren Version werden g
 OUT="$(check gut.md --version=1.3.0 --require-version || true)"
 grep -qF 'Für die Kern-Version 1.3.0 (Datei VERSION) fehlt der Abschnitt' <<< "$OUT" || fail "Fehlende Version nicht erkannt: $OUT"
 check gut.md --version=1.3.0 > /dev/null || fail "Ohne --require-version darf die neue Version noch fehlen"
-sed 's/^## \[Unveröffentlicht\]$/## [Unveröffentlicht]\n### Neu\n- Noch offen/' "$T/gut.md" > "$T/offen.md"
+sed 's/^## \[Unveröffentlicht\]$/## [Unveröffentlicht]\n### Neu\n- **Noch offen**: Noch offen/' "$T/gut.md" > "$T/offen.md"
 check offen.md --version=1.2.0 > /dev/null || fail "Einträge unter Unveröffentlicht ohne --require-version abgelehnt"
 OUT="$(check offen.md --version=1.2.0 --require-version || true)"
 grep -qF '[Unveröffentlicht] ist nicht leer' <<< "$OUT" || fail "Nicht leeres Unveröffentlicht zum Release nicht erkannt: $OUT"
@@ -109,7 +112,7 @@ ok "Fehlerhaftes Changelog wird nicht ausgegeben"
 # Ausgabe für die App
 php scripts/changelog.php --app="$T/gut.json" --src="$T/gut.md" --version=1.2.0 > /dev/null
 php scripts/changelog.php --app="$T/offen.json" --src="$T/offen.md" --version=1.2.0 > /dev/null
-printf '# Changelog\n\n## [Unveröffentlicht]\n### Neu\n- **Fett** und `Code` <script>alert(1)</script> mit Fortsetzung\n\n## [1.3.0] – 2026-11-05\n### Neu\n- **Fett** und `Code`\n  <script>alert(1)</script>   mit Fortsetzung\n\n## [1.2.0] – 2026-11-03\n### Neu\n- **Fett** und `Code` <script>alert(1)</script>\n  mit Fortsetzung\n' > "$T/gleich.md"
+printf '# Changelog\n\n## [Unveröffentlicht]\n### Neu\n- **Fett**: und `Code` <script>alert(1)</script> mit Fortsetzung\n\n## [1.3.0] – 2026-11-05\n### Neu\n- **Fett**: und `Code`\n  <script>alert(1)</script>   mit Fortsetzung\n\n## [1.2.0] – 2026-11-03\n### Neu\n- **Fett**: und `Code` <script>alert(1)</script>\n  mit Fortsetzung\n' > "$T/gleich.md"
 php scripts/changelog.php --app="$T/gleich.json" --src="$T/gleich.md" --version=1.3.0 > /dev/null
 php -r '
 $d = json_decode(file_get_contents($argv[1]), true);
@@ -125,6 +128,9 @@ $h = implode("\n", array_column($v[0]["eintraege"], "html"));
 foreach (["<strong>Fett</strong>", "<code>Code</code>", "&lt;script&gt;", "mit Fortsetzung", "<a href=\"https://example.org\"", "kein Verweis", "<a href=\"#/einstellungen/rollen\">Einstellungen → Rollen</a>", "<a href=\"#/verwaltung/aemter\">Verwaltung → Einrichtungen → Ämter</a>"] as $w) {
     if (!str_contains($h, $w)) $fail("HTML ohne $w: $h");
 }
+// Titel: der fette Anfang ohne Sternchen und Doppelpunkt, maskiert, Wege als Verweis
+$t = array_column($v[0]["eintraege"], "titel");
+if ($t[0] !== "Fett" || $t[1] !== "Verweise" || $t[2] !== "Titel mit <a href=\"#/einstellungen/rollen\">Weg</a> &lt;b&gt;") $fail("Titel: " . json_encode($t));
 if (str_contains($h, "<script") || str_contains($h, "javascript:") || str_contains($h, "<li>") || str_contains($h, "<ul>")) $fail("HTML nicht sauber: $h");
 // Kennungen: aus dem Text, gleich bei gleichem Text unabhängig vom Zeilenumbruch, gleiche Texte -2 ab der älteren Version
 $id = $v[0]["eintraege"][0]["id"];

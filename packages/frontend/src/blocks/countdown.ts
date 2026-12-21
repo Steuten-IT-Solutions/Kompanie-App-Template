@@ -1,9 +1,10 @@
 // Countdown-Block: Phase, angezeigte Angaben und nächster Zeitpunkt zum Neuzeichnen (ohne React, für Tests).
 
 import { tn } from '../i18n';
+import type { CountdownUnit } from '../api';
 
 export type CountdownPhase = 'before' | 'running' | 'after';
-export type CountdownUnit = 'day' | 'hour' | 'minute' | 'second';
+export type { CountdownUnit };
 export interface CountdownPart {
   value: number;
   unit: CountdownUnit;
@@ -45,6 +46,43 @@ export function countdownParts(ms: number): [CountdownPart, CountdownPart] {
   ];
 }
 
+/** Alle Angaben in fester Reihenfolge, größte zuerst, mit ihrer Länge in Sekunden. */
+export const COUNTDOWN_UNITS: readonly CountdownUnit[] = ['day', 'hour', 'minute', 'second'];
+const SECONDS: Record<CountdownUnit, number> = { day: 86_400, hour: 3600, minute: 60, second: 1 };
+
+/**
+ * Angaben für einen Countdown mit selbst gewählten Einheiten ($units, null: automatisch wie countdownParts).
+ * - Die größte gewählte Einheit nimmt alles darüber auf (nur Stunden und Minuten: 195 Tage = 4.703 Stunden).
+ * - Kleinere, nicht gewählte Einheiten fallen weg (abgerundet).
+ * - Jede Angabe, die gerade null ist, wird ausgeblendet, auch in der Mitte („3 Tage 5 Minuten“).
+ * - Wären alle gewählten Angaben null, obwohl noch Zeit bleibt (z. B. nur Tage, noch 5 Stunden): automatisch.
+ */
+export function chosenParts(ms: number, units?: readonly CountdownUnit[] | null): CountdownPart[] {
+  const chosen = COUNTDOWN_UNITS.filter((u) => units?.includes(u));
+  if (chosen.length === 0) return countdownParts(ms);
+  let rest = Math.max(0, Math.ceil(ms / 1000));
+  const parts: CountdownPart[] = [];
+  for (const unit of chosen) {
+    const value = Math.floor(rest / SECONDS[unit]);
+    rest -= value * SECONDS[unit];
+    if (value > 0) parts.push({ value, unit });
+  }
+  return parts.length > 0 || ms <= 0 ? parts : countdownParts(ms);
+}
+
+/**
+ * Füllung der Kreise (0 bis 1) zu den angezeigten Angaben $parts bei $ms Restzeit:
+ * - Die größte Angabe (und bei einem Kreis für alles der eine Kreis) leert sich vom Startzeitpunkt bis zum Ziel:
+ *   Restzeit geteilt durch die ganze Zeit von $fromMs bis $startMs. Ohne gültigen Startzeitpunkt: voll.
+ * - Jede kleinere Angabe füllt ihren Kreis anteilig zur nächstgrößeren Einheit (Stunden von 24, Minuten von 60, …).
+ */
+export function ringFill(parts: CountdownPart[], ms: number, fromMs: number, startMs: number): { total: number; parts: number[] } {
+  const span = startMs - fromMs;
+  const total = span > 0 && Number.isFinite(span) ? Math.min(1, Math.max(0, ms / span)) : 1;
+  const parent: Record<CountdownUnit, number> = { day: 1, hour: 24, minute: 60, second: 60 };
+  return { total, parts: parts.map((p, i) => (i === 0 ? total : Math.min(1, p.value / parent[p.unit]))) };
+}
+
 const LABELS: Record<CountdownUnit, (value: number) => string> = {
   day: (n) => tn('Tag', 'Tage', n),
   hour: (n) => tn('Stunde', 'Stunden', n),
@@ -59,11 +97,12 @@ export function unitLabel(value: number, unit: CountdownUnit): string {
 
 /**
  * Millisekunden bis zur nächsten Änderung der Anzeige bei $ms Restzeit: unter einer Stunde je Sekunde, sonst je Minute
- * (höchstens bis zur Grenze einer Stunde, ab der Sekunden gezeigt werden).
+ * (höchstens bis zur Grenze einer Stunde, ab der Sekunden gezeigt werden). Mit gewählten Sekunden ($units) immer je Sekunde.
  */
-export function nextTick(ms: number): number {
+export function nextTick(ms: number, units?: CountdownUnit[] | null): number {
   if (ms <= 0) return 1000;
-  if (ms <= HOUR) return ((ms - 1) % 1000) + 1;
+  // Gewählte Sekunden ändern sich immer jede Sekunde, nicht erst in der letzten Stunde
+  if (ms <= HOUR || units?.includes('second')) return ((ms - 1) % 1000) + 1;
   return Math.min(((ms - 1) % 60_000) + 1, ms - HOUR);
 }
 
@@ -121,9 +160,15 @@ export function remaining(now: number, startsAt: string, timeZone?: string): num
 }
 
 /** Wartezeit bis zum nächsten Phasenwechsel (laufend: bis zum Ende), gedeckelt, damit Timer nicht überlaufen. */
-export function nextChange(now: number, startsAt: string | null, endsAt: string | null, timeZone?: string): number | null {
+export function nextChange(
+  now: number,
+  startsAt: string | null,
+  endsAt: string | null,
+  timeZone?: string,
+  units?: CountdownUnit[] | null,
+): number | null {
   const phase = countdownPhase(now, startsAt, endsAt);
-  if (phase === 'before') return nextTick(remaining(now, startsAt as string, timeZone));
+  if (phase === 'before') return nextTick(remaining(now, startsAt as string, timeZone), units);
   if (phase === 'running') return Math.min(Date.parse(endsAt as string) - now, DAY);
   return null;
 }

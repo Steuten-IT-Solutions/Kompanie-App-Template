@@ -19,13 +19,14 @@ Tap **{bereich.events}** at the bottom. This is usually also the app’s start p
 ## Step by step
 ### View an event
 1. Tap the event. It expands and shows the description, if there is one.
-2. If you like, tap one of the buttons below it (see below).
-3. Tap the event again to collapse it.
+2. If the event has files, e.g. a flyer, they are listed with 📎 below the description. Tap one: PDFs and pictures open in the app, other files you get with **Download**. Once opened, it says **available offline**.
+3. If you like, tap one of the buttons below it (see below).
+4. Tap the event again to collapse it.
 
-![Expanded event with description and the “Add to my calendar” and “Map” buttons](bild:termine-und-kalender-termin)
+![Expanded event with description and the “Calendar” and “Map” buttons](bild:termine-und-kalender-termin)
 
-The buttons of an expanded event:
-- **Add to my calendar**: the app downloads a calendar file. Open it, and your phone or computer offers to add the event to your own calendar.
+The buttons of an expanded event sit side by side, each with a symbol and a short word:
+- **Calendar**: the app downloads a calendar file. Open it, and your phone or computer offers to add the event to your own calendar.
 - **More info**: opens a web page about the event. The button only appears if a link has been entered for the event.
 - **Map**: shows the location in a maps app: on Android you choose the app (e.g. Google Maps or Waze), on iPhone and Mac Apple Maps opens, on a PC Google Maps. The button only appears if a location is given.
 

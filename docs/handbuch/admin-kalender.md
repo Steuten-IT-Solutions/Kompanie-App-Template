@@ -41,6 +41,12 @@ Tippe unten auf **Verwaltung**, dann auf **Einstellungen** und unter **Termine u
 3. Wähle in der App bei **Quelle** **Google Kalender (Kalender-IDs)** und trage die ID bei **Google-Kalender-IDs** ein. Mehrere trennst du durch Komma.
 4. Tippe auf **Speichern**.
 
+### Dateien an Termine hängen (Google Kalender)
+1. Öffne den Termin in Google Kalender am Computer und tippe auf **Bearbeiten**.
+2. Klicke unter der Beschreibung auf das Symbol für **Anhang** und wähle eine Datei aus Google Drive oder lade eine hoch, z. B. die Tagesordnung als PDF.
+3. Speichere den Termin. Fragt Google nach der Freigabe für die Gäste, kannst du **Nicht freigeben** wählen: Die App holt die Datei selbst über den Google-Zugang.
+4. Nach der nächsten Aktualisierung steht die Datei in der App am Termin. Alle, die den Termin sehen, können sie öffnen, ohne Google-Konto.
+
 ### Die Quelle wechseln
 1. Wähle bei **Quelle** eine andere Quelle und ergänze, was sie braucht.
 2. Tippe auf **Speichern**. Ab dann zeigt die App nur noch die Termine der neuen Quelle. Die Angaben und in der App gepflegten Termine der bisherigen Quelle bleiben gespeichert und erscheinen wieder, wenn du zurückwechselst.
@@ -87,6 +93,7 @@ Hat eure App außer Deutsch auch Englisch eingeschaltet, trägst du die englisch
 - Zu- und Absagen sind anfangs aus, auch nach dem Update auf die Version, die sie neu bringt. Erst mit dem Haken bei **Zu- und Absagen bei Terminen** gibt es sie.
 - Ist der Haken gesetzt, können bei jedem Termin des internen Kalenders alle mit dem Recht **Bei Terminen des internen Kalenders zu- und absagen** zu- oder absagen, bei jeder Quelle. {rolle.member} haben das Recht anfangs, {rolle.guest} nicht. Wer wie geantwortet hat, sehen nur Personen mit dem Recht **Kalender pflegen**, auch bei Google Kalender und iCal-Adresse, unter **{bereich.events}** im aufgeklappten Termin.
 - Die Erinnerung an Zu- und Absagen kommt einmal am Tag zur Uhrzeit der Erinnerung (unter **Benachrichtigungen**, üblich 18 Uhr), auf Geräten mit eingeschalteten Benachrichtigungen und, wenn der Mailversand eingerichtet ist, per E-Mail an alle, die das nicht abgeschaltet haben. Hat ein Termin aus der App einen Anmeldeschluss, kommt sie am Tag vor dem Anmeldeschluss statt die eingestellten Tage vor Beginn. Wer abgesagt hat, bekommt auch die Erinnerung am Vortag zu diesem Termin nicht.
+- Anhänge an Terminen öffnet die App über den Google-Zugang. Das verbundene Google-Konto muss die Datei lesen dürfen (z. B. weil sie in seinem Drive liegt oder mit ihm geteilt ist). Google Docs, Tabellen und Präsentationen zeigt die App als PDF. Dateien über 20 MB (bei Google Docs über 10 MB) kann die App nicht öffnen. Google-Formulare und Anhänge ohne Google-Zugang (nur Kalender-IDs mit API-Schlüssel) öffnen sich in Google Drive; dafür brauchen Mitglieder dort eine Freigabe. Über eine iCal-Adresse kommen keine Anhänge.
 - Terminarten gelten bei jeder Quelle, auch bei Google Kalender und iCal-Adresse. Die App speichert die Art selbst und ändert nichts im Google Kalender. Ein Termin kann mehrere Arten haben. Steht der Name einer Art als eigenes Wort im Titel eines Termins, schlägt die App sie vor. Eine neue Anwesenheitsliste übernimmt die Arten ihres Termins, sonst diesen Vorschlag.
 - Ohne Schild bleibt die Art am Termin gespeichert und zählt weiter, z. B. für die Aufnahme von Anwärtern. Wer Termine pflegt, sieht sie im aufgeklappten Termin, und in der Anwesenheit steht sie wie bisher an der Liste.
 - Entfernst du eine Terminart aus der Liste, behalten Termine und Anwesenheitslisten sie. Legst du sie später neu an, steht sie wieder als Schild am Termin.

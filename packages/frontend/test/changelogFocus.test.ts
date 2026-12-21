@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { changelogFocus, changelogUrl, type ChangelogSection } from '../src/changelogFocus.ts';
 
-const neu = (...ids: string[]): ChangelogSection[] => [{ art: 'Neu', eintraege: ids.map((id) => ({ id, html: id })) }];
+const neu = (...ids: string[]): ChangelogSection[] => [{ art: 'Neu', eintraege: ids.map((id) => ({ id, titel: id, html: id })) }];
 const versionen = [
   { version: '1.2.0', abschnitte: neu('e11111111', 'e22222222') },
   { version: '1.1.0', abschnitte: neu('e33333333', 'e22222222-2') },

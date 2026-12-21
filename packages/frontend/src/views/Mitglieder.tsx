@@ -25,7 +25,7 @@ import {
   type MemberSort,
 } from '../memberSort';
 import { MemberRow } from '../MemberRow';
-import { navigate, redirect } from '../router';
+import { navigate, redirect, useEntryState } from '../router';
 import { PersonName } from '../skeleton';
 import { neighbors, usePrefetchChain, useSwipeDrag } from '../swipe';
 import { OfficesView, PersonOffices, useOffices } from './Aemter';
@@ -399,7 +399,12 @@ function MemberPage({
             {offices && (
               <section>
                 <h3 className="section-title">{sec.offices}</h3>
-                <PersonOffices userId={userId} empty={t('Keine {offices} eingetragen.', { offices: sec.offices })} />
+                <PersonOffices
+                  userId={userId}
+                  empty={t('Keine {offices} eingetragen.', { offices: sec.offices })}
+                  // Eintritt, soweit die Person ihn zeigt (die Liste enthält ihn nur dann); Ehemalige wie eingetragen
+                  joined={f ? f.joined_on || f.joined_year : m?.join_date || (m?.join_year ? String(m.join_year) : null)}
+                />
               </section>
             )}
           </>
@@ -426,7 +431,7 @@ function MemberList({ former = false }: { former?: boolean }) {
     [],
     former ? undefined : sources.directoryCounts.key,
   );
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useEntryState(former ? 'former-query' : 'directory-query', '');
   // Filter nach Kompanie (Issue #280): nur, wenn Personen Kompanien haben; 0 = alle.
   const [companyId, setCompanyId] = useState(0);
   const companies = useMemo(() => companyOptions(data ?? []), [data]);

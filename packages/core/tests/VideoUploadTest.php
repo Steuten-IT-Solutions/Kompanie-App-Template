@@ -105,6 +105,15 @@ final class VideoUploadTest extends TestCase
         return array_map('basename', glob($this->dir . '/private/einreichungen/*') ?: []);
     }
 
+    /** Hochgeladene Videos bekommen ihre Aufnahmezeit aus dem Kopf der Datei (Ortszeit wie bei Fotos). */
+    public function testUploadedVideoKeepsCaptureTime(): void
+    {
+        $video = VideoTimeTest::mp4((int) gmmktime(10, 15, 0, 1, 6, 2026), false, false, 4000);
+        $id = $this->send($video, 'album', 'Neujahr.mp4');
+        $this->ok('POST', '/gallery/video-uploads/finish', ['upload' => $id, 'width' => 1920, 'height' => 1080, 'duration' => 3.0]);
+        $this->assertSame('2026-01-06 11:15:00', $this->app->db->scalar("SELECT taken_at FROM {photos} WHERE name = 'Neujahr.mp4'"));
+    }
+
     public function testAdminUploadsVideoIntoAlbumInChunksAndItPlaysFromTheServer(): void
     {
         // Rechte: ohne manage_settings nicht ins Album, ohne beide Rechte gar nicht
@@ -198,6 +207,34 @@ final class VideoUploadTest extends TestCase
         $this->assertSame([], array_keys(Backup::fileList($this->app->files, $tables)));
         $this->ok('DELETE', '/admin/gallery/photos/' . $photoId);
         $this->assertSame([], $this->stored());
+    }
+
+    public function testChunksMayArriveAtTheSameTimeAndOutOfOrder(): void
+    {
+        $this->users->current = $this->admin;
+        $start = $this->ok('POST', '/gallery/video-uploads', ['album_id' => $this->album, 'name' => 'Umzug.mp4', 'size' => 1, 'purpose' => 'album']);
+        $step = (int) $start['chunk_size'];
+        $this->assertSame(VideoUploadService::PARALLEL, $start['parallel']);
+        $this->ok('POST', '/gallery/video-uploads/cancel', ['upload' => $start['id']]);
+        $video = $this->mp4(2 * $step + 1000);
+        $id = (string) $this->ok('POST', '/gallery/video-uploads', ['album_id' => $this->album, 'name' => 'Umzug.mp4', 'size' => strlen($video), 'purpose' => 'album'])['id'];
+        $piece = fn (int $at, ?int $len = null): array => ['upload' => $id, 'offset' => $at, 'data' => base64_encode(substr($video, $at, $len ?? $step))];
+
+        // Das letzte und das mittlere Stück kommen vor dem ersten; „received“ zählt erst, was ohne Lücke da ist
+        $this->assertSame(0, $this->ok('POST', '/gallery/video-uploads/chunk', $piece(2 * $step))['received']);
+        $this->assertSame(0, $this->ok('POST', '/gallery/video-uploads/chunk', $piece($step))['received']);
+        $this->assertSame(0, $this->ok('POST', '/gallery/video-uploads/chunk', $piece($step))['received'], 'noch einmal: schon da');
+        // Außer der Reihe nur an einer Grenze von chunk_size und in voller Länge
+        $this->assertSame(400, $this->call('POST', '/gallery/video-uploads/chunk', $piece($step + 10))->status);
+        $this->assertSame(400, $this->call('POST', '/gallery/video-uploads/chunk', $piece($step, 10))->status);
+        $this->assertSame(400, $this->call('POST', '/gallery/video-uploads/finish', ['upload' => $id])->status, 'noch nicht vollständig');
+        $this->assertSame(strlen($video), $this->ok('POST', '/gallery/video-uploads/chunk', $piece(0))['received']);
+        $this->assertSame(strlen($video), $this->ok('POST', '/gallery/video-uploads/chunk', $piece($step))['received'], 'Antwort verloren: schon da');
+
+        $album = $this->ok('POST', '/gallery/video-uploads/finish', ['upload' => $id, 'poster' => $this->poster(), 'width' => 1920, 'height' => 1080, 'duration' => 3.0, 'intern' => false]);
+        $this->assertSame('video', $album['uploads'][0]['type']);
+        $mp4 = array_values(array_filter($this->stored(), static fn (string $f): bool => str_ends_with($f, '.mp4')))[0];
+        $this->assertSame($video, file_get_contents($this->dir . '/private/einreichungen/' . $mp4), 'in richtiger Reihenfolge zusammengesetzt');
     }
 
     public function testVideoWithoutPosterIsReadyWithoutThumbnail(): void
@@ -294,6 +331,6 @@ final class VideoUploadTest extends TestCase
         $this->assertSame(404, $this->call('POST', '/gallery/video-uploads/finish', ['upload' => $id])->status);
         $this->assertTrue(VideoUploadService::signatureOk('webm', "\x1A\x45\xDF\xA3"));
         $this->assertFalse(VideoUploadService::signatureOk('mp4', "\x1A\x45\xDF\xA3abcdefgh"));
-        $this->assertSame(GalleryService::VIDEO_CHUNK, 4 * 1024 * 1024);
+        $this->assertSame(GalleryService::VIDEO_CHUNK, 16 * 1024 * 1024);
     }
 }

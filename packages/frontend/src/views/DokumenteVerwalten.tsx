@@ -1,12 +1,26 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useDragSort, useSaveQueue } from '../dragSort';
 import { api, type DocCategory, type DocumentInfo, type DocumentMeta, type DocVisibility } from '../api';
 import brand from '../generated/brand';
 import { formatBytes, formatDate, todayYmd } from '../format';
-import { navigate } from '../router';
+import { goBack } from '../router';
 import { Empty, ErrorBox, FileInput, Loading, useAsync } from '../ui';
 import { docGroupKey, groupDocuments, groupKey } from '../documents';
-import { ACCEPT, DocGroupSection, DocSortSelect, typeLabel, useDocSort, useOpenGroups, VISIBILITY_LABELS } from './Dokumente';
+import {
+  ACCEPT,
+  DocGroupSection,
+  DocSearchField,
+  DocSnippets,
+  fetchFile,
+  DocSortSelect,
+  typeLabel,
+  useDocSearch,
+  useDocSort,
+  useOpenGroups,
+  VISIBILITY_LABELS,
+} from './Dokumente';
+import { extractText, fileExt, hasTextFormat } from '../docText';
+import { previewRole } from '../preview';
 import { confirmAsk, promptAsk } from '../ask';
 import { IconButton } from '../icons';
 import { t, tn } from '../i18n';
@@ -87,6 +101,55 @@ const titleFromFile = (name: string) =>
     .trim();
 
 /** Wer Dokumente pflegt (manage_documents), verwaltet hier alle Dokumente und ihre Kategorien. */
+/**
+ * Text für die Suche bei Dateien nachholen, die vor der Suche hochgeladen wurden (Text noch nicht ausgelesen): beim
+ * Öffnen dieser Seite automatisch im Hintergrund, eine Datei nach der anderen. Die App lädt jede Datei einmal, liest den
+ * Text (docText.ts) und speichert ihn. Ohne Netz oder bei einem Fehler hört sie auf und macht beim nächsten Öffnen
+ * weiter. Bilder und alte Office-Formate haben keinen Text; sie werden ohne Laden als „ohne Text“ gespeichert.
+ * Nicht in der Vorschau als andere Person (die soll nichts ändern). Gibt den Fortschritt zurück, solange es läuft.
+ */
+function useTextBackfill(
+  docs: DocumentInfo[] | undefined,
+  texts: ReadonlyMap<number, string | null> | null,
+  onDone: () => void,
+): { done: number; count: number } | null {
+  const [progress, setProgress] = useState<{ done: number; count: number } | null>(null);
+  const started = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!docs || !texts || started.current || previewRole()) return;
+    // Nur Dokumente, deren Text zur aktuellen Fassung „noch nicht ausgelesen“ ist (texts enthält nur aktuelle Fassungen).
+    const todo = docs.filter((d) => texts.has(d.id) && texts.get(d.id) === null);
+    if (todo.length === 0) return;
+    started.current = true;
+    void (async () => {
+      let done = 0;
+      setProgress({ done, count: todo.length });
+      for (const doc of todo) {
+        if (!mounted.current) return;
+        try {
+          const text = hasTextFormat(doc.ext) ? await extractText(await fetchFile(doc), doc.ext) : '';
+          await api.setDocumentText(doc.id, text, doc.version);
+        } catch {
+          break; // ohne Netz o. Ä.: beim nächsten Öffnen weiter
+        }
+        done++;
+        if (mounted.current) setProgress({ done, count: todo.length });
+      }
+      if (!mounted.current) return;
+      setProgress(null);
+      if (done > 0) onDone();
+    })();
+  }, [docs, texts, onDone]);
+  return progress;
+}
+
 export default function DokumenteVerwalten({ onToast }: { onToast: (msg: string) => void }) {
   // Zum Bearbeiten die deutschen Namen samt Fassungen je Sprache
   const { data, error, loading, reload, setData } = useAsync(api.documentsSource, [], 'documents-source');
@@ -101,6 +164,8 @@ export default function DokumenteVerwalten({ onToast }: { onToast: (msg: string)
   const [formError, setFormError] = useState<string | null>(null);
   const [sort, setSort] = useDocSort();
   const { isOpen, toggle, show } = useOpenGroups();
+  const { query, setQuery, hits, texts } = useDocSearch(data?.documents, data?.categories, 'document-manage-query', true);
+  const preparing = useTextBackfill(data?.documents, texts, reload);
   const saveOrder = useSaveQueue();
   const sortCategories = useDragSort(data?.categories ?? [], reorderCategories);
 
@@ -151,10 +216,16 @@ export default function DokumenteVerwalten({ onToast }: { onToast: (msg: string)
     if (!meta.date) return setFormError(t('Bitte den Stand angeben.'));
     setBusy(true);
     try {
-      await api.createDocument(file, {
-        ...meta,
-        title: meta.title.trim(),
-      });
+      // Text für die Suche liest der Browser aus der Datei (docText.ts); ohne Text klappt das Hochladen trotzdem.
+      const text = await extractText(file, fileExt(file.name));
+      await api.createDocument(
+        file,
+        {
+          ...meta,
+          title: meta.title.trim(),
+        },
+        text,
+      );
       onToast(t('„{title}“ hochgeladen', { title: meta.title.trim() }));
       // Kategorie des neuen Dokuments aufklappen, damit man das Ergebnis sieht.
       show(docGroupKey(meta.category_id, categories));
@@ -181,7 +252,10 @@ export default function DokumenteVerwalten({ onToast }: { onToast: (msg: string)
     if (!doc || !f) return;
     const problem = checkFile(f, maxBytes);
     if (problem) return onToast(problem);
-    await run(() => api.replaceDocumentFile(doc.id, f), t('Neue Fassung von „{title}“ gespeichert', { title: doc.title }));
+    await run(
+      async () => api.replaceDocumentFile(doc.id, f, await extractText(f, fileExt(f.name))),
+      t('Neue Fassung von „{title}“ gespeichert', { title: doc.title }),
+    );
   }
 
   async function saveEdit(e: FormEvent) {
@@ -205,7 +279,7 @@ export default function DokumenteVerwalten({ onToast }: { onToast: (msg: string)
 
   return (
     <div>
-      <button className="btn btn-link back" onClick={() => navigate('dokumente')}>
+      <button className="btn btn-link back" onClick={() => goBack('dokumente')}>
         {t('‹ Alle {documents}', { documents: sec.documents })}
       </button>
 
@@ -233,13 +307,30 @@ export default function DokumenteVerwalten({ onToast }: { onToast: (msg: string)
       <input ref={replaceInput} type="file" accept={ACCEPT} hidden onChange={(e) => replace(e.target.files?.[0] ?? null)} />
 
       <h3 className="section-title">{sec.documents}</h3>
-      {docs.length === 0 ? <Empty>{t('Noch keine Dateien.')}</Empty> : <DocSortSelect value={sort} onChange={setSort} />}
-      {groupDocuments(docs, categories, sort).map((g) => {
+      {docs.length === 0 ? (
+        <Empty>{t('Noch keine Dateien.')}</Empty>
+      ) : (
+        <>
+          <DocSearchField query={query} onChange={setQuery} hits={hits} />
+          {preparing && (
+            <p className="small muted doc-search-count" role="status">
+              {t('Suche vorbereiten: {done} von {count} Dateien gelesen …', preparing)}
+            </p>
+          )}
+          <DocSortSelect value={sort} onChange={setSort} />
+        </>
+      )}
+      {groupDocuments(docs, categories, sort, hits).map((g) => {
         const key = groupKey(g);
         // Während ein Dokument bearbeitet wird, bleibt seine Kategorie offen.
         const editingHere = g.docs.some((d) => d.id === editing?.id);
         return (
-          <DocGroupSection key={key} group={g} open={editingHere || isOpen(key)} onToggle={() => !editingHere && toggle(key)}>
+          <DocGroupSection
+            key={key}
+            group={g}
+            open={editingHere || !!hits || isOpen(key)}
+            onToggle={() => !editingHere && !hits && toggle(key)}
+          >
             <ul className="card-list">
               {g.docs.map((doc) =>
                 editing?.id === doc.id ? (
@@ -259,12 +350,16 @@ export default function DokumenteVerwalten({ onToast }: { onToast: (msg: string)
                 ) : (
                   <li key={doc.id} className="card row">
                     <div className="row-main">
-                      <div className="row-title">{doc.title}</div>
+                      <div className="row-title">
+                        {doc.title}
+                        {texts?.get(doc.id) === '' && <span className="badge badge-level-guest">{t('Nicht durchsuchbar')}</span>}
+                      </div>
                       <div className="row-sub">
                         {categoryTitle(doc.category_id)} · {t('Stand {date}', { date: formatDate(doc.date) })} · {typeLabel(doc)},{' '}
                         {formatBytes(doc.size)}
                       </div>
                       <div className="row-sub">{VISIBILITY_LABELS[doc.visibility]}</div>
+                      <DocSnippets hit={hits?.get(doc.id)} />
                       <div className="row-actions">
                         <IconButton
                           icon="edit"

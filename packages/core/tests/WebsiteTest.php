@@ -91,12 +91,17 @@ final class WebsiteTest extends TestCase
     public function testHomePageAsGuest(): void
     {
         $members = $this->ok('POST', '/pages', ['title' => 'Intern', 'body' => '<p>Nur intern</p>']);
+        $png = imagecreatetruecolor(4, 3);
+        ob_start();
+        imagepng($png);
+        $uid = $this->call('POST', '/rich-images', ['file' => ['name' => 'bild.png', 'data' => base64_encode((string) ob_get_clean())]])->data['uid'];
         $page = $this->ok('POST', '/pages', ['title' => 'Willkommen', 'audience' => 'public', 'blocks' => [
             ['type' => 'text', 'html' => '<p>Hallo <b>Welt</b></p>'],
             ['type' => 'text', 'audience' => 'members', 'html' => '<p>Geheimer Treffpunkt</p>'],
             ['type' => 'notice', 'title' => 'Hinweis', 'text' => 'Bitte "pünktlich" & leise', 'tone' => 'warning'],
             ['type' => 'button', 'label' => 'Alle Termine', 'url' => '#/termine'],
             ['type' => 'countdown', 'title' => 'Schützenfest', 'source' => 'date', 'date' => '2026-11-15', 'time' => '14:30'],
+            ['type' => 'countdown', 'title' => 'Kirmes', 'source' => 'date', 'date' => '2026-11-15', 'design' => 'banner', 'image' => $uid],
         ]]);
 
         $html = $this->app->website()->renderHome();
@@ -120,6 +125,7 @@ final class WebsiteTest extends TestCase
         $this->assertStringContainsString('href="https://example.org/app/#/termine"', $html, 'Seiten der App unter der Adresse der App');
         $this->assertStringContainsString('<span class="block-countdown-value">2</span><span class="block-countdown-unit">Tage</span>', $html);
         $this->assertStringContainsString('So., 15. November 2026, 14:30 Uhr', $html);
+        $this->assertMatchesRegularExpression('~<div class="block-countdown-banner has-photo"><img class="block-countdown-photo" src="[^"]+" alt="" loading="lazy"><div class="block-countdown-over"><h2>Kirmes</h2>~', $html, 'Banner mit Foto');
         $this->assertStringContainsString('webseite.css&amp;v=', $html);
         $this->assertStringNotContainsString('<script', $html);
         $this->assertStringNotContainsString('noindex', $html);
@@ -170,6 +176,10 @@ final class WebsiteTest extends TestCase
         $this->assertSame([[1, 'Tag'], [0, 'Stunden']], BlockHtml::remaining($now, new \DateTimeImmutable('2026-11-14 12:00:00', $tz)));
         $this->assertSame([[2, 'Stunden'], [1, 'Minute']], BlockHtml::remaining($now, new \DateTimeImmutable('2026-11-13 14:01:00', $tz)));
         $this->assertSame([[5, 'Minuten'], [30, 'Sekunden']], BlockHtml::remaining($now, new \DateTimeImmutable('2026-11-13 12:05:30', $tz)));
+        $later = new \DateTimeImmutable('2026-11-16 12:05:00', $tz);
+        $this->assertSame([[3, 'Tage'], [5, 'Minuten']], BlockHtml::remaining($now, $later, ['day', 'hour', 'minute']), 'gewählt, Null ausgeblendet');
+        $this->assertSame([[72, 'Stunden'], [5, 'Minuten']], BlockHtml::remaining($now, $later, ['hour', 'minute']), 'größte nimmt den Rest auf');
+        $this->assertSame([[2, 'Stunden'], [1, 'Minute']], BlockHtml::remaining($now, new \DateTimeImmutable('2026-11-13 14:01:00', $tz), ['day']), 'alles null: automatisch');
         $this->assertSame('Sa., 26. Juni 2027 · 19:00–23:00 Uhr', BlockHtml::eventWhen(['start_date' => '2027-06-26', 'start_time' => '19:00', 'end_date' => null, 'end_time' => '23:00', 'all_day' => false]));
         $this->assertSame('25.–28. Juni 2027', BlockHtml::eventWhen(['start_date' => '2027-06-25', 'start_time' => null, 'end_date' => '2027-06-28', 'end_time' => null, 'all_day' => true]));
         $this->assertSame('30. Juni–2. Juli 2027', BlockHtml::eventWhen(['start_date' => '2027-06-30', 'start_time' => null, 'end_date' => '2027-07-02', 'end_time' => null, 'all_day' => true]));

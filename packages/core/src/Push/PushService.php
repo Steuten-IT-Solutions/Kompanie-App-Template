@@ -129,6 +129,8 @@ final class PushService
     /** Fehlermeldungen: neue Meldungen an alle mit review_reports, Antwort (geschlossen, weitergeleitet) an die meldende Person. */
     public const TYPE_REPORTS_REVIEW = 'reports_review';
     public const TYPE_REPORTS = 'reports';
+    /** Neue Version zum Einspielen (UpdateService::takeNotice nach der täglichen Prüfung), an alle mit manage_settings. */
+    public const TYPE_UPDATES = 'updates';
 
     /** Push-Dienste der Browser (wie im Projekt-Cockpit). */
     private const PUSH_HOSTS = ['/^fcm\.googleapis\.com$/', '/(^|\.)push\.services\.mozilla\.com$/', '/(^|\.)push\.apple\.com$/', '/(^|\.)notify\.windows\.com$/'];
@@ -136,6 +138,14 @@ final class PushService
     /** Grund im Änderungsprotokoll, wenn ein Abo an ein anderes Konto auf demselben Gerät geht */
     private const REASON_OTHER_ACCOUNT = 'Auf dem Gerät hat sich ein anderes Konto angemeldet';
     private const GUEST_EXPIRY_DAYS = 180;
+    /**
+     * So lange bleibt das Abo eines Kontos vorgemerkt, nachdem die App auf dem Gerät ohne Anmeldung geöffnet oder das
+     * Konto dort abgemeldet wurde (park). Meldet sich in der Zeit dasselbe Konto auf demselben Gerät wieder an, ist es
+     * mit seinen Einstellungen zurück (restoreParked); bis dahin geht nichts an das Gerät.
+     */
+    public const PARK_DAYS = 30;
+    private const PARK_KEY = 'push_parked_';
+    private const PARKED_NOTE = '; vorgemerkt: meldet sich das Konto auf dem Gerät wieder an, sind sie wieder an';
     public const MAX_GUESTS = 2000;
     /** Neue Gast-Abos je Gerät/Adresse und Stunde */
     public const GUEST_RATE = 20;
@@ -236,6 +246,7 @@ final class PushService
             self::TYPE_REGISTRATIONS => ['label' => I18n::t('Zugang beantragt: neue Anfragen'), 'features' => [], 'audience' => 'create_users', 'active' => $this->app->registrations()->enabled()],
             self::TYPE_REPORTS_REVIEW => ['label' => I18n::t('Fehlermeldungen: neue Meldungen'), 'features' => [], 'audience' => 'review_reports', 'active' => true],
             self::TYPE_REPORTS => ['label' => I18n::t('Fehlermeldungen: Antwort auf deine Meldung'), 'features' => [], 'audience' => 'account', 'active' => true],
+            self::TYPE_UPDATES => ['label' => I18n::t('Updates: neue Version verfügbar'), 'features' => [], 'audience' => 'manage_settings', 'active' => $this->app->updates()->configured()],
             self::TYPE_PENALTIES => ['label' => I18n::t('{section}: neue Einträge', ['section' => $c->sectionLabel('penalties', I18n::t('Strafen'))]), 'features' => ['penalties'], 'audience' => 'view_own_penalties'],
             self::TYPE_POINTS => ['label' => I18n::t('{section}: neue Einträge', ['section' => $c->sectionLabel('points', I18n::t('Punkte'))]), 'features' => ['points'], 'audience' => 'view_own_points'],
             self::TYPE_RANKS => ['label' => I18n::t('{section}: Beförderung oder Änderung', ['section' => $c->rankLabel()]), 'features' => ['ranks'], 'audience' => 'view_own_rank'],
@@ -365,15 +376,10 @@ final class PushService
                 $this->noteChanged([[null, $after]], $user);
             }
             if ($userId > 0) {
-                $subs = $repo->forUser($userId);
-                $removed = [];
-                foreach (array_slice($subs, 0, max(0, count($subs) - self::MAX_PER_USER)) as $old) {
-                    $repo->delete($old['id']);
-                    $removed[] = [$old, 'Mehr als ' . self::MAX_PER_USER . ' Geräte mit Benachrichtigungen: das älteste wurde entfernt'];
-                }
-                $this->noteRemoved($removed, $user ?? ChangeLogService::SYSTEM);
+                $this->trimDevices($userId, $user ?? ChangeLogService::SYSTEM);
             }
         }
+        $this->forgetParked($endpoint);
         return $repo->byEndpoint($endpoint) ?? throw ApiError::invalid(I18n::t('Das Abo konnte nicht gespeichert werden.'));
     }
 
@@ -394,6 +400,19 @@ final class PushService
             throw ApiError::notFound(I18n::t('Für dieses Gerät sind keine Benachrichtigungen aktiviert.'));
         }
         return $sub;
+    }
+
+    /** Höchstens MAX_PER_USER Geräte je Konto: die ältesten fallen weg. */
+    private function trimDevices(int $userId, User|string $actor): void
+    {
+        $repo = $this->repository();
+        $subs = $repo->forUser($userId);
+        $removed = [];
+        foreach (array_slice($subs, 0, max(0, count($subs) - self::MAX_PER_USER)) as $old) {
+            $repo->delete($old['id']);
+            $removed[] = [$old, 'Mehr als ' . self::MAX_PER_USER . ' Geräte mit Benachrichtigungen: das älteste wurde entfernt'];
+        }
+        $this->noteRemoved($removed, $actor);
     }
 
     /** @return Subscription */
@@ -429,8 +448,13 @@ final class PushService
             throw $e;
         }
         $this->repository()->delete($sub['id']);
+        if ($user !== null && $logout) {
+            $this->park($sub);
+        } else {
+            $this->forgetParked($sub['endpoint']);
+        }
         if ($user !== null) {
-            $this->noteRemoved([[$sub, $logout ? 'Vom Konto abgemeldet' : 'Auf dem Gerät ausgeschaltet']], $user);
+            $this->noteRemoved([[$sub, $logout ? 'Vom Konto abgemeldet' . self::PARKED_NOTE : 'Auf dem Gerät ausgeschaltet']], $user);
         }
         return true;
     }
@@ -559,9 +583,80 @@ final class PushService
             return false;
         }
         $this->repository()->delete($sub['id']);
+        if ($user === null) {
+            $this->park($sub);
+        } else {
+            $this->forgetParked($sub['endpoint']);
+        }
         $this->noteRemoved([[$sub, $user === null
-            ? 'App auf dem Gerät ohne Anmeldung geöffnet (Sitzung abgelaufen oder anderswo abgemeldet)'
+            ? 'App auf dem Gerät ohne Anmeldung geöffnet (Sitzung abgelaufen oder anderswo abgemeldet)' . self::PARKED_NOTE
             : self::REASON_OTHER_ACCOUNT]]);
+        return true;
+    }
+
+    /**
+     * Abo eines Kontos vormerken, statt es ganz zu vergessen (Wunsch 21.12.2026: nach einer neuen Anmeldung sollen die
+     * Benachrichtigungen wieder da sein). Es liegt nicht mehr bei den Abos, also bekommt das Gerät nichts, auch nicht als
+     * Gast; im Zwischenspeicher steht es PARK_DAYS lang unter seinem Endpoint (nur dessen Hash im Namen).
+     *
+     * @param Subscription $sub
+     */
+    private function park(array $sub): void
+    {
+        $keep = ['user_id', 'endpoint', 'p256dh', 'auth', 'types', 'offered', 'details', 'created_at', 'last_sent_at'];
+        try {
+            $this->app->cache->set(self::PARK_KEY . hash('sha256', $sub['endpoint']), array_intersect_key($sub, array_flip($keep)), self::PARK_DAYS * 86400);
+        } catch (\Throwable $e) {
+            error_log('Kompanie-App: Abo nicht vorgemerkt: ' . $e->getMessage());
+        }
+    }
+
+    /** Vormerkung eines Geräts verwerfen: Es hat wieder ein Abo, oder die Person hat es selbst ausgeschaltet. */
+    private function forgetParked(string $endpoint): void
+    {
+        try {
+            $this->app->cache->delete(self::PARK_KEY . hash('sha256', $endpoint));
+        } catch (\Throwable) {
+            // Zwischenspeicher nicht erreichbar: restoreParked prüft ohnehin, ob das Gerät schon ein Abo hat.
+        }
+    }
+
+    /**
+     * Nach der Anmeldung (die App fragt dann den Stand des Geräts ab): Ist für dieses Gerät ein Abo desselben Kontos
+     * vorgemerkt und hat das Gerät kein anderes, ist es mit den bisherigen Arten zurück. Das Gerät muss sich mit
+     * demselben auth-Geheimnis ausweisen. Ein anderes Konto auf dem Gerät verwirft die Vormerkung.
+     */
+    public function restoreParked(User $user, mixed $endpoint, mixed $auth): bool
+    {
+        $raw = WebPushCrypto::b64uDecode(is_string($auth) ? $auth : '');
+        try {
+            $endpoint = self::validEndpoint($endpoint);
+        } catch (ApiError) {
+            return false;
+        }
+        $key = self::PARK_KEY . hash('sha256', $endpoint);
+        $parked = $this->app->cache->get($key);
+        if (!is_array($parked) || ($parked['endpoint'] ?? null) !== $endpoint || $raw === null || !is_string($parked['auth'] ?? null)
+            || !hash_equals($parked['auth'], WebPushCrypto::b64uEncode($raw))) {
+            return false;
+        }
+        $repo = $this->repository();
+        $this->app->cache->delete($key); // einmalig: zurückgeholt oder verworfen
+        if (($parked['user_id'] ?? 0) !== $user->id || $repo->byEndpoint($endpoint) !== null) {
+            return false;
+        }
+        $allowed = $this->availableTypes($user);
+        $types = self::cleanTypes($parked['types'] ?? [], $allowed);
+        if ($types === []) {
+            return false;
+        }
+        $offered = is_array($parked['offered'] ?? null) ? array_values(array_filter($parked['offered'], 'is_string')) : null;
+        $repo->insert($user->id, $endpoint, (string) $parked['p256dh'], $parked['auth'], $types, (bool) ($parked['details'] ?? false), $this->app->time()->nowUtc(), $offered);
+        $after = $repo->byEndpoint($endpoint);
+        if ($after !== null) {
+            $this->noteChanged([[null, $after]]);
+        }
+        $this->trimDevices($user->id, ChangeLogService::SYSTEM);
         return true;
     }
 

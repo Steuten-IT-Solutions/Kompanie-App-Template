@@ -19,7 +19,9 @@
  *   - Eintrag
  *   ## [1.2.0] – 2026-11-03
  *   ### Neu | Geändert | Behoben | Entfernt | Sicherheit
- *   - Eintrag (**fett**, *kursiv*, `Code`, [Text](https://…); Fortsetzung eingerückt)
+ *   - **Titel**: Eintrag (**fett**, *kursiv*, `Code`, [Text](https://…); Fortsetzung eingerückt)
+ *
+ * Jeder Eintrag beginnt mit einem fetten Titel und Doppelpunkt; eingeklappt zeigt die App nur ihn.
  *
  * Wege in der App stehen als Verweis dorthin: [Einstellungen → Rollen](app:einstellungen/rollen) wird in der App ein
  * Link auf #/einstellungen/rollen. Ein Weg nur als Text (*Einstellungen → …*, *Verwaltung → …*) ist ein Fehler. Ob es
@@ -116,6 +118,9 @@ function load(string $file, string $coreVersion): array
             $errors[] = "Zeile $n: Eintrag ohne Unterabschnitt (### " . implode(', ### ', KINDS) . ')';
         } elseif (preg_match('/^- \S/u', $t)) {
             $kindHasItems = true;
+            if (entryTitle(substr($t, 2)) === null) {
+                $errors[] = "Zeile $n: Eintrag ohne Titel (so: „- **Titel**: Beschreibung“, der Titel sagt allein, was sich ändert)";
+            }
             $closeEntry();
             $entry = [$n, $t];
         } elseif (!preg_match('/^\s{2,}\S/u', $t)) {
@@ -215,6 +220,15 @@ function entryId(string $text): string
     return 'e' . substr(hash('sha256', (string) preg_replace('/\s+/u', ' ', trim($text))), 0, 8);
 }
 
+/**
+ * Titel eines Eintrags: der fette Anfang vor dem Doppelpunkt („**Titel**: …“), ohne die Sternchen; null ohne Titel.
+ * Eingeklappt zeigt die App nur ihn (Neuerungen.tsx).
+ */
+function entryTitle(string $text): ?string
+{
+    return preg_match('/^\*\*([^*]+?)\*\*:\s/u', $text . ' ', $m) ? trim($m[1]) : null;
+}
+
 /** HTML eines Eintrags (ohne <li>), Wege als Verweise in die App. */
 function entryHtml(string $text): string
 {
@@ -222,12 +236,19 @@ function entryHtml(string $text): string
     return (string) preg_replace('#^<ul><li>(.*)</li></ul>$#su', '$1', $html);
 }
 
+/** HTML des Titels (inline, ohne <p>), Wege als Verweise in die App; null ohne Titel. */
+function titleHtml(string $text): ?string
+{
+    $title = entryTitle($text);
+    return $title === null ? null : entryHtml($title);
+}
+
 /**
  * Abschnitte für die App mit Kennung je Eintrag. Gleiche Texte (z. B. in zwei Versionen) bekommen -2, -3 …, gezählt
  * von der ältesten Version an: Neue Einträge kommen oben dazu, die Kennungen älterer bleiben so gleich.
  *
  * @param list<string> $sections Markdown je Abschnitt, neueste zuerst
- * @return list<list<array{art: string, eintraege: list<array{id: string, html: string}>}>>
+ * @return list<list<array{art: string, eintraege: list<array{id: string, titel: string|null, html: string}>}>>
  */
 function appSections(array $sections): array
 {
@@ -250,7 +271,7 @@ function appSections(array $sections): array
         foreach ($kinds as $k => $kind) {
             $items = [];
             foreach ($kind['eintraege'] as $e => $text) {
-                $items[] = ['id' => $ids[$s][$k][$e], 'html' => entryHtml($text)];
+                $items[] = ['id' => $ids[$s][$k][$e], 'titel' => titleHtml($text), 'html' => entryHtml($text)];
             }
             $out[$s][] = ['art' => $kind['art'], 'eintraege' => $items];
         }

@@ -108,6 +108,11 @@ final class WpEnvironment implements Environment
         return $this->appUrl('anhang/' . $uid);
     }
 
+    public function eventAttachmentUrl(string $eventId, string $fileId): string
+    {
+        return $this->appUrl('terminanhang/' . $eventId . '/' . $fileId);
+    }
+
     public function backupUrl(): string
     {
         return $this->appUrl('sicherung');

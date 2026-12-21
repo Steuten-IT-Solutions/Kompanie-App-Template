@@ -115,6 +115,15 @@ final class PageBlocksTest extends TestCase
             'Termin fehlt' => [['type' => 'countdown', 'source' => 'event', 'event_id' => 999]],
             'danach' => [['type' => 'countdown', 'date' => '2027-06-12', 'after' => 'weg']],
             'Titel zu lang' => [['type' => 'countdown', 'date' => '2027-06-12', 'title' => str_repeat('x', 101)]],
+            'Design' => [['type' => 'countdown', 'date' => '2027-06-12', 'design' => 'neon']],
+            'Angaben leer' => [['type' => 'countdown', 'date' => '2027-06-12', 'units' => []]],
+            'Angabe unbekannt' => [['type' => 'countdown', 'date' => '2027-06-12', 'units' => ['day', 'week']]],
+            'Angaben kein Array' => [['type' => 'countdown', 'date' => '2027-06-12', 'units' => 'day']],
+            'Angabe verschachtelt' => [['type' => 'countdown', 'date' => '2027-06-12', 'units' => [['day']]]],
+            'Kreise ohne Start' => [['type' => 'countdown', 'date' => '2027-06-12', 'design' => 'rings']],
+            'Kreise Start nach Ziel' => [['type' => 'countdown', 'date' => '2027-06-12', 'design' => 'rings', 'from_date' => '2027-06-12', 'from_time' => '00:00']],
+            'Kreise Art' => [['type' => 'countdown', 'date' => '2027-06-12', 'design' => 'rings', 'from_date' => '2026-12-01', 'ring' => 'drei']],
+            'Kreise Start falsch' => [['type' => 'countdown', 'date' => '2027-06-12', 'from_date' => '2026-13-01']],
             'zu viele' => array_fill(0, Blocks::MAX + 1, ['type' => 'text', 'html' => '<p>x</p>']),
         ];
         foreach ($bad as $why => $blocks) {
@@ -123,7 +132,35 @@ final class PageBlocksTest extends TestCase
         $page = $this->ok('POST', '/pages', ['title' => 'X', 'blocks' => [['type' => 'countdown', 'date' => '2027-06-12', 'end_date' => '2027-06-14', 'unbekannt' => 1]]]);
         $this->assertArrayNotHasKey('unbekannt', $page['blocks'][0], 'nur bekannte Felder');
         $this->assertSame('2027-06-14T22:00:00Z', $page['blocks'][0]['ends_at'], 'nur Enddatum: bis Ende des Tages');
+        $this->assertSame('card', $page['blocks'][0]['design'], 'ohne Design: Karte');
+        $this->assertNull($page['blocks'][0]['units'], 'ohne Angaben: automatisch');
         $this->assertSame(403, $this->call('PATCH', "/pages/{$page['id']}", ['blocks' => []], $this->member)->status);
+    }
+
+    public function testCountdownDesignAndUnits(): void
+    {
+        $page = $this->ok('POST', '/pages', ['title' => 'X', 'blocks' => [
+            ['type' => 'countdown', 'date' => '2027-06-12', 'design' => 'sheet', 'units' => ['minute', 'day', 'minute']],
+        ]]);
+        $this->assertSame('sheet', $page['blocks'][0]['design']);
+        $this->assertSame(['day', 'minute'], $page['blocks'][0]['units'], 'feste Reihenfolge, doppelte nur einmal');
+
+        $rings = $this->ok('POST', '/pages', ['title' => 'K', 'blocks' => [
+            ['type' => 'countdown', 'date' => '2027-06-12', 'design' => 'rings', 'ring' => 'one', 'from_date' => '2026-12-11', 'from_time' => '00:47'],
+            ['type' => 'countdown', 'date' => '2027-06-12', 'design' => 'flip'],
+        ]])['blocks'];
+        $this->assertSame(['rings', 'one', '2026-12-10T23:47:00Z'], [$rings[0]['design'], $rings[0]['ring'], $rings[0]['from_at']], 'Startzeitpunkt in UTC');
+        $this->assertSame(['flip', 'each', null], [$rings[1]['design'], $rings[1]['ring'], $rings[1]['from_at']]);
+
+        // Blöcke von vor den Designs (ohne design/units gespeichert) zeigen die Karte mit automatischen Angaben.
+        $id = $page['id'];
+        $stored = json_decode((string) $this->app->db->scalar('SELECT blocks FROM {app_pages} WHERE id = ?', [$id]), true);
+        $this->assertIsArray($stored);
+        unset($stored['blocks'][0]['design'], $stored['blocks'][0]['units']);
+        $this->app->db->update('app_pages', ['blocks' => json_encode($stored)], ['id' => $id]);
+        $block = $this->ok('GET', "/pages/$id")['blocks'][0];
+        $this->assertSame('card', $block['design']);
+        $this->assertNull($block['units']);
     }
 
     public function testCountdownTimeZoneAndPhases(): void

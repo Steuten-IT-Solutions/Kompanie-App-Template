@@ -3,7 +3,7 @@ import { api, applyWorkDuties, can, type WorkDuty } from '../api';
 import { promptAsk } from '../ask';
 import { formatUntil } from '../format';
 import { t } from '../i18n';
-import { navigate } from '../router';
+import { goBack, navigate } from '../router';
 import { Empty, ErrorBox, Loading, useAsync } from '../ui';
 import { sources } from '../viewData';
 import { dutyPlaces, dutyWhen } from '../workDuties';
@@ -104,7 +104,7 @@ function DutyView({ id, onToast }: { id: number; onToast: Toast }) {
 
   return (
     <div className="stack">
-      <button className="btn btn-link back" onClick={() => navigate('arbeitsdienste')}>
+      <button className="btn btn-link back" onClick={() => goBack('arbeitsdienste')}>
         ‹ {t('Alle Arbeitsdienste')}
       </button>
       <header>

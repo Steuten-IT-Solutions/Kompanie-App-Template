@@ -60,8 +60,10 @@ export default function Meins({
   )
     .filter(([, , on]) => member && on)
     .map(([id, label]) => [id, label] as const);
-  // Meine Ausrüstung (Issue #575): nur, wenn die Person etwas hat, auch ohne Recht für das Inventar
-  const equipment = (config?.myEquipment ?? 0) > 0 ? [['ausruestung', t('Meine Ausrüstung')] as const] : [];
+  // Meine Ausrüstung (Issue #575): nur, wenn die Person etwas hat oder für sie etwas vorgemerkt ist, auch ohne Recht für
+  // das Inventar
+  const equipment =
+    (config?.myEquipment ?? 0) > 0 || (config?.myReservations ?? 0) > 0 ? [['ausruestung', t('Meine Ausrüstung')] as const] : [];
   const parts = [...dataParts, ...equipment, ['konto', t('Konto')] as const];
   const active = parts.find(([id]) => id === sub)?.[0] ?? parts[0]?.[0];
   // Die anderen Seiten von „Meins“ im Leerlauf vorab laden: Sie erscheinen dann schon beim ersten Öffnen ohne Warten.
@@ -191,7 +193,11 @@ function Uebersicht({ me }: { me: Me }) {
           {offices && (
             <section className="member-offices">
               <h3 className="section-title">{sec.offices}</h3>
-              <PersonOffices userId={config!.user!.id} empty={t('Du hast keine {offices} eingetragen.', { offices: sec.offices })} />
+              <PersonOffices
+                userId={config!.user!.id}
+                empty={t('Du hast keine {offices} eingetragen.', { offices: sec.offices })}
+                joined={joinYear.data?.join_year ? (joinYear.data.join_year.date ?? String(joinYear.data.join_year.year)) : null}
+              />
             </section>
           )}
           {config?.features.attendance && <MyAdmission />}

@@ -6,8 +6,11 @@
 /** Ein Unterabschnitt (Neu, Behoben …) einer Version, wie scripts/changelog.php ihn für die App ausgibt. */
 export interface ChangelogSection {
   art: string;
-  /** id: Kennung aus dem Text des Eintrags (e + 8 Zeichen, bei gleichem Text -2, -3 …); html beim Bauen maskiert */
-  eintraege: { id: string; html: string }[];
+  /**
+   * id: Kennung aus dem Text des Eintrags (e + 8 Zeichen, bei gleichem Text -2, -3 …); titel: der fette Titel vom
+   * Anfang des Eintrags (eingeklappt steht nur er da), null bei einem Eintrag ohne Titel; titel und html beim Bauen maskiert
+   */
+  eintraege: { id: string; titel: string | null; html: string }[];
 }
 
 export interface ChangelogFocus {

@@ -3,12 +3,14 @@ import { type Office, type OfficeGroup, type OfficeGroupTerm, type OfficeHolder,
 import brand from '../generated/brand';
 import { t, tn } from '../i18n';
 import { MemberAvatar } from '../memberPhoto';
-import { navigate } from '../router';
+import { navigate, useEntryState } from '../router';
 import { Empty, ErrorBox, Loading, useAsync } from '../ui';
 import { sources } from '../viewData';
 import { titleBreaks, columnChars, lanes, yearRange } from '../yearGrid';
 import { officeGroupSingular, officeGroupTitle, officeSingular, officeTitle } from '../officeName';
 import { defaultOpenJoint } from '../jointTerms';
+import { formatYearOrDate } from '../format';
+import { insertJoin, joinYearOf } from '../joinEntry';
 
 const sec = brand.labels.sections;
 
@@ -119,7 +121,13 @@ export function nameWithCompanions(h: OfficeHolder): string {
   return others ? t('{name} mit {others}', { name: h.name, others }) : h.name;
 }
 
-export type TimelineEntry = { key: string | number; term: OfficeTerm; office?: string };
+export type TimelineEntry = {
+  key: string | number;
+  term: OfficeTerm;
+  office?: string;
+  /** Kein Amt, sondern der Eintritt der Person: eigener Punkt, keine Inhaber */
+  join?: boolean;
+};
 
 /** Jahreszahl groß, Zusatz klein: „seit / 2020“, „2007 / bis 2020“, „2025“. */
 function When({ term }: { term: OfficeTerm }) {
@@ -151,7 +159,7 @@ export function Timeline({
 }) {
   let decade: number | null = null;
   const rows: ReactElement[] = [];
-  entries.forEach(({ key, term, office }, i) => {
+  entries.forEach(({ key, term, office, join }, i) => {
     const d = Math.floor(term.start_year / 10) * 10;
     if (entries.length > 4 && d !== decade && !term.current) {
       rows.push(
@@ -165,7 +173,7 @@ export function Timeline({
     rows.push(
       <li
         key={key}
-        className={`tl-item ${i % 2 === 0 ? 'tl-left' : 'tl-right'}${term.current ? ' current' : ''}${term.honor ? ' honor' : ''}`}
+        className={`tl-item ${i % 2 === 0 ? 'tl-left' : 'tl-right'}${term.current ? ' current' : ''}${term.honor ? ' honor' : ''}${join ? ' join' : ''}`}
       >
         <When term={term} />
         <span className="tl-dot" aria-hidden="true">
@@ -607,7 +615,7 @@ export function YearGrid({
 /** Alle Ämter nach Gruppen; je Amt eine aufklappbare Karte mit dem Zeitstrahl, umschaltbar auf die Übersicht nach Jahren. */
 export function OfficesView() {
   const { data, error, loading, reload } = useOffices();
-  const [open, setOpen] = useState<Set<number>>(new Set());
+  const [open, setOpen] = useEntryState<Set<number>>('offices-open', () => new Set());
   // Offene gemeinsame Amtszeiten; null = Vorgabe (defaultOpenJoint)
   const [jointOpen, setJointOpen] = useState<Set<number> | null>(null);
   const [view, setView] = useState(loadView);
@@ -734,11 +742,40 @@ export function personEntries(data: OfficesOverview | null | undefined, userId: 
  * Kleiner Zeitstrahl „Ämter von …“ (Mitgliederliste, Meins, Mitgliedsdetails); wer das Amt mit der Person teilte, führt
  * zu seiner Seite (to, ohne Angabe die öffentliche).
  */
-export function PersonOffices({ userId, empty, to }: { userId: number; empty: string; to?: PersonPath }) {
+export function PersonOffices({
+  userId,
+  empty,
+  to,
+  joined,
+}: {
+  userId: number;
+  empty: string;
+  to?: PersonPath;
+  /**
+   * Eintritt, wie ihn der Betrachter sehen darf („2005“ oder „2005-04-01“): als eigener Punkt im Zeitstrahl. Die Aufrufer
+   * reichen nur weiter, was der Server ihnen schon gibt; was die Person nicht zeigt, kommt gar nicht erst an.
+   */
+  joined?: string | null;
+}) {
   const { data, error, loading, reload } = useOffices();
   if (loading && !data) return <Loading shape="text" />;
   if (error && !data) return <ErrorBox message={error} onRetry={reload} />;
-  const entries = personEntries(data, userId);
+  let entries = personEntries(data, userId);
+  const joinYear = joinYearOf(joined);
+  if (joined && joinYear !== null) {
+    // Ein Punkt (ein Jahr) ohne Inhaber; das ganze Datum steht als Zusatz darunter, wenn es eingetragen ist.
+    const term: OfficeTerm = {
+      id: 0,
+      kind: 'point',
+      start_year: joinYear,
+      end_year: joinYear,
+      note: joined.length > 4 ? formatYearOrDate(joined) : '',
+      honor: false,
+      current: false,
+      holders: [],
+    };
+    entries = insertJoin(entries, joinYear, { key: 'join', term, office: t('Eintritt'), join: true });
+  }
   if (entries.length === 0) return <Empty>{empty}</Empty>;
   return <Timeline label={sec.offices} entries={entries} self={userId} to={to} />;
 }

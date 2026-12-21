@@ -219,7 +219,7 @@ final class GalleryUploadService
 
     /**
      * Prüft ein Bild, kodiert es neu als JPEG ohne Metadaten (auch ohne GPS-Ort, nach EXIF gedreht, höchstens
-     * ORIGINAL_EDGE Pixel) und legt es im MediaStore ab; auch für Einreichungen (Issue #286), dann mit kleiner Vorschau.
+     * ORIGINAL_EDGE Pixel; behalten wird nur die Aufnahmezeit, siehe ExifTime) und legt es im MediaStore ab; auch für Einreichungen (Issue #286), dann mit kleiner Vorschau.
      *
      * @param mixed $file {name, data (Base64, auch als data:-Adresse)}
      * @param int|null $thumbEdge Kantenlänge einer Vorschau (JPEG als Base64), null ohne
@@ -251,6 +251,7 @@ final class GalleryUploadService
             throw ApiError::invalid(I18n::t('Die Datei ist keine gültige .{extension}-Datei.', ['extension' => $ext]));
         }
         $this->checkMemory((int) $info[0], (int) $info[1], strlen($bytes));
+        $taken = ExifTime::read($bytes);
         $files = $this->app->files;
         $src = $files->tempFile();
         $jpeg = $files->tempFile();
@@ -263,6 +264,10 @@ final class GalleryUploadService
             try {
                 // Neu kodiert: ohne Metadaten (auch kein GPS-Ort), nach EXIF gedreht
                 $size = $this->app->images->resizeToJpeg($src, $jpeg, GalleryService::ORIGINAL_EDGE, GalleryService::ORIGINAL_QUALITY);
+                if ($taken !== null) {
+                    // Nur die Aufnahmezeit zurück ins JPEG: für die Sortierung im Album, auch in Drive
+                    ExifTime::embedFile($jpeg, $taken);
+                }
                 if ($small !== null) {
                     $this->app->images->resizeToJpeg($jpeg, $small, (int) $thumbEdge, 80);
                 }
@@ -303,6 +308,14 @@ final class GalleryUploadService
     public function insertPhoto(int $albumId, array $stored, bool $intern): int
     {
         $mime = VideoUploadService::TYPES[strtolower(pathinfo($stored['key'], PATHINFO_EXTENSION))] ?? null;
+        // Aufnahmezeit für die Sortierung im Album: aus dem abgelegten JPEG (store() hat sie hineingeschrieben) bzw.
+        // aus dem Kopf des Videos (Ortszeit wie bei Fotos)
+        $path = $this->app->gallery()->media()->path($stored['key']);
+        $taken = match (true) {
+            $path === null => null,
+            $mime === null => GalleryService::takenAt(ExifTime::readFile($path)),
+            default => VideoTime::local(VideoTime::readFile($path), $this->app->time()->timezone()),
+        };
         $id = $this->repo()->insertPhoto([
             'album_id' => $albumId,
             'drive_file_id' => GalleryService::UPLOAD_PREFIX . $stored['key'],
@@ -310,7 +323,7 @@ final class GalleryUploadService
             'is_intern' => $intern ? 1 : 0,
             'width' => $stored['width'],
             'height' => $stored['height'],
-            'taken_at' => null,
+            'taken_at' => $taken,
             'md5' => $stored['md5'],
             'file_key' => bin2hex(random_bytes(16)),
             'status' => GalleryRepository::PENDING,

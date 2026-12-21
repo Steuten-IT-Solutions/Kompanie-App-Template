@@ -24,7 +24,7 @@ import {
 import { downloadablePhotos } from '../downloadFiles';
 import { downloadAlbum, downloadMedia } from '../galleryDownload';
 import { afterBackSync, useBackClose } from '../backClose';
-import { navigate, redirect } from '../router';
+import { goBack, navigate, redirect } from '../router';
 import { Empty, ErrorBox, Loading, useAsync } from '../ui';
 import { useSwipeDrag } from '../swipe';
 import { prefetchAlbumOnTap, sources } from '../viewData';
@@ -96,17 +96,8 @@ function LoadingImage({
   );
 }
 
-/**
- * Scrollposition der Übersicht beim Öffnen eines Albums: Zurück (im Browser, per Wischen oder mit „‹ Alle Alben“) führt
- * wieder dorthin statt an den Anfang. Der Router scrollt bei jedem Wechsel nach oben; die Übersicht stellt die Stelle
- * wieder her, sobald ihre Alben dastehen (die Kacheln haben feste Seitenverhältnisse, die Höhe stimmt also schon vor den
- * Bildern).
- */
-let overviewScroll: number | null = null;
-
 function Overview({ onToast }: { onToast: Toast }) {
   const { data, error, loading, reload } = useAsync(sources.gallery.load, sources.gallery.deps, sources.gallery.key);
-  const ready = !!data;
   // Galerie verwalten (manage_gallery): Alben der App auswählen, dann ins andere Jahr setzen oder löschen
   const manage = canManageGallery();
   const [selecting, setSelecting] = useState(false);
@@ -130,11 +121,6 @@ function Overview({ onToast }: { onToast: Toast }) {
       setActionError(null);
     }
   }, [selecting, selected]);
-  useLayoutEffect(() => {
-    if (!ready || overviewScroll === null) return;
-    window.scrollTo(0, overviewScroll);
-    overviewScroll = null;
-  }, [ready]);
   if (loading && !data) return <Loading shape="grid" />;
   if (error) return <ErrorBox message={error} onRetry={reload} />;
   const years = data?.years ?? [];
@@ -268,7 +254,7 @@ function Overview({ onToast }: { onToast: Toast }) {
                       setSelected((old) => toggle(old, a.id));
                       return;
                     }
-                    overviewScroll = window.scrollY;
+                    // Zurück (im Browser, per Wischen oder mit „‹ Alle Alben“) führt wieder an diese Stelle (router.ts).
                     navigate(`galerie/${a.id}`);
                   }}
                   {...(selecting ? {} : prefetchAlbumOnTap(a.id))}
@@ -578,7 +564,7 @@ function Album({ id, photoId, onToast }: { id: number; photoId?: number; onToast
 
   return (
     <div className={manage ? 'gallery-manage' : undefined}>
-      <button className="btn btn-link back" onClick={() => navigate('galerie')}>
+      <button className="btn btn-link back" onClick={() => goBack('galerie')}>
         {t('‹ Alle Alben')}
       </button>
       <h2 className="member-name">
@@ -1042,6 +1028,9 @@ function Lightbox({
     }
   };
   const videoRef = useRef<HTMLVideoElement>(null);
+  // Ladeanzeige, solange das Video abspielen soll, aber noch auf Daten wartet (beim Start und beim Nachladen). Gilt nur
+  // für das Video mit dieser Kennung, damit sie beim Blättern nicht beim nächsten stehen bleibt.
+  const [buffering, setBuffering] = useState<number | null>(null);
   const togglePlay = () => {
     const v = videoRef.current;
     if (!v) return;
@@ -1099,8 +1088,18 @@ function Lightbox({
                 controls
                 playsInline
                 preload="auto"
-                onError={() => setUnplayable(p.id)}
+                onError={() => {
+                  setBuffering(null);
+                  setUnplayable(p.id);
+                }}
+                // HAVE_FUTURE_DATA (3): genug da, um weiterzuspielen; darunter wartet der Player
+                onPlay={(e) => setBuffering(e.currentTarget.readyState < 3 ? p.id : null)}
+                onWaiting={() => setBuffering(p.id)}
+                onPlaying={() => setBuffering(null)}
+                onPause={() => setBuffering(null)}
+                onEnded={() => setBuffering(null)}
               />
+              {buffering === p.id && <span className="img-loading lb-video-loading" role="status" aria-label={t('Video lädt …')} />}
               {/* Fläche über dem Bild des Videos (nicht über den Leisten oben und unten): Der Player des Browsers gibt
                   das Aufsetzen des Fingers nicht an die Seite weiter (so in Chromium), hier kommt es zum Wischen an. Tippen spielt ab bzw. hält an. */}
               <div

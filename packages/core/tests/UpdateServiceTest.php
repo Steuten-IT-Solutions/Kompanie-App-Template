@@ -242,6 +242,41 @@ final class UpdateServiceTest extends TestCase
         $this->assertSame('2.0.0.1', $this->installed[0][0]);
     }
 
+    /** Hinweis an die Admins: nur, was nicht automatisch kommt, einmal je Version. */
+    public function testNoticeOncePerVersionThatIsNotInstalledAutomatically(): void
+    {
+        $this->publish(['1.0.0.1'], ['1.0.0.1']);
+        $s = $this->service('1.0.0.1');
+        $s->runTask();
+        $this->assertNull($s->takeNotice(), 'aktuell: nichts zu melden');
+
+        // Automatisch eingespielt (in derselben Anfrage kennt status() noch die alte Version): kein Hinweis
+        $this->publish(['1.0.0.1', '1.0.0.2'], ['1.0.0.2']);
+        $s->runTask();
+        $this->assertSame('1.0.0.2', end($this->installed)[0]);
+        $this->assertNull($s->takeNotice());
+
+        // Automatische Updates aus: einmal melden, dann nicht wieder
+        $s = $this->service('1.0.0.2');
+        $s->setAuto(false);
+        $this->publish(['1.0.0.2', '1.0.0.3'], ['1.0.0.3']);
+        $s->runTask();
+        $this->assertSame(['version' => '1.0.0.3', 'major' => false], $s->takeNotice());
+        $s->runTask();
+        $this->assertNull($s->takeNotice(), 'schon gemeldet');
+        // Eine neuere Version wird wieder gemeldet
+        $this->publish(['1.0.0.2', '1.0.0.3', '1.0.0.4'], ['1.0.0.4']);
+        $s->runTask();
+        $this->assertSame(['version' => '1.0.0.4', 'major' => false], $s->takeNotice());
+
+        // Neue Hauptversion, auch mit automatischen Updates
+        $s->setAuto(true);
+        $s = $this->service('1.0.0.4');
+        $this->publish(['1.0.0.4', '2.0.0.1'], ['2.0.0.1']);
+        $s->runTask();
+        $this->assertSame(['version' => '2.0.0.1', 'major' => true], $s->takeNotice());
+    }
+
     public function testMaintenanceFromTheSignedList(): void
     {
         $this->publish(['1.0.0.1'], ['1.0.0.1']);

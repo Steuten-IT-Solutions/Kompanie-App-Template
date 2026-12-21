@@ -2,8 +2,11 @@ import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import {
   api,
   type BlockAudience,
+  type CountdownDesign,
+  type CountdownUnit,
   type DocumentInfo,
   type GalleryAlbumSummary,
+  type GalleryPhoto,
   type Office,
   type Poll,
   type PublicEvent,
@@ -35,10 +38,10 @@ import {
 } from './blockDrafts';
 import { BlockIcon } from './blockIcons';
 import Countdown from './Countdown';
-import { previewRange } from './countdown';
+import { COUNTDOWN_UNITS, localIso, previewRange } from './countdown';
 import { confirmAsk } from '../ask';
 import brand from '../generated/brand';
-import { t } from '../i18n';
+import { t, tc } from '../i18n';
 import { officeTitle } from '../officeName';
 
 /** Name einer Blockart; „Sponsoren“ heißt wie der Bereich (eigener Name aus Einstellungen → Navigation, Issue #362). */
@@ -363,6 +366,22 @@ function serverImageLimits(): Promise<RichImageLimits> {
 }
 
 /** Eigenes Bild: hochladen (Bildspeicher der App wie Bilder im Text), Beschreibung, Bildunterschrift, Größe. */
+/** Bild prüfen (Art, Größe laut Server) und in den Bildspeicher hochladen; Fehler als lesbarer Text. */
+async function uploadChecked(file: File): Promise<{ uid: string; url: string; width: number; height: number }> {
+  if (!IMAGE_ACCEPT.includes(file.type)) throw new Error(t('Erlaubt sind Bilder als JPG, PNG oder WebP.'));
+  const max = (await serverImageLimits().catch(() => null))?.max_image_bytes ?? null;
+  if (max !== null && file.size > max) {
+    throw new Error(
+      t('„{name}“ ist {size} groß; der Server nimmt Bilder bis {max} an. Bitte ein kleineres Bild wählen.', {
+        name: file.name,
+        size: formatBytes(file.size),
+        max: formatBytes(max),
+      }),
+    );
+  }
+  return api.uploadRichImage(file);
+}
+
 function ImageFields({ block, onChange }: { block: ImageDraft; onChange: (b: ImageDraft) => void }) {
   const set = (patch: Partial<ImageDraft>) => onChange({ ...block, ...patch });
   const [busy, setBusy] = useState(false);
@@ -371,24 +390,9 @@ function ImageFields({ block, onChange }: { block: ImageDraft; onChange: (b: Ima
   async function upload(file: File | null) {
     if (!file) return;
     setError(null);
-    if (!IMAGE_ACCEPT.includes(file.type)) {
-      setError(t('Erlaubt sind Bilder als JPG, PNG oder WebP.'));
-      return;
-    }
     setBusy(true);
     try {
-      const max = (await serverImageLimits().catch(() => null))?.max_image_bytes ?? null;
-      if (max !== null && file.size > max) {
-        setError(
-          t('„{name}“ ist {size} groß; der Server nimmt Bilder bis {max} an. Bitte ein kleineres Bild wählen.', {
-            name: file.name,
-            size: formatBytes(file.size),
-            max: formatBytes(max),
-          }),
-        );
-        return;
-      }
-      const img = await api.uploadRichImage(file);
+      const img = await uploadChecked(file);
       set({ image: img.uid, url: img.url, width: img.width, height: img.height });
     } catch (err) {
       setError((err as Error).message);
@@ -691,6 +695,253 @@ function upcomingEvents(): Promise<PublicEvent[]> {
   return events;
 }
 
+/** Aussehen zur Auswahl, in der Reihenfolge der Kacheln. */
+const COUNTDOWN_DESIGNS: { value: CountdownDesign; label: string }[] = [
+  { value: 'card', label: tc('Design', 'Karte') },
+  { value: 'boxes', label: tc('Design', 'Kästen') },
+  { value: 'sheet', label: tc('Design', 'Kalenderblatt') },
+  { value: 'line', label: tc('Design', 'Eine Zeile') },
+  { value: 'flip', label: tc('Design', 'Klappzahlen') },
+  { value: 'rings', label: tc('Design', 'Kreise') },
+  { value: 'banner', label: tc('Design', 'Banner mit Foto') },
+];
+const UNIT_LABELS: Record<CountdownUnit, string> = {
+  day: tc('Angabe', 'Tage'),
+  hour: tc('Angabe', 'Stunden'),
+  minute: tc('Angabe', 'Minuten'),
+  second: tc('Angabe', 'Sekunden'),
+};
+
+/** Jetzt als Datum und Uhrzeit in Ortszeit, zum Vorbelegen des Startzeitpunkts der Kreise. */
+function nowFields(): { from_date: string; from_time: string } {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return {
+    from_date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+    from_time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+  };
+}
+
+/**
+ * Design und Angaben eines Countdowns: Kacheln mit einer kleinen echten Vorschau je Design, darunter „Angaben“
+ * (automatisch oder Tage/Stunden/Minuten/Sekunden einzeln). Mindestens eine Angabe bleibt angehakt.
+ */
+/**
+ * Foto für das Banner: hochladen (wie der Bild-Block) oder aus einem Album der Galerie wählen. Es gilt immer nur eines.
+ */
+function BannerPhotoFields({ block, set }: { block: CountdownDraft; set: (patch: Partial<CountdownDraft>) => void }) {
+  const [from, setFrom] = useState<'upload' | 'gallery'>(block.photo_id ? 'gallery' : 'upload');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const albums = useList(allAlbums);
+  const [albumId, setAlbumId] = useState(0);
+  const [photos, setPhotos] = useState<GalleryPhoto[] | null>(null);
+  useEffect(() => {
+    if (!albumId) return;
+    let alive = true;
+    setPhotos(null);
+    void api
+      .galleryAlbum(albumId)
+      .then((a) => alive && setPhotos(a.photos.filter((p) => (p.type ?? 'image') === 'image')))
+      .catch(() => alive && setPhotos([]));
+    return () => {
+      alive = false;
+    };
+  }, [albumId]);
+
+  async function upload(file: File | null) {
+    if (!file) return;
+    setError(null);
+    setBusy(true);
+    try {
+      const img = await uploadChecked(file);
+      set({ image: img.uid, photo_id: null, image_url: img.url });
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <fieldset className="block-source countdown-banner-photo">
+      <legend>{t('Foto für das Banner')}</legend>
+      <label className="toggle">
+        <input type="radio" checked={from === 'upload'} onChange={() => setFrom('upload')} /> {t('Foto hochladen')}
+      </label>
+      <label className="toggle">
+        <input type="radio" checked={from === 'gallery'} onChange={() => setFrom('gallery')} /> {t('Aus der Galerie wählen')}
+      </label>
+      {from === 'upload' ? (
+        <div className="button-row">
+          <label className="btn btn-small btn-secondary">
+            {busy ? t('Lädt …') : block.image ? t('Bild ersetzen') : t('Bild wählen')}
+            <input
+              type="file"
+              accept=".jpg,.jpeg,.png,.webp"
+              hidden
+              aria-label={t('Foto für das Banner')}
+              disabled={busy}
+              onChange={(e) => {
+                void upload(e.target.files?.[0] ?? null);
+                e.target.value = '';
+              }}
+            />
+          </label>
+        </div>
+      ) : (
+        <>
+          <label className="field">
+            <span>{t('Album')}</span>
+            {albums === null ? (
+              <Loading shape="text" />
+            ) : (
+              <select value={albumId || ''} onChange={(e) => setAlbumId(Number(e.target.value) || 0)}>
+                <option value="">{t('Album wählen')}</option>
+                {albums.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.title} ({a.year})
+                  </option>
+                ))}
+              </select>
+            )}
+          </label>
+          {albumId > 0 &&
+            (photos === null ? (
+              <Loading shape="text" />
+            ) : (
+              <div className="countdown-banner-choices" role="radiogroup" aria-label={t('Foto')}>
+                {photos.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={block.photo_id === p.id}
+                    className={`countdown-banner-choice${block.photo_id === p.id ? ' is-selected' : ''}`}
+                    onClick={() => set({ photo_id: p.id, image: null, image_url: p.large })}
+                  >
+                    <img src={p.thumb} alt={p.name} loading="lazy" />
+                    {p.intern && <span className="countdown-banner-intern">{t('intern')}</span>}
+                  </button>
+                ))}
+              </div>
+            ))}
+        </>
+      )}
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      <span className="muted small">
+        {t(
+          'Wer das Foto nicht sehen darf (z. B. ein internes Foto der Galerie für Gäste oder auf der Webseite), sieht das Banner in der Hauptfarbe.',
+        )}
+      </span>
+    </fieldset>
+  );
+}
+
+function CountdownLook({
+  block,
+  set,
+  idPrefix,
+  range,
+  eventTitle,
+}: {
+  block: CountdownDraft;
+  set: (patch: Partial<CountdownDraft>) => void;
+  idPrefix: string;
+  range: { starts_at: string | null; ends_at: string | null; from_at: string | null };
+  eventTitle: string | null;
+}) {
+  const design = block.design ?? 'card';
+  const units = block.units ?? null;
+  const toggleUnit = (unit: CountdownUnit, on: boolean) => {
+    const next = COUNTDOWN_UNITS.filter((u) => (u === unit ? on : units?.includes(u)));
+    if (next.length > 0) set({ units: next });
+  };
+  return (
+    <>
+      <fieldset className="countdown-designs">
+        <legend>{t('Design')}</legend>
+        <div className="countdown-design-options">
+          {COUNTDOWN_DESIGNS.map((d) => (
+            <label key={d.value} className={`countdown-design-option${design === d.value ? ' is-selected' : ''}`}>
+              <input
+                type="radio"
+                className="visually-hidden"
+                name={`${idPrefix}-design`}
+                checked={design === d.value}
+                onChange={() => set({ design: d.value, ...(d.value === 'rings' && !block.from_date ? nowFields() : {}) })}
+              />
+              <span className="countdown-design-sample" aria-hidden="true">
+                <Countdown block={{ ...block, design: d.value, event_title: eventTitle, ...range }} />
+              </span>
+              <span className="countdown-design-name">{d.label}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {design === 'rings' && (
+        <>
+          <fieldset className="block-source">
+            <legend>{t('Kreise')}</legend>
+            <label className="toggle">
+              <input type="radio" name={`${idPrefix}-ring`} checked={block.ring !== 'one'} onChange={() => set({ ring: 'each' })} />{' '}
+              {t('Ein Kreis je Angabe')}
+            </label>
+            <label className="toggle">
+              <input type="radio" name={`${idPrefix}-ring`} checked={block.ring === 'one'} onChange={() => set({ ring: 'one' })} />{' '}
+              {t('Ein Kreis für alles')}
+            </label>
+          </fieldset>
+          <div className="field-row">
+            <label className="field">
+              <span>{t('Kreise voll am')}</span>
+              <input type="date" value={block.from_date ?? ''} onChange={(e) => set({ from_date: e.target.value })} required />
+            </label>
+            <label className="field">
+              <span>{t('Uhrzeit (optional)')}</span>
+              <input type="time" value={block.from_time ?? ''} onChange={(e) => set({ from_time: e.target.value })} />
+            </label>
+          </div>
+          <span className="muted small">
+            {t('Ab hier leert sich der Kreis bis zum Ziel. Vorbelegt ist der Zeitpunkt, an dem du das Design gewählt hast.')}
+          </span>
+        </>
+      )}
+      {design === 'banner' && <BannerPhotoFields block={block} set={set} />}
+      <fieldset className="countdown-units">
+        <legend>{t('Angaben')}</legend>
+        <label className="toggle">
+          <input type="radio" name={`${idPrefix}-units`} checked={units === null} onChange={() => set({ units: null })} />{' '}
+          {t('Automatisch: immer zwei passende Angaben')}
+        </label>
+        <label className="toggle">
+          <input
+            type="radio"
+            name={`${idPrefix}-units`}
+            checked={units !== null}
+            onChange={() => units === null && set({ units: ['day', 'hour'] })}
+          />{' '}
+          {t('Selbst wählen')}
+        </label>
+        {units !== null && (
+          <div className="countdown-unit-checks">
+            {COUNTDOWN_UNITS.map((u) => (
+              <label key={u} className="toggle">
+                <input type="checkbox" checked={units.includes(u)} onChange={(e) => toggleUnit(u, e.target.checked)} /> {UNIT_LABELS[u]}
+              </label>
+            ))}
+            <span className="muted small">{t('Angaben, die gerade bei null stehen, werden ausgeblendet.')}</span>
+          </div>
+        )}
+      </fieldset>
+    </>
+  );
+}
+
 function CountdownFields({
   block,
   onChange,
@@ -719,6 +970,7 @@ function CountdownFields({
         }
       : previewRange(block);
   const eventTitle = event?.title ?? block.event_title ?? null;
+  const preview = { ...range, from_at: block.from_date ? localIso(block.from_date, block.from_time) : null };
   return (
     <div className="block-countdown-fields">
       <label className="field">
@@ -731,6 +983,7 @@ function CountdownFields({
           onChange={(e) => set({ title: e.target.value })}
         />
       </label>
+      <CountdownLook block={block} set={set} idPrefix={idPrefix} range={preview} eventTitle={eventTitle} />
       <fieldset className="block-source">
         <legend>{t('Zählt bis')}</legend>
         <label className="toggle">
@@ -823,7 +1076,7 @@ function CountdownFields({
       )}
       <div className="block-preview">
         <span className="muted small">{t('Vorschau')}</span>
-        <Countdown block={{ ...block, event_title: eventTitle, ...range }} />
+        <Countdown block={{ ...block, event_title: eventTitle, ...preview }} />
       </div>
     </div>
   );

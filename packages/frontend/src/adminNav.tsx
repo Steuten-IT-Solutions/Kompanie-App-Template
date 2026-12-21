@@ -3,7 +3,7 @@ import { flatOrder, setupOrder, SETUP, sortByIds, startOrder } from './navigatio
 import { can, config, type Feature } from './api';
 import { boardSeesAll, canManagePolls } from './board';
 import brand from './generated/brand';
-import { navigate } from './router';
+import { goBack, navigate } from './router';
 import { t } from './i18n';
 import { Caps } from './ui';
 import { useAdminCounts } from './adminCounts';
@@ -515,12 +515,12 @@ export function AdminBack({ from }: { from?: string } = {}) {
   if (adminTabs().length < 2) return null;
   if (from && setupTabs().some((t) => t.id === from) && startTabs().some((t) => t.id === SETUP))
     return (
-      <button type="button" className="btn btn-link back" onClick={() => navigate(`verwaltung/${SETUP}`)}>
+      <button type="button" className="btn btn-link back" onClick={() => goBack(`verwaltung/${SETUP}`)}>
         ‹ {t('Einrichtungen')}
       </button>
     );
   return (
-    <button type="button" className="btn btn-link back" onClick={() => navigate('verwaltung')}>
+    <button type="button" className="btn btn-link back" onClick={() => goBack('verwaltung')}>
       ‹ {t('Verwaltung')}
     </button>
   );

@@ -86,6 +86,9 @@ Only for {rolle.member} accounts:
 - **{begriff.rank}: promotion or change**: when your {begriff.rank} changes.
 - **{bereich.titles}: newly awarded**: when you are awarded a title.
 
+For everyone who may install updates (usually {rolle.admin}):
+- **Updates: new version available**: once per version, when the daily check finds a new version that the app does not install itself. Tapping it opens **Settings → Status and updates**.
+
 {bereich.points}, {bereich.penalties}, {begriff.rank} and {bereich.titles} are always only about your own entries.
 
 ## On the iPhone and iPad
@@ -97,7 +100,7 @@ There, notifications only work in the installed app (from iOS 16.4), not in Safa
 - If you tap a message, the app opens exactly the entry it is about: for an event, the list under **{bereich.events}** scrolls to it, expands it and briefly highlights it. The same goes for messages on the {bereich.board} and for your {bereich.points} and {bereich.penalties}. If the entry no longer exists, you see the list.
 - The setting only applies to the device on which you make it. On other devices you switch it on there. The ticks under **By email**, on the other hand, apply to your account.
 - With one account, at most 10 devices get notifications. If you switch them on on another device, the one set up longest ago drops out.
-- If you log out in the app, it switches off your account’s notifications on this device. If the login ends some other way (e.g. it expired), this happens as soon as the app is opened on the device again.
+- If you log out in the app, it switches off your account’s notifications on this device. If the login ends some other way (e.g. it expired), this happens as soon as the app is opened on the device again. The app then remembers your settings for 30 days: if you log in again with your account on the same device within that time, the notifications are back on by themselves. Until then nothing arrives on the device. If someone else logs in there, the app forgets your settings.
 - If a new type becomes available for you, e.g. because {kompanie.name} switches on an area or you get a new role, it is added automatically on your devices with notifications (within 15 minutes at the latest, immediately when you open this page). Types you have unticked yourself stay off, even if an area is switched off and on again. **{bereich.board}: public messages** is added with the first public message.
 - Notifications switched on without an account end by themselves if the app hasn’t been opened on the device for half a year and no message has arrived.
 - Messages come in the language you have chosen in the app.

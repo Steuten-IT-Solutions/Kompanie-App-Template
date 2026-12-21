@@ -10,7 +10,7 @@ use KompanieApp\Core\Storage\Sql\Connection;
  * Sitzungen per Cookie. Im Cookie steht ein Zufallsschlüssel, in der Datenbank nur sein Hash.
  *
  * - Mit „Angemeldet bleiben“: 400 Tage (mehr erlauben Chrome und Edge für Cookies nicht),
- *   beim Öffnen der App nach 30 Tagen automatisch erneuert (mit neuem Schlüssel).
+ *   beim Öffnen der App nach 30 Tagen automatisch verlängert (gleicher Schlüssel, siehe maybeRenew).
  * - Ohne: Sitzungs-Cookie, serverseitig höchstens 2 Tage.
  */
 final class Sessions
@@ -80,15 +80,28 @@ final class Sessions
         }
     }
 
-    /** Verlängert eine dauerhafte Sitzung, wenn sie älter als RENEW_AFTER ist (neuer Schlüssel). */
+    /**
+     * Verlängert eine dauerhafte Sitzung, wenn sie älter als RENEW_AFTER ist: neue Ablaufzeit, gleicher Schlüssel.
+     *
+     * Bewusst kein neuer Schlüssel: Beim Öffnen laufen mehrere Anfragen zugleich (der Service Worker holt die Seite im
+     * Hintergrund, die App ihre Daten), alle noch mit dem alten Cookie. Ein sofort gelöschter alter Schlüssel machte
+     * jede davon zur Anfrage ohne Anmeldung, ebenso eine Antwort mit dem neuen Cookie, die das Gerät nie erreicht. Die
+     * App gab dann das Push-Abo des Geräts frei und zeigte die Anmeldung (Änderungsprotokoll der Bruderschaft, 18.12.2026:
+     * genau 30 Tage nach der Anmeldung). Ein neuer Schlüssel brächte hier keinen Schutz: Wer den alten kennt, wäre bis
+     * dahin ohnehin angemeldet gewesen. Neue Schlüssel gibt es bei jeder Anmeldung und nach dem Ändern des Passworts.
+     */
     public function maybeRenew(): bool
     {
         $s = $this->current();
-        if (!$s || !(int) $s['remember'] || strtotime($s['renewed_at'] . ' UTC') > time() - self::RENEW_AFTER) {
+        $token = $this->http->cookie(self::COOKIE);
+        if (!$s || $token === null || !(int) $s['remember'] || strtotime($s['renewed_at'] . ' UTC') > time() - self::RENEW_AFTER) {
             return false;
         }
-        $this->db->execute('DELETE FROM {sessions} WHERE id = ?', [(int) $s['id']]);
-        $this->start((int) $s['user_id'], true);
+        $now = time();
+        $expires = $now + self::LIFETIME;
+        $this->db->update('sessions', ['renewed_at' => gmdate('Y-m-d H:i:s', $now), 'expires_at' => gmdate('Y-m-d H:i:s', $expires)], ['id' => (int) $s['id']]);
+        $this->http->setCookie(self::COOKIE, $token, $expires);
+        $this->current = ['renewed_at' => gmdate('Y-m-d H:i:s', $now)] + $s;
         return true;
     }
 

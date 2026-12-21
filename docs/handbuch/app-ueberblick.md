@@ -16,7 +16,7 @@ Hier lernst du den Aufbau der App kennen: die Kopfleiste oben, die Leiste mit de
 - **?**: öffnet die Hilfe passend zum aktuellen Bildschirm.
 - **Mond bzw. Sonne**: wechselt zwischen dunkler und heller Darstellung.
 - **Login** (oben rechts, nur ohne Anmeldung): führt zur Anmeldung, siehe [Anmelden](seite:anmelden).
-- **Untere Leiste**: Hier wechselst du zwischen den Bereichen. Der Bereich, in dem du gerade bist, ist hervorgehoben. Hältst du das Handy quer oder nutzt du die App an einem Computer oder Tablet, steht die Leiste links.
+- **Untere Leiste**: Hier wechselst du zwischen den Bereichen. Der Bereich, in dem du gerade bist, ist hervorgehoben. Hältst du das Handy quer oder nutzt du die App an einem Computer oder Tablet, steht die Leiste links. Ein Bereich öffnet über die Leiste immer mit seiner Startseite, oben; tippst du auf den Bereich, in dem du schon bist, beginnt er wieder vorn.
 
 Welche Bereiche unten stehen, hängt davon ab, welche die {kompanie.name} nutzt und ob du angemeldet bist:
 - **{bereich.events}**, **{bereich.news}** und **{bereich.gallery}**: für alle, auch ohne Anmeldung.
@@ -81,6 +81,7 @@ Unter der Kopfleiste erscheinen manchmal Hinweise:
 ![Hinweis „Die App aufs Handy holen“ mit dem Knopf „So geht's“](bild:app-ueberblick-hinweis)
 
 ## Gut zu wissen
+- Gehst du zurück (mit einem Knopf wie **‹ Alle Alben**, der Zurück-Taste oder der Zurück-Geste deines Handys), steht die Seite wieder so da, wie du sie verlassen hast: an derselben Stelle, mit nachgeladenen Einträgen, Suchbegriff und aufgeklappten Abschnitten. Das gilt auch, wenn du die Seite neu lädst.
 - Fragt die App nach, bevor sie etwas tut (z. B. „Wirklich löschen?“), öffnet sich ein eigenes Fenster der App mit **Abbrechen** und **OK**. Der Rest der Seite ist dabei abgedunkelt. Löschen und Entfernen steht auf einem roten Knopf. **Abbrechen**, **✕** oder die Taste Esc ändern nichts.
 - Ist ein Fenster der App offen (z. B. zum Verschieben eines Fotos oder eine Rückfrage), schließt **Zurück** (Taste oder Geste des Handys, Zurück-Knopf des Browsers) zuerst das Fenster, ohne etwas zu ändern. Du bleibst auf der Seite. Erst wenn nichts mehr offen ist, führt **Zurück** auf die Seite davor.
 - Hast du etwas eingegeben und noch nicht gespeichert (z. B. weil gerade keine Internetverbindung besteht), fragt die App, bevor du die Seite verlässt: **Verlassen** verwirft die Eingaben, **Abbrechen** bleibt auf der Seite. Das gilt auch für **Zurück** und für das Neuladen der Seite. Kommt eine Änderung ohne Verbindung nicht an, meldet die App „Keine Verbindung – nicht gespeichert“; speichere dann erneut, sobald du wieder Netz hast.

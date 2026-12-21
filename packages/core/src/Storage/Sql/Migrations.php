@@ -2709,6 +2709,150 @@ WHERE title IS NULL",
                     'ALTER TABLE {oauth_grants} ADD COLUMN areas TEXT NOT NULL DEFAULT \'\'',
                 ],
             ],
+            // Materialliste im Inventar (Domain\InventoryService): je Material (Bezeichnung, Einheit, Kategorie) eine feste ID,
+            // auf die die Einträge je Ort und die Ausgaben verweisen, statt über den Namen abzugleichen. Die Spalten title, unit
+            // und category der Einträge bleiben als Kopie (ältere Versionen lesen sie). Die Zuordnung der vorhandenen Einträge
+            // macht InventoryService beim ersten Zugriff (gleiche Bezeichnung und Einheit ohne Groß- und Kleinschreibung, auch
+            // für Umlaute, was SQL in SQLite nicht kann); sie wiederholt sich für Einträge, die eine ältere Version anlegt.
+            89 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {inventory_materials} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  title varchar(100) NOT NULL,
+  unit varchar(20) NOT NULL DEFAULT \'\',
+  category varchar(100) NOT NULL DEFAULT \'\',
+  created_by bigint(20) unsigned NOT NULL DEFAULT 0,
+  created_at datetime NOT NULL,
+  updated_by bigint(20) unsigned NOT NULL DEFAULT 0,
+  updated_at datetime NOT NULL,
+  deleted_at datetime DEFAULT NULL,
+  deleted_by bigint(20) unsigned DEFAULT NULL,
+  PRIMARY KEY (id),
+  KEY deleted_at (deleted_at)
+) {options}',
+                    'ALTER TABLE {inventory_items} ADD COLUMN material_id bigint(20) unsigned DEFAULT NULL, ADD KEY material_id (material_id)',
+                    'ALTER TABLE {inventory_issues} ADD COLUMN material_id bigint(20) unsigned DEFAULT NULL, ADD KEY material_id (material_id)',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {inventory_materials} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  unit TEXT NOT NULL DEFAULT \'\',
+  category TEXT NOT NULL DEFAULT \'\',
+  created_by INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_by INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT DEFAULT NULL,
+  deleted_by INTEGER DEFAULT NULL
+)',
+                    'CREATE INDEX IF NOT EXISTS {inventory_materials}_deleted_at ON {inventory_materials} (deleted_at)',
+                    'ALTER TABLE {inventory_items} ADD COLUMN material_id INTEGER DEFAULT NULL',
+                    'CREATE INDEX IF NOT EXISTS {inventory_items}_material_id ON {inventory_items} (material_id)',
+                    'ALTER TABLE {inventory_issues} ADD COLUMN material_id INTEGER DEFAULT NULL',
+                    'CREATE INDEX IF NOT EXISTS {inventory_issues}_material_id ON {inventory_issues} (material_id)',
+                ],
+            ],
+            // Inventar vormerken (Domain\InventoryReservationService): ein Material der Materialliste (über alle Orte) für ein
+            // Konto an ganzen Tagen starts_on bis ends_on. Bezeichnung, Einheit, Kategorie und Name als Momentaufnahme; user_id
+            // NULL nach dem Löschen des Kontos (UserData::purge). status: reserved, issued (über „Jetzt ausgeben“ zur Ausgabe
+            // geworden), cancelled. Ausgaben aus einer Vormerkung tragen reservation_id und due_on (zurück fällig am).
+            90 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {inventory_reservations} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  material_id bigint(20) unsigned NOT NULL,
+  user_id bigint(20) unsigned DEFAULT NULL,
+  name varchar(190) NOT NULL DEFAULT \'\',
+  title varchar(100) NOT NULL,
+  category varchar(100) NOT NULL DEFAULT \'\',
+  unit varchar(20) NOT NULL DEFAULT \'\',
+  quantity decimal(15,3) NOT NULL DEFAULT 0,
+  starts_on varchar(10) NOT NULL,
+  ends_on varchar(10) NOT NULL,
+  note text NOT NULL,
+  status varchar(20) NOT NULL DEFAULT \'reserved\',
+  created_by bigint(20) unsigned NOT NULL,
+  created_at datetime NOT NULL,
+  updated_by bigint(20) unsigned NOT NULL,
+  updated_at datetime NOT NULL,
+  cancelled_by bigint(20) unsigned DEFAULT NULL,
+  cancelled_at datetime DEFAULT NULL,
+  PRIMARY KEY (id),
+  KEY material_id (material_id),
+  KEY user_id (user_id),
+  KEY ends_on (ends_on)
+) {options}',
+                    'ALTER TABLE {inventory_issues} ADD COLUMN reservation_id bigint(20) unsigned DEFAULT NULL, ADD KEY reservation_id (reservation_id)',
+                    'ALTER TABLE {inventory_issues} ADD COLUMN due_on varchar(10) DEFAULT NULL',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {inventory_reservations} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  material_id INTEGER NOT NULL,
+  user_id INTEGER DEFAULT NULL,
+  name TEXT NOT NULL DEFAULT \'\',
+  title TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT \'\',
+  unit TEXT NOT NULL DEFAULT \'\',
+  quantity NUMERIC NOT NULL DEFAULT 0,
+  starts_on TEXT NOT NULL,
+  ends_on TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT \'\',
+  status TEXT NOT NULL DEFAULT \'reserved\',
+  created_by INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_by INTEGER NOT NULL,
+  updated_at TEXT NOT NULL,
+  cancelled_by INTEGER DEFAULT NULL,
+  cancelled_at TEXT DEFAULT NULL
+)',
+                    'CREATE INDEX IF NOT EXISTS {inventory_reservations}_material_id ON {inventory_reservations} (material_id)',
+                    'CREATE INDEX IF NOT EXISTS {inventory_reservations}_user_id ON {inventory_reservations} (user_id)',
+                    'CREATE INDEX IF NOT EXISTS {inventory_reservations}_ends_on ON {inventory_reservations} (ends_on)',
+                    'ALTER TABLE {inventory_issues} ADD COLUMN reservation_id INTEGER DEFAULT NULL',
+                    'CREATE INDEX IF NOT EXISTS {inventory_issues}_reservation_id ON {inventory_issues} (reservation_id)',
+                    'ALTER TABLE {inventory_issues} ADD COLUMN due_on TEXT DEFAULT NULL',
+                ],
+            ],
+            // Suche in den Dokumenten (Plan „Textsuche in der Dokumentenliste“): Text aus der Datei, den der Browser beim
+            // Hochladen ausliest (docText.ts). NULL = noch nicht ausgelesen (ältere Dateien, Upload aus einer älteren
+            // Version), '' = die Datei hat keinen Text (Scan, Bild, altes Office-Format).
+            91 => [
+                'mysql' => ['ALTER TABLE {documents} ADD COLUMN content_text mediumtext DEFAULT NULL'],
+                'sqlite' => ['ALTER TABLE {documents} ADD COLUMN content_text TEXT DEFAULT NULL'],
+            ],
+            // Dokumente aus „Dokumente“ an Terminen der App (Domain\EventDocumentService): owner_type event (öffentlicher
+            // Termin) oder calendar_entry (interner Kalender in der App), owner_id der Termin, sort die Reihenfolge.
+            92 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {event_documents} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  owner_type varchar(20) NOT NULL,
+  owner_id bigint(20) unsigned NOT NULL,
+  document_id bigint(20) unsigned NOT NULL,
+  sort int(11) NOT NULL DEFAULT 0,
+  created_by bigint(20) unsigned NOT NULL DEFAULT 0,
+  created_at datetime NOT NULL,
+  PRIMARY KEY (id),
+  KEY owner (owner_type, owner_id),
+  KEY document_id (document_id)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {event_documents} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  owner_type TEXT NOT NULL,
+  owner_id INTEGER NOT NULL,
+  document_id INTEGER NOT NULL,
+  sort INTEGER NOT NULL DEFAULT 0,
+  created_by INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+)',
+                    'CREATE INDEX IF NOT EXISTS {event_documents}_owner ON {event_documents} (owner_type, owner_id)',
+                    'CREATE INDEX IF NOT EXISTS {event_documents}_document_id ON {event_documents} (document_id)',
+                ],
+            ],
         ];
     }
 

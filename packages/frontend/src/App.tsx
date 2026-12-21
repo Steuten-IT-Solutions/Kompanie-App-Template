@@ -15,7 +15,7 @@ import { boardReadable, canManagePolls, canPostBoard, pollsVisible } from './boa
 import { ErrorBoundary, lazyView, Loading } from './ui';
 import { forgetPushOnLogout } from './push';
 import { endPreview, previewRole, PUBLIC_PREVIEW, stopPreview } from './preview';
-import { navigate, redirect, useRoute, viewKey } from './router';
+import { goBack, navigate, redirect, startOver, useRoute, viewKey } from './router';
 import { focusId } from './focus';
 import { AdminBack, adminTabs } from './adminNav';
 import { MenuBack, InternMenu } from './internNav';
@@ -557,6 +557,8 @@ export default function App({ notice = null }: { notice?: string | null }) {
   const [online, setOnline] = useState(navigator.onLine);
   const [stale, setStale] = useState(isStale);
   const showToast = useCallback((msg: string) => setToast(msg), []);
+  // Leiste unten auf den schon offenen Tab getippt: Die Ansicht fängt neu an (wie beim Wechsel dorthin).
+  const [restart, setRestart] = useState(0);
   // Bereiche wurden ein- oder ausgeschaltet: Tabs und Ansichten neu bestimmen.
   const [, setConfigVersion] = useState(0);
   useEffect(() => {
@@ -748,7 +750,7 @@ export default function App({ notice = null }: { notice?: string | null }) {
         )}
 
       <main className="content">
-        <ErrorBoundary key={viewKey(path)}>
+        <ErrorBoundary key={`${viewKey(path)}#${restart}`}>
           <Suspense fallback={<Loading chunk />}>
             {config.setupPending && tab !== 'einrichtung' && (
               <div className="card setup-hint">
@@ -807,7 +809,7 @@ export default function App({ notice = null }: { notice?: string | null }) {
                 <GalerieEinreichungen mode="pruefen" onToast={showToast} />
               ) : path[1] === 'verwalten' && canManageGallery() ? (
                 <div>
-                  <button className="btn btn-link back" onClick={() => navigate('galerie')}>
+                  <button className="btn btn-link back" onClick={() => goBack('galerie')}>
                     ‹ {t('Alle Alben')}
                   </button>
                   <GalleryAlbums onToast={showToast} />
@@ -867,7 +869,13 @@ export default function App({ notice = null }: { notice?: string | null }) {
               key={t.key}
               className={activeTab === t.key ? 'active' : ''}
               aria-label={t.label}
-              onClick={() => navigate(t.key)}
+              onClick={() => {
+                // Über die Leiste immer die Startansicht des Tabs (oben, ohne gemerkten Stand), auch wenn sie schon offen ist.
+                if (rawPath.join('/') === t.key) {
+                  startOver();
+                  setRestart((n) => n + 1);
+                } else navigate(t.key);
+              }}
               onPointerDown={() => prefetchTab(t)}
               onFocus={() => prefetchTab(t)}
               aria-current={activeTab === t.key ? 'page' : undefined}

@@ -110,7 +110,7 @@ final class Tools
         return [
             self::tool('whoami', 'Who am I', 'Returns the installation (company app), the signed-in person with roles and permissions, and the scope of this access (read or write). Call this first to know where and as whom you act.', 'GET', '/me', false, false, $none, Areas::GENERAL),
             self::tool('list_public_events', 'List public events', 'Upcoming public events of the company (the ones shown on the website).', 'GET', '/events', false, true, $listOnly),
-            self::tool('list_calendar', 'List internal calendar', 'Upcoming entries of the internal calendar with the own reply (accepted/declined) and, with the permission, counts of replies. The key of an entry is used by get_event_responses and record_attendance.', 'GET', '/calendar', false, true, $listOnly),
+            self::tool('list_calendar', 'List internal calendar', 'Upcoming entries of the internal calendar with the own reply (accepted/declined), with the permission counts of replies, and files attached in Google Calendar (title, type, links). The key of an entry is used by get_event_responses and record_attendance.', 'GET', '/calendar', false, true, $listOnly),
             self::tool('get_event_responses', 'Get replies to an event', 'Who accepted or declined an entry of the internal calendar.', 'GET', '/calendar/{key}/responses', false, false, self::object(['key' => ['type' => 'string', 'pattern' => '^[A-Za-z0-9_-]+$', 'description' => 'Key of the calendar entry (from list_calendar).']], ['key'])),
             self::tool('list_members', 'List members', 'Member directory: ids, names, ranks and titles as far as the person may see them. Ids are used by record_attendance.', 'GET', '/directory', false, true, $listOnly),
             self::tool('list_attendance_lists', 'List attendance lists', 'The latest attendance lists with counts.', 'GET', '/attendance', false, true, $listOnly),
@@ -136,6 +136,7 @@ final class Tools
             self::tool('list_pages', 'List pages', 'Own pages of the app that the person may see.', 'GET', '/pages', false, false, $none),
             self::tool('get_page', 'Get page', 'One own page with its blocks.', 'GET', '/pages/{id}', false, false, self::object($id('Id of the page (from list_pages).'), ['id'])),
             self::tool('list_documents', 'List documents', 'Documents (names, categories, links) that the person may see.', 'GET', '/documents', false, false, $none),
+            self::tool('get_document_texts', 'Get document texts', 'Text of the files of the documents the person may see, to search or quote their content; ids as in list_documents. Empty text: the file has no text (scan, picture); null: not read yet.', 'GET', '/documents/texts', false, false, $none),
             self::tool('list_gallery', 'List gallery', 'Gallery albums by year.', 'GET', '/gallery', false, false, $none),
             self::tool('get_album', 'Get album', 'One gallery album with its pictures and videos.', 'GET', '/gallery/{id}', false, false, self::object($id('Id of the album (from list_gallery).'), ['id'])),
             self::tool('list_lists', 'List lists', 'Lists of the company (e.g. who brings what) with counts.', 'GET', '/lists', false, true, $listOnly),
@@ -165,7 +166,7 @@ final class Tools
             self::tool('get_my_equipment', 'Get my equipment', 'Inventory items currently issued to the person.', 'GET', '/me/equipment', false, true, $listOnly),
             self::tool('list_my_passive_members', 'List my passive members', 'Passive members the person looks after.', 'GET', '/me/passive-members', false, true, $listOnly),
             self::tool('list_my_bug_reports', 'List my bug reports', 'Bug reports the person sent from the app and their state.', 'GET', '/reports/mine', false, true, $listOnly, Areas::GENERAL),
-            self::tool('list_members_admin', 'List members (administration)', 'Members as in the administration with role, rank, titles and, with the permission to see accounts, the join date. all true adds accounts without member role; candidates true lists candidates. E-mail addresses come with get_member or get_account.', 'GET', '/members', false, true, self::object($limit + [
+            self::tool('list_members_admin', 'List members (administration)', 'Members as in the administration with role, rank, titles and the join date (with the permission to see accounts every entered one, otherwise only as far as the person shows it on their page). all true adds accounts without member role; candidates true lists candidates. E-mail addresses come with get_member or get_account.', 'GET', '/members', false, true, self::object($limit + [
                 'all' => ['type' => 'boolean', 'description' => 'Also accounts without member role (needs the permission to see accounts).'],
                 'candidates' => ['type' => 'boolean', 'description' => 'Candidates instead of members.'],
             ]), Areas::ACCOUNTS),
@@ -190,13 +191,22 @@ final class Tools
             self::tool('list_board_history', 'List ended board messages', 'Board messages that are no longer shown.', 'GET', '/board/history', false, true, $listOnly),
             self::tool('get_board_message_history', 'Get versions of a board message', 'Earlier versions of a board message.', 'GET', '/board/{id}/history', false, false, self::object($id('Id of the board message.'), ['id'])),
             self::tool('list_inventory_locations', 'List inventory locations', 'Places where inventory is kept.', 'GET', '/inventory/locations', false, true, $listOnly),
+            self::tool('list_inventory_reservations', 'List inventory reservations', 'Reservations of inventory materials for members over whole days, with state (reserved, due = to pick up today, expired, issued, returned, cancelled).', 'GET', '/inventory/reservations', false, true, $listOnly),
+            self::tool('check_inventory_availability', 'Check inventory availability', 'How much of a material is free over whole days from–to, counting other reservations and what is issued from reservations.', 'GET', '/inventory/availability', false, false, self::object([
+                'material_id' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Id of the material (from list_inventory_materials).'],
+                'from' => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$', 'description' => 'First day YYYY-MM-DD.'],
+                'to' => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$', 'description' => 'Last day YYYY-MM-DD.'],
+            ], ['material_id', 'from', 'to'])),
+            self::tool('get_member_inventory_reservations', 'Get inventory reservations of a member', 'Reservations of inventory materials for a member.', 'GET', '/members/{id}/inventory-reservations', false, true, self::object($limit + $id('Account id.'), ['id'])),
+            self::tool('get_my_inventory_reservations', 'Get my inventory reservations', 'Inventory materials reserved for the person that are still to be picked up.', 'GET', '/me/inventory-reservations', false, true, $listOnly),
+            self::tool('list_inventory_materials', 'List inventory materials', 'The list of materials (name, unit, category); each item at a location belongs to one material.', 'GET', '/inventory/materials', false, true, $listOnly),
             self::tool('get_inventory_log', 'Get inventory log', 'Recent movements of the whole inventory, newest first; before for older entries.', 'GET', '/inventory/log', false, false, self::object(['before' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Only entries older than this log id.']])),
             self::tool('get_inventory_item_log', 'Get log of an inventory item', 'Movements of one item, newest first.', 'GET', '/inventory/{id}/log', false, false, self::object($id('Id of the item (from list_inventory).') + ['before' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Only entries older than this log id.']], ['id'])),
             self::tool('get_member_equipment', 'Get equipment of a member', 'Inventory items currently issued to a member.', 'GET', '/members/{id}/equipment', false, true, self::object($limit + $id('Account id.'), ['id'])),
             self::tool('get_passive_settings', 'Get passive member settings', 'Yearly fee and payment methods for passive members.', 'GET', '/passive-members/settings', false, false, $none),
             self::tool('list_mails', 'List sent e-mails', 'E-mails sent from the app, newest first.', 'GET', '/mails', false, true, $listOnly),
             self::tool('get_mail', 'Get sent e-mail', 'One sent e-mail with recipients and content.', 'GET', '/mails/{id}', false, false, self::object($id('Id of the e-mail (from list_mails).'), ['id'])),
-            self::tool('get_activity', 'Get activity overview', 'Usage of the app: active people and areas in a period (default: recent days).', 'GET', '/admin/activity', false, false, self::object([
+            self::tool('get_activity', 'Get activity overview', 'Usage of the app: active people and areas in a period (default: recent days); with per-person tracking each account with last activity, role, extra roles and whether it is a former member or has no access.', 'GET', '/admin/activity', false, false, self::object([
                 'from' => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$', 'description' => 'From YYYY-MM-DD.'],
                 'to' => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$', 'description' => 'To YYYY-MM-DD.'],
             ]), Areas::ADMIN),
@@ -288,6 +298,36 @@ final class Tools
                 'note' => ['type' => 'string'],
                 'reason' => ['type' => 'string'],
             ], ['id', 'user_id', 'quantity'])),
+            self::tool('update_inventory_material', 'Change inventory material', 'Changes name, unit or category of a material; applies to all locations.', 'PATCH', '/inventory/materials/{id}', true, false, self::object($id('Id of the material (from list_inventory_materials).') + [
+                'title' => ['type' => 'string'],
+                'unit' => ['type' => 'string'],
+                'category' => ['type' => 'string'],
+                'reason' => ['type' => 'string'],
+            ], ['id'])),
+            self::tool('reserve_inventory', 'Reserve inventory', 'Reserves a quantity of a material (over all places) for a member over whole days; only if enough is free in that period.', 'POST', '/inventory/reservations', true, false, self::object([
+                'material_id' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Id of the material (from list_inventory_materials).'],
+                'user_id' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Account id of the member.'],
+                'quantity' => ['type' => 'number', 'exclusiveMinimum' => 0],
+                'starts_on' => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$', 'description' => 'First day YYYY-MM-DD, today or later.'],
+                'ends_on' => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$', 'description' => 'Last day YYYY-MM-DD.'],
+                'note' => ['type' => 'string'],
+            ], ['material_id', 'user_id', 'quantity', 'starts_on', 'ends_on'])),
+            self::tool('update_inventory_reservation', 'Change inventory reservation', 'Changes person, quantity, days or note of a reservation that is not issued yet.', 'PATCH', '/inventory/reservations/{id}', true, false, self::object($id('Id of the reservation (from list_inventory_reservations).') + [
+                'user_id' => ['type' => 'integer', 'minimum' => 1],
+                'quantity' => ['type' => 'number', 'exclusiveMinimum' => 0],
+                'starts_on' => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$'],
+                'ends_on' => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$'],
+                'note' => ['type' => 'string'],
+            ], ['id'])),
+            self::tool('cancel_inventory_reservation', 'Cancel inventory reservation', 'Cancels a reservation that is not issued yet.', 'POST', '/inventory/reservations/{id}/cancel', true, false, self::object($id('Id of the reservation (from list_inventory_reservations).'), ['id'])),
+            self::tool('issue_inventory_reservation', 'Issue reserved inventory', 'Issues a reservation from the first to the last day: from one or more places, due back on the last day.', 'POST', '/inventory/reservations/{id}/issue', true, false, self::object($id('Id of the reservation (from list_inventory_reservations).') + [
+                'parts' => ['type' => 'array', 'minItems' => 1, 'description' => 'From which item (place) how much.', 'items' => self::object([
+                    'item_id' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Id of the item at a place (from list_inventory).'],
+                    'quantity' => ['type' => 'number', 'exclusiveMinimum' => 0],
+                ], ['item_id', 'quantity'])],
+                'note' => ['type' => 'string'],
+                'reason' => ['type' => 'string'],
+            ], ['id', 'parts'])),
             self::tool('return_inventory', 'Return inventory item', 'Takes back an issued item (all or a quantity).', 'POST', '/inventory/issues/{id}/return', true, false, self::object($id('Id of the issue (from list_inventory_issues).') + [
                 'quantity' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Default: everything.'],
                 'location' => ['type' => 'string', 'description' => 'Where it goes back to.'],

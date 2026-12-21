@@ -187,6 +187,8 @@ export interface AppConfig {
   jubileesDue?: number | null;
   /** Ausrüstung der angemeldeten Person (Summe der Mengen, Issue #575); null ohne Anmeldung oder ohne Bereich Inventar */
   myEquipment?: number | null;
+  /** Vormerkungen aus dem Inventar, die für die Person noch abzuholen sind; null ohne Bereich Inventar */
+  myReservations?: number | null;
   /**
    * Listen zum Ausfüllen (Issue #572): wie viele freigegebene Listen die Person sieht (Kachel „Listen“ unter Intern nur,
    * wenn größer 0) und bei wie vielen noch etwas offen ist (Zahl im Kreis); null ohne Anmeldung oder ohne Bereich Listen
@@ -308,6 +310,8 @@ export interface TextBlock extends BlockBase {
   /** Formatierter Text (bereinigt), Bilder als Adressen */
   html: string;
 }
+export type CountdownDesign = 'card' | 'boxes' | 'sheet' | 'line' | 'flip' | 'rings' | 'banner';
+export type CountdownUnit = 'day' | 'hour' | 'minute' | 'second';
 export interface CountdownBlock extends BlockBase {
   type: 'countdown';
   title: string;
@@ -323,6 +327,23 @@ export interface CountdownBlock extends BlockBase {
   running_text: string;
   after: 'text' | 'hide';
   after_text: string;
+  /** Aussehen: card (Karte, Vorgabe), boxes (Kästen), sheet (Kalenderblatt), line (eine Zeile), flip (Klappzahlen),
+   * rings (Kreise), banner (Banner mit Foto); fehlt bei älteren Servern */
+  design?: CountdownDesign;
+  /** Gewählte Angaben (Tage, Stunden, Minuten, Sekunden); null oder fehlt: automatisch immer zwei passende */
+  units?: CountdownUnit[] | null;
+  /** Nur bei rings: each = ein Kreis je Angabe, one = ein Kreis für alles */
+  ring?: 'each' | 'one';
+  /** Startzeitpunkt der Kreise (Pflicht bei rings), Datum JJJJ-MM-TT und Uhrzeit HH:MM in der Zeitzone der Installation */
+  from_date?: string | null;
+  from_time?: string | null;
+  /** Startzeitpunkt der Kreise in UTC (vom Server berechnet) */
+  from_at?: string | null;
+  /** Nur bei banner: hochgeladenes Foto (Kennung im Bildspeicher) oder Foto aus der Galerie; eines davon */
+  image?: string | null;
+  photo_id?: number | null;
+  /** Adresse des Banner-Fotos für den Lesenden; null ohne Recht darauf (dann die Hauptfarbe) */
+  image_url?: string | null;
   /** Beginn und Ende in UTC (vom Server berechnet); starts_at null: wie nach dem Ende */
   starts_at: string | null;
   ends_at: string | null;
@@ -462,7 +483,7 @@ export interface AlbumBlock extends BlockBase {
 /** Zum Speichern: wie gelesen, ohne die vom Server berechneten Felder (werden ignoriert). */
 export type BlockInput =
   | (Omit<TextBlock, 'id'> & { id?: string })
-  | (Omit<CountdownBlock, 'id' | 'starts_at' | 'ends_at' | 'event_title'> & { id?: string })
+  | (Omit<CountdownBlock, 'id' | 'starts_at' | 'ends_at' | 'event_title' | 'from_at' | 'image_url'> & { id?: string })
   | (Omit<ButtonBlock, 'id'> & { id?: string })
   | (Omit<EventsBlock, 'id' | 'events'> & { id?: string })
   | (Omit<ContactsBlock, 'id' | 'offices'> & { id?: string })
@@ -520,8 +541,22 @@ export interface ActivityOverview extends ActivityUsage {
   days: { day: string; users: number; actions: number }[];
   /** meistgenutzte zuerst; people = Personen in den letzten 30 Tagen */
   areas: { area: string; label: string; actions: number; people: number }[];
-  /** nur mit Erfassung je Person; last_active null = nicht aktiv, seit die Erfassung läuft; actions = Einträge im Zeitraum */
-  members: { id: number; name: string; last_active: number | null; actions: number }[] | null;
+  /**
+   * nur mit Erfassung je Person; last_active null = nicht aktiv, seit die Erfassung läuft; actions = Einträge im Zeitraum.
+   * Rolle, Zusatzrollen, ehemalig und ohne Zugang für die Filter; fehlen bei älteren Servern.
+   */
+  members:
+    | {
+        id: number;
+        name: string;
+        last_active: number | null;
+        actions: number;
+        role?: Level;
+        extra_roles?: Level[];
+        former?: boolean;
+        no_access?: boolean;
+      }[]
+    | null;
 }
 
 export type ActivityAction = 'view' | 'create' | 'update' | 'delete' | 'vote' | 'login';
@@ -1244,6 +1279,21 @@ export interface CalendarEvent {
   kind_suggestions?: string[];
   /** Fehlt (ganz oder teilweise) in der Sprache der App; dann deutsch (nur Termine aus der App) */
   untranslated?: 'all' | 'some';
+  /** In Google Kalender angehängte Dateien (nur Quelle Google; fehlt ohne Anhänge und bei älteren Servern) */
+  attachments?: EventAttachment[];
+}
+
+/** Anhang eines Termins aus Google Kalender (Datei in Google Drive) */
+export interface EventAttachment {
+  title: string;
+  /** MIME-Typ laut Google, z. B. application/pdf; leer, wenn unbekannt */
+  mime: string;
+  /** Über die App öffnen (Server holt die Datei aus Drive); null: nur über Google (drive_url) */
+  url: string | null;
+  /** Adresse der Datei bei Google (braucht dort eine Freigabe); leer, wenn Google keine nennt; null bei Dateien der App */
+  drive_url: string | null;
+  /** Nur Dateien an Terminen der App: Größe in Bytes */
+  size?: number;
 }
 
 export type ResponseStatus = 'yes' | 'no';
@@ -1319,6 +1369,10 @@ export interface PublicEvent extends Omit<CalendarEvent, 'id'> {
   respond_until?: string | null;
   /** Nur zum Bearbeiten (deutsche Fassung): Fassungen je weitere Sprache, leer = deutsch */
   translations?: Partial<Record<Locale, EventTranslation>>;
+  /** Dateien am Termin (hochgeladen in der App); sieht jeder, der den Termin sieht */
+  files?: Attachment[];
+  /** Verknüpfte Dokumente aus „Dokumente“; sieht jeder, der den Termin sieht */
+  documents?: DocumentInfo[];
 }
 
 /** Fassung eines Termins in einer weiteren Sprache (Plan „Mehrsprachigkeit“, PR 9d) */
@@ -1341,6 +1395,10 @@ export interface EventInput {
   respond_until?: string;
   /** Fassungen je weitere Sprache; nur die genannten Sprachen ändern sich, leere Felder = deutsch */
   translations?: Partial<Record<Locale, Partial<EventTranslation>>>;
+  /** Kennungen aller Dateien danach (eigene Entwürfe aus uploadAttachment oder schon angehängte); fehlt: bleiben */
+  attachments?: string[];
+  /** IDs aller verknüpften Dokumente danach, in dieser Reihenfolge; fehlt: bleiben */
+  documents?: number[];
 }
 
 export interface NewsItem {
@@ -1481,7 +1539,7 @@ export interface MemberSummary {
   /** null: Punkte bzw. Strafen sieht nur, wer sie vergeben darf */
   points: number | null;
   open_cents: number | null;
-  /** Eintritt als JJJJ-MM-TT oder JJJJ (nur für create_users; leer ohne Eintrag, fehlt bei älteren Servern) */
+  /** Eintritt als JJJJ-MM-TT oder JJJJ (ohne view_accounts nur, soweit die Person ihn zeigt; leer ohne, fehlt bei älteren Servern) */
   joined_on?: string;
 }
 
@@ -1529,7 +1587,8 @@ export interface JoinYear {
   year: number;
   /** JJJJ-MM-TT oder nur das Jahr JJJJ; fehlt bei älteren Servern (nur year) */
   date?: string;
-  profile: ProfileVisibility;
+  /** Wem die Person den Eintritt auf ihrer Seite zeigt; fehlt in den Mitgliedsdetails ohne view_accounts */
+  profile?: ProfileVisibility;
 }
 
 /** Ehemalige in der öffentlichen Mitgliederliste: wie DirectoryEntry, dazu nur Gründungsmitglied, Eintritt und Ausscheiden. */
@@ -1555,7 +1614,7 @@ export interface MemberDetail extends MemberSummary {
   birthday?: Birthday | null;
   /** E-Mail-Adresse, Handynummer und Adresse (nur mit view_personal) */
   personal?: PersonalInfo;
-  /** Eintritt mit Anzeige (nur für create_users; null ohne Eintrag) */
+  /** Eintritt: mit view_accounts samt Anzeige, sonst nur, soweit die Person ihn zeigt (null ohne sichtbaren Eintrag) */
   join_year?: JoinYear | null;
   /** Ausnahmen bei den Rechten; null für Admins, Gäste, sich selbst und wer sie nicht ändern darf */
   rights?: MemberRights | null;
@@ -1599,6 +1658,8 @@ export interface FormerOfficesPreview {
   }[];
   /** Ausrüstung, die die Person noch hat (Summe der Mengen, Issue #575); null ohne Bereich Inventar */
   equipment: number | null;
+  /** Offene Vormerkungen für die Person; null ohne Bereich Inventar */
+  reservations?: number | null;
 }
 
 /** Eintrag der Liste „Ehemalige“ (manage_former). */
@@ -1742,6 +1803,8 @@ export interface Birthday {
 /** Eintrag im Inventar (Issue #6): ein Ort je Eintrag. */
 export interface InventoryItem {
   id: number;
+  /** Material der Materialliste (Bezeichnung, Einheit und Kategorie gelten für alle Orte) */
+  material_id: number | null;
   title: string;
   quantity: number;
   unit: string | null;
@@ -1754,8 +1817,17 @@ export interface InventoryItem {
   updated_at: string;
 }
 
-/** Felder zum Anlegen und Ändern; Mengen auch als Text mit Komma. */
+/** Ein Material der Materialliste im Inventar. */
+export interface InventoryMaterial {
+  id: number;
+  title: string;
+  unit: string | null;
+  category: string | null;
+}
+
+/** Felder zum Anlegen und Ändern; Mengen auch als Text mit Komma. Anlegen mit material_id oder title (+ unit, category). */
 export interface InventoryInput {
+  material_id?: number;
   title?: string;
   quantity?: number | string;
   location?: string;
@@ -1780,6 +1852,7 @@ export interface InventoryMove {
 export interface InventoryIssue {
   id: number;
   item_id: number;
+  material_id: number | null;
   /** null: Konto gelöscht (name ist der gespeicherte Name) */
   user_id: number | null;
   name: string;
@@ -1793,6 +1866,45 @@ export interface InventoryIssue {
   issued_on: string;
   note: string | null;
   issued_by_name: string | null;
+  /** Aus dieser Vormerkung ausgegeben (sonst null) */
+  reservation_id?: number | null;
+  /** Zurück bis (letzter Tag der Vormerkung), sonst null */
+  due_on?: string | null;
+  /** Rückgabedatum vorbei */
+  overdue?: boolean;
+}
+
+/**
+ * Vormerkung: Material für eine Person an ganzen Tagen. state: reserved (kommt noch), due (heute abzuholen), expired
+ * (nicht abgeholt), issued (ausgegeben, noch nicht ganz zurück), returned, cancelled.
+ */
+export interface InventoryReservation {
+  id: number;
+  material_id: number;
+  user_id: number | null;
+  name: string;
+  deleted: boolean;
+  title: string;
+  category: string | null;
+  unit: string | null;
+  quantity: number;
+  starts_on: string;
+  ends_on: string;
+  note: string | null;
+  state: 'reserved' | 'due' | 'expired' | 'issued' | 'returned' | 'cancelled';
+  overdue: boolean;
+  issues: { id: number; item_id: number; location: string; quantity: number }[];
+  created_by_name: string | null;
+  created_at: string;
+}
+
+export interface InventoryReservationInput {
+  material_id?: number;
+  user_id?: number;
+  quantity?: number | string;
+  starts_on?: string;
+  ends_on?: string;
+  note?: string;
 }
 
 /** Ausgeben bzw. Zurücknehmen im Verlauf (changes.issue / changes.return) */
@@ -2292,6 +2404,13 @@ export interface DocumentInfo {
   updated_at: string;
   /** Nur zum Bearbeiten (?source=1) mit weiteren Sprachen: Titel je Sprache, '' = deutsch */
   translations?: TitleTranslations;
+}
+
+/** Text einer Datei für die Suche: '' = Datei ohne Text (Scan, Bild), null = noch nicht ausgelesen */
+export interface DocumentText {
+  id: number;
+  version: string;
+  text: string | null;
 }
 
 export interface DocumentMeta {
@@ -3085,8 +3204,8 @@ function sessionExpired(): never {
 }
 
 /** Holt ein neues CSRF-Token (nur mit dem Sitzungs-Cookie). quiet: ohne Weiterleitung zur Anmeldung. */
-export async function refreshCsrf(quiet = false): Promise<void> {
-  const res = await csrfState.refresh();
+export async function refreshCsrf(quiet = false, fresh = false): Promise<void> {
+  const res = await csrfState.refresh(fresh);
   if (res.ok) return;
   if (res.offline) throw new ApiError(t('Keine Verbindung. Bitte später erneut versuchen.'), 0);
   if (quiet) throw new ApiError(t('Sitzung abgelaufen.'), 401, 'not_logged_in');
@@ -3462,7 +3581,8 @@ export const api = {
   /** Ändert das eigene Passwort; danach gilt eine neue Sitzung, daher Token erneuern. */
   changePassword: async (current_password: string, new_password: string) => {
     await request<{ changed: boolean }>('POST', '/me/password', { current_password, new_password });
-    await refreshCsrf();
+    // fresh: keine Anfrage übernehmen, die noch mit der alten Sitzung losging (csrfToken.ts, refresh).
+    await refreshCsrf(false, true);
   },
   createUsers: (level: Level, people: NewPerson[], extraRoles: Level[] = []) =>
     request<BulkResult[]>('POST', '/users/bulk', { level, people, ...(extraRoles.length > 0 ? { extra_roles: extraRoles } : {}) }),
@@ -3553,11 +3673,17 @@ export const api = {
   documents: () => request<DocumentsResponse>('GET', '/documents'),
   /** Zum Bearbeiten (manage_documents): deutsche Namen, dazu translations */
   documentsSource: () => request<DocumentsResponse>('GET', '/documents?source=1'),
-  createDocument: async (file: File, meta: DocumentMeta) =>
-    request<DocumentInfo>('POST', '/documents', { ...meta, file: await encodeFile(file) }),
+  /** text: aus der Datei gelesen (docText.ts), für die Suche */
+  createDocument: async (file: File, meta: DocumentMeta, text?: string) =>
+    request<DocumentInfo>('POST', '/documents', { ...meta, file: await encodeFile(file), text }),
   updateDocument: (id: number, meta: Partial<DocumentMeta>) => request<DocumentInfo>('PATCH', `/documents/${id}`, meta),
-  replaceDocumentFile: async (id: number, file: File) =>
-    request<DocumentInfo>('POST', `/documents/${id}/file`, { file: await encodeFile(file) }),
+  replaceDocumentFile: async (id: number, file: File, text?: string) =>
+    request<DocumentInfo>('POST', `/documents/${id}/file`, { file: await encodeFile(file), text }),
+  /** Text der Dateien für die Suche (nur sichtbare Dokumente); die App lädt ihn erst beim Suchen */
+  documentTexts: () => request<DocumentText[]>('GET', '/documents/texts'),
+  /** Text einer älteren Datei nachtragen (nur zur genannten Fassung) */
+  setDocumentText: (id: number, text: string, version: string) =>
+    request<{ id: number; version: string; saved: boolean }>('PUT', `/documents/${id}/text`, { text, version }),
   deleteDocument: (id: number) => request<{ deleted: boolean }>('DELETE', `/documents/${id}`),
   createDocCategory: (title: string) => request<DocCategory>('POST', '/document-categories', { title }),
   /** title null: nur translations ändern */
@@ -3676,6 +3802,11 @@ export const api = {
   // Inventar (Issue #6)
   inventory: () => request<InventoryItem[]>('GET', '/inventory'),
   inventoryLocations: () => request<string[]>('GET', '/inventory/locations'),
+  inventoryMaterials: () => request<InventoryMaterial[]>('GET', '/inventory/materials'),
+  updateInventoryMaterial: (id: number, data: { title?: string; unit?: string; category?: string; reason?: string }) =>
+    request<InventoryMaterial>('PATCH', `/inventory/materials/${id}`, data),
+  deleteInventoryMaterial: (id: number, reason: string) =>
+    request<{ deleted: boolean }>('DELETE', `/inventory/materials/${id}`, { reason }),
   /** Verlauf aller Einträge bzw. eines Eintrags, neueste zuerst; before: nächste Seite (ältere als diese ID). */
   inventoryLog: (itemId?: number, before?: number) =>
     request<InventoryLogEntry[]>(
@@ -3698,6 +3829,24 @@ export const api = {
     request<{ item: InventoryItem; issue: InventoryIssue | null }>('POST', `/inventory/issues/${id}/return`, data),
   memberEquipment: (id: number) => request<InventoryIssue[]>('GET', `/members/${id}/equipment`),
   myEquipment: () => request<InventoryIssue[]>('GET', '/me/equipment'),
+  inventoryReservations: () => request<InventoryReservation[]>('GET', '/inventory/reservations'),
+  inventoryAvailability: (materialId: number, from: string, to: string, exclude?: number) =>
+    request<{ material_id: number; title: string; unit: string | null; stock: number; free: number }>(
+      'GET',
+      '/inventory/availability',
+      undefined,
+      { material_id: String(materialId), from, to, ...(exclude === undefined ? {} : { exclude: String(exclude) }) },
+    ),
+  createInventoryReservation: (data: InventoryReservationInput) => request<InventoryReservation>('POST', '/inventory/reservations', data),
+  updateInventoryReservation: (id: number, data: InventoryReservationInput) =>
+    request<InventoryReservation>('PATCH', `/inventory/reservations/${id}`, data),
+  cancelInventoryReservation: (id: number) => request<InventoryReservation>('POST', `/inventory/reservations/${id}/cancel`),
+  issueInventoryReservation: (
+    id: number,
+    data: { parts: { item_id: number; quantity: number | string }[]; note?: string; reason?: string },
+  ) => request<InventoryReservation>('POST', `/inventory/reservations/${id}/issue`, data),
+  memberInventoryReservations: (id: number) => request<InventoryReservation[]>('GET', `/members/${id}/inventory-reservations`),
+  myInventoryReservations: () => request<InventoryReservation[]>('GET', '/me/inventory-reservations'),
 
   // Anwesenheit (Issue #21)
   attendanceLists: () => request<AttendanceSummary[]>('GET', '/attendance'),
@@ -3934,7 +4083,7 @@ export const api = {
   // Einreichungen (Issue #286)
   // Videos in Stücken hochladen (Issue #350), siehe videoUpload.ts
   startVideoUpload: (input: { album_id: number; name: string; size: number; purpose: 'album' | 'submission' }) =>
-    request<{ id: string; chunk_size: number; max_bytes: number }>('POST', '/gallery/video-uploads', input),
+    request<{ id: string; chunk_size: number; max_bytes: number; parallel?: number }>('POST', '/gallery/video-uploads', input),
   videoUploadChunk: (upload: string, offset: number, data: string) =>
     request<{ received: number }>('POST', '/gallery/video-uploads/chunk', { upload, offset, data }),
   finishVideoUpload: <T extends GalleryAdminAlbumDetail | GallerySubmission>(input: {
@@ -4251,6 +4400,7 @@ export type PushType =
   | 'registrations'
   | 'reports_review'
   | 'reports'
+  | 'updates'
   | 'penalties'
   | 'points'
   | 'ranks'

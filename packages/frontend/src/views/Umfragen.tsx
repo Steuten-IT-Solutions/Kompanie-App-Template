@@ -4,7 +4,7 @@ import { canManagePolls, pollsVisible, refreshBoard } from '../board';
 import { formatShortTime, fromLocalInput, toLocalInput } from '../format';
 import brand from '../generated/brand';
 import { t, tn } from '../i18n';
-import { navigate } from '../router';
+import { goBack, navigate } from '../router';
 import { Caps, Empty, ErrorBox, Loading, useAsync } from '../ui';
 import { prefetchOnTap, sources } from '../viewData';
 import { confirmAsk } from '../ask';
@@ -277,7 +277,7 @@ function PollPage({ id, onToast }: { id: number; onToast: (msg: string) => void 
       </article>
       {/* Als Verweise statt großer Knöpfe; ohne „Zum …“, weil der Name des Bereichs frei wählbar ist (Beugung) */}
       <div className="poll-nav">
-        <button className="btn btn-link" onClick={() => navigate('brett')}>
+        <button className="btn btn-link" onClick={() => goBack('brett')}>
           ‹ {sec.board}
         </button>
         <button className="btn btn-link" onClick={() => navigate('umfragen')}>

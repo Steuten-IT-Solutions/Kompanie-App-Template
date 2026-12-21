@@ -8,7 +8,7 @@ Each page is an item of its own in the navigation, with its title: tap the pageâ
 
 ## What you see here
 - The pageâ€™s title is at the top, its content below.
-- A **countdown** counts down to a festival or event, with two figures (e.g. days and hours) and the date below. While the event is on, a text appears there; afterwards a closing text or nothing at all.
+- A **countdown** counts down to a festival or event, usually with two figures (e.g. days and hours) and the date below. Depending on its design it appears in a card, in boxes, on a calendar sheet, as one sentence, as flip numbers, in circles that empty until the target or as a banner on a photo. While the event is on, a text appears there; afterwards a closing text or nothing at all.
 - Anyone who looks after the pages sees the note **members only** on pages for members only, and the **Manage {bereich.pages}** button at the top.
 - **Only available in German**: the page has no English version yet, so you see the German one.
 

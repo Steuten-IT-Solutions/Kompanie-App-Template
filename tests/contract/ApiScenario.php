@@ -1220,7 +1220,9 @@ final class ApiScenario
         $c->ok($s === 200 && ($listed($d)['joined_on'] ?? null) === '2004-03-12', 'Mitgliederliste der Verwaltung mit Eintritt (unabhängig von der Anzeige)');
         $this->d->actAs($this->user('kptest_liste_punkte', 'points'));
         [$s, $d] = $this->req('GET', '/members');
-        $c->ok($s === 200 && $listed($d) !== [] && !array_key_exists('joined_on', $listed($d)), 'Ohne view_accounts kein Eintrittsjahr in der Liste');
+        $c->ok($s === 200 && ($listed($d)['joined_on'] ?? null) === '2004-03-12', 'Ohne view_accounts der Eintritt, den die Person Mitgliedern zeigt');
+        [$s, $d] = $this->req('GET', "/members/$m");
+        $c->ok($s === 200 && ($d['join_year'] ?? null) === ['year' => 2004, 'date' => '2004-03-12'], 'Ohne view_accounts Eintritt in den Details ohne die Anzeige');
         $this->d->actAs($cand);
         $c->ok($this->req('PUT', "/members/$m/join-year", ['year' => 2000])[0] === 403, 'Ohne create_users kein fremdes Eintrittsjahr → 403');
         $c->ok($this->req('PUT', '/me/join-year', ['year' => 2000])[0] === 403, 'Anwärter: kein eigenes Eintrittsjahr → 403');
@@ -1831,6 +1833,10 @@ final class ApiScenario
         $rope = (int) ($d['id'] ?? 0);
         $c->ok($s === 201 && ($d['quantity'] ?? null) === 2.5 && ($d['location'] ?? '') === "Kptest Lager $sfx", 'Dezimalzahl; Ort in der bekannten Schreibweise');
         $c->ok(in_array("Kptest Lager $sfx", (array) $this->req('GET', '/inventory/locations')[1], true), 'Ort unter den Vorschlägen');
+        $benchMaterial = (int) ($item['material_id'] ?? 0);
+        $ropeMaterial = (int) ($d['material_id'] ?? 0);
+        $materials = array_column((array) $this->req('GET', '/inventory/materials')[1], 'title', 'id');
+        $c->ok($benchMaterial > 0 && $ropeMaterial > 0 && $benchMaterial !== $ropeMaterial && ($materials[$benchMaterial] ?? '') === "Kptest Bank $sfx", 'Materialliste: je Material eine feste ID');
 
         $this->d->actAs($admin);
         [$s, $d] = $this->req('PATCH', "/inventory/$id", ['quantity' => 12, 'reason' => 'Nachgezählt']);
@@ -1841,7 +1847,7 @@ final class ApiScenario
         $c->ok(count((array) $this->req('GET', "/inventory/$id/log")[1]) === 3 && ($this->req('GET', '/inventory')[0] === 200), 'Zu viel: keine Teiländerung, kein Verlauf');
         [$s, $d] = $this->req('POST', "/inventory/$id/move", ['quantity' => 4, 'location' => "Kptest Halle $sfx", 'reason' => 'Fest']);
         $target = (int) ($d['target']['id'] ?? 0);
-        $c->ok($s === 200 && ($d['source']['quantity'] ?? null) === 7 && ($d['target']['quantity'] ?? null) === 4 && $target !== $id, 'Teilmenge umlagern → neuer Eintrag am Zielort');
+        $c->ok($s === 200 && ($d['source']['quantity'] ?? null) === 7 && ($d['target']['quantity'] ?? null) === 4 && $target !== $id && ($d['target']['material_id'] ?? 0) === $benchMaterial, 'Teilmenge umlagern → neuer Eintrag desselben Materials am Zielort');
         [$s, $d] = $this->req('POST', "/inventory/$id/move", ['quantity' => 7, 'location' => "KPTEST HALLE $sfx"]);
         $c->ok($s === 200 && is_array($d) && array_key_exists('source', $d) && $d['source'] === null && ($d['target']['id'] ?? 0) === $target && ($d['target']['quantity'] ?? null) === 11, 'Alles umlagern, gleiche Bezeichnung und Einheit → zusammengeführt, Quelle weg');
         [, $log] = $this->req('GET', "/inventory/$id/log");
@@ -1854,6 +1860,19 @@ final class ApiScenario
         [$s, $d] = $this->req('POST', "/inventory/$rope/move", ['quantity' => '2,5', 'location' => "Kptest Halle $sfx"]);
         $c->ok($s === 200 && ($d['target']['id'] ?? 0) === $rope && ($d['target']['location'] ?? '') === "Kptest Halle $sfx", 'Alles ohne passendes Ziel (andere Einheit): nur der Ort ändert sich');
 
+        // Vormerken: über alle Orte, nur wenn genug frei ist; Verfügbarkeit mit Query-Parametern; stornieren
+        $from = (new \DateTimeImmutable('+30 days'))->format('Y-m-d');
+        $to = (new \DateTimeImmutable('+31 days'))->format('Y-m-d');
+        [$s, $r] = $this->req('POST', '/inventory/reservations', ['material_id' => $benchMaterial, 'user_id' => $m, 'quantity' => 5, 'starts_on' => $from, 'ends_on' => $to, 'note' => 'Kptest']);
+        $c->ok($s === 201 && ($r['state'] ?? '') === 'reserved' && ($r['quantity'] ?? null) === 5, 'Vormerken für ein Mitglied');
+        [$s, $d] = $this->req('GET', '/inventory/availability', [], ['material_id' => (string) $benchMaterial, 'from' => $from, 'to' => $to]);
+        $c->ok($s === 200 && ($d['free'] ?? null) === 6 && ($d['stock'] ?? null) === 11, 'Verfügbarkeit im Zeitraum (11 − 5)');
+        $c->ok($this->req('POST', '/inventory/reservations', ['material_id' => $benchMaterial, 'user_id' => $m, 'quantity' => 7, 'starts_on' => $to, 'ends_on' => $to])[0] === 400, 'Nicht genug frei → 400');
+        $this->d->actAs($m);
+        $c->ok(count((array) $this->req('GET', '/me/inventory-reservations')[1]) === 1 && $this->req('POST', '/inventory/reservations', ['material_id' => $benchMaterial, 'user_id' => $m, 'quantity' => 1, 'starts_on' => $from, 'ends_on' => $to])[0] === 403, 'Mitglied sieht eigene Vormerkung, merkt aber nicht vor');
+        $this->d->actAs($admin);
+        $c->ok(($this->req('POST', '/inventory/reservations/' . (int) ($r['id'] ?? 0) . '/cancel')[1]['state'] ?? '') === 'cancelled', 'Vormerkung stornieren');
+
         $this->req('PUT', '/admin/features', ['inventory' => false]);
         [$s, $d] = $this->req('GET', '/inventory');
         $c->ok($s === 403 && ($d['code'] ?? '') === 'feature_disabled', 'Bereich aus → 403 feature_disabled');
@@ -1864,6 +1883,11 @@ final class ApiScenario
         }
         $c->ok($ok && $this->req('DELETE', "/inventory/$target")[0] === 404, 'Einträge löschen');
         $c->ok((array_column((array) $this->req('GET', "/inventory/$target/log")[1], 'action')[0] ?? '') === 'delete', 'Verlauf nach dem Löschen lesbar');
+        $ok = true;
+        foreach ([$benchMaterial, $ropeMaterial] as $del) {
+            $ok = $this->req('DELETE', "/inventory/materials/$del")[0] === 200 && $ok;
+        }
+        $c->ok($ok, 'Materialien ohne Bestand löschen');
     }
 
     private function accounts(): void

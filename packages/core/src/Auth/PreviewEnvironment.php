@@ -92,6 +92,11 @@ final class PreviewEnvironment implements Environment
         return $this->preview->url($this->inner->attachmentUrl($uid));
     }
 
+    public function eventAttachmentUrl(string $eventId, string $fileId): string
+    {
+        return $this->preview->url($this->inner->eventAttachmentUrl($eventId, $fileId));
+    }
+
     /** Ohne Kennung der Vorschau: Das Abo gilt für die Person, ruft aber nie die Vorschau ab. */
     public function calendarFeedUrl(string $token): string
     {

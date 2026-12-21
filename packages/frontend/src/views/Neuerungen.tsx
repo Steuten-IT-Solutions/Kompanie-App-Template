@@ -1,3 +1,4 @@
+import { Fragment, useState } from 'react';
 import { config } from '../api';
 import brand from '../generated/brand';
 import changelog from '../generated/changelog.json';
@@ -7,6 +8,7 @@ import { Empty } from '../ui';
 import { localeTag, t, tn } from '../i18n';
 import { shareLink } from '../share';
 import { changelogFocus, changelogUrl, type ChangelogSection } from '../changelogFocus';
+import { kindCounts, kindKey, sortSections, type ChangelogKind } from '../changelogKinds';
 
 interface Version {
   version: string;
@@ -24,9 +26,38 @@ function datum(d: string): string {
   return new Date(`${d}T12:00:00`).toLocaleDateString(localeTag(), { dateStyle: 'long' });
 }
 
-/** Anzahl der Einträge einer Version. */
-function eintraege(abschnitte: ChangelogSection[]): number {
-  return abschnitte.reduce((n, a) => n + a.eintraege.length, 0);
+/** Überschrift einer Art (Neu, Behoben …) in der Sprache der App; eine unbekannte Art so, wie sie im Changelog steht. */
+function kindLabel(key: ChangelogKind | null, art: string): string {
+  switch (key) {
+    case 'neu':
+      return t('Neu');
+    case 'geaendert':
+      return t('Geändert');
+    case 'behoben':
+      return t('Behoben');
+    case 'entfernt':
+      return t('Entfernt');
+    case 'sicherheit':
+      return t('Sicherheit');
+    default:
+      return art;
+  }
+}
+
+/** Anzahl einer Art für die Zeile unter der Version, z. B. „6 neu“, „3 behoben“. */
+function kindCount(key: ChangelogKind, n: number): string {
+  switch (key) {
+    case 'neu':
+      return tn('{count} neu', '{count} neu', n);
+    case 'geaendert':
+      return tn('{count} geändert', '{count} geändert', n);
+    case 'behoben':
+      return tn('{count} behoben', '{count} behoben', n);
+    case 'entfernt':
+      return tn('{count} entfernt', '{count} entfernt', n);
+    case 'sicherheit':
+      return tn('{count} zur Sicherheit', '{count} zur Sicherheit', n);
+  }
 }
 
 /**
@@ -39,6 +70,13 @@ function eintraege(abschnitte: ChangelogSection[]): number {
  * Jeder Eintrag hat einen Knopf „Link zu diesem Eintrag“: #/einstellungen/neuerungen/<Kennung> öffnet die Seite mit
  * der Version dieses Eintrags aufgeklappt, scrollt hin und hebt ihn kurz hervor. #/einstellungen/neuerungen/<Version>
  * klappt eine Version auf.
+ *
+ * Innerhalb einer Version stehen die Einträge getrennt nach Art in fester Reihenfolge: Neu, Geändert, Behoben, Entfernt,
+ * Sicherheit. Jede Art hat eine farbige Überschrift mit Anzahl, und unter der Version steht, wie viele es je Art sind
+ * („6 neu · 2 geändert · 3 behoben“), damit neue Funktionen und Fehlerbehebungen auf einen Blick getrennt sind.
+ *
+ * Auch die einzelnen Einträge sind anfangs eingeklappt: Sie zeigen nur ihren Titel (den fetten Anfang des Eintrags),
+ * ein Tipp auf den Pfeil oder den Titel zeigt den ganzen Eintrag. Ein Eintrag aus einem Link steht gleich ganz da.
  */
 export default function Neuerungen({ focus: segment, onToast }: { focus?: string; onToast: (msg: string) => void }) {
   const versionen = changelog.versionen as Version[];
@@ -63,11 +101,11 @@ export default function Neuerungen({ focus: segment, onToast }: { focus?: string
           <h3 id="neu-vorab">
             {t('Vorabversion')} <span className="badge badge-role">{t('noch nicht für alle freigegeben')}</span>
           </h3>
-          <Abschnitte abschnitte={vorab} flash={flash} onShare={share} />
+          <Abschnitte abschnitte={vorab} flash={flash} linked={target.entry ? segment : undefined} onShare={share} />
         </section>
       )}
       {versionen.map((v) => {
-        const n = eintraege(v.abschnitte);
+        const counts = kindCounts(v.abschnitte);
         return (
           <details key={v.version} className="card settings-section changelog-version" open={v.version === offen}>
             <summary>
@@ -76,11 +114,17 @@ export default function Neuerungen({ focus: segment, onToast }: { focus?: string
                 {v.version === installiert && !vorab && <span className="badge badge-role">{t('installiert')}</span>}
               </span>
               <span className="small muted">
-                {datum(v.datum)}
-                {n > 0 && ` · ${tn('{count} Änderung', '{count} Änderungen', n)}`}
+                <span className="changelog-count">{datum(v.datum)}</span>
+                {/* Umbruch nur zwischen den Angaben, nie mitten in „7 behoben“ oder im Datum */}
+                {counts.map((c) => (
+                  <Fragment key={c.key}>
+                    {' · '}
+                    <span className="changelog-count">{kindCount(c.key, c.count)}</span>
+                  </Fragment>
+                ))}
               </span>
             </summary>
-            <Abschnitte abschnitte={v.abschnitte} flash={flash} onShare={share} />
+            <Abschnitte abschnitte={v.abschnitte} flash={flash} linked={target.entry ? segment : undefined} onShare={share} />
           </details>
         );
       })}
@@ -88,42 +132,118 @@ export default function Neuerungen({ focus: segment, onToast }: { focus?: string
   );
 }
 
-/** Unterabschnitte (Neu, Behoben …) mit ihren Einträgen, jeder mit dem Knopf für den Link auf ihn. */
+/** Unterabschnitte (Neu, Behoben …) in fester Reihenfolge, je mit farbiger Überschrift und Anzahl; linked ist der Eintrag aus dem Link (steht aufgeklappt). */
 function Abschnitte({
   abschnitte,
   flash,
+  linked,
   onShare,
 }: {
   abschnitte: ChangelogSection[];
   flash: string | null;
+  linked?: string;
   onShare: (id: string) => void;
 }) {
   return (
     <div className="hilfe-text changelog-text">
-      {abschnitte.map((a) => (
-        <div key={a.art}>
-          <h4>{a.art}</h4>
-          <ul>
-            {a.eintraege.map((e) => (
-              <li key={e.id} data-focus-id={e.id} className={`changelog-entry${flash === e.id ? ' focused' : ''}`}>
-                {/* Maskiert beim Bauen (scripts/changelog.php), nur https-Verweise und Verweise in die App */}
-                <div className="changelog-entry-row">
-                  <span dangerouslySetInnerHTML={{ __html: e.html }} />
-                  <button
-                    type="button"
-                    className="changelog-link"
-                    aria-label={t('Link zu diesem Eintrag teilen')}
-                    title={t('Link zu diesem Eintrag teilen')}
-                    onClick={() => onShare(e.id)}
-                  >
-                    <Icon name="link" />
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+      {sortSections(abschnitte).map((a) => {
+        const key = kindKey(a.art);
+        return (
+          <section key={a.art} className={`changelog-kind${key ? ` changelog-kind-${key}` : ''}`}>
+            <h4>
+              {kindLabel(key, a.art)} <span className="changelog-kind-count">{a.eintraege.length}</span>
+            </h4>
+            <ul>
+              {a.eintraege.map((e) => (
+                <Eintrag
+                  key={e.id}
+                  id={e.id}
+                  titel={e.titel}
+                  html={e.html}
+                  focused={flash === e.id}
+                  initiallyOpen={linked === e.id}
+                  onShare={onShare}
+                />
+              ))}
+            </ul>
+          </section>
+        );
+      })}
     </div>
+  );
+}
+
+/**
+ * Ein Eintrag, eingeklappt nur mit seinem Titel (dem fetten Anfang „**Titel**: …“ im Changelog), ohne Anfang der
+ * Beschreibung. Pfeil oder Tipp auf den Titel zeigt den ganzen Eintrag. Ein Eintrag ohne Titel (scripts/changelog.php
+ * lässt das nicht zu, die App kommt aber damit zurecht) steht immer ganz da.
+ */
+function Eintrag({
+  id,
+  titel,
+  html,
+  focused,
+  initiallyOpen,
+  onShare,
+}: {
+  id: string;
+  titel: string | null;
+  html: string;
+  focused: boolean;
+  initiallyOpen: boolean;
+  onShare: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(initiallyOpen);
+  // Ein Link auf diesen Eintrag, während die Seite schon offen ist (gleiche Ansicht, neue Adresse), klappt ihn auf
+  const [wasLinked, setWasLinked] = useState(initiallyOpen);
+  if (initiallyOpen !== wasLinked) {
+    setWasLinked(initiallyOpen);
+    if (initiallyOpen) setOpen(true);
+  }
+  const textId = `changelog-${id}`;
+  const foldable = titel !== null;
+  const shown = open || titel === null ? html : titel;
+  const label = open ? t('Eintrag einklappen') : t('Ganzen Eintrag zeigen');
+  return (
+    <li data-focus-id={id} className={`changelog-entry${focused ? ' focused' : ''}`}>
+      <div className="changelog-entry-row">
+        {/* Maskiert beim Bauen (scripts/changelog.php), nur https-Verweise und Verweise in die App. Ein Tipp auf den
+            Text klappt auf und zu, ein Tipp auf einen Verweis darin öffnet nur den Verweis. */}
+        <span
+          id={textId}
+          className={`changelog-entry-text${open || !foldable ? '' : ' collapsed'}${foldable ? ' foldable' : ''}`}
+          onClick={(ev) => {
+            if (!foldable || (ev.target as HTMLElement).closest('a')) return;
+            if (window.getSelection()?.toString()) return; // Text markieren klappt nicht zu
+            setOpen((o) => !o);
+          }}
+          dangerouslySetInnerHTML={{ __html: shown }}
+        />
+        {foldable && (
+          <button
+            type="button"
+            className="changelog-fold"
+            aria-expanded={open}
+            aria-controls={textId}
+            aria-label={label}
+            title={label}
+            onClick={() => setOpen((o) => !o)}
+          >
+            <span className="fold-arrow" aria-hidden="true">
+              ›
+            </span>
+          </button>
+        )}
+        <button
+          type="button"
+          className="changelog-link"
+          aria-label={t('Link zu diesem Eintrag teilen')}
+          title={t('Link zu diesem Eintrag teilen')}
+          onClick={() => onShare(id)}
+        >
+          <Icon name="link" />
+        </button>
+      </div>
+    </li>
   );
 }

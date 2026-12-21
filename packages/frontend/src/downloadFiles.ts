@@ -87,56 +87,170 @@ const wait = (ms: number, signal?: AbortSignal) =>
     });
   });
 
-/** So oft fragt die App einen Ausschnitt erneut an (Server gerade ausgelastet: 503, oder die Verbindung riss ab). */
-const VIDEO_RETRIES = 5;
+/**
+ * So oft fragt die App einen Ausschnitt erneut an, ohne dass dazwischen etwas ankommt (Server gerade ausgelastet: 502/503,
+ * oder die Verbindung riss ab). Gewartet wird jedes Mal länger (1, 2, 4, 8 s, dann 10 s), damit eine kurze Störung im
+ * Mobilfunk oder beim Server vorbei sein kann.
+ */
+const VIDEO_RETRIES = 8;
+const retryDelay = (attempt: number) => Math.min(1000 * 2 ** (attempt - 1), 10_000);
 
 /**
- * Ein Video als Datei. Der Server reicht Videos in Ausschnitten (höchstens 4 MB, Antwort 206 mit Content-Range) aus der
- * Quelle durch und speichert sie nicht; die App fragt deshalb Stück für Stück an, bis das Video vollständig ist.
- * onProgress bekommt geladene und gesamte Bytes.
+ * Inhalt einer Antwort lesen und dabei behalten, was schon angekommen ist. Reißt die Verbindung mitten im Ausschnitt ab
+ * (der Server schickt den Kopf mit der Länge, bevor die Daten aus der Quelle da sind), wirft res.blob() nur einen
+ * allgemeinen Fehler („Failed to fetch“) und alles Geladene wäre weg. So geht es ab dem letzten angekommenen Byte weiter.
+ */
+async function readBody(res: Response, onBytes: (n: number) => void, signal?: AbortSignal): Promise<{ part: Blob; broken: boolean }> {
+  if (!res.body) {
+    try {
+      const part = await res.blob();
+      onBytes(part.size);
+      return { part, broken: false };
+    } catch (e) {
+      if (signal?.aborted) throw e;
+      return { part: new Blob([]), broken: true };
+    }
+  }
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let broken = false;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      onBytes(value.length);
+    }
+  } catch (e) {
+    if (signal?.aborted) throw e;
+    broken = true;
+  }
+  return { part: new Blob(chunks as BlobPart[]), broken };
+}
+
+/**
+ * So viele Ausschnitte lädt die App für ein einzelnes Video gleichzeitig. Jeder Ausschnitt ist eine eigene Anfrage, und
+ * auf langsamem Webspace kostet schon das Starten von PHP rund eine Sekunde; nacheinander wartet das Video die meiste
+ * Zeit darauf. Der Server lässt höchstens sechs Ausschnitte zugleich aus Drive zu (GalleryService::VIDEO_SLOTS); drei
+ * lassen anderen, die gerade ein Video ansehen, genug Platz.
+ */
+export const VIDEO_PARALLEL = 3;
+
+/**
+ * Ein Video als Datei. Der Server reicht Videos in Ausschnitten (höchstens 16 MB, Antwort 206 mit Content-Range) aus der
+ * Quelle durch und speichert sie nicht. Die App fragt zuerst den Anfang an und erfährt daraus die Größe des Videos und
+ * eines Ausschnitts; den Rest lädt sie in `parallel` Anfragen zugleich und setzt ihn in der richtigen Reihenfolge
+ * zusammen. onProgress bekommt geladene und gesamte Bytes, auch während Ausschnitte noch ankommen.
  */
 export async function fetchVideo(
   photo: GalleryPhoto,
   onProgress?: (loaded: number, total: number) => void,
   signal?: AbortSignal,
+  parallel = VIDEO_PARALLEL,
 ): Promise<Blob> {
   const url = photo.video;
   const failed = () => new Error(t('Das Video lässt sich gerade nicht laden. Bitte später erneut versuchen.'));
   if (!url) throw failed();
-  const parts: Blob[] = [];
-  let from = 0;
+  // Eigener Abbruch: Scheitert ein Ausschnitt, hören auch die anderen Anfragen auf.
+  const stop = new AbortController();
+  const onAbort = () => stop.abort();
+  signal?.addEventListener('abort', onAbort);
   let total = -1;
-  let retries = 0;
-  while (total < 0 || from < total) {
-    let res: Response;
+  let loaded = 0;
+  const count = (n: number) => {
+    loaded += n;
+    if (total > 0) onProgress?.(loaded, total);
+  };
+
+  /**
+   * Bytes start bis end (einschließlich) vollständig laden; ohne end bis zum Ende des Ausschnitts, den der Server auf
+   * die erste Anfrage liefert. Bricht eine Antwort ab, geht es ab dem letzten angekommenen Byte weiter.
+   */
+  const span = async (start: number, end: number | null): Promise<{ parts: Blob[]; end: number; whole?: Blob }> => {
+    const parts: Blob[] = [];
+    let from = start;
+    let retries = 0;
+    const retry = async () => {
+      if (++retries > VIDEO_RETRIES) throw failed();
+      await wait(retryDelay(retries), stop.signal);
+    };
+    while (end === null || from <= end) {
+      let res: Response;
+      try {
+        const range = end === null ? `bytes=${from}-` : `bytes=${from}-${end}`;
+        // no-store: Am Browser-Cache vorbei. Sonst wartet Chromium mit jeder weiteren Anfrage an dieselbe Adresse, bis die
+        // vorige fertig ist (Sperre des Cache-Eintrags), und die Ausschnitte kämen doch nur nacheinander.
+        res = await fetch(url, { credentials: 'same-origin', cache: 'no-store', signal: stop.signal, headers: { Range: range } });
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') throw e;
+        await retry();
+        continue;
+      }
+      if (res.status === 503 || res.status === 502) {
+        await retry();
+        continue;
+      }
+      if (res.status === 200 && from === 0) {
+        // Ganz auf einmal (z. B. ein Server ohne Ausschnitte)
+        const { part, broken } = await readBody(res, () => {}, stop.signal);
+        if (broken) {
+          await retry();
+          continue;
+        }
+        return { parts: [], end: part.size - 1, whole: part };
+      }
+      const range = /^bytes (\d+)-(\d+)\/(\d+)\s*$/.exec((res.headers.get('content-range') ?? '').trim());
+      if (res.status !== 206 || !range || Number(range[1]) !== from) throw failed();
+      total = Number(range[3]);
+      if (end === null) end = Number(range[2]);
+      const read = await readBody(res, count, stop.signal);
+      const broken = read.broken;
+      // Nie mehr übernehmen als angefragt (sonst stünden Bytes doppelt in der Datei)
+      const part = read.part.size > end - from + 1 ? read.part.slice(0, end - from + 1) : read.part;
+      if (part.size > 0) {
+        parts.push(part);
+        from += part.size;
+        retries = 0;
+      }
+      if ((broken || part.size === 0) && from <= end) await retry();
+    }
+    return { parts, end };
+  };
+
+  try {
+    const first = await span(0, null);
+    if (first.whole) return first.whole;
+    const size = first.end + 1; // so groß liefert der Server einen Ausschnitt
+    const spans: [number, number][] = [];
+    for (let at = size; at < total; at += size) spans.push([at, Math.min(at + size, total) - 1]);
+    const results: Blob[][] = new Array(spans.length);
+    let next = 0;
+    const worker = async () => {
+      while (next < spans.length) {
+        const i = next++;
+        results[i] = (await span(spans[i][0], spans[i][1])).parts;
+      }
+    };
     try {
-      res = await fetch(url, { credentials: 'same-origin', signal, headers: { Range: `bytes=${from}-` } });
+      await Promise.all(Array.from({ length: Math.max(1, Math.min(parallel, spans.length)) }, worker));
     } catch (e) {
-      if ((e as Error).name === 'AbortError' || ++retries > VIDEO_RETRIES) throw (e as Error).name === 'AbortError' ? e : failed();
-      await wait(1000, signal);
-      continue;
+      stop.abort();
+      throw e;
     }
-    if ((res.status === 503 || res.status === 502) && ++retries <= VIDEO_RETRIES) {
-      await wait(1000, signal);
-      continue;
-    }
-    if (res.status === 200) return res.blob(); // ganz auf einmal (z. B. ein Server ohne Ausschnitte)
-    const size = /\/(\d+)\s*$/.exec(res.headers.get('content-range') ?? '');
-    if (res.status !== 206 || !size) throw failed();
-    const part = await res.blob();
-    if (part.size === 0) throw failed();
-    total = Number(size[1]);
-    parts.push(part);
-    from += part.size;
-    retries = 0;
-    onProgress?.(from, total);
+    return new Blob([...first.parts, ...results.flat()], { type: photo.mime || 'video/mp4' });
+  } finally {
+    signal?.removeEventListener('abort', onAbort);
   }
-  return new Blob(parts, { type: photo.mime || 'video/mp4' });
 }
 
-/** Bild oder Video als Datei. */
-export function fetchMedia(photo: GalleryPhoto, signal?: AbortSignal, onProgress?: (loaded: number, total: number) => void): Promise<Blob> {
-  return isVideoEntry(photo) ? fetchVideo(photo, onProgress, signal) : fetchPhoto(photo, signal);
+/** Bild oder Video als Datei; parallel: so viele Ausschnitte eines Videos zugleich (siehe VIDEO_PARALLEL). */
+export function fetchMedia(
+  photo: GalleryPhoto,
+  signal?: AbortSignal,
+  onProgress?: (loaded: number, total: number) => void,
+  parallel = VIDEO_PARALLEL,
+): Promise<Blob> {
+  return isVideoEntry(photo) ? fetchVideo(photo, onProgress, signal, parallel) : fetchPhoto(photo, signal);
 }
 
 let crcTable: Uint32Array | null = null;

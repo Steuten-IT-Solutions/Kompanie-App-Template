@@ -88,6 +88,9 @@ Nur für {rolle.member}:
 - **{begriff.rank}: Beförderung oder Änderung**: wenn sich dein {begriff.rank} ändert.
 - **{bereich.titles}: neu verliehen**: wenn dir ein Titel verliehen wird.
 
+Für alle, die Updates einspielen dürfen (in der Regel {rolle.admin}):
+- **Updates: neue Version verfügbar**: einmal je Version, wenn die tägliche Suche eine neue Version findet, die die App nicht selbst einspielt. Tippst du darauf, öffnet sich **Einstellungen → Zustand und Updates**.
+
 Bei {bereich.points}, {bereich.penalties}, {begriff.rank} und {bereich.titles} geht es immer nur um deine eigenen Einträge.
 
 ## Auf dem iPhone und iPad
@@ -99,7 +102,7 @@ Dort gibt es Benachrichtigungen nur in der installierten App (ab iOS 16.4), nich
 - Tippst du auf eine Nachricht, öffnet die App genau den Eintrag, um den es geht: Bei einem Termin scrollt die Liste unter **{bereich.events}** zu ihm, klappt ihn auf und hebt ihn kurz hervor. Genauso bei Nachrichten am {bereich.board}, bei deinen {bereich.points} und {bereich.penalties}. Ist der Eintrag nicht mehr da, siehst du die Liste.
 - Die Einstellung gilt nur für das Gerät, auf dem du sie vornimmst. Auf weiteren Geräten schaltest du sie dort ein. Die Haken unter **Per E-Mail** gelten dagegen für dein Konto.
 - Mit einem Konto bekommen höchstens 10 Geräte Benachrichtigungen. Schaltest du sie auf einem weiteren ein, fällt das am längsten eingerichtete weg.
-- Meldest du dich in der App ab, schaltet sie die Benachrichtigungen deines Kontos auf diesem Gerät aus. Endet die Anmeldung anders (z. B. abgelaufen), passiert das, sobald die App auf dem Gerät wieder geöffnet wird.
+- Meldest du dich in der App ab, schaltet sie die Benachrichtigungen deines Kontos auf diesem Gerät aus. Endet die Anmeldung anders (z. B. abgelaufen), passiert das, sobald die App auf dem Gerät wieder geöffnet wird. Die App merkt sich deine Einstellungen dann 30 Tage lang: Meldest du dich in der Zeit auf demselben Gerät wieder mit deinem Konto an, sind die Benachrichtigungen von selbst wieder an. Bis dahin kommt nichts auf dem Gerät an. Meldet sich dort jemand anderes an, vergisst die App deine Einstellungen.
 - Gibt es für dich eine Art neu, z. B. weil die {kompanie.name} einen Bereich einschaltet oder du eine neue Rolle bekommst, kommt sie auf deinen Geräten mit Benachrichtigungen von selbst dazu (spätestens nach 15 Minuten, sofort, wenn du diese Seite öffnest). Arten, deren Haken du selbst entfernt hast, bleiben aus, auch wenn ein Bereich aus- und wieder eingeschaltet wird. **{bereich.board}: öffentliche Nachrichten** kommt bei der ersten öffentlichen Nachricht dazu.
 - Ohne Konto eingeschaltete Benachrichtigungen enden von selbst, wenn die App auf dem Gerät ein halbes Jahr lang nicht geöffnet wurde und keine Nachricht kam.
 

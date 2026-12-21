@@ -190,6 +190,8 @@ final class UserData
             // Bestand verschwindet; nur die Verknüpfung mit dem Konto wird gelöst.
             if (!$keepChronicle) {
                 $db->execute('UPDATE {inventory_issues} SET user_id = NULL WHERE user_id = ?', [$userId]);
+                // Vormerkungen ebenso (mit Namen; ausgeben geht dann nicht mehr)
+                $db->execute('UPDATE {inventory_reservations} SET user_id = NULL WHERE user_id = ?', [$userId]);
             }
             // Betreuer von Passiven: Die Passiven bleiben, nur ohne Betreuer.
             $db->execute('UPDATE {passive_members} SET caretaker_id = NULL WHERE caretaker_id = ?', [$userId]);

@@ -15,7 +15,7 @@ Open the app’s address in the browser or tap the app’s icon on your home scr
 - **Flag** (only if {kompanie.name} has switched on English as well): choose **Deutsch** or **English**.
 - **Moon or sun**: switches between dark and light appearance.
 - **Login** (top right, only when not logged in): takes you to the login, see [Log in](seite:anmelden).
-- **Bottom bar**: here you switch between the areas. The area you are in is highlighted. If you hold the phone sideways or use the app on a computer or tablet, the bar is on the left.
+- **Bottom bar**: here you switch between the areas. The area you are in is highlighted. If you hold the phone sideways or use the app on a computer or tablet, the bar is on the left. Opened from the bar, an area always starts at its start page, at the top; tapping the area you are already in starts it over.
 
 Which areas are at the bottom depends on which ones {kompanie.name} uses and whether you are logged in:
 - **{bereich.events}**, **{bereich.news}** and **{bereich.gallery}**: for everyone, even without logging in.
@@ -80,6 +80,7 @@ Notes sometimes appear below the header:
 ![“Get the app on your phone” note with the “Show me how” button](bild:app-ueberblick-hinweis)
 
 ## Good to know
+- When you go back (with a button such as **‹ All albums**, the back key or your phone's back gesture), the page looks just as you left it: at the same position, with entries you loaded, your search term and expanded sections. This also applies when you reload the page.
 - If the app asks before doing something (e.g. whether you really want to delete something), a separate app window opens with **Cancel** and **OK**. The rest of the page is dimmed meanwhile. Deleting and removing are on a red button. **Cancel**, **✕** or the Esc key change nothing.
 - If an app window is open (e.g. for moving a photo, or a question), **Back** (the phone’s button or gesture, the browser’s back button) first closes the window without changing anything. You stay on the page. Only when nothing is open any more does **Back** take you to the previous page.
 - If you have entered something and not saved it yet (e.g. because there is no internet connection right now), the app asks before you leave the page: **Leave** discards the entries, **Cancel** stays on the page. This also applies to **Back** and to reloading the page. If a change doesn’t get through without a connection, the app says “No connection – not saved. Your entries are still here; please save again later.”; save again as soon as you have a network.

@@ -37,7 +37,7 @@ import Nutzung from './Nutzung';
 import Uebersetzungen from './Uebersetzungen';
 import GalleryAlbums from './GalerieAlben';
 import { MaintenanceCard } from '../maintenance';
-import { navigate } from '../router';
+import { goBack, navigate, redirect } from '../router';
 import { formatBytes, formatUntil } from '../format';
 import { menuSources, prefetchOnTap, sources, usePrefetchMenu } from '../viewData';
 import { confirmAsk } from '../ask';
@@ -119,15 +119,15 @@ export default function Einstellungen({ path, onToast }: { path: string[]; onToa
   const [fromGoogle] = useState(() => !path[0] && new URLSearchParams(window.location.search).has('google'));
   const moved = path[0] ? MOVED[path[0]] : undefined;
   useEffect(() => {
-    if (fromGoogle) window.location.replace('#/einstellungen/google');
-    else if (moved) window.location.replace(`#/einstellungen/${moved}`);
+    if (fromGoogle) redirect('einstellungen/google');
+    else if (moved) redirect(`einstellungen/${moved}`);
   }, [fromGoogle, moved]);
   const page = PAGES.find((p) => p.id === path[0]);
   if ((fromGoogle || moved) && !page) return <Loading shape="form" />;
   if (!page) return <Overview />;
   return (
     <div className="settings">
-      <button type="button" className="btn btn-link back" onClick={() => navigate('einstellungen')}>
+      <button type="button" className="btn btn-link back" onClick={() => goBack('einstellungen')}>
         ‹ {t('Einstellungen')}
       </button>
       {/* Seiten mit eigenen Namen: Hinweis auf die Übersetzungen unter Einstellungen → Sprachen */}
@@ -1001,7 +1001,8 @@ function takeGoogleReturn(): boolean {
   if (!params.has('google')) return false;
   params.delete('google');
   const search = params.toString();
-  window.history.replaceState(null, '', window.location.pathname + (search ? `?${search}` : '') + window.location.hash);
+  // Den Stand des Verlaufseintrags behalten (router.ts: Kennung für die Scrollposition).
+  window.history.replaceState(window.history.state, '', window.location.pathname + (search ? `?${search}` : '') + window.location.hash);
   return true;
 }
 

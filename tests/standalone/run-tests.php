@@ -258,11 +258,16 @@ try {
 
     $old = $cookieOf($login('max', 'neues-max-passwort'));
     $kernel->db()->execute('UPDATE {sessions} SET renewed_at = ? WHERE token_hash = ?', [gmdate('Y-m-d H:i:s', time() - 31 * 86400), hash('sha256', (string) $old)]);
+    $csrfBefore = $as($old, 'GET', 'auth/csrf')[1]['token'];
     $r = $as($old, 'GET', 'config');
     $renewed = $cookieOf($r);
-    $c->ok($renewed !== null && $renewed !== $old, 'Nach 30 Tagen verlängert sich die Sitzung beim Öffnen (neuer Schlüssel)');
-    $c->ok($as($old, 'GET', 'me')[0] === 401 && $as($renewed, 'GET', 'me')[0] === 200, 'Alter Schlüssel ungültig, neuer gültig');
-    $c->ok($as($renewed, 'GET', 'auth/csrf')[1]['token'] === $r[1]['csrf']['token'], 'CSRF-Token der Antwort passt zur neuen Sitzung');
+    $row = $kernel->db()->selectOne('SELECT renewed_at, expires_at FROM {sessions} WHERE token_hash = ?', [hash('sha256', (string) $old)]);
+    $c->ok($renewed === $old && str_contains($r[2]['set-cookie'], 'expires=')
+        && abs((int) strtotime($row['expires_at'] . ' UTC') - (time() + Sessions::LIFETIME)) < 60
+        && abs((int) strtotime($row['renewed_at'] . ' UTC') - time()) < 60, 'Nach 30 Tagen verlängert sich die Sitzung beim Öffnen (gleicher Schlüssel, neue Ablaufzeit)');
+    // Anfragen, die beim Öffnen gleichzeitig mit dem alten Cookie unterwegs sind, bleiben angemeldet (Änderungsprotokoll 18.12.2026).
+    $c->ok($as($old, 'GET', 'me')[0] === 200 && $cookieOf($as($old, 'GET', 'config')) === null, 'Nach der Verlängerung weiter angemeldet, kein zweites Verlängern');
+    $c->ok($r[1]['csrf']['token'] === $csrfBefore, 'CSRF-Token bleibt nach der Verlängerung gültig');
 
     // Daten der App auf dem Gerät zurücksetzen (Http\DeviceReset): nur per POST, nur ohne Anmeldung, nicht von fremden Seiten
     $reset = static fn (string $method, array $h = []) => $d->send($method, $base . 'index.php?r=/zuruecksetzen', $h, null);
@@ -569,6 +574,51 @@ try {
         && str_contains((string) ($res[2]['content-security-policy'] ?? ''), 'sandbox'), 'Mitglied lädt den Anhang herunter: immer als Download, HTML nie als HTML');
     $d->request('DELETE', '/board/' . (int) ($msg['id'] ?? 0));
     $c->ok($d->send('GET', $attUrl, $ottoCookie, null)[0] === 403 && $d->send('GET', $attUrl, $cookie, null)[0] === 200, 'Nachricht gelöscht: nur noch mit post_board');
+    $c->section('Dateien an Terminen der App (öffentlich und interner Kalender)');
+    $d->request('PUT', '/admin/features', ['events' => true, 'calendar' => true]);
+    $evDay = gmdate('Y-m-d', time() + 5 * 86400);
+    [, $evFile] = $d->request('POST', '/attachments', ['file' => ['name' => 'Flyer.pdf', 'data' => base64_encode("%PDF-1.4\n%%EOF\n")]]);
+    [$s, $pub] = $d->request('POST', '/events', ['title' => 'Kpsa Fest mit Flyer', 'start_date' => $evDay, 'attachments' => [$evFile['uid'] ?? '']]);
+    $evUrl = (string) ($pub['files'][0]['url'] ?? '');
+    $c->ok($s === 201 && array_column((array) ($pub['files'] ?? []), 'name') === ['Flyer.pdf'] && $evUrl !== '', 'Öffentlicher Termin mit Datei');
+    $res = $d->send('GET', $evUrl, [], null);
+    $c->ok($res[0] === 200 && ($res[2]['content-type'] ?? '') === 'application/pdf', 'Datei am öffentlichen Termin auch ohne Anmeldung (Entscheidung 21.12.2026)');
+    [$s, $pub2] = $d->request('PATCH', '/events/' . (int) ($pub['id'] ?? 0), ['location' => 'Festplatz']);
+    $c->ok($s === 200 && array_column((array) ($pub2['files'] ?? []), 'name') === ['Flyer.pdf'], 'Ohne attachments bleiben die Dateien');
+    // Vorhandenes Dokument verknüpfen (Entscheidung 21.12.2026: sieht jeder, der den Termin sieht, auch „nur Verwalter“)
+    [, $linkDoc] = $d->request('POST', '/documents', ['title' => 'Kpsa Ablaufplan', 'date' => '2026-12-01', 'visibility' => 'managers', 'file' => ['name' => 'ablauf.pdf', 'data' => base64_encode("%PDF-1.4\n%%EOF\n")]]);
+    $linkUrl = (string) ($linkDoc['url'] ?? '');
+    $c->ok($d->send('GET', $linkUrl, [], null)[0] === 401, 'Dokument nur für Verwalter: ohne Anmeldung → 401');
+    $c->ok($d->request('PATCH', '/events/' . (int) ($pub['id'] ?? 0), ['documents' => [999999]])[0] === 400, 'Unbekanntes Dokument → 400');
+    [$s, $pubDoc] = $d->request('PATCH', '/events/' . (int) ($pub['id'] ?? 0), ['documents' => [(int) ($linkDoc['id'] ?? 0)]]);
+    $c->ok($s === 200 && array_column((array) ($pubDoc['documents'] ?? []), 'title') === ['Kpsa Ablaufplan'] && count((array) ($pubDoc['files'] ?? [])) === 1, 'Dokument mit öffentlichem Termin verknüpft, Datei bleibt');
+    $c->ok($d->send('GET', $linkUrl, [], null)[0] === 200 && $d->send('GET', $linkUrl, $ottoCookie, null)[0] === 200, 'Verknüpftes Dokument: sieht jeder, der den Termin sieht');
+    $d->request('DELETE', '/events/' . (int) ($pub['id'] ?? 0));
+    $c->ok($d->send('GET', $evUrl, $cookie, null)[0] === 404, 'Termin gelöscht: Datei weg → 404');
+    $c->ok($d->send('GET', $linkUrl, [], null)[0] === 401, 'Termin gelöscht: Verknüpfung weg, Dokument wieder nur für Verwalter');
+    $d->request('PATCH', '/admin/settings', ['calendar_source' => 'app']);
+    [, $inFile] = $d->request('POST', '/attachments', ['file' => ['name' => 'Ablauf.pdf', 'data' => base64_encode("%PDF-1.4\n%%EOF\n")]]);
+    [$s, $entry] = $d->request('POST', '/calendar/entries', ['title' => 'Kpsa Versammlung', 'start_date' => $evDay, 'attachments' => [$inFile['uid'] ?? '']]);
+    $inUrl = (string) ($entry['files'][0]['url'] ?? '');
+    $c->ok($s === 201 && $inUrl !== '', 'Interner Termin mit Datei');
+    $c->ok($d->send('GET', $inUrl, [], null)[0] === 401 && $d->send('GET', $inUrl, $ottoCookie, null)[0] === 200, 'Datei am internen Termin: nur mit Anmeldung und Kalender');
+    [, $cal] = $d->request('GET', '/calendar');
+    $calEntry = array_column((array) $cal, null, 'id')['i' . (int) ($entry['id'] ?? 0)] ?? [];
+    $c->ok(($calEntry['attachments'][0]['title'] ?? '') === 'Ablauf.pdf' && ($calEntry['attachments'][0]['url'] ?? '') === $inUrl && array_key_exists('drive_url', (array) ($calEntry['attachments'][0] ?? [])) && $calEntry['attachments'][0]['drive_url'] === null, 'Kalender zeigt die Datei wie einen Anhang aus Google');
+    [$s, $entry2] = $d->request('PATCH', '/calendar/entries/' . (int) ($entry['id'] ?? 0), ['attachments' => []]);
+    $c->ok($s === 200 && ($entry2['files'] ?? null) === [] && $d->send('GET', $inUrl, $cookie, null)[0] === 404, 'Datei vom Termin entfernt');
+    $c->ok($d->request('PATCH', '/calendar/entries/' . (int) ($entry['id'] ?? 0), ['attachments' => [$evFile['uid'] ?? '']])[0] === 400, 'Fremde oder gelöschte Datei → 400');
+    [$s, $entry3] = $d->request('PATCH', '/calendar/entries/' . (int) ($entry['id'] ?? 0), ['documents' => [(int) ($linkDoc['id'] ?? 0)]]);
+    [, $cal] = $d->request('GET', '/calendar');
+    $calEntry = array_column((array) $cal, null, 'id')['i' . (int) ($entry['id'] ?? 0)] ?? [];
+    $c->ok($s === 200 && ($calEntry['attachments'][0]['url'] ?? '') === $linkUrl && $d->send('GET', $linkUrl, [], null)[0] === 401 && $d->send('GET', $linkUrl, $ottoCookie, null)[0] === 200, 'Dokument am internen Termin: Kalender zeigt es, nur mit Anmeldung');
+    $d->request('DELETE', '/documents/' . (int) ($linkDoc['id'] ?? 0));
+    [, $entries] = $d->request('GET', '/calendar/entries');
+    $c->ok((array_column((array) $entries, null, 'id')[(int) ($entry['id'] ?? 0)]['documents'] ?? null) === [], 'Dokument gelöscht: Verknüpfung weg');
+    $d->request('DELETE', '/calendar/entries/' . (int) ($entry['id'] ?? 0));
+    // Wie vorher: keine Quelle gewählt (spätere Prüfungen erwarten das)
+    $kernel->db()->execute("DELETE FROM {settings} WHERE name = 'calendar_source'");
+
     // PHPMailer (Mailversand): in der Entwicklung aus vendor/, im Paket aus src/lib/PHPMailer
     $c->ok(\KompanieApp\Core\Mail\PhpMailerMailer::unavailable() === null, 'PHPMailer über den Autoloader der eigenständigen Version verfügbar');
     [$s, $mail] = $d->request('GET', '/admin/mail');

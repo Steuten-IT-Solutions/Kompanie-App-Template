@@ -229,6 +229,31 @@ final class DirectoryTest extends TestCase
         $this->assertContains('join_years', Backup::CORE_TABLES);
     }
 
+    public function testJoinDateInAdminListWithoutViewAccounts(): void
+    {
+        // Wer die Mitgliederliste der Verwaltung nur wegen anderer Rechte sieht (hier Punkte), sieht den Eintritt, soweit die
+        // Person ihn zeigt, wie in der Mitgliederliste unter „Intern“; mit view_accounts jeden eingetragenen samt Anzeige.
+        $role = $this->app->roles()->create(['label' => 'Punktewart', 'capabilities' => TestApp::caps(['member', 'view_points'])]);
+        $viewer = $this->users->add('punktewart', $role['key']);
+        $this->users->current = $this->m;
+        $this->call('PUT', '/me/join-year', ['date' => '12.03.2005', 'profile' => 'members']);
+        $this->users->current = $this->admin;
+        $this->call('PUT', '/me/join-year', ['date' => '2001', 'profile' => 'none']);
+
+        $this->users->current = $viewer;
+        $list = array_column($this->call('GET', '/members')->data, 'joined_on', 'id');
+        $this->assertSame('2005-03-12', $list[$this->m], 'Mitgliedern gezeigt');
+        $this->assertSame('', $list[$this->admin], 'nicht gezeigt');
+        $this->assertSame(['year' => 2005, 'date' => '2005-03-12'], $this->call('GET', "/members/{$this->m}")->data['join_year'], 'ohne die Anzeige');
+        $this->assertNull($this->call('GET', "/members/{$this->admin}")->data['join_year']);
+        $this->assertSame(403, $this->call('PUT', "/members/{$this->m}/join-year", ['date' => '2004'])->status, 'ändern weiter nur mit create_users');
+
+        $this->users->current = $this->admin;
+        $list = array_column($this->call('GET', '/members')->data, 'joined_on', 'id');
+        $this->assertSame(['2005-03-12', '2001'], [$list[$this->m], $list[$this->admin]], 'view_accounts: alle eingetragenen');
+        $this->assertSame('none', $this->call('GET', "/members/{$this->admin}")->data['join_year']['profile']);
+    }
+
     public function testJoinYearInput(): void
     {
         $this->users->current = $this->m;

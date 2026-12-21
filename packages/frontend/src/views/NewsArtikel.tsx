@@ -4,7 +4,7 @@ import { api, config } from '../api';
 import { formatShortTime, newsDate } from '../format';
 import BlocksView from '../blocks/BlocksView';
 import RichTextView from '../richtext/RichTextView';
-import { navigate } from '../router';
+import { goBack, navigate } from '../router';
 import { ErrorBox, lazyView, Loading, useAsync } from '../ui';
 import { canWriteNews, openNewsEditor } from './News';
 import { confirmAsk } from '../ask';
@@ -40,6 +40,8 @@ function cleanHtml(html: string): string {
     FORBID_ATTR: ['style', 'class', 'id'],
     RETURN_DOM_FRAGMENT: true,
   });
+  // DOMPurify 3.5 types sanitize() as nullable; without a fragment there is nothing safe to show.
+  if (!clean) return '';
   clean.querySelectorAll('a[target]').forEach((a) => a.setAttribute('rel', 'noopener noreferrer'));
   const div = document.createElement('div');
   div.appendChild(clean);
@@ -58,7 +60,7 @@ export default function NewsArtikel({ id, onToast }: { id: string; onToast: (msg
   // In der App geschrieben: formatierter Text wie auf den eigenen Seiten (der Server hat ihn schon bereinigt).
   const inApp = !!config?.newsInApp;
   const back = (
-    <button className="btn btn-link back" onClick={() => navigate('news')}>
+    <button className="btn btn-link back" onClick={() => goBack('news')}>
       {t('‹ Alle Neuigkeiten')}
     </button>
   );

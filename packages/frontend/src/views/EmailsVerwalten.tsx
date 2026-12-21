@@ -15,7 +15,7 @@ import { AttachmentList, AttachmentsField } from '../attachments';
 import { ComposeEditor } from '../composeEditor';
 import { formatShortTime } from '../format';
 import RichTextView from '../richtext/RichTextView';
-import { navigate } from '../router';
+import { goBack, navigate } from '../router';
 import { ErrorBox, Loading } from '../ui';
 import { confirmAsk } from '../ask';
 import { IconButton } from '../icons';
@@ -473,7 +473,7 @@ function Detail({ id }: { id: number }) {
   useEffect(load, [id]);
   return (
     <div>
-      <button type="button" className="btn btn-link back" onClick={() => navigate('verwaltung/mail')}>
+      <button type="button" className="btn btn-link back" onClick={() => goBack('verwaltung/mail')}>
         ‹ {t('E-Mails')}
       </button>
       {error ? (
@@ -617,7 +617,7 @@ function Groups({ onToast }: { onToast: (msg: string) => void }) {
   };
 
   const back = (
-    <button type="button" className="btn btn-link back" onClick={() => navigate('verwaltung/mail')}>
+    <button type="button" className="btn btn-link back" onClick={() => goBack('verwaltung/mail')}>
       ‹ {t('E-Mails')}
     </button>
   );

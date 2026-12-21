@@ -78,11 +78,78 @@ test('Video: Stück für Stück mit Range, bis es vollständig ist; 503 wird ern
     const blob = await fetchVideo(photo({ type: 'video', video: '/v', mime: 'video/mp4' }), (loaded) => seen.push(loaded));
     assert.deepEqual([...new Uint8Array(await blob.arrayBuffer())], [...data]);
     assert.equal(blob.type, 'video/mp4');
-    assert.deepEqual(ranges, ['bytes=0-', 'bytes=0-', 'bytes=4-', 'bytes=8-']);
+    assert.deepEqual(ranges, ['bytes=0-', 'bytes=0-', 'bytes=4-7', 'bytes=8-9']);
     assert.deepEqual(seen, [4, 8, 10]);
 
     globalThis.fetch = (async () => new Response(null, { status: 403 })) as typeof fetch;
     await assert.rejects(fetchVideo(photo({ type: 'video', video: '/v' })), /Video lässt sich gerade nicht laden/);
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
+test('Video: Reißt die Verbindung mitten im Ausschnitt ab, geht es ab dem letzten angekommenen Byte weiter', async () => {
+  const real = globalThis.fetch;
+  const data = new Uint8Array(10).map((_, i) => i);
+  const ranges: string[] = [];
+  let breakNext = true;
+  let sent = 0;
+  globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+    const range = new Headers(init?.headers).get('range') ?? '';
+    ranges.push(range);
+    const from = Number(/bytes=(\d+)-/.exec(range)![1]);
+    const to = Math.min(from + 3, Number(/bytes=\d+-(\d*)/.exec(range)![1] || Infinity), data.length - 1);
+    const headers = { 'content-range': `bytes ${from}-${to}/${data.length}` };
+    if (from === 4 && breakNext) {
+      // Kopf und zwei Bytes kommen an, dann bricht die Verbindung ab (im Browser: „Failed to fetch“ beim Lesen)
+      breakNext = false;
+      const body = new ReadableStream<Uint8Array>({
+        pull(c) {
+          if (sent++ === 0) c.enqueue(data.slice(4, 6));
+          else c.error(new TypeError('Failed to fetch'));
+        },
+      });
+      return new Response(body, { status: 206, headers });
+    }
+    return new Response(data.slice(from, to + 1), { status: 206, headers });
+  }) as typeof fetch;
+  try {
+    const seen: number[] = [];
+    const blob = await fetchVideo(photo({ type: 'video', video: '/v', mime: 'video/mp4' }), (loaded) => seen.push(loaded));
+    assert.deepEqual([...new Uint8Array(await blob.arrayBuffer())], [...data]);
+    assert.deepEqual(ranges, ['bytes=0-', 'bytes=4-7', 'bytes=8-9', 'bytes=6-7']);
+    assert.equal(Math.max(...seen), 10);
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
+test('Video: Ausschnitte kommen gleichzeitig (höchstens parallel) und in richtiger Reihenfolge zusammen', async () => {
+  const real = globalThis.fetch;
+  const data = new Uint8Array(30).map((_, i) => i);
+  let running = 0;
+  let most = 0;
+  globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+    const range = new Headers(init?.headers).get('range') ?? '';
+    const m = /bytes=(\d+)-(\d*)/.exec(range)!;
+    const from = Number(m[1]);
+    const to = Math.min(from + 3, m[2] ? Number(m[2]) : Infinity, data.length - 1);
+    running++;
+    most = Math.max(most, running);
+    // Spätere Ausschnitte antworten schneller, damit sie vor den früheren fertig sind
+    await new Promise((r) => setTimeout(r, 40 - from));
+    running--;
+    return new Response(data.slice(from, to + 1), { status: 206, headers: { 'content-range': `bytes ${from}-${to}/${data.length}` } });
+  }) as typeof fetch;
+  try {
+    const seen: number[] = [];
+    const blob = await fetchVideo(photo({ type: 'video', video: '/v' }), (loaded) => seen.push(loaded), undefined, 3);
+    assert.deepEqual([...new Uint8Array(await blob.arrayBuffer())], [...data]);
+    assert.equal(most, 3);
+    assert.equal(seen.at(-1), 30);
+    most = 0;
+    await fetchVideo(photo({ type: 'video', video: '/v' }), undefined, undefined, 1);
+    assert.equal(most, 1);
   } finally {
     globalThis.fetch = real;
   }

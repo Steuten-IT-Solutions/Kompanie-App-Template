@@ -61,9 +61,17 @@ export interface DocGroup {
 /**
  * Gruppiert nach Kategorie (in deren festgelegter Reihenfolge) und sortiert innerhalb jeder Gruppe.
  * Dokumente ohne oder mit unbekannter Kategorie stehen zuletzt unter „Weitere <Dokumente>“ (Bezeichnung der Kompanie).
+ * Mit hits (Suche, docSearch.ts) nur die Treffer, innerhalb der Kategorie nach Bewertung.
  */
-export function groupDocuments(docs: DocumentInfo[], categories: DocCategory[], sort: DocSort = DEFAULT_DOC_SORT): DocGroup[] {
-  const sorted = [...docs].sort(COMPARE[sort]);
+export function groupDocuments(
+  docs: DocumentInfo[],
+  categories: DocCategory[],
+  sort: DocSort = DEFAULT_DOC_SORT,
+  hits: ReadonlyMap<number, { score: number }> | null = null,
+): DocGroup[] {
+  // Bei einer Suche nur die Treffer, die besten zuerst (bei gleicher Bewertung nach der gewählten Sortierung)
+  const shown = hits ? docs.filter((d) => hits.has(d.id)) : docs;
+  const sorted = [...shown].sort(hits ? (a, b) => hits.get(b.id)!.score - hits.get(a.id)!.score || COMPARE[sort](a, b) : COMPARE[sort]);
   const groups: DocGroup[] = [];
   for (const c of categories) {
     const inCat = sorted.filter((d) => d.category_id === c.id);

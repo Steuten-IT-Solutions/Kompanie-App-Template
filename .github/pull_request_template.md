@@ -8,7 +8,7 @@
 - [ ] `npm run format` ausgeführt (Prettier für TypeScript, JavaScript und CSS)
 - [ ] Handbuch angepasst (`docs/handbuch/`), wenn sich etwas für Mitglieder oder Admins ändert
 - [ ] API-Spezifikation (`api/openapi.yaml`) angepasst, wenn sich die API ändert
-- [ ] Changelog unter `[Unveröffentlicht]` ergänzt, wenn Nutzer etwas merken (ADR 0006)
+- [ ] Changelog unter `[Unveröffentlicht]` ergänzt, wenn Nutzer etwas merken (ADR 0006), mit fettem Titel, der für sich verständlich ist
 
 ## Architekturentscheidungen (`docs/adr/`)
 

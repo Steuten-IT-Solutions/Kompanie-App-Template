@@ -1,5 +1,5 @@
-import { Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
-import { can, type DocumentInfo, type DocVisibility } from '../api';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { api, can, type DocCategory, type DocumentInfo, type DocumentText, type DocVisibility } from '../api';
 import brand from '../generated/brand';
 import { previewRole } from '../preview';
 import {
@@ -12,19 +12,33 @@ import {
   type DocGroup,
   type DocSort,
 } from '../documents';
+import { buildDocumentIndex, searchDocuments, type DocHit } from '../docSearch';
 import { formatBytes, formatDate } from '../format';
 import { pruneDocumentCache, whenControlled } from '../offline';
-import { navigate } from '../router';
+import { goBack, navigate, useEntryState } from '../router';
 import { safeFileName } from '../downloadFiles';
 import { saveFile } from '../saveFile';
 import { Caps, Empty, ErrorBox, FoldSection, lazyView, Loading, useAsync } from '../ui';
 import { sources } from '../viewData';
-import { t } from '../i18n';
+import { t, tn } from '../i18n';
+import type { PdfFind } from './PdfViewer';
 
 const PdfViewer = lazyView(() => import('./PdfViewer'));
 
 /** Zuletzt angezeigtes Dokument: Seine Kategorie ist beim Zurückkehren zur Liste aufgeklappt. */
 let lastOpened: number | null = null;
+
+/**
+ * Fundstelle, an der die Anzeige eines Dokuments beginnt (Tipp auf einen Ausschnitt oder „Öffnen“ während einer Suche).
+ * Im Modul statt in der Adresse: Ein Link auf das Dokument soll ohne Suche aufgehen.
+ */
+let openAt: { docId: number; find: PdfFind } | null = null;
+
+/** Dokument öffnen, bei einer Suche mit den Fundstellen im Text (n: die Fundstelle, die zuerst zu sehen ist). */
+function openDocument(doc: DocumentInfo, hit: DocHit | undefined, n = 0) {
+  openAt = hit && hit.snippets.length > 0 ? { docId: doc.id, find: { terms: hit.terms, n } } : null;
+  navigate(`dokumente/${doc.id}`);
+}
 
 /** Dateitypen für die Auswahl beim Hochladen (prüft auch der Server). */
 export const ACCEPT = '.pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp';
@@ -62,9 +76,9 @@ export function useDocSort() {
   return [sort, change] as const;
 }
 
-/** Aufgeklappte Kategorien. Beim Öffnen des Bereichs sind alle zu; gespeichert wird das nicht. */
+/** Aufgeklappte Kategorien. Beim Öffnen des Bereichs sind alle zu, beim Zurückkommen wie verlassen (nicht auf dem Gerät gespeichert). */
 export function useOpenGroups() {
-  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
+  const [open, setOpen] = useEntryState<ReadonlySet<string>>('document-groups', () => new Set());
   const toggle = useCallback(
     (key: string) =>
       setOpen((o) => {
@@ -76,6 +90,145 @@ export function useOpenGroups() {
   );
   const show = useCallback((key: string) => setOpen((o) => (o.has(key) ? o : new Set(o).add(key))), []);
   return { isOpen: (key: string) => open.has(key), toggle, show };
+}
+
+const NO_DOCS: DocumentInfo[] = [];
+const NO_CATEGORIES: DocCategory[] = [];
+
+/**
+ * Suche in der Liste (docSearch.ts): Eingabe und Treffer. Die Eingabe bleibt beim Zurückkehren zur Liste erhalten.
+ * hits ist null, solange nichts eingegeben ist (dann wird nicht gefiltert).
+ */
+export function useDocSearch(
+  docs: DocumentInfo[] | undefined,
+  categories: DocCategory[] | undefined,
+  name: string,
+  /** Texte gleich laden, nicht erst beim Suchen (Dokumente verwalten: Hinweis und Nachholen) */
+  preload = false,
+) {
+  const [query, setQuery] = useEntryState(name, '');
+  const list = docs ?? NO_DOCS;
+  const cats = categories ?? NO_CATEGORIES;
+  const allTexts = useDocTexts(list, preload || query.trim() !== '');
+  const texts = useMemo(() => (allTexts ? new Map([...allTexts].filter((e): e is [number, string] => !!e[1])) : null), [allTexts]);
+  // Der Index entsteht neu, wenn sich die Liste oder die Texte ändern; bei einigen hundert Dokumenten dauert das kaum.
+  const index = useMemo(() => buildDocumentIndex(list, cats, texts), [list, cats, texts]);
+  const hits = useMemo(() => searchDocuments(index, query, texts), [index, query, texts]);
+  return { query, setQuery, hits, texts: allTexts };
+}
+
+/**
+ * Text der Dateien für die Suche, erst geladen, wenn jemand sucht (wanted). Wie jede Abfrage hält der Service Worker die
+ * Antwort, so klappt die Suche im Text auch offline. Ohne Netz und ohne gespeicherte Antwort: nur Titel und Kategorie.
+ * Nur Texte zur aktuellen Fassung zählen; gibt es eine neue Fassung, holt die App die Texte neu.
+ */
+function useDocTexts(docs: DocumentInfo[], wanted: boolean): ReadonlyMap<number, string | null> | null {
+  const [loaded, setLoaded] = useState<DocumentText[] | null>(null);
+  // Für welche Liste die Texte zuletzt angefragt wurden: eine neue Liste (z. B. nach dem Hochladen) fragt neu an.
+  const [askedFor, setAskedFor] = useState<DocumentInfo[] | null>(null);
+  const needed = wanted && docs.length > 0 && askedFor !== docs;
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!needed) return;
+    setAskedFor(docs);
+    api
+      .documentTexts()
+      .then((texts) => mounted.current && setLoaded(texts))
+      .catch(() => undefined);
+  }, [needed, docs]);
+  return useMemo(() => {
+    if (!loaded) return null;
+    // Text einer älteren Fassung nicht verwenden (bis der neue da ist)
+    const versions = new Map(docs.map((d) => [d.id, d.version]));
+    return new Map(loaded.filter((x) => versions.get(x.id) === x.version).map((x) => [x.id, x.text]));
+  }, [loaded, docs]);
+}
+
+/** So viele Fundstellen zeigt die Liste sofort, die übrigen nach einem Tipp auf „Alle … zeigen“. */
+const SNIPPETS_SHOWN = 3;
+
+/**
+ * Fundstellen im Text einer Datei, je eine Zeile mit Ausschnitt und hervorgehobenem Wort. Mit onOpen ist jede Zeile ein
+ * Knopf, der das Dokument an dieser Fundstelle öffnet (nur PDFs; andere Dateien zeigt die App nicht an).
+ */
+export function DocSnippets({ hit, onOpen }: { hit: DocHit | undefined; onOpen?: (n: number) => void }) {
+  const [all, setAll] = useState(false);
+  const snippets = hit?.snippets ?? [];
+  if (snippets.length === 0) return null;
+  const shown = all ? snippets : snippets.slice(0, SNIPPETS_SHOWN);
+  return (
+    <ol className="doc-snippets">
+      {shown.map((snippet, n) => {
+        const text = (
+          <>
+            {snippet.before}
+            <mark>{snippet.match}</mark>
+            {snippet.after}
+          </>
+        );
+        return (
+          <li key={n} className="row-sub doc-snippet">
+            {onOpen ? (
+              <button
+                type="button"
+                className="doc-snippet-open"
+                title={t('Fundstelle {n} im Dokument zeigen', { n: n + 1 })}
+                onClick={() => onOpen(n)}
+              >
+                {text}
+              </button>
+            ) : (
+              text
+            )}
+          </li>
+        );
+      })}
+      {snippets.length > SNIPPETS_SHOWN && (
+        <li>
+          <button type="button" className="btn btn-link doc-snippets-more" aria-expanded={all} onClick={() => setAll(!all)}>
+            {all
+              ? t('Weniger Fundstellen zeigen')
+              : tn('Alle {count} Fundstellen zeigen', 'Alle {count} Fundstellen zeigen', snippets.length)}
+          </button>
+        </li>
+      )}
+    </ol>
+  );
+}
+
+/** Suchfeld über der Liste, darunter die Zahl der Treffer. */
+export function DocSearchField({
+  query,
+  onChange,
+  hits,
+}: {
+  query: string;
+  onChange: (query: string) => void;
+  hits: ReadonlyMap<number, DocHit> | null;
+}) {
+  return (
+    <>
+      <input
+        className="search doc-search"
+        type="search"
+        placeholder={t('In {documents} suchen …', { documents: brand.labels.sections.documents })}
+        aria-label={t('In {documents} suchen', { documents: brand.labels.sections.documents })}
+        value={query}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      {hits && (
+        <p className="small muted doc-search-count" role="status">
+          {hits.size === 0 ? t('Nichts gefunden.') : tn('{count} Treffer', '{count} Treffer', hits.size)}
+        </p>
+      )}
+    </>
+  );
 }
 
 export function DocSortSelect({ value, onChange }: { value: DocSort; onChange: (sort: DocSort) => void }) {
@@ -138,7 +291,7 @@ export function DocIcon({ kind }: { kind: DocumentInfo['kind'] }) {
 }
 
 /** Lädt die Datei über den Service Worker – danach liegt sie offline im Cache. */
-async function fetchFile(doc: DocumentInfo): Promise<Blob> {
+export async function fetchFile(doc: DocumentInfo): Promise<Blob> {
   await whenControlled();
   let res: Response;
   try {
@@ -196,6 +349,7 @@ export default function Dokumente({ docId, onToast }: { docId?: number; onToast:
   const [busy, setBusy] = useState<number | null>(null);
   const [sort, setSort] = useDocSort();
   const { isOpen, toggle, show } = useOpenGroups();
+  const { query, setQuery, hits } = useDocSearch(data?.documents, data?.categories, 'document-query');
 
   // Die Kategorie des geöffneten Dokuments ist beim Zurückkehren zur Liste aufgeklappt. Die Ansicht wird beim
   // Wechsel der Adresse neu aufgebaut; deshalb merkt sich das Modul, welches Dokument zuletzt offen war.
@@ -210,6 +364,11 @@ export default function Dokumente({ docId, onToast }: { docId?: number; onToast:
       lastOpened = null;
     }
   }, [data, docId, show]);
+
+  // Ohne Suche in der Liste: Ein Dokument geht danach ohne Fundstellen auf (auch über einen Link).
+  useEffect(() => {
+    if (!docId && !hits) openAt = null;
+  }, [docId, hits]);
 
   // Nur Dokumente aus der aktuellen Liste offline behalten (gelöscht, nicht mehr sichtbar, ältere Fassung).
   // Nicht in der Vorschau (Issue #63): Dort sähe die Liste weniger, die gespeicherten Dokumente des Admins blieben aber.
@@ -237,14 +396,14 @@ export default function Dokumente({ docId, onToast }: { docId?: number; onToast:
     if (!open) return <Empty>{t('Dieses Dokument gibt es nicht (mehr).')}</Empty>;
     return (
       <div>
-        <button className="btn btn-link back" onClick={() => navigate('dokumente')}>
+        <button className="btn btn-link back" onClick={() => goBack('dokumente')}>
           {t('‹ Alle {section}', { section: brand.labels.sections.documents })}
         </button>
         <h2 className="member-name">{open.title}</h2>
         <p className="muted small doc-stand">{t('Stand: {date}', { date: formatDate(open.date) })}</p>
         {open.kind === 'pdf' ? (
           <Suspense fallback={<Loading shape="text" chunk />}>
-            <PdfViewer url={open.url} title={open.title} />
+            <PdfViewer url={open.url} title={open.title} find={openAt?.docId === open.id ? openAt.find : undefined} />
           </Suspense>
         ) : open.kind === 'image' ? (
           <ImageView doc={open} />
@@ -267,7 +426,7 @@ export default function Dokumente({ docId, onToast }: { docId?: number; onToast:
     }
   }
 
-  const groups = groupDocuments(docs, data?.categories ?? [], sort);
+  const groups = groupDocuments(docs, data?.categories ?? [], sort, hits);
 
   return (
     <div>
@@ -276,9 +435,17 @@ export default function Dokumente({ docId, onToast }: { docId?: number; onToast:
           <Caps text={t('{section} verwalten', { section: brand.labels.sections.documents })} />
         </button>
       )}
-      {docs.length === 0 ? <Empty>{t('Es sind noch keine Dateien hinterlegt.')}</Empty> : <DocSortSelect value={sort} onChange={setSort} />}
+      {docs.length === 0 ? (
+        <Empty>{t('Es sind noch keine Dateien hinterlegt.')}</Empty>
+      ) : (
+        <>
+          <DocSearchField query={query} onChange={setQuery} hits={hits} />
+          <DocSortSelect value={sort} onChange={setSort} />
+        </>
+      )}
       {groups.map((g) => (
-        <DocGroupSection key={groupKey(g)} group={g} open={isOpen(groupKey(g))} onToggle={() => toggle(groupKey(g))}>
+        // Bei einer Suche sind alle Kategorien mit Treffern offen.
+        <DocGroupSection key={groupKey(g)} group={g} open={!!hits || isOpen(groupKey(g))} onToggle={() => !hits && toggle(groupKey(g))}>
           <ul className="card-list">
             {g.docs.map((doc) => (
               <li key={doc.id} className="card doc-card">
@@ -298,12 +465,16 @@ export default function Dokumente({ docId, onToast }: { docId?: number; onToast:
                         size: formatBytes(doc.size),
                       })}
                     </div>
+                    <DocSnippets
+                      hit={hits?.get(doc.id)}
+                      onOpen={doc.kind === 'pdf' ? (n) => openDocument(doc, hits?.get(doc.id), n) : undefined}
+                    />
                     {offline[doc.id] && <div className="doc-offline">{t('✓ Auch offline verfügbar')}</div>}
                   </div>
                 </div>
                 <div className={doc.kind === 'file' ? 'button-row single' : 'button-row'}>
                   {doc.kind !== 'file' && (
-                    <button className="btn" onClick={() => navigate(`dokumente/${doc.id}`)}>
+                    <button className="btn" onClick={() => openDocument(doc, hits?.get(doc.id))}>
                       {t('Öffnen')}
                     </button>
                   )}

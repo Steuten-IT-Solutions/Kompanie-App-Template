@@ -30,6 +30,8 @@ use KompanieApp\Core\Domain\CalendarService;
 use KompanieApp\Core\Domain\DocumentService;
 use KompanieApp\Core\Domain\DriveClient;
 use KompanieApp\Core\Domain\AdmissionService;
+use KompanieApp\Core\Domain\EventAttachmentService;
+use KompanieApp\Core\Domain\EventDocumentService;
 use KompanieApp\Core\Domain\EventKindService;
 use KompanieApp\Core\Domain\EventResponseService;
 use KompanieApp\Core\Domain\EventService;
@@ -64,6 +66,7 @@ use KompanieApp\Core\Domain\TranslationService;
 use KompanieApp\Core\Domain\MaintenanceService;
 use KompanieApp\Core\Domain\NavigationService;
 use KompanieApp\Core\Domain\MemberPhotoService;
+use KompanieApp\Core\Domain\InventoryReservationService;
 use KompanieApp\Core\Domain\InventoryService;
 use KompanieApp\Core\Domain\OfficeService;
 use KompanieApp\Core\Domain\CompanyService;
@@ -409,6 +412,22 @@ final class App
             : 'Zurückgezogene Version ' . $from . ' automatisch durch Version ' . $to . ' ersetzt');
     }
 
+    /**
+     * Neue Version, die nicht automatisch eingespielt wurde (automatische Updates aus oder gesperrt, neue Hauptversion,
+     * zurückgestellt, Voraussetzungen fehlen): einmal je Version an alle, die Updates einspielen dürfen.
+     */
+    private function notifyUpdate(): void
+    {
+        try {
+            $notice = $this->updates()->takeNotice();
+            if ($notice !== null) {
+                $this->pushTriggers()->updateAvailable($notice['version'], $notice['major']);
+            }
+        } catch (\Throwable $e) {
+            error_log('Kompanie-App: Benachrichtigung zu neuer Version nicht eingereiht: ' . $e->getMessage());
+        }
+    }
+
     public function runTask(string $task): void
     {
         $this->noteTaskRun();
@@ -451,6 +470,7 @@ final class App
                     $this->updates()->runTask();
                 } finally {
                     $this->logAutoUpdate($last);
+                    $this->notifyUpdate();
                 }
             } elseif ($task === StatusReporter::TASK) {
                 $this->statusReporter()->runTask();
@@ -782,6 +802,18 @@ final class App
         return $this->service(AttachmentService::class, fn () => new AttachmentService($this));
     }
 
+    /** Anhänge an Terminen aus Google Kalender (Dateien aus Drive) */
+    public function eventAttachments(): EventAttachmentService
+    {
+        return $this->service(EventAttachmentService::class, fn () => new EventAttachmentService($this));
+    }
+
+    /** Dokumente aus „Dokumente“ an Terminen der App */
+    public function eventDocuments(): EventDocumentService
+    {
+        return $this->service(EventDocumentService::class, fn () => new EventDocumentService($this));
+    }
+
     /** E-Mails aus der Verwaltung (Bereich mail) */
     public function mailings(): MailingService
     {
@@ -858,6 +890,12 @@ final class App
     public function inventory(): InventoryService
     {
         return $this->service(InventoryService::class, fn () => new InventoryService($this));
+    }
+
+    /** Inventar vormerken (Material für ein Mitglied an Tagen in der Zukunft) */
+    public function inventoryReservations(): InventoryReservationService
+    {
+        return $this->service(InventoryReservationService::class, fn () => new InventoryReservationService($this));
     }
 
     /** Nutzungsauswertung (Issue #175) */

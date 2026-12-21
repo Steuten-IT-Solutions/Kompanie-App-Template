@@ -6,9 +6,12 @@ import {
   inBackground,
   isMember,
   storedFirst,
+  type Attachment,
   type AttendanceEvent,
   type AttendanceSummary,
   type CalendarEvent,
+  type DocumentInfo,
+  type EventAttachment,
   type GalleryAlbum,
 } from './api';
 import { cacheKey, dataCache, prefetch } from './dataCache';
@@ -31,10 +34,25 @@ const source = <T>(key: string, load: () => Promise<T>, deps: unknown[] = []): S
 export type EventLike = CalendarEvent & { url?: string };
 
 /** Mitglieder und Anwärter sehen den Kalender mit allen Terminen, Gäste die öffentliche Terminliste. */
+/** Datei an einem Termin der App in der Form eines Anhangs aus Google (wie EventAttachmentService::asEventAttachment). */
+export function fileAsEventAttachment(f: Attachment): EventAttachment {
+  return { title: f.name, mime: f.mime, url: f.url, drive_url: null, size: f.size };
+}
+
+/** Verknüpftes Dokument in der Form eines Anhangs aus Google (wie EventAttachmentService::documentAsEventAttachment). */
+export function documentAsEventAttachment(d: DocumentInfo): EventAttachment {
+  return { title: d.title, mime: d.mime, url: d.url, drive_url: null, size: d.size };
+}
+
 async function loadEvents(): Promise<EventLike[]> {
   if (can('calendar') && config?.features.calendar) return api.calendar();
   const list = await api.events();
-  return list.map((ev) => ({ ...ev, id: `p${ev.id}` }));
+  // Dateien der öffentlichen Termine wie Anhänge aus Google zeigen (gleiche Liste am Termin, eventAttachments.tsx)
+  // Erst die verknüpften Dokumente, dann die hochgeladenen Dateien (wie der Server beim internen Kalender)
+  return list.map(({ files, documents, ...ev }) => {
+    const attachments = [...(documents ?? []).map(documentAsEventAttachment), ...(files ?? []).map(fileAsEventAttachment)];
+    return { ...ev, id: `p${ev.id}`, ...(attachments.length > 0 ? { attachments } : {}) };
+  });
 }
 
 export const sources = {
@@ -81,6 +99,8 @@ export const sources = {
   inventory: source('inventory', api.inventory),
   inventoryLocations: source('inventory-locations', api.inventoryLocations),
   inventoryIssues: source('inventory-issues', api.inventoryIssues),
+  inventoryMaterials: source('inventory-materials', api.inventoryMaterials),
+  inventoryReservations: source('inventory-reservations', api.inventoryReservations),
   lists: source('lists', api.lists),
   list: (id: number) => source('list', () => api.list(id), [id]),
   // Listen zum Ausfüllen (Issue #572)
@@ -142,7 +162,7 @@ export function menuSources(menu: 'meins' | 'verwaltung' | 'einstellungen', id: 
       kompanien: [s.companies],
       anwesenheit: [s.attendanceOverview],
       umfragen: [s.polls],
-      inventar: [s.inventory, s.inventoryLocations, s.inventoryIssues],
+      inventar: [s.inventory, s.inventoryLocations, s.inventoryIssues, s.inventoryMaterials, s.inventoryReservations],
       listen: [s.lists],
       arbeitsdienste: [s.workDutiesManage],
       einstellungen: [s.settings],

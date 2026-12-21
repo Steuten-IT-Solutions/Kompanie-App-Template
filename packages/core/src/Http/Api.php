@@ -359,6 +359,10 @@ final class Api
         if ($r->input('endpoint') !== null) {
             // Die App fragt beim Start nach: Abos eines Kontos, das hier nicht mehr angemeldet ist, fallen dann weg.
             $push->releaseForeign($user, $r->input('endpoint'), $r->input('auth'));
+            if ($user !== null) {
+                // Nach einer neuen Anmeldung: vorgemerktes Abo desselben Kontos auf diesem Gerät zurückholen.
+                $push->restoreParked($user, $r->input('endpoint'), $r->input('auth'));
+            }
             try {
                 $sub = $push->own($user, $r->input('endpoint'), $user === null ? $r->input('auth') : null);
                 $push->seen($sub); // Die App wird auf dem Gerät noch genutzt: Gast-Abo verfällt nicht.
@@ -528,6 +532,36 @@ final class Api
         return array_values(array_map(static fn (array $r): array => $r + $admissions->describeRole((string) $r['key']), $this->app->roles()->describe()));
     }
 
+    /**
+     * Eintritt je Person für die Mitgliederliste der Verwaltung: mit view_accounts alle eingetragenen, sonst nur die, welche
+     * die Person dem Betrachter auf ihrer Seite zeigt (Mitgliedern bzw. öffentlich), wie in der Mitgliederliste unter „Intern“.
+     *
+     * @return array<int, string> Benutzer-ID => Eintritt (JJJJ-MM-TT oder JJJJ)
+     */
+    private function joinedShown(): array
+    {
+        $joinYears = $this->app->joinYears();
+        if ($this->user()->can(Cap::ViewAccounts)) {
+            return $joinYears->repository()->all();
+        }
+        return array_map(static fn (array $j): string => $j['date'], $joinYears->shownTo($this->user()));
+    }
+
+    /**
+     * Eintritt einer Person in ihren Details (Verwaltung): mit view_accounts samt Anzeige, sonst nur, soweit sie ihn dem
+     * Betrachter zeigt (ohne die Anzeige); null ohne (sichtbaren) Eintrag.
+     *
+     * @return array{year: int, date: string, profile?: string}|null
+     */
+    private function joinYearShown(int $id): ?array
+    {
+        $joinYears = $this->app->joinYears();
+        if ($this->user()->can(Cap::ViewAccounts)) {
+            return $joinYears->of($id);
+        }
+        return $joinYears->shownTo($this->user())[$id] ?? null;
+    }
+
     /** Höchstzahl Personen je GET /members/details. */
     public const MEMBER_DETAILS_MAX = 25;
 
@@ -549,8 +583,9 @@ final class Api
             // view_personal: Wer etwa nur Punkte verwaltet oder Konten anlegt, sieht kein Geburtsdatum, auch kein verborgenes
             + ($this->user()->can(Cap::ViewPersonal) ? ['personal' => $a->members()->personal($id)] : [])
             + ($a->features()->enabled('birthdays') && $this->user()->can(Cap::ViewPersonal) ? ['birthday' => $a->birthdays()->of($id)] : [])
-            // Eintrittsjahr mit Anzeige, nur wer Konten sieht (view_accounts); ändern mit create_users
-            + ($this->user()->can(Cap::ViewAccounts) ? ['join_year' => $a->joinYears()->of($id)] : [])
+            // Eintritt: mit view_accounts jeder eingetragene samt Anzeige (ändern mit create_users, setzt view_accounts voraus),
+            // sonst nur, soweit die Person ihn auf ihrer Seite in der Mitgliederliste zeigt (ohne die Anzeige)
+            + ['join_year' => $this->joinYearShown($id)]
             // Aufnahme als Mitglied: Anwärter-Rolle, „Anwärter seit“ und Stand der Voraussetzung (null, wenn kein Anwärter)
             + ($this->user()->can(Cap::ViewAccounts) ? ['admission' => $a->admissions()->statusOf($id)] : [])
             // Anwesenheit (gespeicherte Einträge und Summen) mit Bereich und Recht view_attendance
@@ -869,6 +904,9 @@ final class Api
             // myEquipment: wie viel Ausrüstung die angemeldete Person hat (Summe der Mengen, Issue #575; Karte „Meine
             // Ausrüstung“ unter Meins nur, wenn größer 0); null ohne Anmeldung oder ohne Bereich Inventar
             'myEquipment' => $user !== null && !$user->preview && ($features['inventory'] ?? false) ? $a->inventory()->issuedTo($user->id) : null,
+            // myReservations: wie viele Vormerkungen aus dem Inventar für die Person noch abzuholen sind (Menüpunkt „Meine
+            // Ausrüstung“ auch dann); null wie bei myEquipment
+            'myReservations' => $user !== null && !$user->preview && ($features['inventory'] ?? false) ? $a->inventoryReservations()->openCount($user->id) : null,
             // listsToFill: Listen zum Ausfüllen (Issue #572) für die Kachel Listen unter Intern: wie viele freigegebene Listen die
             // Person sieht (Kachel nur, wenn größer 0) und bei wie vielen noch etwas offen ist (Zahl im Kreis); null ohne Anmeldung
             // oder ohne Bereich Listen
@@ -1057,6 +1095,8 @@ final class Api
             new Route('GET', '/me/admission', $L, fn () => ['admission' => $a->features()->enabled('attendance') ? $a->admissions()->statusOf($this->user()->id) : null]),
             // Meine Ausrüstung (Issue #575): nur lesen, auch ohne Recht für das Inventar
             new Route('GET', '/me/equipment', $L, fn () => $a->inventory()->issues($this->user()->id), 'inventory'),
+            // Für mich vorgemerkt: nur, was noch abzuholen ist, nur lesen
+            new Route('GET', '/me/inventory-reservations', $L, fn () => $a->inventoryReservations()->list($this->user()->id, true), 'inventory'),
             new Route('GET', '/me/attendance', Cap::ViewOwnAttendance, fn () => $a->attendance()->mine($this->user()->id), 'attendance', $denyMember),
             new Route('GET', '/me/points', Cap::ViewOwnPoints, fn () => $a->scores()->pointsFor($this->user()->id), 'points', $denyMember),
             // Meins → Meine Passiven: die Passiven, die die Person betreut, mit allen Angaben (bewusst auch ohne view_personal,
@@ -1168,7 +1208,8 @@ final class Api
             }),
             // Mit Zu- und Absagen je Termin (responses, EventResponseService); Namen dazu nur mit view_responses.
             // Terminart (kind) vor den Rückmeldungen: annotate() der Rückmeldungen entfernt die stabile Kennung.
-            new Route('GET', '/calendar', Cap::Calendar, fn () => $a->eventResponses()->annotate($a->authContext->currentUser(), $a->eventKinds()->annotate($a->authContext->currentUser(), $a->calendar()->upcoming())), 'calendar', $denyCalendar),
+            // Anhänge aus Google (attachments) mit Adresse über die App (EventAttachmentService).
+            new Route('GET', '/calendar', Cap::Calendar, fn () => $a->eventAttachments()->annotate($a->eventResponses()->annotate($a->authContext->currentUser(), $a->eventKinds()->annotate($a->authContext->currentUser(), $a->calendar()->upcoming()))), 'calendar', $denyCalendar),
             new Route('PUT', '/calendar/{key}/kind', Cap::ManageCalendar, fn (Request $r) => $a->eventKinds()->set($this->user(), (string) $r->params['key'], $r->input('kinds') ?? $r->input('kind')), 'calendar', $denyRights),
             new Route('PUT', '/calendar/{key}/response', Cap::RespondCalendar, fn (Request $r) => $a->eventResponses()->respond($this->user(), (string) $r->params['key'], $r->input('status'), $r->input('note'), $r->input('decided_at'), $r->input('guests')), 'calendar', $denyRespond),
             // Begleitung und Plätze je Termin (Issue #573), wer Termine pflegt, bei jeder Quelle des Kalenders
@@ -1179,39 +1220,52 @@ final class Api
             // Interner Kalender in der App (Quelle „app“): Termine pflegen mit manage_calendar, getrennt von den öffentlichen.
             // Benachrichtigungen wie bei jeder Quelle über PushTriggers::checkCalendar, nach dem Speichern sofort angestoßen.
             // Zum Bearbeiten: deutsch, dazu die Fassungen je Sprache (translations)
-            new Route('GET', '/calendar/entries', Cap::ManageCalendar, fn () => $a->calendar()->requireInApp()->upcoming(200, true), 'calendar', $denyRights),
+            new Route('GET', '/calendar/entries', Cap::ManageCalendar, fn () => $a->eventAttachments()->withFiles($a->calendar()->requireInApp()->upcoming(200, true), true), 'calendar', $denyRights),
             new Route('POST', '/calendar/entries', Cap::ManageCalendar, function (Request $r) use ($a) {
-                $event = $a->calendar()->requireInApp()->create(EventService::input($r->body), $this->user()->id);
+                $entries = $a->calendar()->requireInApp();
+                // Dateien (attachments) und Dokumente (documents) vor dem Speichern prüfen, danach übernehmen (EventAttachmentService)
+                $files = $a->eventAttachments()->prepare($this->user(), $r->body, true);
+                $event = $a->eventAttachments()->save($files, $this->user(), $entries->create(EventService::input($r->body), $this->user()->id), true);
                 $this->notify(static fn () => $a->pushTriggers()->checkCalendar());
                 return Response::created($event);
             }, 'calendar', $denyRights),
             new Route('PATCH', '/calendar/entries/{id}', Cap::ManageCalendar, function (Request $r) use ($a) {
-                $event = $a->calendar()->requireInApp()->update($r->id(), EventService::input($r->body), $this->user()->id);
+                $entries = $a->calendar()->requireInApp();
+                if ($entries->get($r->id()) === null) {
+                    throw ApiError::notFound(I18n::t('Termin nicht gefunden.'));
+                }
+                $files = $a->eventAttachments()->prepare($this->user(), $r->body, true, $r->id());
+                $event = $a->eventAttachments()->save($files, $this->user(), $entries->update($r->id(), EventService::input($r->body), $this->user()->id), true);
                 $this->notify(static fn () => $a->pushTriggers()->checkCalendar());
                 return $event;
             }, 'calendar', $denyRights),
             new Route('DELETE', '/calendar/entries/{id}', Cap::ManageCalendar, function (Request $r) use ($a) {
                 $a->calendar()->requireInApp()->delete($r->id());
+                $a->eventAttachments()->deleteFiles($r->id(), true);
                 $this->notify(static fn () => $a->pushTriggers()->checkCalendar());
                 return ['deleted' => true];
             }, 'calendar', $denyRights),
 
             // Öffentliche Termine
             // source=1 (nur manage_events): deutsch samt Fassungen je Sprache zum Bearbeiten
-            new Route('GET', '/events', Cap::ViewEvents, fn (Request $r) => $a->events()->upcoming(200, $r->queryFlag('source') && ($a->authContext->currentUser()?->can(Cap::ManageEvents) ?? false)), 'events', $denyView),
+            // Mit den Dateien (files) und verknüpften Dokumenten (documents) je Termin, die jeder sieht, der den Termin sieht
+            new Route('GET', '/events', Cap::ViewEvents, fn (Request $r) => $a->eventAttachments()->withFiles($a->events()->upcoming(200, $r->queryFlag('source') && ($a->authContext->currentUser()?->can(Cap::ManageEvents) ?? false)), false), 'events', $denyView),
             new Route('POST', '/events', Cap::ManageEvents, function (Request $r) use ($a) {
-                $event = $a->events()->create(EventService::input($r->body), $this->user()->id);
+                $files = $a->eventAttachments()->prepare($this->user(), $r->body, false);
+                $event = $a->eventAttachments()->save($files, $this->user(), $a->events()->create(EventService::input($r->body), $this->user()->id), false);
                 $this->notify(static fn () => $a->pushTriggers()->publicEventSaved($event));
                 return Response::created($event);
             }, 'events', $denyEvents),
             new Route('PATCH', '/events/{id}', Cap::ManageEvents, function (Request $r) use ($a) {
-                $before = $a->events()->get($r->id(), true);
-                $event = $a->events()->update($r->id(), EventService::input($r->body), $this->user()->id);
+                $before = $a->events()->get($r->id(), true) ?? throw ApiError::notFound(I18n::t('Termin nicht gefunden.'));
+                $files = $a->eventAttachments()->prepare($this->user(), $r->body, false, $r->id());
+                $event = $a->eventAttachments()->save($files, $this->user(), $a->events()->update($r->id(), EventService::input($r->body), $this->user()->id), false);
                 $this->notify(static fn () => $a->pushTriggers()->publicEventSaved($event, $before));
                 return $event;
             }, 'events', $denyEvents),
             new Route('DELETE', '/events/{id}', Cap::ManageEvents, function (Request $r) use ($a) {
                 $a->events()->delete($r->id());
+                $a->eventAttachments()->deleteFiles($r->id(), false);
                 return ['deleted' => true];
             }, 'events', $denyEvents),
 
@@ -1433,9 +1487,12 @@ final class Api
 
             // Dokumente (Issue #2): sichtbare für Mitglieder, Pflege mit manage_documents; Dateien Base64 im JSON
             new Route('GET', '/documents', [Cap::ViewDocuments, Cap::ViewRestrictedDocuments], fn (Request $r) => $a->documents()->list($a->viewer(), $r->queryFlag('source')), 'documents', $denyView),
+            // Text der Dateien für die Suche im Browser (docSearch.ts), nur sichtbare Dokumente
+            new Route('GET', '/documents/texts', [Cap::ViewDocuments, Cap::ViewRestrictedDocuments], fn () => $a->documents()->texts($a->viewer()), 'documents', $denyView),
             new Route('POST', '/documents', Cap::ManageDocuments, fn (Request $r) => Response::created($a->documents()->create($r->body, $this->user()->id)), 'documents', $denyRights),
             new Route('PATCH', '/documents/{id}', Cap::ManageDocuments, fn (Request $r) => $a->documents()->update($r->id(), $r->body, $this->user()->id), 'documents', $denyRights),
-            new Route('POST', '/documents/{id}/file', Cap::ManageDocuments, fn (Request $r) => $a->documents()->replaceFile($r->id(), $r->input('file'), $this->user()->id), 'documents', $denyRights),
+            new Route('POST', '/documents/{id}/file', Cap::ManageDocuments, fn (Request $r) => $a->documents()->replaceFile($r->id(), $r->input('file'), $this->user()->id, $r->input('text')), 'documents', $denyRights),
+            new Route('PUT', '/documents/{id}/text', Cap::ManageDocuments, fn (Request $r) => $a->documents()->setText($r->id(), $r->input('text'), $r->input('version')), 'documents', $denyRights),
             new Route('DELETE', '/documents/{id}', Cap::ManageDocuments, function (Request $r) use ($a) {
                 $a->documents()->delete($r->id());
                 return ['deleted' => true];
@@ -1530,9 +1587,9 @@ final class Api
                 return $a->mailings()->groups();
             }, 'mail', $denyRights),
 
-            // Dateianhänge (Schwarzes Brett, E-Mails): hochladen als Entwurf des Kontos, Höchstgröße je Datei
-            new Route('GET', '/attachments/limits', [Cap::PostBoard, Cap::SendMail], fn () => ['max_bytes' => AttachmentService::maxBytes()]),
-            new Route('POST', '/attachments', [Cap::PostBoard, Cap::SendMail], fn (Request $r) => Response::created($a->attachments()->upload($this->user(), $r->input('file')))),
+            // Dateianhänge (Schwarzes Brett, E-Mails, Termine der App): hochladen als Entwurf des Kontos, Höchstgröße je Datei
+            new Route('GET', '/attachments/limits', [Cap::PostBoard, Cap::SendMail, Cap::ManageEvents, Cap::ManageCalendar], fn () => ['max_bytes' => AttachmentService::maxBytes()]),
+            new Route('POST', '/attachments', [Cap::PostBoard, Cap::SendMail, Cap::ManageEvents, Cap::ManageCalendar], fn (Request $r) => Response::created($a->attachments()->upload($this->user(), $r->input('file')))),
 
             // Formatierte Inhalte (Issue #172): Bilder hochladen (Entwurf des Kontos), Grenzen des Servers
             new Route('GET', '/rich-images/limits', $L, fn () => $a->richImages()->limits()),
@@ -1620,12 +1677,28 @@ final class Api
             }, 'inventory', $denyRights),
             new Route('GET', '/inventory/{id}/log', Cap::ViewInventory, fn (Request $r) => $a->inventory()->itemLog($r->id(), $r->query['limit'] ?? null, $r->query['before'] ?? null), 'inventory', $denyRights),
             new Route('POST', '/inventory/{id}/move', Cap::ManageInventory, fn (Request $r) => $a->inventory()->move($this->user(), $r->id(), $r->body), 'inventory', $denyRights),
+            // Materialliste: Bezeichnung, Einheit und Kategorie je Material, gelten für alle Orte; Löschen nur ohne Bestand und Ausgaben
+            new Route('GET', '/inventory/materials', Cap::ViewInventory, fn () => $a->inventory()->materials(), 'inventory', $denyRights),
+            new Route('PATCH', '/inventory/materials/{id}', Cap::ManageInventory, fn (Request $r) => $a->inventory()->updateMaterial($this->user(), $r->id(), $r->body), 'inventory', $denyRights),
+            new Route('DELETE', '/inventory/materials/{id}', Cap::ManageInventory, function (Request $r) use ($a) {
+                $a->inventory()->deleteMaterial($this->user(), $r->id(), $r->body['reason'] ?? $r->query['reason'] ?? null);
+                return ['deleted' => true];
+            }, 'inventory', $denyRights),
             // Ausrüstung je Mitglied (Issue #575): ausgeben und zurücknehmen mit manage_inventory, sehen mit view_inventory
             new Route('GET', '/inventory/issues', Cap::ViewInventory, fn () => $a->inventory()->issues(), 'inventory', $denyRights),
             new Route('GET', '/inventory/recipients', Cap::ManageInventory, fn () => $a->inventory()->recipients(), 'inventory', $denyRights),
             new Route('POST', '/inventory/{id}/issue', Cap::ManageInventory, fn (Request $r) => $a->inventory()->issue($this->user(), $r->id(), $r->body), 'inventory', $denyRights),
             new Route('POST', '/inventory/issues/{id}/return', Cap::ManageInventory, fn (Request $r) => $a->inventory()->giveBack($this->user(), $r->id(), $r->body), 'inventory', $denyRights),
             new Route('GET', '/members/{id}/equipment', Cap::ViewInventory, fn (Request $r) => $a->inventory()->issues($r->id()), 'inventory', $denyRights),
+            // Inventar vormerken: Material über alle Orte für ein Mitglied an ganzen Tagen; vormerken, ändern, stornieren und
+            // ausgeben mit manage_inventory, sehen mit view_inventory (InventoryReservationService)
+            new Route('GET', '/inventory/reservations', Cap::ViewInventory, fn () => $a->inventoryReservations()->list(), 'inventory', $denyRights),
+            new Route('GET', '/inventory/availability', Cap::ViewInventory, fn (Request $r) => $a->inventoryReservations()->availability($r->query), 'inventory', $denyRights),
+            new Route('POST', '/inventory/reservations', Cap::ManageInventory, fn (Request $r) => Response::created($a->inventoryReservations()->create($this->user(), $r->body)), 'inventory', $denyRights),
+            new Route('PATCH', '/inventory/reservations/{id}', Cap::ManageInventory, fn (Request $r) => $a->inventoryReservations()->update($this->user(), $r->id(), $r->body), 'inventory', $denyRights),
+            new Route('POST', '/inventory/reservations/{id}/cancel', Cap::ManageInventory, fn (Request $r) => $a->inventoryReservations()->cancel($this->user(), $r->id()), 'inventory', $denyRights),
+            new Route('POST', '/inventory/reservations/{id}/issue', Cap::ManageInventory, fn (Request $r) => $a->inventoryReservations()->issue($this->user(), $r->id(), $r->body), 'inventory', $denyRights),
+            new Route('GET', '/members/{id}/inventory-reservations', Cap::ViewInventory, fn (Request $r) => $a->inventoryReservations()->list($r->id()), 'inventory', $denyRights),
 
             // Anwesenheit (Issue #21): Listen je Termin; Gruppen für den Zähler stellen Admins bei den Rollen ein
             new Route('GET', '/attendance', Cap::ViewAttendance, fn () => $a->attendance()->lists(), 'attendance', $denyRights),
@@ -1685,12 +1758,10 @@ final class Api
                     $titles = $a->titles()->byUser();
                     $list = array_map(static fn (array $m): array => $m + ['titles' => $titles[$m['id']] ?? []], $list);
                 }
-                // Eintritt (zum Sortieren), wie in den Mitgliedsdetails nur für view_accounts
-                if ($this->user()->can(Cap::ViewAccounts)) {
-                    $joined = $a->joinYears()->repository()->all();
-                    $list = array_map(static fn (array $m): array => $m + ['joined_on' => isset($joined[$m['id']]) ? (string) $joined[$m['id']] : ''], $list);
-                }
-                return $list;
+                // Eintritt (zum Sortieren), wie in den Mitgliedsdetails: mit view_accounts jeder eingetragene, sonst der, den die
+                // Person auf ihrer Seite in der Mitgliederliste zeigt (wie unter „Intern“), damit alle mit Zugang zur Liste ihn sehen
+                $joined = $this->joinedShown();
+                return array_map(static fn (array $m): array => $m + ['joined_on' => $joined[$m['id']] ?? ''], $list);
             }, null, $denyManage),
             new Route('GET', '/members/{id}', $manage, fn (Request $r) => $this->memberDetail($r->id()), null, $denyManage),
             // Mehrere Personen auf einmal (Vorladen beim Blättern in der App): eine Anfrage statt einer je Person. Ids als

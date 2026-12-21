@@ -122,6 +122,54 @@ final class DocumentServiceTest extends TestCase
         $this->assertSame(403, $this->call('GET', '/documents')->status);
     }
 
+    /** Suche: Text aus der Datei kommt beim Hochladen mit und nur für sichtbare Dokumente zurück. */
+    public function testTextsForSearch(): void
+    {
+        $plain = $this->upload('Alt');
+        $public = $this->upload('Satzung', ['text' => "  Die Kassenprüfer\n werden <b>gewählt</b>.  "]);
+        $intern = $this->upload('Kassenbericht', ['visibility' => 'managers', 'text' => 'Kassenstand geheim']);
+        $scan = $this->upload('Scan', ['text' => '']);
+
+        $byId = fn (): array => array_column($this->call('GET', '/documents/texts')->data, null, 'id');
+        $all = $byId();
+        $this->assertSame('Die Kassenprüfer werden gewählt.', $all[$public['id']]['text'], 'ohne HTML, Leerraum zusammengefasst');
+        $this->assertSame($public['version'], $all[$public['id']]['version']);
+        $this->assertNull($all[$plain['id']]['text'], 'ohne Text: noch nicht ausgelesen');
+        $this->assertSame('', $all[$scan['id']]['text'], 'Datei ohne Text');
+        $this->assertArrayHasKey($intern['id'], $all);
+        $this->assertArrayNotHasKey('text', $this->call('GET', '/documents')->data['documents'][0], 'Liste bleibt klein');
+
+        // Mitglied: eingeschränkte Dokumente samt Text gar nicht
+        $this->users->current = $this->m;
+        $this->assertSame([$plain['id'], $public['id'], $scan['id']], array_keys($byId()));
+        $this->users->current = $this->users->add('gast', Roles::GUEST);
+        $this->assertSame(403, $this->call('GET', '/documents/texts')->status);
+
+        // Neue Fassung: mit Text ersetzt, ohne Text wieder „noch nicht ausgelesen“
+        $this->users->current = $this->admin;
+        $this->call('POST', '/documents/' . $public['id'] . '/file', ['file' => self::file('satzung.pdf'), 'text' => 'Neue Satzung']);
+        $this->assertSame('Neue Satzung', $byId()[$public['id']]['text']);
+        $this->call('POST', '/documents/' . $public['id'] . '/file', ['file' => self::file('satzung.pdf')]);
+        $this->assertNull($byId()[$public['id']]['text']);
+
+        // Nachtragen für ältere Dateien: nur zur aktuellen Fassung, nur mit manage_documents
+        $res = $this->call('PUT', '/documents/' . $plain['id'] . '/text', ['text' => 'Alter Text', 'version' => $plain['version']]);
+        $this->assertSame(['id' => $plain['id'], 'version' => $plain['version'], 'saved' => true], $res->data);
+        $this->assertSame('Alter Text', $byId()[$plain['id']]['text']);
+        $res = $this->call('PUT', '/documents/' . $plain['id'] . '/text', ['text' => 'Anders', 'version' => 'veraltet']);
+        $this->assertFalse($res->data['saved']);
+        $this->assertSame('Alter Text', $byId()[$plain['id']]['text']);
+        $this->assertSame(400, $this->call('PUT', '/documents/' . $plain['id'] . '/text', ['version' => $plain['version']])->status);
+        $this->assertSame(404, $this->call('PUT', '/documents/999/text', ['text' => '', 'version' => 'x'])->status);
+        $this->users->current = $this->m;
+        $this->assertSame(403, $this->call('PUT', '/documents/' . $plain['id'] . '/text', ['text' => 'x', 'version' => $plain['version']])->status);
+        $this->users->current = $this->admin;
+
+        // Höchstlänge
+        $long = $this->upload('Lang', ['text' => str_repeat('ä', DocumentService::TEXT_MAX + 10)]);
+        $this->assertSame(DocumentService::TEXT_MAX, mb_strlen((string) $byId()[$long['id']]['text']));
+    }
+
     public function testNewVersionEditAndDelete(): void
     {
         $doc = $this->upload('Protokoll');

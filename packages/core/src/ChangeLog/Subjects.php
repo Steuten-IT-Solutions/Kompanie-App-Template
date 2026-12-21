@@ -6,6 +6,7 @@ namespace KompanieApp\Core\ChangeLog;
 
 use KompanieApp\Core\App;
 use KompanieApp\Core\Domain\AdmissionRule;
+use KompanieApp\Core\Domain\AttachmentService;
 use KompanieApp\Core\Domain\Blocks\Blocks;
 use KompanieApp\Core\Domain\DocumentService;
 use KompanieApp\Core\Domain\EventService;
@@ -61,6 +62,8 @@ final class Subjects
         'POST /admin/update/check', 'POST /admin/backup/encryption/verify',
         // Abgleich der Galerie mit Google Drive (läuft auch von selbst) und neuer Versuch fehlgeschlagener Uploads
         'POST /admin/gallery/sync', 'POST /admin/gallery/retry',
+        // Text älterer Dateien für die Suche: liest die App beim Öffnen der Verwaltung von selbst aus, ändert nichts Sichtbares
+        'PUT /documents/{id}/text',
     ];
 
     /** Stand eines Eintrags der Anwesenheit (AttendanceService) */
@@ -327,8 +330,16 @@ final class Subjects
         $years = static fn (array $r): string => trim($r['start_year'] . ($r['end_year'] !== null && $r['end_year'] !== '' && $r['end_year'] !== $r['start_year'] ? '–' . $r['end_year'] : ''));
         $holders = fn (string $where, mixed $id): array => $this->people($this->app->db->select('SELECT user_id, name FROM {office_holders} WHERE ' . $where . ' ORDER BY sort, id', [$id]));
 
-        $events = $this->spec('Termin', 'events', 'title', $eventCols, extra: fn (array $r): array => $this->app->contentTranslations()->fieldsLog(EventService::KIND, (int) $r['id'], ['title' => 'Titel', 'location' => 'Ort', 'description' => 'Beschreibung']));
-        $calendar = $this->spec('Termin im Kalender', 'internal_events', 'title', $eventCols + ['respond_until' => 'Anmeldeschluss'], extra: fn (array $r): array => $this->app->contentTranslations()->fieldsLog(EventService::KIND_INTERNAL, (int) $r['id'], ['title' => 'Titel', 'location' => 'Ort', 'description' => 'Beschreibung']));
+        // Dateien und verknüpfte Dokumente am Termin als Namen, damit Anhängen und Entfernen im Protokoll steht
+        $files = fn (string $owner, array $r): array => [
+            'Dateien' => implode(', ', array_map(static fn (array $f): string => (string) $f['name'], $this->app->attachments()->of($owner, (int) $r['id']))) ?: null,
+            'Dokumente' => implode(', ', array_map(static fn (array $d): string => (string) $d['title'], $this->app->db->select(
+                'SELECT d.title FROM {event_documents} e JOIN {documents} d ON d.id = e.document_id WHERE e.owner_type = ? AND e.owner_id = ? ORDER BY e.sort, e.id',
+                [$owner, (int) $r['id']],
+            ))) ?: null,
+        ];
+        $events = $this->spec('Termin', 'events', 'title', $eventCols, extra: fn (array $r): array => $this->app->contentTranslations()->fieldsLog(EventService::KIND, (int) $r['id'], ['title' => 'Titel', 'location' => 'Ort', 'description' => 'Beschreibung']) + $files(AttachmentService::OWNER_EVENT, $r));
+        $calendar = $this->spec('Termin im Kalender', 'internal_events', 'title', $eventCols + ['respond_until' => 'Anmeldeschluss'], extra: fn (array $r): array => $this->app->contentTranslations()->fieldsLog(EventService::KIND_INTERNAL, (int) $r['id'], ['title' => 'Titel', 'location' => 'Ort', 'description' => 'Beschreibung']) + $files(AttachmentService::OWNER_CALENDAR, $r));
         $news = $this->spec('News', 'app_news', 'title', ['title' => 'Titel', 'blocks' => ['Inhalt', 'blocks'], 'cover' => ['Titelbild', 'secret']],
             extra: fn (array $r): array => $this->app->contentTranslations()->blocksLog('news', (int) $r['id'], Blocks::decode($r['blocks'] ?? null, (string) ($r['body'] ?? ''))));
         $ranks = $this->spec('Dienstgrad', 'ranks', 'title', ['title' => 'Bezeichnung', 'min_points' => 'Ab Punkten', 'active' => ['Aktiv', 'bool'], 'badge_version' => ['Abzeichen', 'secret']]);
@@ -494,6 +505,19 @@ final class Subjects
         ], subject: 'user_id');
         $map['POST /inventory/{id}/issue'] = $this->table($issues, static fn (): array => [], true);
         $map['POST /inventory/issues/{id}/return'] = $this->table($issues);
+        // Materialliste im Inventar: Bezeichnung, Einheit und Kategorie gelten für alle Orte
+        $materials = $this->spec('Material', 'inventory_materials', 'title', ['title' => 'Bezeichnung', 'unit' => 'Einheit', 'category' => 'Kategorie']);
+        $map['PATCH /inventory/materials/{id}'] = $this->table($materials);
+        $map['DELETE /inventory/materials/{id}'] = $this->table($materials);
+        // Inventar vormerken: Person, Material, Menge und Zeitraum; Stornieren und Ausgeben ändern den Zustand
+        $reservations = $this->spec('Vormerkung', 'inventory_reservations', static fn (array $r): string => $r['name'] . ': ' . $r['title'], [
+            'user_id' => ['Mitglied', 'user'], 'title' => 'Bezeichnung', 'quantity' => 'Menge', 'unit' => 'Einheit', 'starts_on' => 'Von', 'ends_on' => 'Bis',
+            'note' => 'Notiz', 'status' => 'Stand',
+        ], subject: 'user_id');
+        $map['POST /inventory/reservations'] = $this->table($reservations, static fn (): array => [], true);
+        foreach (['PATCH /inventory/reservations/{id}', 'POST /inventory/reservations/{id}/cancel', 'POST /inventory/reservations/{id}/issue'] as $key) {
+            $map[$key] = $this->table($reservations);
+        }
         // Mehrere Bilder auf einmal; Kopie einer Liste (die Adresse trägt die ID der Vorlage)
         $map['POST /gallery/photos/move'] = $this->table($photos, Subject::fromBody('ids'));
         $map['POST /gallery/photos/delete'] = $this->table($photos, Subject::fromBody('ids'));

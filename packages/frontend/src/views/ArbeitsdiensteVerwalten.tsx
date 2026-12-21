@@ -3,7 +3,7 @@ import { api, can, config, type MemberSummary, type WorkDuty, type WorkDutyEvent
 import { confirmAsk } from '../ask';
 import { formatEuro, formatWeekdayDateYear, parseEuroToCents, parseLocalDate, todayYmd } from '../format';
 import { t, tn } from '../i18n';
-import { navigate } from '../router';
+import { goBack, navigate } from '../router';
 import { Empty, ErrorBox, FoldSection, Loading, MemberPicker, Sheet, useAsync, useUnsaved } from '../ui';
 import { sources } from '../viewData';
 import { dutyPlaces, dutyWhen, statusLabel } from '../workDuties';
@@ -117,7 +117,7 @@ function NewDuty({ onToast }: { onToast: Toast }) {
   }
   return (
     <div className="stack">
-      <button className="btn btn-link back" onClick={() => navigate('verwaltung/arbeitsdienste')}>
+      <button className="btn btn-link back" onClick={() => goBack('verwaltung/arbeitsdienste')}>
         ‹ {t('Alle Arbeitsdienste')}
       </button>
       <DutyForm initial={EMPTY} eventTitle={null} busy={busy} error={formError} submitLabel={t('Anlegen')} onSave={save} />
@@ -364,7 +364,7 @@ function DutyDetail({ id, onToast }: { id: number; onToast: Toast }) {
 
   return (
     <div className="stack">
-      <button className="btn btn-link back" onClick={() => navigate('verwaltung/arbeitsdienste')}>
+      <button className="btn btn-link back" onClick={() => goBack('verwaltung/arbeitsdienste')}>
         ‹ {t('Alle Arbeitsdienste')}
       </button>
       <header>

@@ -3,7 +3,7 @@ import { api, config, encodeFile } from '../api';
 import { REPORT_STATUS, reportTime } from './Meldungen';
 import { formatBytes } from '../format';
 import { lastError, reportOrigin } from '../lastError';
-import { navigate } from '../router';
+import { goBack, navigate } from '../router';
 import { ErrorBox, FileInput, Loading, useAsync } from '../ui';
 import { localeTag, t } from '../i18n';
 
@@ -155,7 +155,7 @@ export default function FehlerMelden() {
   return (
     <>
       <form className="form card report-form" onSubmit={submit} noValidate>
-        <button type="button" className="btn btn-link back" onClick={() => navigate('hilfe')}>
+        <button type="button" className="btn btn-link back" onClick={() => goBack('hilfe')}>
           ‹ {t('Alle Hilfeseiten')}
         </button>
         <h2 className="news-headline">{t('Fehler melden')}</h2>

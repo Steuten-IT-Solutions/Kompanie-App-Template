@@ -1058,8 +1058,10 @@ p.small + p.small:not(.muted) {
 .event.open {
   border-color: var(--accent);
 }
+/* Aufgeklappt volle Breite unter einer Linie: Die Datumsspalte daneben bliebe sonst leer. */
 .event-body {
-  padding: 0 14px 14px 82px;
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--line);
   animation: fade 0.15s ease-out;
 }
 @keyframes fade {
@@ -1073,10 +1075,63 @@ p.small + p.small:not(.muted) {
   overflow-wrap: anywhere;
   color: var(--ink-2);
 }
+.event-desc + .event-attachments {
+  margin-top: -4px;
+}
+/* Aktionen (Kalender, Karte, Mehr Infos, Rückmeldungen): gleich breite Knöpfe in einer Reihe, Symbol über kurzem Wort */
 .event-actions {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 8px;
-  flex-wrap: wrap;
+  margin-top: 14px;
+}
+.event-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 60px;
+  min-width: 0;
+  padding: 8px 4px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  cursor: pointer;
+}
+.event-action:hover {
+  background: color-mix(in srgb, var(--accent-text) 10%, transparent);
+}
+.event-action:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* Einstellungen am Termin (nur wer Termine pflegt): eingeklappt am Ende, abgesetzt durch eine gestrichelte Linie */
+.event-settings {
+  margin-top: 14px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--line-strong);
+}
+.event-settings-toggle {
+  padding-left: 0;
+}
+.event-settings-summary {
+  margin: -6px 0 0 28px;
+}
+.event-places-form {
+  border: 0;
+  padding: 0;
+  margin: 0;
 }
 /* Terminart am Termin (z. B. Versammlung) und ihre Auswahl für alle, die Termine pflegen */
 .event-kind {
@@ -1895,7 +1950,9 @@ input[aria-invalid='true'] {
 .member-level {
   margin: -8px 0 14px;
 }
+/* „Kalender abonnieren“ steht über den Knöpfen zum Pflegen und braucht denselben Abstand */
 .manage-events,
+.calendar-feed-open,
 .add-event {
   margin-bottom: 16px;
 }
@@ -2249,6 +2306,13 @@ code {
 .lb-video-hit {
   position: absolute;
   inset: min(48px, 25%) 0 min(64px, 33%) 0;
+}
+/* Ladeanzeige über dem Video, solange es auf Daten wartet (Start, Nachladen); Tippen geht durch zum Player */
+.lightbox .lb-video-loading {
+  width: 56px;
+  height: 56px;
+  border-width: 4px;
+  filter: drop-shadow(0 0 4px rgb(0 0 0 / 60%));
 }
 .lightbox video {
   max-width: calc(100vw / var(--kompanie-zoom, 1));
@@ -3354,12 +3418,78 @@ fieldset.rights-tree legend {
   font-weight: 600;
   font-size: 1.05rem;
 }
-.changelog-text h4 {
-  font-size: 0.95rem;
-  margin: 14px 0 2px;
+/* Arten der Änderungen (Neu, Geändert, Behoben …): farbige Überschrift mit Anzahl, damit sie sich klar von den fetten
+   Titeln der Einträge abhebt; dieselbe Farbe als Punkt vor der Anzahl unter der Version */
+.changelog-kind {
+  --kind-bg: var(--line);
+  --kind-ink: var(--ink-2);
 }
-.changelog-text h4:first-child {
-  margin-top: 6px;
+.changelog-kind-neu {
+  --kind-bg: #d8ead9;
+  --kind-ink: #1d5a31;
+}
+.changelog-kind-geaendert {
+  --kind-bg: #dbe6f5;
+  --kind-ink: #1d3f73;
+}
+.changelog-kind-behoben {
+  --kind-bg: #f6e6c4;
+  --kind-ink: #6b4a0a;
+}
+.changelog-kind-sicherheit {
+  --kind-bg: #f6d9cf;
+  --kind-ink: #7a2412;
+}
+.changelog-text .changelog-kind {
+  margin-top: 18px;
+}
+.changelog-text .changelog-kind:first-child {
+  margin-top: 8px;
+}
+.changelog-text .changelog-kind h4 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  padding: 3px 6px 3px 12px;
+  border-radius: 999px;
+  background: var(--kind-bg);
+  color: var(--kind-ink);
+  font-family: var(--font-head);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.changelog-kind-count {
+  min-width: 1.5em;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--kind-ink) 14%, transparent);
+  text-align: center;
+  letter-spacing: 0;
+}
+.changelog-count {
+  white-space: nowrap;
+}
+/* Dunkel nach den hellen Farben, damit es sie überschreibt */
+@media (prefers-color-scheme: dark) {
+  .changelog-kind-neu {
+    --kind-bg: #163a24;
+    --kind-ink: #9fdcb2;
+  }
+  .changelog-kind-geaendert {
+    --kind-bg: #172a45;
+    --kind-ink: #a9c6f0;
+  }
+  .changelog-kind-behoben {
+    --kind-bg: #3a2c0c;
+    --kind-ink: #f3dca4;
+  }
+  .changelog-kind-sicherheit {
+    --kind-bg: #4a1e14;
+    --kind-ink: #f6b8a6;
+  }
 }
 /* Einträge mit dem Knopf „Link zu diesem Eintrag“ rechts daneben; der verlinkte Eintrag ist kurz hervorgehoben */
 .changelog-entry {
@@ -3374,6 +3504,39 @@ fieldset.rights-tree legend {
 .changelog-entry-row > span {
   flex: 1;
   min-width: 0;
+}
+/* Einträge eingeklappt: nur der Titel, fett wie im aufgeklappten Eintrag; Tipp auf Titel oder Pfeil zeigt alles */
+.changelog-entry-text.collapsed {
+  font-weight: 700;
+}
+.changelog-entry-text.foldable {
+  cursor: pointer;
+}
+.changelog-fold {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  /* Fingergroß wie der Knopf für den Link daneben; der negative Rand hält die Zeile so hoch wie der Text */
+  width: 44px;
+  height: 44px;
+  margin: -10px -10px -10px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.changelog-fold:hover {
+  color: var(--accent-text);
+  background: color-mix(in srgb, var(--accent-text) 10%, transparent);
+}
+.changelog-fold[aria-expanded='true'] .fold-arrow {
+  transform: rotate(90deg);
+}
+.changelog-fold:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .changelog-entry.focused {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
@@ -4106,6 +4269,47 @@ select.attendance-response {
 .doc-sort {
   margin: 0 0 6px;
 }
+/* Fundstellen im Text einer Datei, wenn nur dort ein Suchwort steht: je eine Zeile, bei PDFs zum Antippen */
+.doc-snippets {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.doc-snippet-open {
+  display: block;
+  width: 100%;
+  padding: 4px 8px;
+  margin: 0 -8px;
+  box-sizing: content-box;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.doc-snippet-open:hover,
+.doc-snippet-open:focus-visible {
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+}
+.doc-snippets-more {
+  padding: 2px 0;
+  font-size: 0.85rem;
+}
+.doc-snippet mark {
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+/* Zahl der Treffer unter dem Suchfeld der Dokumente (das Feld hat unten 14px Abstand) */
+.doc-search-count {
+  margin: -6px 0 10px;
+}
 .member-sort {
   margin: -4px 0 14px;
 }
@@ -4178,6 +4382,60 @@ select.attendance-response {
   border: 1px solid var(--line);
   border-radius: 4px;
   box-shadow: var(--shadow);
+}
+/* Seite mit den Markierungen der Fundstellen darüber (Lage in Prozent der Seite, findInPdf.ts) */
+.pdf-page-box {
+  position: relative;
+}
+.pdf-hit {
+  position: absolute;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+  pointer-events: none;
+}
+.pdf-hit-current {
+  background: color-mix(in srgb, var(--accent) 60%, transparent);
+  outline: 2px solid var(--accent);
+}
+/* Links in der PDF (pdfLinks.ts): unsichtbare Fläche über dem gezeichneten Link, über den Markierungen der Suche */
+.pdf-link {
+  position: absolute;
+  z-index: 1;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  cursor: pointer;
+}
+.pdf-link:hover,
+.pdf-link:focus-visible {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  outline: 2px solid var(--accent);
+}
+/* Von Fundstelle zu Fundstelle: unten am Bildschirm über der Leiste, wie Speichern in langen Listen */
+.pdf-find {
+  position: sticky;
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 8px);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  align-self: center;
+  padding: 6px 8px;
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.pdf-find .btn {
+  min-width: 44px;
+  padding: 6px 12px;
+}
+.pdf-find-count {
+  font-weight: 600;
+  white-space: nowrap;
 }
 /* Platzhalter einer Seite, bis sie gezeichnet ist (Seitenverhältnis aus der Größe der Zeichenfläche). */
 .pdf-page.pdf-pending {
@@ -5773,6 +6031,11 @@ button.spotlight-person:focus-visible {
   color: var(--on-accent);
   font-size: 0.85rem;
 }
+/* Eintritt im persönlichen Zeitstrahl: Ausgangspunkt, gefüllt in der Akzentfarbe */
+.tl-item.join .tl-dot {
+  background: var(--accent);
+  border-color: var(--accent);
+}
 .tl-card {
   grid-column: 3;
   grid-row: 1;
@@ -6530,12 +6793,38 @@ button.spotlight-person:focus-visible {
   align-items: baseline;
   gap: 6px;
   min-width: 0;
-  color: var(--primary);
+  /* Linkfarbe statt Hauptfarbe: Die Hauptfarbe war im dunklen Modus auf der Karte kaum lesbar (Kontrast 1,85 : 1). */
+  color: var(--accent-text);
   font-weight: 600;
   text-decoration: none;
 }
 .attachment-name {
   overflow-wrap: anywhere;
+}
+/* Anhänge an Terminen aus Google Kalender (eventAttachments.tsx): Knopf, der wie ein Link aussieht */
+button.attachment-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.event-attachment-download {
+  margin-top: 12px;
+}
+/* Name oben über die ganze Breite, Typ und „offline verfügbar“ klein darunter */
+.event-attachments .attachment-link {
+  align-items: flex-start;
+}
+.event-attachment-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.event-attachment-meta {
+  font-weight: 400;
 }
 .attachment-list-edit li {
   padding: 4px 4px 4px 10px;
@@ -6555,6 +6844,18 @@ button.spotlight-person:focus-visible {
   color: inherit;
   font-size: 1.15rem;
   cursor: pointer;
+}
+/* Warnung: Dokument an öffentlichem Termin wird öffentlich (eventDocuments.tsx) */
+.event-documents-warn {
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: #f6dfb6;
+  color: #5a3a06;
+  border: 1px solid var(--line-strong);
+}
+.event-document-choices {
+  margin-top: 12px;
 }
 .attachment-add {
   align-self: flex-start;
@@ -7524,6 +7825,8 @@ fieldset.block-source legend {
   margin: 0 0 6px;
 }
 .block-countdown {
+  /* In der Spalte der Blöcke nie breiter als die Seite (vier Kästen, lange Datumsangaben) */
+  min-width: 0;
   text-align: center;
   padding: 16px 12px;
   border-radius: 12px;
@@ -7570,6 +7873,443 @@ fieldset.block-source legend {
   margin: 0;
   font-size: 1.2rem;
   font-weight: 600;
+}
+/* Countdown-Designs (Feld design): card ist das Aussehen oben; die anderen ändern nur, was sie brauchen. */
+.block-countdown-boxes,
+.block-countdown-sheet,
+.block-countdown-line {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.block-countdown-boxes .block-countdown-parts {
+  gap: var(--space-2);
+}
+/* Bis zu vier Kästen nebeneinander, auch auf schmalen Handys */
+.block-countdown-boxes .block-countdown-part {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 120px;
+  padding: 12px 4px 10px;
+  border-radius: var(--radius);
+  background: var(--primary);
+  box-shadow: inset 0 -4px 0 var(--accent);
+}
+.block-countdown-boxes .block-countdown-value {
+  font-size: clamp(1.6rem, 8vw, 2.6rem);
+  line-height: 1;
+  color: var(--on-primary);
+}
+.block-countdown-boxes .block-countdown-unit {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 4px;
+  font-size: clamp(0.6rem, 2.7vw, 0.75rem);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--on-primary-soft);
+}
+/* Kalenderblatt: Blatt links, Titel und Datum rechts; zwei Blätter darunter angedeutet */
+.block-countdown.block-countdown-sheet {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  text-align: left;
+}
+.block-countdown-leaf {
+  display: flex;
+  flex: 0 0 128px;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--card);
+  text-align: center;
+  box-shadow:
+    0 3px 0 -1px var(--card),
+    0 3px 0 0 var(--line-strong),
+    0 6px 0 -1px var(--card),
+    0 6px 0 0 var(--line-strong);
+}
+.block-countdown-sheet-head {
+  align-self: stretch;
+  padding: 10px 0 6px;
+  border-bottom: 3px solid var(--accent);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.block-countdown-leaf .block-countdown-value {
+  margin-top: 6px;
+  font-size: 2.9rem;
+}
+.block-countdown-leaf .block-countdown-unit {
+  color: var(--ink-2);
+}
+.block-countdown-sheet-more {
+  padding: 2px 6px 10px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.block-countdown-side {
+  min-width: 0;
+}
+.block-countdown-side .block-countdown-title {
+  margin: 0;
+}
+.block-countdown-side .block-countdown-when {
+  margin-top: 6px;
+}
+/* Eine Zeile: Satz mit Akzentstrich links, für News und Schwarzes Brett */
+.block-countdown.block-countdown-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 12px 14px;
+  border-left: 4px solid var(--accent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--card));
+  text-align: left;
+}
+.block-countdown-icon {
+  flex: none;
+  color: var(--accent-text);
+}
+.block-countdown-sentence {
+  margin: 0;
+  line-height: 1.45;
+}
+.block-countdown-sentence b {
+  color: var(--primary-text);
+}
+.block-countdown-line .block-countdown-when {
+  margin: 2px 0 0;
+}
+.block-countdown-line .block-countdown-text {
+  font-size: 1rem;
+}
+/* Klappzahlen: jede Ziffer auf einem dunklen Fallblatt mit Trennlinie in der Mitte */
+.block-countdown-flip {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.block-countdown-flip .block-countdown-parts {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.block-countdown-flip .block-countdown-part {
+  min-width: 0;
+}
+.block-countdown-digits {
+  display: flex;
+  gap: 3px;
+  perspective: 300px;
+}
+.block-countdown-digit {
+  position: relative;
+  display: inline-block;
+  width: 1.45em;
+  height: 2.2em;
+  border-radius: 5px;
+  background: linear-gradient(#2b2e33 50%, #202326 50%);
+  box-shadow: 0 2px 3px rgb(0 0 0 / 30%);
+  color: #f4f4f2;
+  font-family: var(--font-head);
+  /* Neun Ziffern (Tage bis Sekunden) passen auch auf ein schmales Handy */
+  font-size: clamp(1rem, 4.6vw, 1.6rem);
+  font-weight: 700;
+  line-height: 2.2em;
+  text-align: center;
+  transform-origin: 50% 50%;
+}
+.block-countdown-digit::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: rgb(0 0 0 / 55%);
+}
+.block-countdown-flip .block-countdown-unit {
+  margin-top: 5px;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+/* Kreise: je Angabe ein Ring, der sich bis zum Ziel leert (oder einer für alles) */
+.block-countdown-rings {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.block-countdown-rings .block-countdown-parts {
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.block-countdown-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  /* Bis zu vier Kreise nebeneinander, auch auf schmalen Handys */
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 108px;
+  aspect-ratio: 1;
+}
+.block-countdown-ring-one {
+  width: 180px;
+  max-width: none;
+  margin: 0 auto;
+}
+.block-countdown-ring-one .block-countdown-ring-center {
+  align-items: flex-start;
+}
+.block-countdown-ring-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.block-countdown-ring-track {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 7;
+}
+.block-countdown-ring-fill {
+  fill: none;
+  stroke: var(--primary-text);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+.block-countdown-ring-center {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.block-countdown-rings .block-countdown-value {
+  font-size: clamp(1.2rem, 5.5vw, 1.9rem);
+  line-height: 1;
+  color: var(--ink);
+}
+.block-countdown-ring-one .block-countdown-value {
+  font-size: 1.5rem;
+}
+.block-countdown-ring-line {
+  white-space: nowrap;
+}
+.block-countdown-rings .block-countdown-unit {
+  font-size: clamp(0.6rem, 2.6vw, 0.78rem);
+}
+/* Banner: Foto (oder ohne Foto die Hauptfarbe) mit dunklem Schleier, alles darauf in Weiß */
+.block-countdown.block-countdown-banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 28px 16px 20px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.block-countdown-banner.has-photo {
+  color: #fff;
+}
+.block-countdown-photo {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.block-countdown-banner.has-photo::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(rgb(0 0 0 / 25%), rgb(0 0 0 / 60%));
+}
+.form.card .block-countdown-banner .block-countdown-title,
+.block-countdown-banner .block-countdown-title,
+.block-countdown-banner .block-countdown-value,
+.block-countdown-banner .block-countdown-text {
+  color: inherit;
+}
+.block-countdown-banner .block-countdown-unit,
+.block-countdown-banner .block-countdown-when {
+  color: var(--on-primary-soft);
+}
+.block-countdown-banner.has-photo :is(.block-countdown-title, .block-countdown-value, .block-countdown-text) {
+  text-shadow: 0 1px 3px rgb(0 0 0 / 40%);
+}
+.block-countdown-banner.has-photo :is(.block-countdown-unit, .block-countdown-when) {
+  color: rgb(255 255 255 / 85%);
+}
+/* Bis zu vier Angaben nebeneinander, auch auf schmalen Handys */
+.block-countdown-banner .block-countdown-parts {
+  gap: var(--space-2);
+}
+.block-countdown-banner .block-countdown-part {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 120px;
+}
+.block-countdown-banner .block-countdown-value {
+  font-size: clamp(1.8rem, 9vw, 2.6rem);
+}
+.block-countdown-banner .block-countdown-unit {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: clamp(0.7rem, 3vw, 0.9rem);
+}
+/* Auswahl des Fotos aus der Galerie */
+/* Radios nebeneinander, Album, Fotos und Hinweis darunter je in voller Breite */
+fieldset.countdown-banner-photo > :not(legend, .toggle) {
+  flex-basis: 100%;
+}
+.countdown-banner-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: var(--space-2);
+  max-height: 280px;
+  overflow-y: auto;
+}
+.countdown-banner-choice {
+  position: relative;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--line);
+  aspect-ratio: 1;
+  cursor: pointer;
+}
+.countdown-banner-choice img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.countdown-banner-choice.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.countdown-banner-intern {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  background: rgb(0 0 0 / 60%);
+  color: #fff;
+}
+/* Bewegung beim Umspringen: Die Zahl kommt neu (key mit Wert) und läuft herein; nicht bei „Bewegung reduzieren“ */
+@media (prefers-reduced-motion: no-preference) {
+  .block-countdown .block-countdown-value,
+  .block-countdown-sentence b {
+    animation: countdown-roll 0.35s ease-out;
+  }
+  .block-countdown-digit {
+    animation: countdown-flip 0.45s ease-out;
+  }
+  .block-countdown-ring-fill {
+    transition: stroke-dashoffset 0.6s ease-out;
+  }
+}
+@keyframes countdown-roll {
+  from {
+    opacity: 0.2;
+    transform: translateY(-30%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes countdown-flip {
+  from {
+    transform: rotateX(-90deg);
+  }
+  to {
+    transform: none;
+  }
+}
+/* Auswahl des Designs im Editor: Kacheln mit kleiner echter Vorschau */
+.countdown-designs,
+.countdown-units {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.countdown-designs legend,
+.countdown-units legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.countdown-design-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+@media (min-width: 900px) {
+  .countdown-design-options {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.countdown-design-option {
+  position: relative;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  cursor: pointer;
+}
+.countdown-design-option.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.countdown-design-option:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.countdown-design-sample {
+  display: block;
+  overflow: hidden;
+  height: 92px;
+  pointer-events: none;
+}
+.countdown-design-sample .block-countdown {
+  zoom: 0.5;
+}
+.countdown-design-name {
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: center;
+}
+.countdown-unit-checks {
+  display: grid;
+  gap: var(--space-1);
+  padding-left: 28px;
+}
+.countdown-unit-checks .toggle {
+  margin-bottom: 4px;
 }
 .blocks-editor {
   display: grid;
@@ -8189,11 +8929,69 @@ fieldset.block-source legend {
   margin-top: 0;
   color: var(--ink-2);
 }
-/* Hinweis und Rückmeldungen stapeln ihre Teile mit .stack (Abstand zwischen Feld, Knopf und Fehlermeldung); die Knöpfe
-   nehmen wie andere Text-Knöpfe die volle Breite (.btn-block). */
-.event-response-note,
-.event-response-list {
-  margin-bottom: 12px;
+/* „10 Zusagen ›“ öffnet die Rückmeldungen (für alle mit view_responses) */
+.event-counts-link {
+  padding: 0;
+  font-size: inherit;
+}
+/* Pfeil nur als Gestaltung (nicht im Text, den Screenreader vorlesen) */
+.event-counts-link::after {
+  content: ' ›';
+}
+/* Kasten „Deine Zusage“ im aufgeklappten Termin: Hinweis und Begleitung, leicht hinterlegt */
+.event-mine {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--muted) 10%, transparent);
+}
+.event-mine-title {
+  margin: 0 0 2px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.event-mine .inline-link {
+  padding: 4px 0;
+}
+.event-mine-note {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+/* Abstand nach oben setzt .stack; unten schließt der Kasten */
+.event-mine .button-row {
+  margin-bottom: 0;
+}
+.event-mine .stack + .event-guests-row {
+  margin-top: 12px;
+}
+.event-guests-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+}
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.stepper .icon-btn {
+  width: 40px;
+  height: 40px;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+.stepper-value {
+  min-width: 1.5em;
+  text-align: center;
+  font-weight: 700;
+}
+.event-response-sheet-title {
+  margin: 0 0 4px;
 }
 .event-response-group h4 {
   margin: 10px 0 4px;
