@@ -10,6 +10,7 @@ import {
   type AttendanceEvent,
   type AttendanceSummary,
   type CalendarEvent,
+  type DocumentInfo,
   type EventAttachment,
   type GalleryAlbum,
 } from './api';
@@ -38,15 +39,20 @@ export function fileAsEventAttachment(f: Attachment): EventAttachment {
   return { title: f.name, mime: f.mime, url: f.url, drive_url: null, size: f.size };
 }
 
+/** Verknüpftes Dokument in der Form eines Anhangs aus Google (wie EventAttachmentService::documentAsEventAttachment). */
+export function documentAsEventAttachment(d: DocumentInfo): EventAttachment {
+  return { title: d.title, mime: d.mime, url: d.url, drive_url: null, size: d.size };
+}
+
 async function loadEvents(): Promise<EventLike[]> {
   if (can('calendar') && config?.features.calendar) return api.calendar();
   const list = await api.events();
   // Dateien der öffentlichen Termine wie Anhänge aus Google zeigen (gleiche Liste am Termin, eventAttachments.tsx)
-  return list.map(({ files, ...ev }) => ({
-    ...ev,
-    id: `p${ev.id}`,
-    ...(files && files.length > 0 ? { attachments: files.map(fileAsEventAttachment) } : {}),
-  }));
+  // Erst die verknüpften Dokumente, dann die hochgeladenen Dateien (wie der Server beim internen Kalender)
+  return list.map(({ files, documents, ...ev }) => {
+    const attachments = [...(documents ?? []).map(documentAsEventAttachment), ...(files ?? []).map(fileAsEventAttachment)];
+    return { ...ev, id: `p${ev.id}`, ...(attachments.length > 0 ? { attachments } : {}) };
+  });
 }
 
 export const sources = {

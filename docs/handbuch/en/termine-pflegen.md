@@ -21,13 +21,14 @@ Tap **{bereich.events}** at the bottom and then **Manage public events** at the 
 4. If needed, enter **Start (optional)** and **End (optional)**. Without a time the event counts as all-day. An end also needs a start.
 5. Add **Location**, **Description** and a **Link (optional)** if you like. The link must start with http:// or https://.
 6. To add files to the event, e.g. a flyer or directions, tap **Attach file** under **Attachments** and choose one or more files. **×** takes a file out again.
-7. Tap **Save**. “Event created” appears.
+7. If the document is already under **{bereich.documents}**, tap **Choose document** under **{bereich.documents}**, tick the documents and tap **Apply**. **×** takes one out again. The field only exists if you can see {bereich.documents} yourself.
+8. Tap **Save**. “Event created” appears.
 
 ![Filled-in “New public event” form](bild:termine-pflegen-formular)
 
 ### Change an event
 1. Tap **Edit** next to the event. The **Edit event** form opens at the top.
-2. Change the details. Under **Attachments** you add files or take them out with **×**.
+2. Change the details. Under **Attachments** you add files, under **{bereich.documents}** linked documents; **×** takes them out.
 3. Tap **Save**. **Cancel** leaves everything as it was, the files too.
 
 ### Enter an event in English too
@@ -40,6 +41,7 @@ Those using the app in English see the event in this version, including in the n
 2. Confirm. The event is gone immediately.
 
 ## Good to know
+- A linked document becomes public: anyone who can see the event can open it there, also without logging in, even if it is only internal or restricted under **{bereich.documents}**. The form warns about this with **Becomes public** as soon as you choose a document. The app shows it in the event before the attached files. If you change the document under **{bereich.documents}** (new version), the event shows the new version right away. If you delete it there, it disappears from the event too.
 - Past events disappear from the list by themselves.
 - Anyone who can see a public event can see its files, also without logging in. So only attach what may be public; internal files belong to an event in the internal calendar. Any file up to 20 MB is allowed (less if the server accepts only smaller files). If you delete the event, its files are gone too. There is no notification for files. The files don’t appear on the website, only in the app.
 - If {kompanie.name} also uses its internal calendar, logged-in {rolle.member} accounts and people with the internal calendar (e.g. candidates) see that calendar under **{bereich.events}** instead. So enter public events that they should see as well there too. The internal events don’t come from here but from that calendar.

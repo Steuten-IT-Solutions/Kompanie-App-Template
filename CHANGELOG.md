@@ -42,13 +42,15 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   filtern. Am Anfang zeigt sie nur aktive Konten: Mitglieder ohne Zugang und Ehemalige können die App nicht nutzen und
   standen bisher bei „Nur, wer seit 30 Tagen nicht aktiv war“ mit drin. Ehemalige fehlten bisher ganz und lassen sich
   jetzt mit ihrer Nutzung von vor dem Ausscheiden ansehen.
-- **Dateien an Terminen aus der App**: An Termine, die ihr in der App pflegt, lassen sich jetzt Dateien hängen, z. B. ein
-  Flyer oder die Tagesordnung: beim Anlegen oder Bearbeiten unter **Anhänge** mit **Datei anhängen**, sowohl bei den
+- **Dateien und Dokumente an Terminen aus der App**: An Termine, die ihr in der App pflegt, lassen sich jetzt Dateien
+  hängen, z. B. ein Flyer oder die Tagesordnung: beim Anlegen oder Bearbeiten unter **Anhänge** mit **Datei anhängen**,
+  oder vorhandene [Dokumente](app:dokumente) mit **Dokument wählen** verknüpfen, sowohl bei den
   [öffentlichen Terminen](app:termine/verwalten) als auch im [internen Kalender](app:termine/kalender) (Quelle „In der
   App pflegen“). Die Dateien stehen im aufgeklappten Termin mit 📎, genau wie Anhänge aus Google Kalender: PDFs und
   Bilder öffnen sich in der App, alles andere zum Herunterladen, einmal geöffnet auch offline. Dateien an öffentlichen
   Terminen sieht jeder, der den Termin sieht, auch ohne Anmeldung; an internen Terminen jeder mit dem internen
-  Kalender. Erlaubt ist jede Datei bis 20 MB. Das Änderungsprotokoll nennt angehängte und entfernte Dateien.
+  Kalender. Das gilt auch für verknüpfte Dokumente, die unter Dokumente nur intern oder eingeschränkt sind; bei
+  öffentlichen Terminen warnt das Formular deutlich, dass ein Dokument dadurch öffentlich wird. Erlaubt ist jede Datei bis 20 MB. Das Änderungsprotokoll nennt angehängte und entfernte Dateien und Dokumente.
 - **Anhänge an Terminen aus Google Kalender**: Hängt ihr in Google Kalender Dateien an einen Termin (z. B. die
   Tagesordnung), stehen sie in der App unter [Termine](app:termine) im aufgeklappten Termin mit 📎. Wer den Termin sieht,
   kann sie öffnen: PDFs, Bilder sowie Google Docs, Tabellen und Präsentationen (als PDF) in der App, andere Dateien zum

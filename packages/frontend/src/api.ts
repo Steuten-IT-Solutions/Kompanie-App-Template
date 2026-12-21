@@ -1371,6 +1371,8 @@ export interface PublicEvent extends Omit<CalendarEvent, 'id'> {
   translations?: Partial<Record<Locale, EventTranslation>>;
   /** Dateien am Termin (hochgeladen in der App); sieht jeder, der den Termin sieht */
   files?: Attachment[];
+  /** Verknüpfte Dokumente aus „Dokumente“; sieht jeder, der den Termin sieht */
+  documents?: DocumentInfo[];
 }
 
 /** Fassung eines Termins in einer weiteren Sprache (Plan „Mehrsprachigkeit“, PR 9d) */
@@ -1395,6 +1397,8 @@ export interface EventInput {
   translations?: Partial<Record<Locale, Partial<EventTranslation>>>;
   /** Kennungen aller Dateien danach (eigene Entwürfe aus uploadAttachment oder schon angehängte); fehlt: bleiben */
   attachments?: string[];
+  /** IDs aller verknüpften Dokumente danach, in dieser Reihenfolge; fehlt: bleiben */
+  documents?: number[];
 }
 
 export interface NewsItem {

@@ -57,6 +57,7 @@ The categories appear in this order for the {rolle.member} accounts too.
 If the admin has switched on English under **Settings → Languages**, an admin enters the English titles of the {bereich.documents} and names of the categories there, in the **Translations** section in the **{bereich.documents}** and **Document categories** groups. This form only shows a note with a link to it. Those using the app in English see these names; without an entry the German one appears. The file itself is the same for all languages. Here you always edit the German names, even if you use the app in English yourself.
 
 ## Good to know
+- Whoever keeps events can link a document to an event. Anyone who can see the event then sees it there, even if it is restricted here. If you delete the document, it disappears from the event too.
 - Allowed are PDF, Word, Excel, PowerPoint, OpenDocument and JPG and PNG images, at most 20 MB. If the server only accepts smaller files, the limit is shown below the form.
 - The title can be at most 191 characters long. Two categories can’t have the same name.
 - **Only those allowed to see restricted {bereich.documents}** is suitable e.g. for treasurer’s reports. That means everyone who maintains {bereich.documents} and everyone with the permission **See restricted {bereich.documents}**. Other {rolle.member} accounts don’t see such {bereich.documents} at all; for the others the list shows **Restricted**.

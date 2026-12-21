@@ -26,7 +26,8 @@ use KompanieApp\Core\Http\ApiError;
  * Dazu Dateien an Terminen, die in der App gepflegt werden (Wunsch 21.12.2026): an öffentlichen Terminen (manage_events)
  * und an denen des internen Kalenders mit der Quelle „app“ (manage_calendar). Hochgeladen wird wie am Schwarzen Brett
  * (AttachmentService, Besitzer OWNER_EVENT bzw. OWNER_CALENDAR); sehen darf sie, wer den Termin sieht, bei öffentlichen
- * Terminen also auch ohne Anmeldung (Entscheidung 21.12.2026). Die App zeigt sie in derselben Liste wie die aus Google.
+ * Terminen also auch ohne Anmeldung (Entscheidung 21.12.2026). Die App zeigt sie in derselben Liste wie die aus Google,
+ * davor die verknüpften Dokumente aus „Dokumente“ (EventDocumentService).
  */
 final class EventAttachmentService
 {
@@ -69,43 +70,53 @@ final class EventAttachmentService
     }
 
     /**
-     * Gewünschte Dateien eines Termins der App prüfen (attachments im Body: Liste von Kennungen; fehlt das Feld: null,
-     * dann bleibt alles, wie es ist). Vor dem Speichern des Termins, damit ein ungültiger Anhang nichts halb speichert.
+     * Gewünschte Dateien (attachments: Kennungen aus POST /attachments) und Dokumente (documents: IDs aus „Dokumente“,
+     * EventDocumentService) eines Termins der App prüfen; fehlt ein Feld, bleibt es, wie es ist (null). Vor dem Speichern
+     * des Termins, damit ein ungültiger Eintrag nichts halb speichert.
      *
      * @param array<string, mixed> $body
-     * @return list<array<string, mixed>>|null
+     * @return array{files: list<array<string, mixed>>|null, documents: list<int>|null}
      */
-    public function resolveFiles(User $actor, array $body, bool $internal, ?int $eventId = null): ?array
+    public function prepare(User $actor, array $body, bool $internal, ?int $eventId = null): array
     {
-        if (!array_key_exists('attachments', $body)) {
-            return null;
-        }
-        return $this->app->attachments()->resolve($actor, $body['attachments'] ?? [], self::ownerType($internal), $eventId);
+        return [
+            'files' => array_key_exists('attachments', $body)
+                ? $this->app->attachments()->resolve($actor, $body['attachments'] ?? [], self::ownerType($internal), $eventId)
+                : null,
+            'documents' => $this->app->eventDocuments()->resolve($actor, $body, $internal, $eventId),
+        ];
     }
 
     /**
-     * Nach dem Speichern: Dateien übernehmen und das gespeicherte Ergebnis mit ihnen zurückgeben.
+     * Nach dem Speichern: Dateien und Dokumente übernehmen und das gespeicherte Ergebnis mit ihnen zurückgeben.
      *
-     * @param list<array<string, mixed>>|null $files aus resolveFiles()
+     * @param array{files: list<array<string, mixed>>|null, documents: list<int>|null} $prepared aus prepare()
      * @param array<string, mixed> $event
      * @return array<string, mixed>
      */
-    public function saveFiles(?array $files, array $event, bool $internal): array
+    public function save(array $prepared, User $actor, array $event, bool $internal): array
     {
-        if ($files !== null && isset($event['id'])) {
-            $this->app->attachments()->assign($files, self::ownerType($internal), (int) $event['id']);
+        if (isset($event['id'])) {
+            if ($prepared['files'] !== null) {
+                $this->app->attachments()->assign($prepared['files'], self::ownerType($internal), (int) $event['id']);
+            }
+            if ($prepared['documents'] !== null) {
+                $this->app->eventDocuments()->assign($prepared['documents'], $actor, $internal, (int) $event['id']);
+            }
         }
         return $this->withFiles([$event], $internal)[0];
     }
 
-    /** Dateien eines gelöschten Termins der App löschen. */
+    /** Dateien und Verknüpfungen mit Dokumenten eines gelöschten Termins der App löschen. */
     public function deleteFiles(int $eventId, bool $internal): void
     {
         $this->app->attachments()->deleteOwners(self::ownerType($internal), [$eventId]);
+        $this->app->eventDocuments()->deleteEvent($internal, $eventId);
     }
 
     /**
-     * Termine der App mit ihren Dateien (files: uid, name, size, mime, url), für die öffentliche Liste und zum Bearbeiten.
+     * Termine der App mit ihren Dateien (files: uid, name, size, mime, url) und verknüpften Dokumenten (documents: wie in
+     * „Dokumente“), für die öffentliche Liste und zum Bearbeiten.
      *
      * @param array<int, array<string, mixed>> $events Kennung als Zahl (EventService::format)
      * @return array<int, array<string, mixed>>
@@ -114,8 +125,10 @@ final class EventAttachmentService
     {
         $ids = array_values(array_filter(array_map(static fn (array $e): int => (int) ($e['id'] ?? 0), $events)));
         $files = $this->app->attachments()->many(self::ownerType($internal), $ids);
+        $docs = $this->app->eventDocuments()->many(self::ownerType($internal), $ids);
         foreach ($events as &$e) {
             $e['files'] = array_map(fn (array $f): array => $this->app->attachments()->format($f), $files[(int) ($e['id'] ?? 0)] ?? []);
+            $e['documents'] = $docs[(int) ($e['id'] ?? 0)] ?? [];
         }
         unset($e);
         return $events;
@@ -186,10 +199,19 @@ final class EventAttachmentService
             return $events;
         }
         $files = $this->app->attachments()->many(AttachmentService::OWNER_CALENDAR, $ids);
+        $docs = $this->app->eventDocuments()->many(AttachmentService::OWNER_CALENDAR, $ids);
         foreach ($events as &$e) {
-            $id = (int) substr((string) ($e['id'] ?? ''), strlen(CalendarService::APP_ID_PREFIX));
-            if (isset($files[$id]) && str_starts_with((string) $e['id'], CalendarService::APP_ID_PREFIX)) {
-                $e['app_files'] = array_map(fn (array $f): array => self::asEventAttachment($this->app->attachments()->format($f)), $files[$id]);
+            if (!str_starts_with((string) ($e['id'] ?? ''), CalendarService::APP_ID_PREFIX)) {
+                continue;
+            }
+            $id = (int) substr((string) $e['id'], strlen(CalendarService::APP_ID_PREFIX));
+            // Erst die verknüpften Dokumente, dann die hochgeladenen Dateien
+            $list = [
+                ...array_map(static fn (array $d): array => self::documentAsEventAttachment($d), $docs[$id] ?? []),
+                ...array_map(fn (array $f): array => self::asEventAttachment($this->app->attachments()->format($f)), $files[$id] ?? []),
+            ];
+            if ($list !== []) {
+                $e['app_files'] = $list;
             }
         }
         unset($e);
@@ -205,6 +227,17 @@ final class EventAttachmentService
     public static function asEventAttachment(array $f): array
     {
         return ['title' => $f['name'], 'mime' => $f['mime'], 'url' => $f['url'], 'drive_url' => null, 'size' => $f['size']];
+    }
+
+    /**
+     * Verknüpftes Dokument (DocumentService::format) in der Form der Anhänge aus Google.
+     *
+     * @param array<string, mixed> $d
+     * @return array<string, mixed>
+     */
+    public static function documentAsEventAttachment(array $d): array
+    {
+        return ['title' => (string) $d['title'], 'mime' => (string) $d['mime'], 'url' => (string) $d['url'], 'drive_url' => null, 'size' => (int) $d['size'], 'document_id' => (int) $d['id']];
     }
 
     /**

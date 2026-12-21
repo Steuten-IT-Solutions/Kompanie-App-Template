@@ -152,6 +152,28 @@ final class DocumentService
             : null;
     }
 
+    /** @var array<int, array<string, mixed>>|null alle Dokumente nach ID (formatted) */
+    private ?array $byId = null;
+
+    /**
+     * Ein Dokument für die App ohne Prüfung der Sichtbarkeit (nur für Verknüpfungen, EventDocumentService), null wenn
+     * es es nicht gibt.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function formatted(int $id): ?array
+    {
+        if ($this->byId === null) {
+            $docs = $this->repository()->all();
+            $tr = $this->app->contentTranslations()->locales() === [] ? [] : $this->app->contentTranslations()->ofMany(self::KIND, array_map(static fn (array $d): int => $d['id'], $docs));
+            $this->byId = [];
+            foreach ($docs as $d) {
+                $this->byId[$d['id']] = $this->format($d, $tr[$d['id']] ?? []);
+            }
+        }
+        return $this->byId[$id] ?? null;
+    }
+
     /**
      * Für die Auslieferung über documentUrl(): prüft Anmeldung und Sichtbarkeit.
      *
@@ -171,12 +193,13 @@ final class DocumentService
         }
         // Ohne Anmeldung mit den Rechten von Gast (App::anonymous).
         $viewer = $user ?? $this->app->anonymous();
-        if (!$viewer->can(Capability::ViewDocuments) && !$viewer->can(Capability::ViewRestrictedDocuments)) {
+        $doc = $this->repository()->find($id);
+        // An einem Termin der App verknüpft: sieht jeder, der den Termin sieht (EventDocumentService, Entscheidung 21.12.2026)
+        $shared = $doc !== null && $this->app->eventDocuments()->sharedWith($user, $id);
+        if (!$shared && !$viewer->can(Capability::ViewDocuments) && !$viewer->can(Capability::ViewRestrictedDocuments)) {
             return ['status' => $user === null ? 401 : 403];
         }
-        $user = $viewer;
-        $doc = $this->repository()->find($id);
-        if ($doc === null || !self::canSee($user, $doc['visibility']) || !isset(self::TYPES[$doc['ext']]) || !preg_match(self::FILE_PATTERN, $doc['file'])) {
+        if ($doc === null || (!$shared && !self::canSee($viewer, $doc['visibility'])) || !isset(self::TYPES[$doc['ext']]) || !preg_match(self::FILE_PATTERN, $doc['file'])) {
             return ['status' => 404];
         }
         $path = $this->app->files->path(self::DIR . $doc['file'], false);
@@ -294,6 +317,7 @@ final class DocumentService
         $doc = $this->repository()->find($id) ?? throw ApiError::notFound(I18n::t('Dokument nicht gefunden.'));
         $this->repository()->delete($id);
         $this->app->contentTranslations()->delete(self::KIND, $id);
+        $this->app->eventDocuments()->deleteDocument($id);
         $this->removeFile($doc['file']);
     }
 

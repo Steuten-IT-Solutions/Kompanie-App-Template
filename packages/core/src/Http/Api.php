@@ -1219,9 +1219,9 @@ final class Api
             new Route('GET', '/calendar/entries', Cap::ManageCalendar, fn () => $a->eventAttachments()->withFiles($a->calendar()->requireInApp()->upcoming(200, true), true), 'calendar', $denyRights),
             new Route('POST', '/calendar/entries', Cap::ManageCalendar, function (Request $r) use ($a) {
                 $entries = $a->calendar()->requireInApp();
-                // Dateien (attachments) vor dem Speichern prüfen, danach übernehmen (EventAttachmentService)
-                $files = $a->eventAttachments()->resolveFiles($this->user(), $r->body, true);
-                $event = $a->eventAttachments()->saveFiles($files, $entries->create(EventService::input($r->body), $this->user()->id), true);
+                // Dateien (attachments) und Dokumente (documents) vor dem Speichern prüfen, danach übernehmen (EventAttachmentService)
+                $files = $a->eventAttachments()->prepare($this->user(), $r->body, true);
+                $event = $a->eventAttachments()->save($files, $this->user(), $entries->create(EventService::input($r->body), $this->user()->id), true);
                 $this->notify(static fn () => $a->pushTriggers()->checkCalendar());
                 return Response::created($event);
             }, 'calendar', $denyRights),
@@ -1230,8 +1230,8 @@ final class Api
                 if ($entries->get($r->id()) === null) {
                     throw ApiError::notFound(I18n::t('Termin nicht gefunden.'));
                 }
-                $files = $a->eventAttachments()->resolveFiles($this->user(), $r->body, true, $r->id());
-                $event = $a->eventAttachments()->saveFiles($files, $entries->update($r->id(), EventService::input($r->body), $this->user()->id), true);
+                $files = $a->eventAttachments()->prepare($this->user(), $r->body, true, $r->id());
+                $event = $a->eventAttachments()->save($files, $this->user(), $entries->update($r->id(), EventService::input($r->body), $this->user()->id), true);
                 $this->notify(static fn () => $a->pushTriggers()->checkCalendar());
                 return $event;
             }, 'calendar', $denyRights),
@@ -1244,18 +1244,18 @@ final class Api
 
             // Öffentliche Termine
             // source=1 (nur manage_events): deutsch samt Fassungen je Sprache zum Bearbeiten
-            // Mit den Dateien je Termin (files, EventAttachmentService), die jeder sieht, der den Termin sieht
+            // Mit den Dateien (files) und verknüpften Dokumenten (documents) je Termin, die jeder sieht, der den Termin sieht
             new Route('GET', '/events', Cap::ViewEvents, fn (Request $r) => $a->eventAttachments()->withFiles($a->events()->upcoming(200, $r->queryFlag('source') && ($a->authContext->currentUser()?->can(Cap::ManageEvents) ?? false)), false), 'events', $denyView),
             new Route('POST', '/events', Cap::ManageEvents, function (Request $r) use ($a) {
-                $files = $a->eventAttachments()->resolveFiles($this->user(), $r->body, false);
-                $event = $a->eventAttachments()->saveFiles($files, $a->events()->create(EventService::input($r->body), $this->user()->id), false);
+                $files = $a->eventAttachments()->prepare($this->user(), $r->body, false);
+                $event = $a->eventAttachments()->save($files, $this->user(), $a->events()->create(EventService::input($r->body), $this->user()->id), false);
                 $this->notify(static fn () => $a->pushTriggers()->publicEventSaved($event));
                 return Response::created($event);
             }, 'events', $denyEvents),
             new Route('PATCH', '/events/{id}', Cap::ManageEvents, function (Request $r) use ($a) {
                 $before = $a->events()->get($r->id(), true) ?? throw ApiError::notFound(I18n::t('Termin nicht gefunden.'));
-                $files = $a->eventAttachments()->resolveFiles($this->user(), $r->body, false, $r->id());
-                $event = $a->eventAttachments()->saveFiles($files, $a->events()->update($r->id(), EventService::input($r->body), $this->user()->id), false);
+                $files = $a->eventAttachments()->prepare($this->user(), $r->body, false, $r->id());
+                $event = $a->eventAttachments()->save($files, $this->user(), $a->events()->update($r->id(), EventService::input($r->body), $this->user()->id), false);
                 $this->notify(static fn () => $a->pushTriggers()->publicEventSaved($event, $before));
                 return $event;
             }, 'events', $denyEvents),

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { api, eventResponsesOn, type Attachment, type EventInput, type PublicEvent } from '../api';
+import { api, eventResponsesOn, type Attachment, type DocumentInfo, type EventInput, type PublicEvent } from '../api';
+import { canLinkDocuments, EventDocumentsField } from '../eventDocuments';
 import { AttachmentsField } from '../attachments';
 import { formatEventWhen } from '../format';
 import { goBack } from '../router';
@@ -47,7 +48,7 @@ const KINDS = {
     listTitle: t('Kommend und öffentlich'),
     empty: t('Noch keine öffentlichen Einträge.'),
     hint: null,
-    filesHint: t('Die Dateien sieht jeder, der den Termin sieht, auch ohne Anmeldung.'),
+    filesHint: t('Anhänge und Dokumente sieht jeder, der den Termin sieht, auch ohne Anmeldung.'),
   },
   internal: {
     source: sources.calendarEntries,
@@ -59,7 +60,7 @@ const KINDS = {
     listTitle: t('Kommend im internen Kalender'),
     empty: t('Noch keine internen Termine.'),
     hint: t('Diese Termine sehen nur Angemeldete mit dem internen Kalender. Die öffentlichen Termine bleiben davon getrennt.'),
-    filesHint: t('Die Dateien sieht jeder, der den internen Kalender sieht.'),
+    filesHint: t('Anhänge und Dokumente sieht jeder, der den internen Kalender sieht.'),
   },
 };
 
@@ -74,6 +75,8 @@ export default function TermineVerwalten({ onToast, internal = false }: { onToas
   const [form, setForm] = useState<EventInput>(EMPTY);
   // Dateien am Termin (z. B. Flyer, Ablaufplan): gleich hochgeladen, am Termin gespeichert erst mit „Speichern“
   const [files, setFiles] = useState<Attachment[]>([]);
+  // Verknüpfte Dokumente aus „Dokumente“
+  const [documents, setDocuments] = useState<DocumentInfo[]>([]);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -83,6 +86,7 @@ export default function TermineVerwalten({ onToast, internal = false }: { onToas
     setFormError(null);
     setForm(ev ? toInput(ev) : EMPTY);
     setFiles(ev?.files ?? []);
+    setDocuments(ev?.documents ?? []);
     setEditing(ev ? ev.id : 'new');
     window.scrollTo(0, 0);
   }
@@ -94,7 +98,12 @@ export default function TermineVerwalten({ onToast, internal = false }: { onToas
     if (!form.start_date) return setFormError(t('Bitte ein Startdatum angeben.'));
     setBusy(true);
     // Den Anmeldeschluss gibt es nur im internen Kalender.
-    const data: EventInput = { ...(internal ? form : { ...form, respond_until: undefined }), attachments: files.map((f) => f.uid) };
+    const data: EventInput = {
+      ...(internal ? form : { ...form, respond_until: undefined }),
+      attachments: files.map((f) => f.uid),
+      // Ohne Recht auf Dokumente bleibt die Verknüpfung, wie sie ist (Feld fehlt)
+      ...(canLinkDocuments() ? { documents: documents.map((d) => d.id) } : {}),
+    };
     try {
       if (editing === 'new') {
         await kind.create(data);
@@ -185,6 +194,18 @@ export default function TermineVerwalten({ onToast, internal = false }: { onToas
             onAdd={(a) => setFiles((list) => [...list, a])}
             onRemove={(uid) => setFiles((list) => list.filter((f) => f.uid !== uid))}
           />
+          {canLinkDocuments() ? (
+            <EventDocumentsField
+              id={`event-documents-${internal ? 'internal' : 'public'}`}
+              items={documents}
+              onChange={setDocuments}
+              publicEvent={!internal}
+            />
+          ) : (
+            documents.length > 0 && (
+              <p className="small muted">{tn('{count} verknüpftes Dokument', '{count} verknüpfte Dokumente', documents.length)}</p>
+            )
+          )}
           <p className="muted small">{kind.filesHint}</p>
           {formError && (
             <p className="form-error" role="alert">
@@ -223,7 +244,8 @@ export default function TermineVerwalten({ onToast, internal = false }: { onToas
                 <div className="row-sub">
                   {formatEventWhen(ev)}
                   {ev.location && ` · ${ev.location}`}
-                  {(ev.files ?? []).length > 0 && ` · ${tn('{count} Datei', '{count} Dateien', (ev.files ?? []).length)}`}
+                  {(ev.files ?? []).length + (ev.documents ?? []).length > 0 &&
+                    ` · ${tn('{count} Datei', '{count} Dateien', (ev.files ?? []).length + (ev.documents ?? []).length)}`}
                 </div>
                 <div className="row-actions icon-row">
                   <IconButton icon="edit" label={t('Bearbeiten')} onClick={() => startEdit(ev)} />

@@ -13251,8 +13251,8 @@ components:
           type: array
           description: |
             Nur in `GET /calendar`: bei der Quelle Google in Google Kalender angehängte Dateien (Google Drive), in der
-            Reihenfolge von Google; bei der Quelle App die in der App angehängten Dateien (`files` von `/calendar/entries`,
-            `url` = `<App>/anhang/<Kennung>`, `drive_url` null, dazu `size`). Fehlt ohne Anhänge. Sehen darf sie jeder, der
+            Reihenfolge von Google; bei der Quelle App erst die verknüpften Dokumente (`documents`), dann die angehängten
+            Dateien (`files` von `/calendar/entries`, `url` = `<App>/anhang/<Kennung>`), jeweils `drive_url` null, dazu `size`. Fehlt ohne Anhänge. Sehen darf sie jeder, der
             den Termin sieht (Recht calendar).
           items:
             type: object
@@ -13269,6 +13269,7 @@ components:
                   Google-eigene Dateien wie Formulare, Anhänge anderer Dienste).
               drive_url: { type: [string, 'null'], description: 'Adresse der Datei bei Google (braucht dort eine Freigabe); leer, wenn Google keine nennt; null bei Dateien der App' }
               size: { type: integer, description: 'Nur Dateien der App: Größe in Bytes' }
+              document_id: { type: integer, description: 'Nur verknüpfte Dokumente (`url` = Adresse des Dokuments); sie stehen vor den Dateien' }
 
     EventResponsePerson:
       type: object
@@ -13313,6 +13314,13 @@ components:
             Termin sieht: bei öffentlichen Terminen auch ohne Anmeldung (Recht view_events von Gast), bei
             `/calendar/entries` wer den internen Kalender sieht (Recht calendar).
           items: { $ref: '#/components/schemas/Attachment' }
+        documents:
+          type: array
+          description: |
+            Verknüpfte Dokumente aus „Dokumente“ (wie `GET /documents`). Sehen und öffnen (`url`) darf sie jeder, der den
+            Termin sieht, auch eingeschränkte (`visibility` managers) und bei öffentlichen Terminen auch ohne Anmeldung.
+            Leer, wenn der Bereich documents aus ist.
+          items: { $ref: '#/components/schemas/DocumentInfo' }
 
     EventTranslation:
       type: object
@@ -13344,6 +13352,10 @@ components:
           type: array
           items: { type: string }
           description: 'Kennungen aller Dateien danach: eigene Entwürfe aus `POST /attachments` oder schon an diesem Termin; nicht genannte werden gelöscht. Fehlt: Dateien bleiben. Fremde oder unbekannte → 400.'
+        documents:
+          type: array
+          items: { type: integer }
+          description: 'IDs aller verknüpften Dokumente danach, in dieser Reihenfolge (höchstens 20): sichtbar für die Person in „Dokumente“ oder schon an diesem Termin. Fehlt: bleiben. Unbekannte, nicht sichtbare oder Bereich documents aus → 400.'
 
     NewsItem:
       type: object
@@ -15285,7 +15297,7 @@ components:
         mime: { type: string }
         size: { type: integer }
         version: { type: string, description: Wechselt mit jeder neuen Fassung }
-        url: { type: string, description: 'Auslieferung mit Prüfung der Anmeldung: <App>/dokument/<id>?v=<version>' }
+        url: { type: string, description: 'Auslieferung mit Prüfung der Anmeldung: <App>/dokument/<id>?v=<version>; an einem Termin der App verknüpft auch für alle, die den Termin sehen' }
         updated_at: { type: string }
         translations:
           type: object

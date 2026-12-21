@@ -6845,6 +6845,18 @@ button.attachment-link {
   font-size: 1.15rem;
   cursor: pointer;
 }
+/* Warnung: Dokument an öffentlichem Termin wird öffentlich (eventDocuments.tsx) */
+.event-documents-warn {
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: #f6dfb6;
+  color: #5a3a06;
+  border: 1px solid var(--line-strong);
+}
+.event-document-choices {
+  margin-top: 12px;
+}
 .attachment-add {
   align-self: flex-start;
   cursor: pointer;
