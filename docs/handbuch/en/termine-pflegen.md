@@ -20,14 +20,15 @@ Tap **{bereich.events}** at the bottom and then **Manage public events** at the 
 3. If the event lasts several days, enter the last day under **Until (optional)**.
 4. If needed, enter **Start (optional)** and **End (optional)**. Without a time the event counts as all-day. An end also needs a start.
 5. Add **Location**, **Description** and a **Link (optional)** if you like. The link must start with http:// or https://.
-6. Tap **Save**. “Event created” appears.
+6. To add files to the event, e.g. a flyer or directions, tap **Attach file** under **Attachments** and choose one or more files. **×** takes a file out again.
+7. Tap **Save**. “Event created” appears.
 
 ![Filled-in “New public event” form](bild:termine-pflegen-formular)
 
 ### Change an event
 1. Tap **Edit** next to the event. The **Edit event** form opens at the top.
-2. Change the details.
-3. Tap **Save**. **Cancel** leaves everything as it was.
+2. Change the details. Under **Attachments** you add files or take them out with **×**.
+3. Tap **Save**. **Cancel** leaves everything as it was, the files too.
 
 ### Enter an event in English too
 If the admin has switched on English under **Settings → Languages**, an admin enters the title, location and description in English there, in the **Translations** section in the **Upcoming events** group. The form only shows a note with a link to it. The group shows events from today on; past ones drop out.
@@ -40,6 +41,7 @@ Those using the app in English see the event in this version, including in the n
 
 ## Good to know
 - Past events disappear from the list by themselves.
+- Anyone who can see a public event can see its files, also without logging in. So only attach what may be public; internal files belong to an event in the internal calendar. Any file up to 20 MB is allowed (less if the server accepts only smaller files). If you delete the event, its files are gone too. There is no notification for files. The files don’t appear on the website, only in the app.
 - If {kompanie.name} also uses its internal calendar, logged-in {rolle.member} accounts and people with the internal calendar (e.g. candidates) see that calendar under **{bereich.events}** instead. So enter public events that they should see as well there too. The internal events don’t come from here but from that calendar.
 - Those who have switched on notifications for {bereich.events} and see the public events (e.g. guests) get “{bereich.events}: new” for a new event. If you later change date, time or location, “{bereich.events}: changed” follows. Changes only to the title or description don’t trigger a notification, and nothing is sent for past events.
 

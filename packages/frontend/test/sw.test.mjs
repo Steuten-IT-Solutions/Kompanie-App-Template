@@ -308,7 +308,6 @@ test('Dateianhänge und Datensicherung werden immer durchgereicht, auch als Navi
   const sw = load({ net });
   await sw.request(SCOPE, 'navigate'); // App-Seite gespeichert
   assert.equal(await sw.request(`${SCOPE}anhang/${uid}`, 'navigate'), undefined);
-  assert.equal(await sw.request(`${SCOPE}anhang/${uid}`), undefined);
   assert.equal(await sw.request(`${ORIGIN}/index.php?r=/anhang/${uid}`, 'navigate'), undefined);
   assert.equal(await sw.request(`${ORIGIN}/?kompanie_app=anhang/${uid}`, 'navigate'), undefined);
   assert.equal(await sw.request(`${SCOPE}sicherung`, 'navigate'), undefined, 'Datensicherung');
@@ -316,6 +315,22 @@ test('Dateianhänge und Datensicherung werden immer durchgereicht, auch als Navi
   const pages = (await sw.storage.keys()).length;
   assert.ok(pages >= 1);
   assert.ok(await sw.request(`${SCOPE}anhang/kein-anhang`, 'navigate'), 'andere Adressen wie bisher');
+});
+
+test('Dateien an Terminen der App (per fetch): vom Server, offline aus dem Speicher, abgelehnt entfernt', async () => {
+  const file = `${SCOPE}anhang/${'b'.repeat(32)}`;
+  let status = 200;
+  const net = { [file]: () => response('pdf', 'application/pdf', status) };
+  const sw = load({ net });
+  assert.equal(await (await sw.request(file)).text(), 'pdf', 'online vom Server');
+  const cache = await sw.storage.open('kompanie-terminanhaenge-v1');
+  assert.equal((await cache.keys()).length, 1, 'aufgehoben');
+  delete net[file];
+  assert.equal(await (await sw.request(file)).text(), 'pdf', 'ohne Verbindung aus dem Speicher');
+  net[file] = () => response('', 'text/plain', status);
+  status = 403;
+  assert.equal((await sw.request(file)).status, 403);
+  assert.equal((await cache.keys()).length, 0, 'keine Rechte mehr: aus dem Speicher entfernt');
 });
 
 test('Vorschau „App als Rolle ansehen“ (Issue #63): weder gespeichert noch aus dem Speicher', async () => {

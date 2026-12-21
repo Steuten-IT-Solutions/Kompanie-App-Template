@@ -23,14 +23,15 @@ Tippe unten auf **{bereich.events}** und dann oben auf **Öffentliche Termine ve
 3. Dauert der Termin mehrere Tage, trage unter **Bis (optional)** den letzten Tag ein.
 4. Trage bei Bedarf **Beginn (optional)** und **Ende (optional)** ein. Ohne Uhrzeit gilt der Termin als ganztägig. Ein Ende braucht auch einen Beginn.
 5. Ergänze **Ort**, **Beschreibung** und einen **Link (optional)**, wenn du magst. Der Link muss mit http:// oder https:// beginnen.
-6. Tippe auf **Speichern**. Es erscheint „Termin angelegt“.
+6. Willst du Dateien zum Termin hinterlegen, z. B. einen Flyer oder eine Anfahrtsbeschreibung, tippe unter **Anhänge** auf **Datei anhängen** und wähle eine oder mehrere Dateien aus. Mit **×** nimmst du eine Datei wieder heraus.
+7. Tippe auf **Speichern**. Es erscheint „Termin angelegt“.
 
 ![Ausgefülltes Formular „Neuer öffentlicher Termin“](bild:termine-pflegen-formular)
 
 ### Einen Termin ändern
 1. Tippe beim Termin auf **Bearbeiten**. Oben öffnet sich das Formular **Termin bearbeiten**.
-2. Ändere die Angaben.
-3. Tippe auf **Speichern**. Mit **Abbrechen** bleibt alles, wie es war.
+2. Ändere die Angaben. Unter **Anhänge** fügst du Dateien hinzu oder nimmst sie mit **×** heraus.
+3. Tippe auf **Speichern**. Mit **Abbrechen** bleibt alles, wie es war, auch bei den Dateien.
 
 ### Einen Termin auch auf Englisch eintragen
 Hat der Admin unter **Einstellungen → Sprachen** Englisch eingeschaltet, trägt ein Admin Titel, Ort und Beschreibung auf Englisch dort im Abschnitt **Übersetzungen** in der Gruppe **Kommende Termine** ein. Im Formular steht dazu nur ein Hinweis mit Link dorthin. Die Gruppe zeigt Termine ab heute; vergangene fallen weg.
@@ -43,6 +44,7 @@ Wer die App auf Englisch nutzt, sieht den Termin in dieser Fassung, auch in der 
 
 ## Gut zu wissen
 - Vergangene Termine verschwinden von selbst aus der Liste.
+- Die Dateien eines öffentlichen Termins sieht jeder, der den Termin sieht, auch ohne Anmeldung. Häng hier also nur an, was öffentlich sein darf; Internes gehört an einen Termin im internen Kalender. Erlaubt ist jede Datei bis 20 MB (weniger, wenn der Server kleinere Dateien annimmt). Löschst du den Termin, sind auch seine Dateien weg. Für Dateien gibt es keine Benachrichtigung. Auf der Webseite erscheinen die Dateien nicht, nur in der App.
 - Nutzt die {kompanie.name} auch ihren internen Kalender, sehen angemeldete {rolle.member} und Personen mit dem internen Kalender (z. B. Anwärter) unter **{bereich.events}** stattdessen diesen Kalender. Trag öffentliche Termine, die auch sie sehen sollen, deshalb zusätzlich dort ein. Die internen Termine kommen nicht von hier, sondern aus diesem Kalender.
 - Wer Benachrichtigungen für {bereich.events} eingeschaltet hat und die öffentlichen Termine sieht (z. B. Gäste), bekommt bei einem neuen Termin „{bereich.events}: neu“. Änderst du später Datum, Uhrzeit oder Ort, kommt „{bereich.events}: geändert“. Änderungen nur am Titel oder an der Beschreibung lösen keine Benachrichtigung aus, und für vergangene Termine kommt nichts.
 

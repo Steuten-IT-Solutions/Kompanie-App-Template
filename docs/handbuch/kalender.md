@@ -34,7 +34,7 @@ Hast du zu- oder abgesagt, steht im aufgeklappten Termin zusätzlich der Kasten 
 
 ## Gut zu wissen
 - Die Termine kommen aus dem internen Kalender der {kompanie.name}, bis etwa ein Jahr im Voraus. Den pflegt die {kompanie.name} direkt in der App oder z. B. in einem Google Kalender. Termine, die in einem solchen Kalender als privat markiert oder abgesagt sind, erscheinen nicht.
-- Anhänge gibt es, wenn die {kompanie.name} ihren Kalender in Google Kalender pflegt und dort Dateien an Termine hängt. Lässt sich eine Datei grundsätzlich nicht über die App öffnen (z. B. ein Google-Formular), führt ein Tipp auf den Anhang zu Google; dafür brauchst du dort eine Freigabe. Dateien über 20 MB (bei Google Docs über 10 MB) kann die App nicht öffnen.
+- Anhänge gibt es, wenn die {kompanie.name} ihren Kalender in der App pflegt und dort Dateien an Termine hängt, oder wenn sie ihn in Google Kalender pflegt und dort Dateien an Termine hängt. Lässt sich eine Datei grundsätzlich nicht über die App öffnen (z. B. ein Google-Formular), führt ein Tipp auf den Anhang zu Google; dafür brauchst du dort eine Freigabe. Dateien über 20 MB (bei Google Docs über 10 MB) kann die App nicht öffnen.
 - Kommt der Kalender von außen (z. B. aus Google Kalender), erscheinen neue oder geänderte Termine nicht sofort, sondern nach kurzer Zeit. In der App gepflegte Termine erscheinen sofort.
 - Die öffentlichen Termine, die Gäste ohne Anmeldung sehen, stehen hier nicht zusätzlich. Du siehst sie nur, wenn sie auch im internen Kalender der {kompanie.name} eingetragen sind.
 - Diese Ansicht haben angemeldete {rolle.member} und Personen mit Zugang zum internen Kalender (z. B. Anwärter). Gäste ohne Anmeldung sehen unter **{bereich.events}** nur die öffentlichen Termine.

@@ -31,7 +31,7 @@ Once you have accepted or declined, the opened event also shows the box **Your a
 
 ## Good to know
 - The events come from the internal calendar of {kompanie.name}, up to about a year ahead. {kompanie.name} maintains it directly in the app or e.g. in a Google Calendar. Events marked as private or cancelled in such a calendar don’t appear.
-- Attachments appear when {kompanie.name} keeps its calendar in Google Calendar and attaches files to events there. If a file can never be opened through the app (e.g. a Google form), tapping the attachment takes you to Google; you need access there. The app can’t open files over 20 MB (Google Docs over 10 MB).
+- Attachments appear when {kompanie.name} keeps its calendar in the app and attaches files to events there, or when it keeps its calendar in Google Calendar and attaches files to events there. If a file can never be opened through the app (e.g. a Google form), tapping the attachment takes you to Google; you need access there. The app can’t open files over 20 MB (Google Docs over 10 MB).
 - If the calendar comes from outside (e.g. Google Calendar), new or changed events don’t appear immediately but after a short time. Events maintained in the app appear immediately.
 - The public events that guests see without logging in are not listed here in addition. You only see them if they are also entered in the internal calendar of {kompanie.name}.
 - This view is for logged-in {rolle.member} accounts and people with access to the internal calendar (e.g. candidates). Guests who are not logged in only see the public events under **{bereich.events}**.

@@ -22,6 +22,11 @@ use KompanieApp\Core\Http\ApiError;
  *   die App exportiert sie als PDF (Google: höchstens 10 MB) und meldet sie der App als application/pdf.
  * - Ohne Google-Zugang (API-Schlüssel), bei anderen Google-eigenen Dateien (z. B. Formulare), bei Anhängen fremder Dienste
  *   und bei Dateien über MAX_BYTES bleibt nur der Link zu Google (drive_url); dafür braucht es dann eine Freigabe in Drive.
+ *
+ * Dazu Dateien an Terminen, die in der App gepflegt werden (Wunsch 21.12.2026): an öffentlichen Terminen (manage_events)
+ * und an denen des internen Kalenders mit der Quelle „app“ (manage_calendar). Hochgeladen wird wie am Schwarzen Brett
+ * (AttachmentService, Besitzer OWNER_EVENT bzw. OWNER_CALENDAR); sehen darf sie, wer den Termin sieht, bei öffentlichen
+ * Terminen also auch ohne Anmeldung (Entscheidung 21.12.2026). Die App zeigt sie in derselben Liste wie die aus Google.
  */
 final class EventAttachmentService
 {
@@ -43,6 +48,79 @@ final class EventAttachmentService
     {
     }
 
+    /** Besitzer in attachments: öffentlicher Termin bzw. Termin des internen Kalenders in der App */
+    public static function ownerType(bool $internal): string
+    {
+        return $internal ? AttachmentService::OWNER_CALENDAR : AttachmentService::OWNER_EVENT;
+    }
+
+    /**
+     * Darf $viewer die Dateien dieses Termins der App sehen? Öffentliche: wer öffentliche Termine sieht (ohne Anmeldung
+     * die Rechte von Gast); interne: wer den internen Kalender sieht, solange er in der App gepflegt wird.
+     */
+    public function canSeeAppEvent(?User $viewer, string $ownerType, int $eventId): bool
+    {
+        if ($ownerType === AttachmentService::OWNER_EVENT) {
+            return $this->app->features()->enabled('events') && ($viewer ?? $this->app->anonymous())->can(Capability::ViewEvents)
+                && $this->app->events()->get($eventId) !== null;
+        }
+        return $ownerType === AttachmentService::OWNER_CALENDAR && $viewer !== null && $this->app->features()->enabled('calendar')
+            && $viewer->can(Capability::Calendar) && $this->app->calendar()->inApp() && $this->app->internalEvents()->get($eventId) !== null;
+    }
+
+    /**
+     * Gewünschte Dateien eines Termins der App prüfen (attachments im Body: Liste von Kennungen; fehlt das Feld: null,
+     * dann bleibt alles, wie es ist). Vor dem Speichern des Termins, damit ein ungültiger Anhang nichts halb speichert.
+     *
+     * @param array<string, mixed> $body
+     * @return list<array<string, mixed>>|null
+     */
+    public function resolveFiles(User $actor, array $body, bool $internal, ?int $eventId = null): ?array
+    {
+        if (!array_key_exists('attachments', $body)) {
+            return null;
+        }
+        return $this->app->attachments()->resolve($actor, $body['attachments'] ?? [], self::ownerType($internal), $eventId);
+    }
+
+    /**
+     * Nach dem Speichern: Dateien übernehmen und das gespeicherte Ergebnis mit ihnen zurückgeben.
+     *
+     * @param list<array<string, mixed>>|null $files aus resolveFiles()
+     * @param array<string, mixed> $event
+     * @return array<string, mixed>
+     */
+    public function saveFiles(?array $files, array $event, bool $internal): array
+    {
+        if ($files !== null && isset($event['id'])) {
+            $this->app->attachments()->assign($files, self::ownerType($internal), (int) $event['id']);
+        }
+        return $this->withFiles([$event], $internal)[0];
+    }
+
+    /** Dateien eines gelöschten Termins der App löschen. */
+    public function deleteFiles(int $eventId, bool $internal): void
+    {
+        $this->app->attachments()->deleteOwners(self::ownerType($internal), [$eventId]);
+    }
+
+    /**
+     * Termine der App mit ihren Dateien (files: uid, name, size, mime, url), für die öffentliche Liste und zum Bearbeiten.
+     *
+     * @param array<int, array<string, mixed>> $events Kennung als Zahl (EventService::format)
+     * @return array<int, array<string, mixed>>
+     */
+    public function withFiles(array $events, bool $internal): array
+    {
+        $ids = array_values(array_filter(array_map(static fn (array $e): int => (int) ($e['id'] ?? 0), $events)));
+        $files = $this->app->attachments()->many(self::ownerType($internal), $ids);
+        foreach ($events as &$e) {
+            $e['files'] = array_map(fn (array $f): array => $this->app->attachments()->format($f), $files[(int) ($e['id'] ?? 0)] ?? []);
+        }
+        unset($e);
+        return $events;
+    }
+
     /** Holt die App Dateien selbst aus Drive? Nur über den Google-Zugang (OAuth oder Dienstkonto). */
     public function viaApp(): bool
     {
@@ -57,8 +135,16 @@ final class EventAttachmentService
      */
     public function annotate(array $events): array
     {
+        $events = $this->annotateAppFiles($events);
         $viaApp = null;
         foreach ($events as &$e) {
+            if (!empty($e['app_files'])) {
+                // Termin der App: Dateien schon fertig (annotateAppFiles)
+                $e['attachments'] = $e['app_files'];
+                unset($e['app_files']);
+                continue;
+            }
+            unset($e['app_files']);
             if (!is_array($e['attachments'] ?? null) || $e['attachments'] === []) {
                 unset($e['attachments']);
                 continue;
@@ -75,6 +161,50 @@ final class EventAttachmentService
         }
         unset($e);
         return $events;
+    }
+
+    /**
+     * Quelle „app“: Dateien der Termine (Kennung APP_ID_PREFIX + Zahl) in der Form der Google-Anhänge (title, mime, url,
+     * drive_url null) dazu, mit size.
+     *
+     * @param array<int, array<string, mixed>> $events
+     * @return array<int, array<string, mixed>>
+     */
+    private function annotateAppFiles(array $events): array
+    {
+        if (!$this->app->calendar()->inApp()) {
+            return $events;
+        }
+        $ids = [];
+        foreach ($events as $e) {
+            $id = (string) ($e['id'] ?? '');
+            if (preg_match('/^' . CalendarService::APP_ID_PREFIX . '(\d+)$/', $id, $m) === 1) {
+                $ids[] = (int) $m[1];
+            }
+        }
+        if ($ids === []) {
+            return $events;
+        }
+        $files = $this->app->attachments()->many(AttachmentService::OWNER_CALENDAR, $ids);
+        foreach ($events as &$e) {
+            $id = (int) substr((string) ($e['id'] ?? ''), strlen(CalendarService::APP_ID_PREFIX));
+            if (isset($files[$id]) && str_starts_with((string) $e['id'], CalendarService::APP_ID_PREFIX)) {
+                $e['app_files'] = array_map(fn (array $f): array => self::asEventAttachment($this->app->attachments()->format($f)), $files[$id]);
+            }
+        }
+        unset($e);
+        return $events;
+    }
+
+    /**
+     * Datei der App in der Form der Anhänge aus Google (die App zeigt beide gleich).
+     *
+     * @param array{uid: string, name: string, size: int, mime: string, url: string} $f
+     * @return array<string, mixed>
+     */
+    public static function asEventAttachment(array $f): array
+    {
+        return ['title' => $f['name'], 'mime' => $f['mime'], 'url' => $f['url'], 'drive_url' => null, 'size' => $f['size']];
     }
 
     /**

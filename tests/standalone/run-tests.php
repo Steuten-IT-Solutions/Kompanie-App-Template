@@ -569,6 +569,35 @@ try {
         && str_contains((string) ($res[2]['content-security-policy'] ?? ''), 'sandbox'), 'Mitglied lädt den Anhang herunter: immer als Download, HTML nie als HTML');
     $d->request('DELETE', '/board/' . (int) ($msg['id'] ?? 0));
     $c->ok($d->send('GET', $attUrl, $ottoCookie, null)[0] === 403 && $d->send('GET', $attUrl, $cookie, null)[0] === 200, 'Nachricht gelöscht: nur noch mit post_board');
+    $c->section('Dateien an Terminen der App (öffentlich und interner Kalender)');
+    $d->request('PUT', '/admin/features', ['events' => true, 'calendar' => true]);
+    $evDay = gmdate('Y-m-d', time() + 5 * 86400);
+    [, $evFile] = $d->request('POST', '/attachments', ['file' => ['name' => 'Flyer.pdf', 'data' => base64_encode("%PDF-1.4\n%%EOF\n")]]);
+    [$s, $pub] = $d->request('POST', '/events', ['title' => 'Kpsa Fest mit Flyer', 'start_date' => $evDay, 'attachments' => [$evFile['uid'] ?? '']]);
+    $evUrl = (string) ($pub['files'][0]['url'] ?? '');
+    $c->ok($s === 201 && array_column((array) ($pub['files'] ?? []), 'name') === ['Flyer.pdf'] && $evUrl !== '', 'Öffentlicher Termin mit Datei');
+    $res = $d->send('GET', $evUrl, [], null);
+    $c->ok($res[0] === 200 && ($res[2]['content-type'] ?? '') === 'application/pdf', 'Datei am öffentlichen Termin auch ohne Anmeldung (Entscheidung 21.12.2026)');
+    [$s, $pub2] = $d->request('PATCH', '/events/' . (int) ($pub['id'] ?? 0), ['location' => 'Festplatz']);
+    $c->ok($s === 200 && array_column((array) ($pub2['files'] ?? []), 'name') === ['Flyer.pdf'], 'Ohne attachments bleiben die Dateien');
+    $d->request('DELETE', '/events/' . (int) ($pub['id'] ?? 0));
+    $c->ok($d->send('GET', $evUrl, $cookie, null)[0] === 404, 'Termin gelöscht: Datei weg → 404');
+    $d->request('PATCH', '/admin/settings', ['calendar_source' => 'app']);
+    [, $inFile] = $d->request('POST', '/attachments', ['file' => ['name' => 'Ablauf.pdf', 'data' => base64_encode("%PDF-1.4\n%%EOF\n")]]);
+    [$s, $entry] = $d->request('POST', '/calendar/entries', ['title' => 'Kpsa Versammlung', 'start_date' => $evDay, 'attachments' => [$inFile['uid'] ?? '']]);
+    $inUrl = (string) ($entry['files'][0]['url'] ?? '');
+    $c->ok($s === 201 && $inUrl !== '', 'Interner Termin mit Datei');
+    $c->ok($d->send('GET', $inUrl, [], null)[0] === 401 && $d->send('GET', $inUrl, $ottoCookie, null)[0] === 200, 'Datei am internen Termin: nur mit Anmeldung und Kalender');
+    [, $cal] = $d->request('GET', '/calendar');
+    $calEntry = array_column((array) $cal, null, 'id')['i' . (int) ($entry['id'] ?? 0)] ?? [];
+    $c->ok(($calEntry['attachments'][0]['title'] ?? '') === 'Ablauf.pdf' && ($calEntry['attachments'][0]['url'] ?? '') === $inUrl && array_key_exists('drive_url', (array) ($calEntry['attachments'][0] ?? [])) && $calEntry['attachments'][0]['drive_url'] === null, 'Kalender zeigt die Datei wie einen Anhang aus Google');
+    [$s, $entry2] = $d->request('PATCH', '/calendar/entries/' . (int) ($entry['id'] ?? 0), ['attachments' => []]);
+    $c->ok($s === 200 && ($entry2['files'] ?? null) === [] && $d->send('GET', $inUrl, $cookie, null)[0] === 404, 'Datei vom Termin entfernt');
+    $c->ok($d->request('PATCH', '/calendar/entries/' . (int) ($entry['id'] ?? 0), ['attachments' => [$evFile['uid'] ?? '']])[0] === 400, 'Fremde oder gelöschte Datei → 400');
+    $d->request('DELETE', '/calendar/entries/' . (int) ($entry['id'] ?? 0));
+    // Wie vorher: keine Quelle gewählt (spätere Prüfungen erwarten das)
+    $kernel->db()->execute("DELETE FROM {settings} WHERE name = 'calendar_source'");
+
     // PHPMailer (Mailversand): in der Entwicklung aus vendor/, im Paket aus src/lib/PHPMailer
     $c->ok(\KompanieApp\Core\Mail\PhpMailerMailer::unavailable() === null, 'PHPMailer über den Autoloader der eigenständigen Version verfügbar');
     [$s, $mail] = $d->request('GET', '/admin/mail');

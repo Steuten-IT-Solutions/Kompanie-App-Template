@@ -19,8 +19,9 @@ Tap **{bereich.events}** at the bottom. This is usually also the app’s start p
 ## Step by step
 ### View an event
 1. Tap the event. It expands and shows the description, if there is one.
-2. If you like, tap one of the buttons below it (see below).
-3. Tap the event again to collapse it.
+2. If the event has files, e.g. a flyer, they are listed with 📎 below the description. Tap one: PDFs and pictures open in the app, other files you get with **Download**. Once opened, it says **available offline**.
+3. If you like, tap one of the buttons below it (see below).
+4. Tap the event again to collapse it.
 
 ![Expanded event with description and the “Calendar” and “Map” buttons](bild:termine-und-kalender-termin)
 

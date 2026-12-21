@@ -1290,8 +1290,10 @@ export interface EventAttachment {
   mime: string;
   /** Über die App öffnen (Server holt die Datei aus Drive); null: nur über Google (drive_url) */
   url: string | null;
-  /** Adresse der Datei bei Google (braucht dort eine Freigabe); leer, wenn Google keine nennt */
-  drive_url: string;
+  /** Adresse der Datei bei Google (braucht dort eine Freigabe); leer, wenn Google keine nennt; null bei Dateien der App */
+  drive_url: string | null;
+  /** Nur Dateien an Terminen der App: Größe in Bytes */
+  size?: number;
 }
 
 export type ResponseStatus = 'yes' | 'no';
@@ -1367,6 +1369,8 @@ export interface PublicEvent extends Omit<CalendarEvent, 'id'> {
   respond_until?: string | null;
   /** Nur zum Bearbeiten (deutsche Fassung): Fassungen je weitere Sprache, leer = deutsch */
   translations?: Partial<Record<Locale, EventTranslation>>;
+  /** Dateien am Termin (hochgeladen in der App); sieht jeder, der den Termin sieht */
+  files?: Attachment[];
 }
 
 /** Fassung eines Termins in einer weiteren Sprache (Plan „Mehrsprachigkeit“, PR 9d) */
@@ -1389,6 +1393,8 @@ export interface EventInput {
   respond_until?: string;
   /** Fassungen je weitere Sprache; nur die genannten Sprachen ändern sich, leere Felder = deutsch */
   translations?: Partial<Record<Locale, Partial<EventTranslation>>>;
+  /** Kennungen aller Dateien danach (eigene Entwürfe aus uploadAttachment oder schon angehängte); fehlt: bleiben */
+  attachments?: string[];
 }
 
 export interface NewsItem {
