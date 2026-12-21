@@ -53,7 +53,7 @@ Lege in Google Drive einen Galerie-Ordner an. Darin kommt je Jahr ein Ordner und
 
 1. Tippe unter **Alben und eigene Bilder** auf ein Album. Es klappt auf. Das geht mit Alben aus der App und aus Google Drive.
 2. Setze den Haken **Nur für Mitglieder (intern)**, wenn die Bilder und Videos nur Mitglieder sehen sollen.
-3. Tippe auf **Bilder oder Videos hochladen** und wähle eine oder mehrere Dateien: Bilder als JPG, PNG oder WebP, Videos als MP4 oder WebM mit höchstens 1 GB je Video. Die App zeigt, wie viele schon oben sind, bei einem Video auch in Prozent, z. B. „Lädt … 40 %“. Lass die Seite dabei offen.
+3. Tippe auf **Bilder oder Videos hochladen** und wähle eine oder mehrere Dateien: Bilder als JPG, PNG oder WebP, Videos als MP4 oder WebM mit höchstens 1 GB je Video. Die App legt die Dateien zuerst auf dem Gerät ab und lädt sie dann hoch; oben zeigt ein Hinweis, wie weit sie ist. Die Seite muss dafür nicht offen bleiben: Mit Chrome oder Samsung Internet lädt der Browser im Hintergrund weiter, sonst macht die App beim nächsten Öffnen weiter (mehr dazu unter [Bilder und Videos einreichen](galerie-einreichen.md)).
 4. Bilder und Videos erscheinen kurz darauf in der {bereich.gallery}. Mit **Löschen** daneben nimmst du sie wieder heraus.
 
 ### Ein hochgeladenes Bild intern oder öffentlich stellen

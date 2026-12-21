@@ -51,7 +51,7 @@ Create a gallery folder in Google Drive. Inside it goes one folder per year, and
 
 1. Under **Albums and own photos**, tap an album. It expands. This works with albums from the app and from Google Drive.
 2. Tick **Members only (internal)** if only members should see the photos and videos.
-3. Tap **Upload photos or videos** and choose one or more files: photos as JPG, PNG or WebP, videos as MP4 or WebM with at most 1 GB per video. The app shows how many are already up, for a video also as a percentage, e.g. “Uploading … 40%”. Keep the page open meanwhile.
+3. Tap **Upload photos or videos** and choose one or more files: photos as JPG, PNG or WebP, videos as MP4 or WebM with at most 1 GB per video. The app first stores the files on the device and then uploads them; a notice at the top shows how far it has got. The page doesn’t need to stay open: with Chrome or Samsung Internet the browser keeps uploading in the background, otherwise the app continues the next time you open it (more under [Submit photos and videos](galerie-einreichen.md)).
 4. Photos and videos appear in the {bereich.gallery} shortly afterwards. With **Delete** next to them you take them out again.
 
 ### Make an uploaded photo internal or public

@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { api, can } from '../api';
 import { goBack, navigate } from '../router';
 import { ErrorBox, Loading, useAsync } from '../ui';
-import { countFiles, isVideoFile, uploadAlbumVideo } from '../videoUpload';
+import { countFiles } from '../videoUpload';
+import { queueUpload, uploadResultText } from '../uploadQueue';
 import { t, tn } from '../i18n';
 import { clearSharedFiles, readSharedFiles, type SharedFiles } from '../sharedFiles';
 
@@ -38,26 +39,29 @@ export default function GalerieGeteilt({ onToast }: { onToast: (msg: string) => 
   async function upload() {
     const albumId = Number(album);
     setFormError(null);
-    let done = 0;
+    setProgress(t('Lädt …'));
     try {
-      for (const f of files) {
-        const label = files.length > 1 ? t('Lädt {current} von {total} …', { current: done + 1, total: files.length }) : t('Lädt …');
-        setProgress(label);
-        if (isVideoFile(f)) {
-          await uploadAlbumVideo(f, { albumId, intern, onProgress: (share) => setProgress(`${label} ${Math.floor(share * 100)} %`) });
-        } else {
-          await api.uploadGalleryPhoto(albumId, f, intern);
-        }
-        done++;
+      // Wie überall in der Galerie: erst auf dem Gerät ablegen, dann hochladen, auch im Hintergrund (uploadQueue.ts).
+      const r = await queueUpload({
+        files,
+        albumId,
+        purpose: 'album',
+        intern,
+        onPrepare: (share) => setProgress(t('Bereitet vor … {percent} %', { percent: Math.floor(share * 100) })),
+      });
+      void clearSharedFiles();
+      const note = uploadResultText(r);
+      if (note && r.failed.length > 0) {
+        setFiles([]);
+        setFormError(note);
+        return;
       }
-      await clearSharedFiles();
-      onToast(t('{files} hochgeladen', { files: countFiles(files) }));
-      navigate(`galerie/${albumId}`);
+      if (note) onToast(note);
+      // Fertig: das Album zeigen. Läuft es noch (im Hintergrund, ohne Netz), zur Übersicht: Ein neues Album gäbe es dort
+      // erst, wenn das erste Bild angekommen ist.
+      navigate(r.background || r.paused ? 'galerie' : `galerie/${albumId}`);
     } catch (e) {
-      const message = (e as Error).message;
-      // Schon hochgeladene nicht noch einmal anbieten
-      setFiles(files.slice(done));
-      setFormError(done > 0 ? t('{count} hochgeladen, dann: {message}', { count: done, message }) : message);
+      setFormError((e as Error).message);
     } finally {
       setProgress(null);
     }

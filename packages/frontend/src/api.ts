@@ -3397,6 +3397,41 @@ export async function preparePreview(): Promise<string | null> {
   }
 }
 
+/**
+ * POST an die API als fertige Anfrage für das Hochladen im Hintergrund (uploadQueue.ts): gleiche Kopfzeilen wie
+ * requestFull, der Inhalt (JSON) in Teilen, damit große Dateien nicht noch einmal als eine Zeichenkette entstehen.
+ * query: zusätzliche Parameter in der Adresse (der Server beachtet sie nicht; der Service Worker erkennt daran, zu
+ * welcher Datei die Antwort gehört, denn eigene Kopfzeilen behält der Browser dort nicht).
+ */
+export async function backgroundRequest(path: string, body: BlobPart[], query: Record<string, string> = {}): Promise<Request> {
+  if (!config) throw new ApiError(t('Die App muss über ihre Adresse auf der Webseite geöffnet werden.'), 0);
+  await csrfState.ready();
+  const token = csrfState.token();
+  return new Request(url(path, query), {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      [LOCALE_HEADER]: locale(),
+      ...(token ? { [config.csrf.header]: token } : {}),
+    },
+    body: new Blob(body, { type: 'application/json' }),
+  });
+}
+
+/** Was der Service Worker braucht, um nach dem Hochladen im Hintergrund selbst noch Anfragen zu schicken. */
+export function backgroundApi(): { apiBase: string; csrfHeader: string; csrfToken: string; refreshUrl: string; locale: string } | null {
+  if (!config) return null;
+  return {
+    apiBase: new URL(config.apiBase, location.href).href,
+    csrfHeader: config.csrf.header,
+    csrfToken: csrfState.token() ?? '',
+    refreshUrl: new URL(config.csrf.refreshUrl, location.href).href,
+    locale: locale(),
+  };
+}
+
 async function request<T>(method: string, path: string, body?: unknown, query?: Record<string, string>): Promise<T> {
   return (await requestFull<T>(method, path, body, query)).data;
 }
