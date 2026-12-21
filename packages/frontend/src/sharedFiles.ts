@@ -1,8 +1,9 @@
 /**
  * Bilder und Videos, die jemand an die installierte App geteilt hat (Teilen-Menü des Handys, share_target im Manifest).
- * Der Service Worker (public/sw.js, receiveShare) legt sie im Speicher SHARE_CACHE ab und öffnet „Bilder und Videos
- * einreichen“; das Formular übernimmt sie von hier. Sie bleiben liegen, bis sie eingereicht sind oder die Person andere
- * Dateien wählt; beim Abmelden löscht die App sie wie alle Speicher.
+ * Der Service Worker (public/sw.js, receiveShare) legt sie im Speicher SHARE_CACHE ab und öffnet #/galerie/geteilt:
+ * Verwalter laden sie dort direkt hoch (views/GalerieGeteilt.tsx), alle anderen reichen sie ein
+ * (views/GalerieEinreichungen.tsx). Sie bleiben liegen, bis sie hochgeladen oder eingereicht sind oder die Person beim
+ * Einreichen andere Dateien wählt; beim Abmelden löscht die App sie wie alle Speicher.
  */
 
 export const SHARE_CACHE = 'kompanie-geteilt-v1';

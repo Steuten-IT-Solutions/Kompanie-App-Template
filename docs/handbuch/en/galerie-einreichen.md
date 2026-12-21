@@ -33,6 +33,8 @@ If you have installed the app on an Android phone, it also works the other way r
 2. Tap **Share** and choose your company's app.
 3. The app opens this page with the files already chosen. Choose the **Album**, tick the box and tap **Submit**.
 
+If you may manage the {bereich.gallery}, the app opens **Upload shared photos and videos** instead: choose the album and whether the files should be **Members only (internal)**, then tap **Upload**. The files go straight into the album without review, and the album opens afterwards. **Submit for review instead** takes you the same way as everyone else.
+
 The shared files stay on the phone until you submit them or choose other files. The app does not take files in other formats (such as GIF or HEIC) and tells you how many there were.
 
 ### Withdraw a submission

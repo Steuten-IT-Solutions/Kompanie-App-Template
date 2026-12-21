@@ -63,8 +63,8 @@
  *   wird gespeichert. Nur für den Player (destination video); fetch() der App (Herunterladen) geht direkt.
  * - Teilen an die App (share_target im Manifest, Http\ShareTarget): Teilt jemand Bilder oder Videos an die installierte
  *   App, kommen sie per POST an die Adresse der App mit ?kompanie-teilen=1. Der Service Worker legt sie im Speicher
- *   SHARE_CACHE ab (die vorigen fallen weg) und öffnet „Bilder und Videos einreichen“ (#/galerie/einreichen), wo die App
- *   sie übernimmt (sharedFiles.ts). Zum Server geht dabei nichts.
+ *   SHARE_CACHE ab (die vorigen fallen weg) und öffnet #/galerie/geteilt: Wer die Galerie verwaltet, lädt sie dort direkt
+ *   in ein Album hoch, alle anderen reichen sie ein (sharedFiles.ts). Zum Server geht dabei nichts.
  * Wo API und Programmdateien liegen, steht in den Parametern ?api=…&assets=…
  * Beim Abmelden löscht die App alle Speicher.
  */
@@ -904,13 +904,13 @@ async function announce(key, ok) {
 
 /**
  * Geteilte Bilder und Videos entgegennehmen: im Speicher ablegen (je Datei eine Antwort mit Name und Änderungszeit in
- * Kopfzeilen, Schlüssel in Reihenfolge) und mit 303 zu „Bilder und Videos einreichen“ weiterleiten. Die Adresse der App
+ * Kopfzeilen, Schlüssel in Reihenfolge) und mit 303 zu #/galerie/geteilt weiterleiten. Die Adresse der App
  * bleibt dabei dieselbe (ohne den Parameter), damit sie als App-Seite gilt.
  */
 async function receiveShare(request, url) {
   const target = new URL(url.href);
   target.searchParams.delete(SHARE_PARAM);
-  target.hash = '#/galerie/einreichen';
+  target.hash = '#/galerie/geteilt';
   try {
     const form = await request.formData();
     const files = form.getAll(SHARE_FIELD).filter((f) => typeof f !== 'string');

@@ -37,6 +37,8 @@ Hast du die App auf einem Android-Handy installiert, geht es auch andersherum:
 2. Tippe auf **Teilen** und wähle die App deiner Kompanie.
 3. Die App öffnet diese Seite, die Dateien sind schon ausgewählt. Wähle das **Album**, setze den Haken und tippe auf **Einreichen**.
 
+Darfst du die {bereich.gallery} verwalten, öffnet die App stattdessen **Geteilte Bilder und Videos hochladen**: Du wählst das Album und, ob die Dateien **Nur für Mitglieder (intern)** sein sollen, und tippst auf **Hochladen**. Die Dateien kommen ohne Prüfung direkt ins Album, danach öffnet sich das Album. Mit **Stattdessen zur Prüfung einreichen** gehst du den Weg wie alle anderen.
+
 Die geteilten Dateien bleiben auf dem Handy, bis du sie einreichst oder andere Dateien auswählst. Dateien in anderen Formaten (z. B. GIF oder HEIC) übernimmt die App nicht und sagt dir, wie viele es waren.
 
 ### Eine Einreichung zurückziehen

@@ -8,8 +8,8 @@ namespace KompanieApp\Core\Http;
  * Eintrag share_target im Web-App-Manifest: Die installierte App erscheint beim Teilen von Bildern und Videos (z. B. aus
  * der Galerie des Handys) als Ziel. Unterstützt Chrome auf Android ab 76 und Samsung Internet ab 12, nicht Safari/iOS
  * und Firefox. Das Teilen schickt die Dateien per POST an die Adresse der App mit dem Parameter PARAM; der Service
- * Worker (sw.js, receiveShare) nimmt sie entgegen, legt sie auf dem Gerät ab und öffnet „Bilder und Videos
- * einreichen“. Zum Server gehen sie erst, wenn die Person dort einreicht.
+ * Worker (sw.js, receiveShare) nimmt sie entgegen, legt sie auf dem Gerät ab und öffnet #/galerie/geteilt: Wer die
+ * Galerie verwaltet, lädt sie direkt in ein Album hoch, alle anderen reichen sie ein. Zum Server gehen sie erst dann.
  *
  * Die Adresse liegt immer innerhalb des Bereichs des Service Workers (= Adresse der App, auch in der Form
  * /?kompanie_app=index unter WordPress ohne schöne Permalinks): Der Bereich wird als Anfang der Adresse verglichen.

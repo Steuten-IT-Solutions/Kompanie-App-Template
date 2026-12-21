@@ -5519,5 +5519,9 @@
   "{count} geteilte Dateien haben ein Format, das die Galerie nicht annimmt.": {
     "one": "{count} shared file has a format the gallery does not accept.",
     "other": "{count} shared files have a format the gallery does not accept."
-  }
+  },
+  "Geteilte Bilder und Videos hochladen": "Upload shared photos and videos",
+  "{files} aus dem Teilen. Sie kommen ohne Prüfung direkt ins Album.": "{files} from sharing. They go straight into the album without review.",
+  "Keine geteilten Bilder oder Videos (mehr) da.": "No shared photos or videos (left).",
+  "Stattdessen zur Prüfung einreichen": "Submit for review instead"
 }

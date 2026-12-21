@@ -31,7 +31,8 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 - **Bilder und Videos aus dem Handy an die App teilen**: Auf Android lassen sich Bilder und Videos in der Galerie des
   Handys über **Teilen** direkt an die installierte App schicken. Die App öffnet dann
   [Galerie → Bilder und Videos einreichen](app:galerie/einreichen) mit den Dateien schon ausgewählt; Album wählen,
-  Haken setzen, einreichen. Das geht mit Chrome und Samsung Internet, nicht auf dem iPhone. Schon installierte Apps
+  Haken setzen, einreichen. Wer die Galerie verwalten darf, lädt sie dort ohne Prüfung direkt in ein Album hoch (auf
+  Wunsch intern). Das geht mit Chrome und Samsung Internet, nicht auf dem iPhone. Schon installierte Apps
   bekommen das, sobald Android ihre Angaben neu abholt (kann ein paar Tage dauern), sofort nach einer Neuinstallation.
 
 ## [0.16.0] – 2026-12-21

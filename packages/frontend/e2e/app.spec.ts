@@ -2753,30 +2753,43 @@ test('Galerie: Bilder und Videos über das Teilen-Menü an die App schicken (sha
   const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
   expect(share.action.startsWith(scope)).toBe(true);
 
-  // Teilen nachstellen, wie es Android tut: Formular per POST an die Adresse aus dem Manifest. Ein Bild ohne Endung
-  // (bekommt sie vom Typ), ein Video und eine Datei, die die Galerie nicht annimmt.
-  await page.evaluate(
-    ({ action, field, png, webm }) => {
-      const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-      const list = new DataTransfer();
-      list.items.add(new File([bytes(png)], 'bild', { type: 'image/png' }));
-      list.items.add(new File([bytes(webm)], 'clip.webm', { type: 'video/webm' }));
-      list.items.add(new File(['text'], 'notiz.txt', { type: 'text/plain' }));
-      const form = document.createElement('form');
-      form.method = 'POST';
-      form.enctype = 'multipart/form-data';
-      form.action = action;
-      const input = document.createElement('input');
-      input.type = 'file';
-      input.name = field;
-      input.multiple = true;
-      input.files = list.files;
-      form.append(input);
-      document.body.append(form);
-      form.submit();
-    },
-    { action: share.action, field: share.params.files[0].name, png: PNG.buffer.toString('base64'), webm: WEBM.buffer.toString('base64') },
+  // Teilen nachstellen, wie es Android tut: Formular per POST an die Adresse aus dem Manifest.
+  const shareFiles = (files: { name: string; type: string; b64: string }[]) =>
+    page.evaluate(
+      ({ action, field, files }) => {
+        const list = new DataTransfer();
+        for (const f of files) list.items.add(new File([Uint8Array.from(atob(f.b64), (c) => c.charCodeAt(0))], f.name, { type: f.type }));
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.enctype = 'multipart/form-data';
+        form.action = action;
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.name = field;
+        input.multiple = true;
+        input.files = list.files;
+        form.append(input);
+        document.body.append(form);
+        form.submit();
+      },
+      { action: share.action, field: share.params.files[0].name, files },
+    );
+  const png = { name: 'bild', type: 'image/png', b64: PNG.buffer.toString('base64') };
+
+  // Ein Bild ohne Endung (bekommt sie vom Typ), ein Video und eine Datei, die die Galerie nicht annimmt. Wer die Galerie
+  // verwaltet, landet beim direkten Hochladen und kann von dort zum Einreichen wechseln.
+  await shareFiles([
+    png,
+    { name: 'clip.webm', type: 'video/webm', b64: WEBM.buffer.toString('base64') },
+    { name: 'notiz.txt', type: 'text/plain', b64: Buffer.from('text').toString('base64') },
+  ]);
+  await expect(page).toHaveURL(/#\/galerie\/geteilt$/);
+  expect(page.url()).not.toContain('kompanie-teilen');
+  const direct = page.locator('form', { hasText: 'Geteilte Bilder und Videos hochladen' });
+  await expect(direct.getByRole('status')).toHaveText(
+    '1 Bild und 1 Video aus dem Teilen. Sie kommen ohne Prüfung direkt ins Album. 1 geteilte Datei hat ein Format, das die Galerie nicht annimmt.',
   );
+  await direct.getByRole('button', { name: 'Stattdessen zur Prüfung einreichen' }).click();
   await expect(page).toHaveURL(/#\/galerie\/einreichen$/);
   expect(page.url()).not.toContain('kompanie-teilen');
   const form = page.locator('form', { hasText: 'Bilder und Videos einreichen' });
@@ -2796,6 +2809,26 @@ test('Galerie: Bilder und Videos über das Teilen-Menü an die App schicken (sha
   await page.reload();
   await expect(form.locator('.file-input-name')).toHaveText('Keine Dateien ausgewählt');
   expect(await page.evaluate(() => caches.has('kompanie-geteilt-v1'))).toBe(false);
+
+  // Direkt ins Album hochladen (ohne Prüfung), danach öffnet sich das Album
+  await shareFiles([png]);
+  await expect(page).toHaveURL(/#\/galerie\/geteilt$/);
+  await expect(direct.getByRole('status')).toHaveText('1 Bild aus dem Teilen. Sie kommen ohne Prüfung direkt ins Album.');
+  await expect(direct.getByRole('button', { name: 'Hochladen' })).toBeDisabled();
+  await direct.getByLabel('Album').selectOption({ label: `2026 · ${title}` });
+  await direct.getByRole('button', { name: 'Hochladen' }).click();
+  await expect(page.locator('.toast')).toHaveText('1 Bild hochgeladen');
+  await expect(page).toHaveURL(new RegExp(`#/galerie/${albumId}$`));
+  expect(await page.evaluate(() => caches.has('kompanie-geteilt-v1'))).toBe(false);
+  const uploads = await page.evaluate(async (id) => {
+    const cfg = window.KOMPANIE_CONFIG!;
+    const res = await fetch(cfg.apiBase + `admin/gallery/albums/${id}`, {
+      credentials: 'same-origin',
+      headers: { [cfg.csrf.header]: cfg.csrf.token },
+    });
+    return ((await res.json()) as { uploads: { name: string; intern: boolean }[] }).uploads;
+  }, albumId);
+  expect(uploads.map((u) => [u.name, u.intern])).toEqual([['bild.jpg', false]]);
 
   const status = await page.evaluate(async (id) => {
     const cfg = window.KOMPANIE_CONFIG!;
