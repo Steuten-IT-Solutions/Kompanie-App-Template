@@ -95,6 +95,11 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Geändert
 
+- **Benachrichtigungen nach erneuter Anmeldung wieder da**: Wird die App auf einem Gerät ohne Anmeldung geöffnet
+  (z. B. abgelaufene Anmeldung) oder meldet sich jemand ab, merkt sie sich die Benachrichtigungen des Kontos dort
+  30 Tage lang. Meldet sich in der Zeit dasselbe Konto auf dem Gerät wieder an, sind sie mit denselben Arten von
+  selbst wieder an; vorher kommt auf dem Gerät nichts an. Meldet sich ein anderes Konto an, sind sie vergessen. Das
+  [Änderungsprotokoll](app:verwaltung/aenderungen) zeigt beides.
 - **Videos schneller herunter- und hochladen**: Ein Video aus der [Galerie](app:galerie) lädt die App jetzt in drei
   Stücken gleichzeitig herunter statt nacheinander, und beim Hochladen in ein Album oder beim Einreichen schickt sie
   ebenfalls drei Stücke zugleich. Vorher wartete jedes Stück, bis der Server das vorige fertig hatte; auf langsamem
