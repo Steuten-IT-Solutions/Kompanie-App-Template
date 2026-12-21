@@ -3563,6 +3563,8 @@ test('Mitglied wählt die Darstellung hell oder dunkel unabhängig vom Gerät', 
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   expect(await bg()).toBe(light);
+  // Nach dem Neuladen ist der Bereich wieder eingeklappt.
+  await kontoBereich(page, 'Darstellung');
   await expect(page.getByRole('navigation', { name: 'Darstellung' }).getByRole('button', { name: 'Hell' })).toHaveAttribute(
     'aria-pressed',
     'true',
