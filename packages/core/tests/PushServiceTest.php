@@ -298,7 +298,8 @@ final class PushServiceTest extends TestCase
         $this->assertTrue($p->unsubscribe($anna, $b['endpoint'], null, true));
         $log = $entries();
         $this->assertSame([$anna->id, $anna->id], array_column($log, 'actor'));
-        $this->assertSame(['Auf dem Gerät ausgeschaltet', 'Vom Konto abgemeldet'], array_map(static fn (array $e): mixed => $e['fields']['Grund'], $log));
+        $this->assertSame('Auf dem Gerät ausgeschaltet', $log[0]['fields']['Grund']);
+        $this->assertStringStartsWith('Vom Konto abgemeldet; vorgemerkt', (string) $log[1]['fields']['Grund']);
         $this->assertSame('noch nie', $log[0]['fields']['Zuletzt zugestellt']);
 
         // App ohne Anmeldung geöffnet, anderes Konto auf dem Gerät (beim Start und beim Einschalten).
@@ -442,6 +443,31 @@ final class PushServiceTest extends TestCase
         $this->assertTrue($p->releaseForeign(null, $d['endpoint'], $d['keys']['auth']));
         $this->assertNull($p->repository()->byEndpoint($d['endpoint']));
 
+        // Vorgemerkt (Wunsch 21.12.2026): Meldet sich dasselbe Konto auf dem Gerät wieder an, sind die Einstellungen
+        // zurück; nur mit dem Geheimnis des Geräts, nur einmal, nicht für ein anderes Konto.
+        $other = $this->users->find($this->users->add('o', Roles::MEMBER));
+        $p->subscribe($m, $d['endpoint'], $d['keys'], [PushService::TYPE_POINTS], true, '');
+        $this->assertTrue($p->releaseForeign(null, $d['endpoint'], $d['keys']['auth']));
+        $this->assertFalse($p->restoreParked($m, $d['endpoint'], self::device('x')['keys']['auth']), 'fremdes Geheimnis');
+        $this->assertTrue($p->restoreParked($m, $d['endpoint'], $d['keys']['auth']));
+        $back = $p->repository()->byEndpoint($d['endpoint']);
+        $this->assertSame([$m->id, [PushService::TYPE_POINTS], true], [$back['user_id'] ?? null, $back['types'] ?? null, $back['details'] ?? null]);
+        $this->assertFalse($p->restoreParked($m, $d['endpoint'], $d['keys']['auth']), 'nur einmal');
+        $p->releaseForeign(null, $d['endpoint'], $d['keys']['auth']);
+        $this->assertFalse($p->restoreParked($other, $d['endpoint'], $d['keys']['auth']), 'anderes Konto');
+        $this->assertFalse($p->restoreParked($m, $d['endpoint'], $d['keys']['auth']), 'anderes Konto verwirft die Vormerkung');
+        // Auf dem Gerät selbst ausgeschaltet: nichts zurückholen.
+        $p->subscribe($m, $d['endpoint'], $d['keys'], null, null, '');
+        $p->releaseForeign(null, $d['endpoint'], $d['keys']['auth']);
+        $p->subscribe($m, $d['endpoint'], $d['keys'], null, null, '');
+        $p->unsubscribe($m, $d['endpoint'], null);
+        $this->assertFalse($p->restoreParked($m, $d['endpoint'], $d['keys']['auth']), 'selbst ausgeschaltet');
+        // Beim Abmelden vom Konto vorgemerkt.
+        $p->subscribe($m, $d['endpoint'], $d['keys'], null, null, '');
+        $p->unsubscribe($m, $d['endpoint'], null, true);
+        $this->assertTrue($p->restoreParked($m, $d['endpoint'], $d['keys']['auth']), 'nach dem Abmelden');
+        $p->repository()->delete((int) $p->repository()->byEndpoint($d['endpoint'])['id']);
+
         // Gast-Abos ohne Änderung und ohne Nachricht seit 180 Tagen verfallen; Konten nicht.
         $p->subscribe(null, $d['endpoint'], $d['keys'], null, null, '1.1.1.1');
         $k = self::device('k');
@@ -455,6 +481,30 @@ final class PushServiceTest extends TestCase
         $this->clock->at = $this->clock->now()->modify('+180 days');
         $this->assertSame(1, $p->expireGuests());
         $this->assertNotNull($p->repository()->byEndpoint($k['endpoint']));
+    }
+
+    /**
+     * Ablauf in der App: Das Gerät fragt ohne Anmeldung nach (Abo vorgemerkt, nichts geht mehr an das Gerät), nach der
+     * Anmeldung desselben Kontos fragt es wieder nach und hat seine Benachrichtigungen zurück (Änderungsprotokoll mit System).
+     */
+    public function testParkedSubscriptionComesBackAfterLogin(): void
+    {
+        $app = $this->app();
+        $p = $app->push();
+        $m = $this->users->find($this->users->add('m', Roles::MEMBER));
+        $d = self::device('d');
+        $p->subscribe($m, $d['endpoint'], $d['keys'], [PushService::TYPE_POINTS], null, '');
+        $status = static fn (string $path) => $app->api()->handle(new Request('POST', $path, [], ['endpoint' => $d['endpoint'], 'auth' => $d['keys']['auth']]));
+
+        $this->users->current = null;
+        $this->assertNull($status('/push/status')->data['subscription'], 'ohne Anmeldung kein Abo');
+        $this->assertNull($p->repository()->byEndpoint($d['endpoint']));
+        $this->assertSame(0, $p->notifyUser($m->id, PushService::TYPE_POINTS, PushService::message('t', 'b', '')), 'vorgemerkt: nichts an das Gerät');
+
+        $this->users->current = $m->id;
+        $this->assertSame([PushService::TYPE_POINTS], $status('/me/push/status')->data['subscription']['types'] ?? null, 'nach der Anmeldung zurück');
+        $last = $app->db->selectOne('SELECT action, actor_id FROM {change_log} ORDER BY id DESC LIMIT 1');
+        $this->assertSame(['create', 0], [(string) ($last['action'] ?? ''), (int) ($last['actor_id'] ?? -1)], 'vom System zurückgeholt');
     }
 
     public function testNewsOnlyGenuinelyNewPosts(): void
