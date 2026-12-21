@@ -8898,6 +8898,7 @@ test('Seite in der Mitgliederliste: Geburtstag und Eintrittsjahr nur, wem das Mi
   );
   await openKonto(member);
   await kontoBereich(member, 'Geburtstag');
+  await kontoBereich(member, 'Eintritt');
 
   // Ein anderes Mitglied sieht beides auf der Seite.
   const today = new Date();
