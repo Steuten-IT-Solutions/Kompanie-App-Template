@@ -27,6 +27,8 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ## [Unveröffentlicht]
 
+## [0.16.0] – 2026-12-21
+
 ### Neu
 - **Links in PDFs antippen**: In einer PDF, die die App selbst anzeigt (unter [Dokumente](app:dokumente) und bei Anhängen
   an [Terminen](app:termine)), lassen sich Links jetzt direkt antippen. Webadressen und E-Mail-Adressen öffnen sich
@@ -36,7 +38,6 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   [Meins](app:meins) und in den Mitgliedsdetails der Verwaltung steht der Eintritt jetzt als eigener Punkt zwischen den
   Ämtern, an seinem Jahr (mit Datum, wenn eins eingetragen ist). Er erscheint nur, wo man den Eintritt auch oben bei
   den Angaben sieht, also soweit die Person ihn zeigt.
-
 - **Filter in der Nutzungsliste**: In [Einstellungen → Nutzung](app:einstellungen/nutzung) lässt sich die Liste
   **Mitglieder** nach **Kontoart** (aktive Konten, ohne Zugang, Ehemalige) und nach **Rolle**, auch Zusatzrollen,
   filtern. Am Anfang zeigt sie nur aktive Konten: Mitglieder ohne Zugang und Ehemalige können die App nicht nutzen und
@@ -163,8 +164,6 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Zurück-Geste des Handys, auch nach dem Neuladen. Nachgeladene Beiträge („Ältere Beiträge“), Suchbegriffe und
   aufgeklappte Abschnitte bleiben dabei erhalten. Über die Leiste unten öffnet ein Bereich dagegen immer mit seiner
   Startseite, oben; auch ein Tippen auf den schon offenen Bereich führt dorthin zurück.
-
-### Behoben
 - **Geteilte Bild-Links auf iPhone und iPad**: Ein geteilter Link auf ein Bild der [Galerie](app:galerie) öffnet auf
   Apple-Geräten jetzt das Bild in der Großansicht statt nur das Album.
 
