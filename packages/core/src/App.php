@@ -31,6 +31,7 @@ use KompanieApp\Core\Domain\DocumentService;
 use KompanieApp\Core\Domain\DriveClient;
 use KompanieApp\Core\Domain\AdmissionService;
 use KompanieApp\Core\Domain\EventAttachmentService;
+use KompanieApp\Core\Domain\EventDocumentService;
 use KompanieApp\Core\Domain\EventKindService;
 use KompanieApp\Core\Domain\EventResponseService;
 use KompanieApp\Core\Domain\EventService;
@@ -805,6 +806,12 @@ final class App
     public function eventAttachments(): EventAttachmentService
     {
         return $this->service(EventAttachmentService::class, fn () => new EventAttachmentService($this));
+    }
+
+    /** Dokumente aus „Dokumente“ an Terminen der App */
+    public function eventDocuments(): EventDocumentService
+    {
+        return $this->service(EventDocumentService::class, fn () => new EventDocumentService($this));
     }
 
     /** E-Mails aus der Verwaltung (Bereich mail) */

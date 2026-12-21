@@ -55,11 +55,18 @@ export async function pruneEventFileCache(urls: string[]): Promise<void> {
   }
 }
 
-/** Liegt der Anhang eines Termins schon im Speicher des Service Workers (also offline verfügbar)? */
+/**
+ * Liegt der Anhang eines Termins schon im Speicher des Service Workers (also offline verfügbar)? Verknüpfte Dokumente
+ * (dokument/<id>) liegen im Speicher der Dokumente.
+ */
 export async function isEventFileCached(url: string): Promise<boolean> {
   try {
+    if (!('caches' in window)) return false;
     // ignoreVary wie bei Dokumenten (Hoster mit „Vary: accept“)
-    return 'caches' in window && !!(await (await caches.open(EVENT_FILES_CACHE)).match(url, { ignoreVary: true }));
+    for (const name of [EVENT_FILES_CACHE, DOCS_CACHE]) {
+      if (await (await caches.open(name)).match(url, { ignoreVary: true })) return true;
+    }
+    return false;
   } catch {
     return false;
   }

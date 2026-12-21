@@ -580,8 +580,17 @@ try {
     $c->ok($res[0] === 200 && ($res[2]['content-type'] ?? '') === 'application/pdf', 'Datei am öffentlichen Termin auch ohne Anmeldung (Entscheidung 21.12.2026)');
     [$s, $pub2] = $d->request('PATCH', '/events/' . (int) ($pub['id'] ?? 0), ['location' => 'Festplatz']);
     $c->ok($s === 200 && array_column((array) ($pub2['files'] ?? []), 'name') === ['Flyer.pdf'], 'Ohne attachments bleiben die Dateien');
+    // Vorhandenes Dokument verknüpfen (Entscheidung 21.12.2026: sieht jeder, der den Termin sieht, auch „nur Verwalter“)
+    [, $linkDoc] = $d->request('POST', '/documents', ['title' => 'Kpsa Ablaufplan', 'date' => '2026-12-01', 'visibility' => 'managers', 'file' => ['name' => 'ablauf.pdf', 'data' => base64_encode("%PDF-1.4\n%%EOF\n")]]);
+    $linkUrl = (string) ($linkDoc['url'] ?? '');
+    $c->ok($d->send('GET', $linkUrl, [], null)[0] === 401, 'Dokument nur für Verwalter: ohne Anmeldung → 401');
+    $c->ok($d->request('PATCH', '/events/' . (int) ($pub['id'] ?? 0), ['documents' => [999999]])[0] === 400, 'Unbekanntes Dokument → 400');
+    [$s, $pubDoc] = $d->request('PATCH', '/events/' . (int) ($pub['id'] ?? 0), ['documents' => [(int) ($linkDoc['id'] ?? 0)]]);
+    $c->ok($s === 200 && array_column((array) ($pubDoc['documents'] ?? []), 'title') === ['Kpsa Ablaufplan'] && count((array) ($pubDoc['files'] ?? [])) === 1, 'Dokument mit öffentlichem Termin verknüpft, Datei bleibt');
+    $c->ok($d->send('GET', $linkUrl, [], null)[0] === 200 && $d->send('GET', $linkUrl, $ottoCookie, null)[0] === 200, 'Verknüpftes Dokument: sieht jeder, der den Termin sieht');
     $d->request('DELETE', '/events/' . (int) ($pub['id'] ?? 0));
     $c->ok($d->send('GET', $evUrl, $cookie, null)[0] === 404, 'Termin gelöscht: Datei weg → 404');
+    $c->ok($d->send('GET', $linkUrl, [], null)[0] === 401, 'Termin gelöscht: Verknüpfung weg, Dokument wieder nur für Verwalter');
     $d->request('PATCH', '/admin/settings', ['calendar_source' => 'app']);
     [, $inFile] = $d->request('POST', '/attachments', ['file' => ['name' => 'Ablauf.pdf', 'data' => base64_encode("%PDF-1.4\n%%EOF\n")]]);
     [$s, $entry] = $d->request('POST', '/calendar/entries', ['title' => 'Kpsa Versammlung', 'start_date' => $evDay, 'attachments' => [$inFile['uid'] ?? '']]);
@@ -594,6 +603,13 @@ try {
     [$s, $entry2] = $d->request('PATCH', '/calendar/entries/' . (int) ($entry['id'] ?? 0), ['attachments' => []]);
     $c->ok($s === 200 && ($entry2['files'] ?? null) === [] && $d->send('GET', $inUrl, $cookie, null)[0] === 404, 'Datei vom Termin entfernt');
     $c->ok($d->request('PATCH', '/calendar/entries/' . (int) ($entry['id'] ?? 0), ['attachments' => [$evFile['uid'] ?? '']])[0] === 400, 'Fremde oder gelöschte Datei → 400');
+    [$s, $entry3] = $d->request('PATCH', '/calendar/entries/' . (int) ($entry['id'] ?? 0), ['documents' => [(int) ($linkDoc['id'] ?? 0)]]);
+    [, $cal] = $d->request('GET', '/calendar');
+    $calEntry = array_column((array) $cal, null, 'id')['i' . (int) ($entry['id'] ?? 0)] ?? [];
+    $c->ok($s === 200 && ($calEntry['attachments'][0]['url'] ?? '') === $linkUrl && $d->send('GET', $linkUrl, [], null)[0] === 401 && $d->send('GET', $linkUrl, $ottoCookie, null)[0] === 200, 'Dokument am internen Termin: Kalender zeigt es, nur mit Anmeldung');
+    $d->request('DELETE', '/documents/' . (int) ($linkDoc['id'] ?? 0));
+    [, $entries] = $d->request('GET', '/calendar/entries');
+    $c->ok((array_column((array) $entries, null, 'id')[(int) ($entry['id'] ?? 0)]['documents'] ?? null) === [], 'Dokument gelöscht: Verknüpfung weg');
     $d->request('DELETE', '/calendar/entries/' . (int) ($entry['id'] ?? 0));
     // Wie vorher: keine Quelle gewählt (spätere Prüfungen erwarten das)
     $kernel->db()->execute("DELETE FROM {settings} WHERE name = 'calendar_source'");

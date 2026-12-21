@@ -2822,6 +2822,37 @@ WHERE title IS NULL",
                 'mysql' => ['ALTER TABLE {documents} ADD COLUMN content_text mediumtext DEFAULT NULL'],
                 'sqlite' => ['ALTER TABLE {documents} ADD COLUMN content_text TEXT DEFAULT NULL'],
             ],
+            // Dokumente aus „Dokumente“ an Terminen der App (Domain\EventDocumentService): owner_type event (öffentlicher
+            // Termin) oder calendar_entry (interner Kalender in der App), owner_id der Termin, sort die Reihenfolge.
+            92 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {event_documents} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  owner_type varchar(20) NOT NULL,
+  owner_id bigint(20) unsigned NOT NULL,
+  document_id bigint(20) unsigned NOT NULL,
+  sort int(11) NOT NULL DEFAULT 0,
+  created_by bigint(20) unsigned NOT NULL DEFAULT 0,
+  created_at datetime NOT NULL,
+  PRIMARY KEY (id),
+  KEY owner (owner_type, owner_id),
+  KEY document_id (document_id)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {event_documents} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  owner_type TEXT NOT NULL,
+  owner_id INTEGER NOT NULL,
+  document_id INTEGER NOT NULL,
+  sort INTEGER NOT NULL DEFAULT 0,
+  created_by INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+)',
+                    'CREATE INDEX IF NOT EXISTS {event_documents}_owner ON {event_documents} (owner_type, owner_id)',
+                    'CREATE INDEX IF NOT EXISTS {event_documents}_document_id ON {event_documents} (document_id)',
+                ],
+            ],
         ];
     }
 

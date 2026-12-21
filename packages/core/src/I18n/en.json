@@ -1653,7 +1653,7 @@
   "Dokument gelöscht": "Document deleted",
   "Dokument hochladen": "Upload document",
   "Dokument nicht gefunden.": "Document not found.",
-  "Dokument wählen": "Choose a document",
+  "Dokument wählen": "Choose document",
   "Dokument {id}": "Document {id}",
   "Dokumente": "Documents",
   "doppelt": "duplicate",
@@ -5496,10 +5496,23 @@
   "Weniger Fundstellen zeigen": "Show fewer matches",
   "Link öffnen: {address}": "Open link: {address}",
   "Zu Seite {page}": "Go to page {page}",
-  "Die Dateien sieht jeder, der den Termin sieht, auch ohne Anmeldung.": "Anyone who can see the event can see the files, also without logging in.",
-  "Die Dateien sieht jeder, der den internen Kalender sieht.": "Anyone who can see the internal calendar can see the files.",
   "{count} Dateien": {
     "one": "{count} file",
     "other": "{count} files"
-  }
+  },
+  "Anhänge und Dokumente sieht jeder, der den Termin sieht, auch ohne Anmeldung.": "Anyone who can see the event can see attachments and documents, also without logging in.",
+  "Anhänge und Dokumente sieht jeder, der den internen Kalender sieht.": "Anyone who can see the internal calendar can see attachments and documents.",
+  "Der Bereich Dokumente ist ausgeschaltet.": "The documents section is switched off.",
+  "Ein Dokument gibt es nicht mehr. Bitte die Auswahl prüfen.": "A document no longer exists. Please check the selection.",
+  "Höchstens {max} Dokumente je Termin.": "At most {max} documents per event.",
+  "Titel suchen": "Search titles",
+  "Titel suchen …": "Search titles …",
+  "documents: Liste von Kennungen erwartet.": "documents: list of ids expected.",
+  "{count} verknüpfte Dokumente": {
+    "one": "{count} linked document",
+    "other": "{count} linked documents"
+  },
+  "Achtung: Eingeschränkte {documents} sieht am Termin jeder mit dem internen Kalender.": "Note: restricted {documents} can be seen at the event by anyone with the internal calendar.",
+  "Wird öffentlich:": "Becomes public:",
+  "Ein Dokument an einem öffentlichen Termin kann jeder öffnen, der den Termin sieht, auch ohne Anmeldung. Das gilt auch für Dokumente, die im Bereich {documents} nur intern oder eingeschränkt sind.": "Anyone who can see a public event can open its documents, also without logging in. This also applies to documents that are only internal or restricted in the {documents} section."
 }

@@ -60,6 +60,7 @@ In dieser Reihenfolge stehen die Kategorien auch bei den {rolle.member}n.
 Hat der Admin unter **Einstellungen → Sprachen** Englisch eingeschaltet, trägt ein Admin die englischen Titel der {bereich.documents} und Namen der Kategorien dort im Abschnitt **Übersetzungen** in den Gruppen **{bereich.documents}** und **Kategorien der Dokumente** ein. Hier im Formular steht dazu nur ein Hinweis mit Link dorthin. Wer die App auf Englisch nutzt, sieht diese Namen; ohne Eintrag erscheint der deutsche. Die Datei selbst ist für alle Sprachen dieselbe. Hier bearbeitest du immer die deutschen Namen, auch wenn du die App selbst auf Englisch benutzt.
 
 ## Gut zu wissen
+- Wer Termine pflegt, kann ein Dokument mit einem Termin verknüpfen. Am Termin sieht es dann jeder, der den Termin sieht, auch wenn es hier eingeschränkt ist. Löschst du das Dokument, verschwindet es auch am Termin.
 - Erlaubt sind PDF, Word, Excel, PowerPoint, OpenDocument sowie JPG- und PNG-Bilder, höchstens 20 MB. Nimmt der Server nur kleinere Dateien an, steht die Grenze unter dem Formular.
 - Der Titel darf höchstens 191 Zeichen lang sein. Zwei Kategorien dürfen nicht gleich heißen.
 - **Nur wer eingeschränkte {bereich.documents} sehen darf** eignet sich z. B. für Kassenberichte. Das sind alle, die {bereich.documents} pflegen, und alle mit dem Recht **Eingeschränkte {bereich.documents} sehen**. Andere {rolle.member} sehen solche {bereich.documents} gar nicht; in der Liste steht bei ihnen **Eingeschränkt**.
