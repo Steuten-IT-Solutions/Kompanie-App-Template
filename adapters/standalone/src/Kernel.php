@@ -15,6 +15,7 @@ use KompanieApp\Core\Http\FileCache;
 use KompanieApp\Core\Http\ManifestIcons;
 use KompanieApp\Core\Http\Request;
 use KompanieApp\Core\Http\Response;
+use KompanieApp\Core\Http\ShareTarget;
 use KompanieApp\Core\I18n\I18n;
 use KompanieApp\Core\Infra\CurlHttpClient;
 use KompanieApp\Core\Infra\GdImageResizer;
@@ -578,6 +579,7 @@ final class Kernel
             'background_color' => '#ffffff',
             'theme_color' => $c->primaryColor(),
             'icons' => ManifestIcons::entries($icons, $this->appDir() . '/icons'),
+            'share_target' => ShareTarget::entry($app->env->appUrl()),
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         if ($this->notModified(FileCache::contentEtag($body))) {
             return;

@@ -56,6 +56,7 @@ const Registrieren = lazyView(() => import('./views/Registrieren'));
 const KiZugang = lazyView(() => import('./views/KiZugang'));
 const Galerie = lazyView(() => import('./views/Galerie'));
 const GalerieEinreichungen = lazyView(() => import('./views/GalerieEinreichungen'));
+const GalerieGeteilt = lazyView(() => import('./views/GalerieGeteilt'));
 const GalleryAlbums = lazyView(() => import('./views/GalerieAlben'));
 const Kompanien = lazyView(() => import('./views/Kompanien'));
 const Sponsoren = lazyView(() => import('./views/Sponsoren'));
@@ -799,7 +800,10 @@ export default function App({ notice = null }: { notice?: string | null }) {
               ))}
             {tab === 'news' && <News id={newsId} onToast={showToast} />}
             {tab === 'galerie' &&
-              (path[1] === 'einreichen' && can('submit_gallery') ? (
+              // Über das Teilen-Menü des Handys geschickt (sharedFiles.ts): Verwalter laden direkt hoch, sonst einreichen
+              (path[1] === 'geteilt' && canManageGallery() ? (
+                <GalerieGeteilt onToast={showToast} />
+              ) : (path[1] === 'einreichen' || path[1] === 'geteilt') && can('submit_gallery') ? (
                 <GalerieEinreichungen
                   mode="einreichen"
                   albumId={/^\d+$/.test(path[2] ?? '') ? Number(path[2]) : undefined}
