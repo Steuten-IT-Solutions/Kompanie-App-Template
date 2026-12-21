@@ -3933,13 +3933,14 @@ paths:
   /attachments:
     post:
       tags: [Schwarzes Brett]
-      summary: Dateianhang hochladen (Schwarzes Brett, E-Mails)
+      summary: Dateianhang hochladen (Schwarzes Brett, E-Mails, Termine der App)
       description: |
-        Für alle mit `post_board` oder `send_mail`. Jeder Dateityp, höchstens `max_bytes` (`GET /attachments/limits`,
+        Für alle mit `post_board`, `send_mail`, `manage_events` oder `manage_calendar`. Jeder Dateityp, höchstens `max_bytes` (`GET /attachments/limits`,
         20 MB oder weniger, wenn der Server kleinere Anfragen annimmt). Die Datei ist zunächst ein Entwurf des Kontos;
-        `POST /board`, `PATCH /board/{id}` bzw. `POST /mails` übernehmen sie über ihre Kennung. Nie gespeicherte
+        `POST /board`, `PATCH /board/{id}`, `POST /mails` bzw. `POST`/`PATCH` von `/events` und `/calendar/entries`
+        übernehmen sie über ihre Kennung. Nie gespeicherte
         Entwürfe werden nach 7 Tagen gelöscht.
-      x-capability: 'post_board oder send_mail'
+      x-capability: 'post_board, send_mail, manage_events oder manage_calendar'
       requestBody:
         required: true
         content:
@@ -3967,7 +3968,7 @@ paths:
     get:
       tags: [Schwarzes Brett]
       summary: Höchstgröße eines Anhangs
-      x-capability: 'post_board oder send_mail'
+      x-capability: 'post_board, send_mail, manage_events oder manage_calendar'
       responses:
         '200':
           description: OK
@@ -13249,8 +13250,10 @@ components:
         attachments:
           type: array
           description: |
-            Nur in `GET /calendar` und nur bei der Quelle Google: in Google Kalender angehängte Dateien (Google Drive), in der
-            Reihenfolge von Google; fehlt ohne Anhänge. Sehen darf sie jeder, der den Termin sieht (Recht calendar).
+            Nur in `GET /calendar`: bei der Quelle Google in Google Kalender angehängte Dateien (Google Drive), in der
+            Reihenfolge von Google; bei der Quelle App die in der App angehängten Dateien (`files` von `/calendar/entries`,
+            `url` = `<App>/anhang/<Kennung>`, `drive_url` null, dazu `size`). Fehlt ohne Anhänge. Sehen darf sie jeder, der
+            den Termin sieht (Recht calendar).
           items:
             type: object
             properties:
@@ -13264,7 +13267,8 @@ components:
                   20 MB bzw. Export über 10 MB, 502 Drive nicht erreichbar). Google Docs, Tabellen, Präsentationen und Zeichnungen
                   kommen als PDF (`mime` dann application/pdf). null: nur über Google (Quelle Google mit API-Schlüssel, andere
                   Google-eigene Dateien wie Formulare, Anhänge anderer Dienste).
-              drive_url: { type: string, description: 'Adresse der Datei bei Google (braucht dort eine Freigabe); leer, wenn Google keine nennt' }
+              drive_url: { type: [string, 'null'], description: 'Adresse der Datei bei Google (braucht dort eine Freigabe); leer, wenn Google keine nennt; null bei Dateien der App' }
+              size: { type: integer, description: 'Nur Dateien der App: Größe in Bytes' }
 
     EventResponsePerson:
       type: object
@@ -13302,6 +13306,13 @@ components:
           type: object
           description: 'Nur zum Bearbeiten (`?source=1`, `/calendar/entries`, Antwort auf POST und PATCH, mit weiterer Sprache): deutsche Fassung oben, hier die Fassungen je weiterer Sprache'
           additionalProperties: { $ref: '#/components/schemas/EventTranslation' }
+        files:
+          type: array
+          description: |
+            Dateien am Termin (hochgeladen mit `POST /attachments`). Sehen und herunterladen (`url`) darf sie jeder, der den
+            Termin sieht: bei öffentlichen Terminen auch ohne Anmeldung (Recht view_events von Gast), bei
+            `/calendar/entries` wer den internen Kalender sieht (Recht calendar).
+          items: { $ref: '#/components/schemas/Attachment' }
 
     EventTranslation:
       type: object
@@ -13329,6 +13340,10 @@ components:
           type: object
           description: 'Fassungen je weiterer eingeschalteter Sprache (nicht de, sonst → 400); nur die genannten Felder ändern sich, leeres Feld = deutsch. Antwort von POST und PATCH: die deutsche Fassung mit translations.'
           additionalProperties: { $ref: '#/components/schemas/EventTranslation' }
+        attachments:
+          type: array
+          items: { type: string }
+          description: 'Kennungen aller Dateien danach: eigene Entwürfe aus `POST /attachments` oder schon an diesem Termin; nicht genannte werden gelöscht. Fehlt: Dateien bleiben. Fremde oder unbekannte → 400.'
 
     NewsItem:
       type: object

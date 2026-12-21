@@ -6,6 +6,7 @@ namespace KompanieApp\Core\ChangeLog;
 
 use KompanieApp\Core\App;
 use KompanieApp\Core\Domain\AdmissionRule;
+use KompanieApp\Core\Domain\AttachmentService;
 use KompanieApp\Core\Domain\Blocks\Blocks;
 use KompanieApp\Core\Domain\DocumentService;
 use KompanieApp\Core\Domain\EventService;
@@ -329,8 +330,10 @@ final class Subjects
         $years = static fn (array $r): string => trim($r['start_year'] . ($r['end_year'] !== null && $r['end_year'] !== '' && $r['end_year'] !== $r['start_year'] ? '–' . $r['end_year'] : ''));
         $holders = fn (string $where, mixed $id): array => $this->people($this->app->db->select('SELECT user_id, name FROM {office_holders} WHERE ' . $where . ' ORDER BY sort, id', [$id]));
 
-        $events = $this->spec('Termin', 'events', 'title', $eventCols, extra: fn (array $r): array => $this->app->contentTranslations()->fieldsLog(EventService::KIND, (int) $r['id'], ['title' => 'Titel', 'location' => 'Ort', 'description' => 'Beschreibung']));
-        $calendar = $this->spec('Termin im Kalender', 'internal_events', 'title', $eventCols + ['respond_until' => 'Anmeldeschluss'], extra: fn (array $r): array => $this->app->contentTranslations()->fieldsLog(EventService::KIND_INTERNAL, (int) $r['id'], ['title' => 'Titel', 'location' => 'Ort', 'description' => 'Beschreibung']));
+        // Dateien am Termin (EventAttachmentService) als Namen, damit Anhängen und Entfernen im Protokoll steht
+        $files = fn (string $owner, array $r): array => ['Dateien' => implode(', ', array_map(static fn (array $f): string => (string) $f['name'], $this->app->attachments()->of($owner, (int) $r['id']))) ?: null];
+        $events = $this->spec('Termin', 'events', 'title', $eventCols, extra: fn (array $r): array => $this->app->contentTranslations()->fieldsLog(EventService::KIND, (int) $r['id'], ['title' => 'Titel', 'location' => 'Ort', 'description' => 'Beschreibung']) + $files(AttachmentService::OWNER_EVENT, $r));
+        $calendar = $this->spec('Termin im Kalender', 'internal_events', 'title', $eventCols + ['respond_until' => 'Anmeldeschluss'], extra: fn (array $r): array => $this->app->contentTranslations()->fieldsLog(EventService::KIND_INTERNAL, (int) $r['id'], ['title' => 'Titel', 'location' => 'Ort', 'description' => 'Beschreibung']) + $files(AttachmentService::OWNER_CALENDAR, $r));
         $news = $this->spec('News', 'app_news', 'title', ['title' => 'Titel', 'blocks' => ['Inhalt', 'blocks'], 'cover' => ['Titelbild', 'secret']],
             extra: fn (array $r): array => $this->app->contentTranslations()->blocksLog('news', (int) $r['id'], Blocks::decode($r['blocks'] ?? null, (string) ($r['body'] ?? ''))));
         $ranks = $this->spec('Dienstgrad', 'ranks', 'title', ['title' => 'Bezeichnung', 'min_points' => 'Ab Punkten', 'active' => ['Aktiv', 'bool'], 'badge_version' => ['Abzeichen', 'secret']]);

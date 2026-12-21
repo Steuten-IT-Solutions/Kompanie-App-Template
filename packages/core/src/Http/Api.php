@@ -1216,39 +1216,52 @@ final class Api
             // Interner Kalender in der App (Quelle „app“): Termine pflegen mit manage_calendar, getrennt von den öffentlichen.
             // Benachrichtigungen wie bei jeder Quelle über PushTriggers::checkCalendar, nach dem Speichern sofort angestoßen.
             // Zum Bearbeiten: deutsch, dazu die Fassungen je Sprache (translations)
-            new Route('GET', '/calendar/entries', Cap::ManageCalendar, fn () => $a->calendar()->requireInApp()->upcoming(200, true), 'calendar', $denyRights),
+            new Route('GET', '/calendar/entries', Cap::ManageCalendar, fn () => $a->eventAttachments()->withFiles($a->calendar()->requireInApp()->upcoming(200, true), true), 'calendar', $denyRights),
             new Route('POST', '/calendar/entries', Cap::ManageCalendar, function (Request $r) use ($a) {
-                $event = $a->calendar()->requireInApp()->create(EventService::input($r->body), $this->user()->id);
+                $entries = $a->calendar()->requireInApp();
+                // Dateien (attachments) vor dem Speichern prüfen, danach übernehmen (EventAttachmentService)
+                $files = $a->eventAttachments()->resolveFiles($this->user(), $r->body, true);
+                $event = $a->eventAttachments()->saveFiles($files, $entries->create(EventService::input($r->body), $this->user()->id), true);
                 $this->notify(static fn () => $a->pushTriggers()->checkCalendar());
                 return Response::created($event);
             }, 'calendar', $denyRights),
             new Route('PATCH', '/calendar/entries/{id}', Cap::ManageCalendar, function (Request $r) use ($a) {
-                $event = $a->calendar()->requireInApp()->update($r->id(), EventService::input($r->body), $this->user()->id);
+                $entries = $a->calendar()->requireInApp();
+                if ($entries->get($r->id()) === null) {
+                    throw ApiError::notFound(I18n::t('Termin nicht gefunden.'));
+                }
+                $files = $a->eventAttachments()->resolveFiles($this->user(), $r->body, true, $r->id());
+                $event = $a->eventAttachments()->saveFiles($files, $entries->update($r->id(), EventService::input($r->body), $this->user()->id), true);
                 $this->notify(static fn () => $a->pushTriggers()->checkCalendar());
                 return $event;
             }, 'calendar', $denyRights),
             new Route('DELETE', '/calendar/entries/{id}', Cap::ManageCalendar, function (Request $r) use ($a) {
                 $a->calendar()->requireInApp()->delete($r->id());
+                $a->eventAttachments()->deleteFiles($r->id(), true);
                 $this->notify(static fn () => $a->pushTriggers()->checkCalendar());
                 return ['deleted' => true];
             }, 'calendar', $denyRights),
 
             // Öffentliche Termine
             // source=1 (nur manage_events): deutsch samt Fassungen je Sprache zum Bearbeiten
-            new Route('GET', '/events', Cap::ViewEvents, fn (Request $r) => $a->events()->upcoming(200, $r->queryFlag('source') && ($a->authContext->currentUser()?->can(Cap::ManageEvents) ?? false)), 'events', $denyView),
+            // Mit den Dateien je Termin (files, EventAttachmentService), die jeder sieht, der den Termin sieht
+            new Route('GET', '/events', Cap::ViewEvents, fn (Request $r) => $a->eventAttachments()->withFiles($a->events()->upcoming(200, $r->queryFlag('source') && ($a->authContext->currentUser()?->can(Cap::ManageEvents) ?? false)), false), 'events', $denyView),
             new Route('POST', '/events', Cap::ManageEvents, function (Request $r) use ($a) {
-                $event = $a->events()->create(EventService::input($r->body), $this->user()->id);
+                $files = $a->eventAttachments()->resolveFiles($this->user(), $r->body, false);
+                $event = $a->eventAttachments()->saveFiles($files, $a->events()->create(EventService::input($r->body), $this->user()->id), false);
                 $this->notify(static fn () => $a->pushTriggers()->publicEventSaved($event));
                 return Response::created($event);
             }, 'events', $denyEvents),
             new Route('PATCH', '/events/{id}', Cap::ManageEvents, function (Request $r) use ($a) {
-                $before = $a->events()->get($r->id(), true);
-                $event = $a->events()->update($r->id(), EventService::input($r->body), $this->user()->id);
+                $before = $a->events()->get($r->id(), true) ?? throw ApiError::notFound(I18n::t('Termin nicht gefunden.'));
+                $files = $a->eventAttachments()->resolveFiles($this->user(), $r->body, false, $r->id());
+                $event = $a->eventAttachments()->saveFiles($files, $a->events()->update($r->id(), EventService::input($r->body), $this->user()->id), false);
                 $this->notify(static fn () => $a->pushTriggers()->publicEventSaved($event, $before));
                 return $event;
             }, 'events', $denyEvents),
             new Route('DELETE', '/events/{id}', Cap::ManageEvents, function (Request $r) use ($a) {
                 $a->events()->delete($r->id());
+                $a->eventAttachments()->deleteFiles($r->id(), false);
                 return ['deleted' => true];
             }, 'events', $denyEvents),
 
@@ -1570,9 +1583,9 @@ final class Api
                 return $a->mailings()->groups();
             }, 'mail', $denyRights),
 
-            // Dateianhänge (Schwarzes Brett, E-Mails): hochladen als Entwurf des Kontos, Höchstgröße je Datei
-            new Route('GET', '/attachments/limits', [Cap::PostBoard, Cap::SendMail], fn () => ['max_bytes' => AttachmentService::maxBytes()]),
-            new Route('POST', '/attachments', [Cap::PostBoard, Cap::SendMail], fn (Request $r) => Response::created($a->attachments()->upload($this->user(), $r->input('file')))),
+            // Dateianhänge (Schwarzes Brett, E-Mails, Termine der App): hochladen als Entwurf des Kontos, Höchstgröße je Datei
+            new Route('GET', '/attachments/limits', [Cap::PostBoard, Cap::SendMail, Cap::ManageEvents, Cap::ManageCalendar], fn () => ['max_bytes' => AttachmentService::maxBytes()]),
+            new Route('POST', '/attachments', [Cap::PostBoard, Cap::SendMail, Cap::ManageEvents, Cap::ManageCalendar], fn (Request $r) => Response::created($a->attachments()->upload($this->user(), $r->input('file')))),
 
             // Formatierte Inhalte (Issue #172): Bilder hochladen (Entwurf des Kontos), Grenzen des Servers
             new Route('GET', '/rich-images/limits', $L, fn () => $a->richImages()->limits()),

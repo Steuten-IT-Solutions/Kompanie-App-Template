@@ -21,12 +21,13 @@ Tap **{bereich.events}** at the bottom and then **Manage internal calendar** at 
 4. If needed, enter **Start (optional)** and **End (optional)**. Without a time the event counts as all-day. An end also needs a start.
 5. If accepting and declining should end earlier than the start, enter a **Response deadline (optional)**. The field only exists if accepting and declining is switched on. Replies are then possible until the end of that day. It must not be after the date of the event.
 6. Add **Location**, **Description** and a **Link (optional)** if you like. The link must start with http:// or https://.
-7. Tap **Save**. “Event created” appears.
+7. To add files to the event, e.g. the agenda or a schedule, tap **Attach file** under **Attachments** and choose one or more files. **×** takes a file out again.
+8. Tap **Save**. “Event created” appears.
 
 ### Change an event
 1. Tap **Edit** next to the event. The **Edit event** form opens at the top.
-2. Change the details.
-3. Tap **Save**. **Cancel** leaves everything as it was.
+2. Change the details. Under **Attachments** you add files or take them out with **×**.
+3. Tap **Save**. **Cancel** leaves everything as it was, the files too.
 
 ### Enter an event in English too
 If the admin has switched on English under **Settings → Languages**, an admin enters the title, location and description in English there, in the **Translations** section in the **Upcoming events in the internal calendar** group. The form only shows a note with a link to it. The group shows events from today on; past ones drop out.
@@ -38,6 +39,7 @@ Those using the app in English see the event in this version, including in the n
 2. Confirm. The event is gone immediately.
 
 ## Good to know
+- Anyone who can see the internal calendar can see the files of an event. They appear in the opened event below the description, like attachments from Google Calendar. Any file up to 20 MB is allowed (less if the server accepts only smaller files). If you delete the event, its files are gone too. There is no notification for files.
 - Each event is a single event. Recurring events (e.g. every first Tuesday) you create one by one.
 - Past events disappear from the list by themselves. For attendance lists the events of the last weeks remain available, as do all upcoming ones.
 - Those who have switched on notifications for {bereich.events} and see the internal calendar get “{bereich.events}: new” for a new event. If you later change date, time or location, “{bereich.events}: changed” follows. The day before, the app reminds them of tomorrow’s events if this is switched on.

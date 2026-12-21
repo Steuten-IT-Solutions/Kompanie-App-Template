@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from 'react';
-import { api, eventResponsesOn, type EventInput, type PublicEvent } from '../api';
+import { api, eventResponsesOn, type Attachment, type EventInput, type PublicEvent } from '../api';
+import { AttachmentsField } from '../attachments';
 import { formatEventWhen } from '../format';
 import { goBack } from '../router';
 import { Empty, ErrorBox, Loading, useAsync } from '../ui';
 import { sources } from '../viewData';
 import { confirmAsk } from '../ask';
 import { IconButton } from '../icons';
-import { t } from '../i18n';
+import { t, tn } from '../i18n';
 import { TranslationsHint } from '../language';
 
 const EMPTY: EventInput = {
@@ -46,6 +47,7 @@ const KINDS = {
     listTitle: t('Kommend und öffentlich'),
     empty: t('Noch keine öffentlichen Einträge.'),
     hint: null,
+    filesHint: t('Die Dateien sieht jeder, der den Termin sieht, auch ohne Anmeldung.'),
   },
   internal: {
     source: sources.calendarEntries,
@@ -57,6 +59,7 @@ const KINDS = {
     listTitle: t('Kommend im internen Kalender'),
     empty: t('Noch keine internen Termine.'),
     hint: t('Diese Termine sehen nur Angemeldete mit dem internen Kalender. Die öffentlichen Termine bleiben davon getrennt.'),
+    filesHint: t('Die Dateien sieht jeder, der den internen Kalender sieht.'),
   },
 };
 
@@ -69,6 +72,8 @@ export default function TermineVerwalten({ onToast, internal = false }: { onToas
   const { data, error, loading, reload } = useAsync(kind.source.load, kind.source.deps, kind.source.key);
   const [editing, setEditing] = useState<number | 'new' | null>(null);
   const [form, setForm] = useState<EventInput>(EMPTY);
+  // Dateien am Termin (z. B. Flyer, Ablaufplan): gleich hochgeladen, am Termin gespeichert erst mit „Speichern“
+  const [files, setFiles] = useState<Attachment[]>([]);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -77,6 +82,7 @@ export default function TermineVerwalten({ onToast, internal = false }: { onToas
   function startEdit(ev: PublicEvent | null) {
     setFormError(null);
     setForm(ev ? toInput(ev) : EMPTY);
+    setFiles(ev?.files ?? []);
     setEditing(ev ? ev.id : 'new');
     window.scrollTo(0, 0);
   }
@@ -88,7 +94,7 @@ export default function TermineVerwalten({ onToast, internal = false }: { onToas
     if (!form.start_date) return setFormError(t('Bitte ein Startdatum angeben.'));
     setBusy(true);
     // Den Anmeldeschluss gibt es nur im internen Kalender.
-    const data: EventInput = internal ? form : { ...form, respond_until: undefined };
+    const data: EventInput = { ...(internal ? form : { ...form, respond_until: undefined }), attachments: files.map((f) => f.uid) };
     try {
       if (editing === 'new') {
         await kind.create(data);
@@ -173,6 +179,13 @@ export default function TermineVerwalten({ onToast, internal = false }: { onToas
             <span>{t('Link (optional)')}</span>
             <input type="url" placeholder="https://…" value={form.url} onChange={set('url')} />
           </label>
+          <AttachmentsField
+            id={`event-files-${internal ? 'internal' : 'public'}`}
+            items={files}
+            onAdd={(a) => setFiles((list) => [...list, a])}
+            onRemove={(uid) => setFiles((list) => list.filter((f) => f.uid !== uid))}
+          />
+          <p className="muted small">{kind.filesHint}</p>
           {formError && (
             <p className="form-error" role="alert">
               {formError}
@@ -210,6 +223,7 @@ export default function TermineVerwalten({ onToast, internal = false }: { onToas
                 <div className="row-sub">
                   {formatEventWhen(ev)}
                   {ev.location && ` · ${ev.location}`}
+                  {(ev.files ?? []).length > 0 && ` · ${tn('{count} Datei', '{count} Dateien', (ev.files ?? []).length)}`}
                 </div>
                 <div className="row-actions icon-row">
                   <IconButton icon="edit" label={t('Bearbeiten')} onClick={() => startEdit(ev)} />

@@ -71,7 +71,10 @@ const STATIC_CACHE = 'kompanie-static-' + BUILD;
 // v2: v1 konnte Antworten von /admin/ enthalten (z. B. eine Datensicherung); beim Aktivieren gelöscht.
 const DATA_CACHE = 'kompanie-data-v2';
 const DOCS_CACHE = 'kompanie-docs-v1';
-/** Anhänge an Terminen aus Google Kalender (<App>/terminanhang/…), offline verfügbar, sobald einmal geöffnet. */
+/**
+ * Anhänge an Terminen aus Google Kalender (<App>/terminanhang/…) und Dateien an Terminen der App (<App>/anhang/…, per
+ * fetch geladen), offline verfügbar, sobald einmal geöffnet.
+ */
 const EVENT_FILES_CACHE = 'kompanie-terminanhaenge-v1';
 const BADGES_CACHE = 'kompanie-badges-v1';
 const HELP_IMAGES_CACHE = 'kompanie-hilfebilder-v1';
@@ -388,8 +391,8 @@ async function galleryVideo(request) {
 
 /**
  * Downloads: Dateianhang (Schwarzes Brett, E-Mails, <App>/anhang/<Kennung>) und Datensicherung (<App>/sicherung), auch als
- * ?kompanie_app=… oder ?r=/…. Immer durchreichen: Ein Download-Link ist eine Navigation, darf aber nie als App-Seite
- * gespeichert oder durch sie ersetzt werden; die Rechte prüft jedes Mal der Server.
+ * ?kompanie_app=… oder ?r=/…. Als Navigation immer durchreichen: Ein Download-Link darf nie als App-Seite gespeichert
+ * oder durch sie ersetzt werden; die Rechte prüft jedes Mal der Server.
  */
 const DOWNLOAD = /^(anhang\/[a-f0-9]{32}|sicherung)\/?$/;
 function isAttachment(url) {
@@ -912,7 +915,12 @@ self.addEventListener('fetch', (event) => {
     if (request.destination === 'video' && request.headers.has('range')) event.respondWith(galleryVideo(request));
     return;
   }
-  if (isAttachment(url)) return;
+  if (isAttachment(url)) {
+    // Download-Links (Navigation) durchreichen. Per fetch() lädt die App nur Dateien an Terminen der App
+    // (eventAttachments.tsx, PDF-Ansicht): wie die Anhänge aus Google offline aufheben.
+    if (request.mode !== 'navigate') event.respondWith(eventFileNetworkFirst(request));
+    return;
+  }
   if (isEventFile(url)) {
     // Direkt aufgerufen (neuer Tab, Download-Link): durchreichen, nicht als App-Seite speichern.
     if (request.mode !== 'navigate') event.respondWith(eventFileNetworkFirst(request));

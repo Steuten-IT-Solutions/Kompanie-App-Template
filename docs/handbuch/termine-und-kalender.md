@@ -21,8 +21,9 @@ Tippe unten auf **{bereich.events}**. Meist ist das auch die Startseite der App.
 ## So gehst du vor
 ### Einen Termin ansehen
 1. Tippe auf den Termin. Er klappt auf und zeigt die Beschreibung, falls es eine gibt.
-2. Tippe bei Bedarf auf einen der Knöpfe darunter (siehe unten).
-3. Tippe noch einmal auf den Termin, um ihn wieder zuzuklappen.
+2. Hat der Termin Dateien, z. B. einen Flyer, stehen sie mit 📎 unter der Beschreibung. Tippe darauf: PDFs und Bilder öffnen sich in der App, andere Dateien lädst du mit **Herunterladen** herunter. Einmal geöffnet, steht **offline verfügbar** dabei.
+3. Tippe bei Bedarf auf einen der Knöpfe darunter (siehe unten).
+4. Tippe noch einmal auf den Termin, um ihn wieder zuzuklappen.
 
 ![Aufgeklappter Termin mit Beschreibung und den Knöpfen „Kalender“ und „Karte“](bild:termine-und-kalender-termin)
 
