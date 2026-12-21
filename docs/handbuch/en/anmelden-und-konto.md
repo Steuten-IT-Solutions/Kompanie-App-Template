@@ -3,7 +3,7 @@ titel: My account
 ---
 Your account holds your name, your role, your email address, your mobile number and your address. Here you set up notifications and the appearance, change your password and log out. As a {rolle.member}, you also enter your birthday and your joining date here.
 
-![My account with name, role and the Birthday card](bild:anmelden-und-konto)
+![My account with name, role and the collapsed sections](bild:anmelden-und-konto)
 
 ## How to open this page
 Tap **My area** at the bottom and choose **Account** in the menu at the top. If there is nothing else for you under **My area** (e.g. as a candidate), the account opens directly, without a menu.
@@ -11,6 +11,8 @@ Tap **My area** at the bottom and choose **Account** in the menu at the top. If 
 ![Expanded menu under My area with the Account entry](bild:anmelden-und-konto-menue)
 
 ## What you see here
+Your name and role are at the top. All sections below start collapsed, so you see them all at a glance. Tap the heading of a section to expand it, and tap it again to collapse it. If you come from **Set up signature** on the board or in an email, the **Signature** section is already expanded.
+
 - **Name and role**: your name and your role, e.g. {rolle.member}, and your photo if someone has uploaded one. Anyone allowed to create members can change the photo.
 - **Contact**: your email address, mobile number and address, as {kompanie.name} has them.
 - **Birthday** (only for {rolle.member} accounts, if {kompanie.name} uses {bereich.birthdays}): your birthday and who sees it.

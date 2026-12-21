@@ -111,6 +111,13 @@ async function openKonto(page: Page) {
   await expect(logout).toBeVisible();
 }
 
+/** Auf der Konto-Seite einen Bereich aufklappen (alle beginnen eingeklappt); bleibt offen, wenn er es schon ist. */
+async function kontoBereich(page: Page, name: string) {
+  const toggle = page.locator('.account-fold > h3').getByRole('button', { name, exact: true });
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+}
+
 /** Auf der Seite eines Mitglieds in der Verwaltung „Konto und Rolle“ aufklappen (ganz unten). */
 async function memberAccount(page: Page) {
   const toggle = page.locator('.member-account .fold-toggle');
@@ -3504,15 +3511,16 @@ test('Mitglied ändert sein Passwort und bleibt angemeldet', async ({ page }) =>
   const NEW = 'Neues-Testpasswort-1';
   await login(page, 'mitglied2');
   await openKonto(page);
+  await kontoBereich(page, 'Passwort ändern');
 
   await page.getByLabel('Aktuelles Passwort').fill('falsch');
   await page.getByLabel(/^Neues Passwort \(/).fill(NEW);
   await page.getByLabel('Neues Passwort wiederholen').fill(NEW);
-  await page.getByRole('button', { name: 'Passwort ändern' }).click();
+  await page.locator('form').getByRole('button', { name: 'Passwort ändern' }).click();
   await expect(page.locator('.form-error')).toHaveText('Das aktuelle Passwort ist falsch.');
 
   await page.getByLabel('Aktuelles Passwort').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Passwort ändern' }).click();
+  await page.locator('form').getByRole('button', { name: 'Passwort ändern' }).click();
   await expect(page.locator('.toast')).toContainText('Passwort geändert');
   await shot(page, '9-konto');
 
@@ -3522,10 +3530,11 @@ test('Mitglied ändert sein Passwort und bleibt angemeldet', async ({ page }) =>
 
   await login(page, 'mitglied2', NEW);
   await openKonto(page);
+  await kontoBereich(page, 'Passwort ändern');
   await page.getByLabel('Aktuelles Passwort').fill(NEW);
   await page.getByLabel(/^Neues Passwort \(/).fill(PASSWORD);
   await page.getByLabel('Neues Passwort wiederholen').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Passwort ändern' }).click();
+  await page.locator('form').getByRole('button', { name: 'Passwort ändern' }).click();
   await expect(page.locator('.toast')).toContainText('Passwort geändert');
 });
 
@@ -3534,6 +3543,7 @@ test('Mitglied wählt die Darstellung hell oder dunkel unabhängig vom Gerät', 
   await page.emulateMedia({ colorScheme: 'light' });
   await login(page, 'mitglied2');
   await openKonto(page);
+  await kontoBereich(page, 'Darstellung');
   const choice = page.getByRole('navigation', { name: 'Darstellung' });
   await expect(choice.getByRole('button', { name: 'Wie Gerät' })).toHaveAttribute('aria-pressed', 'true');
   const light = await bg();
@@ -3553,6 +3563,8 @@ test('Mitglied wählt die Darstellung hell oder dunkel unabhängig vom Gerät', 
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   expect(await bg()).toBe(light);
+  // Nach dem Neuladen ist der Bereich wieder eingeklappt.
+  await kontoBereich(page, 'Darstellung');
   await expect(page.getByRole('navigation', { name: 'Darstellung' }).getByRole('button', { name: 'Hell' })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -3587,6 +3599,7 @@ test('Knopf in der Kopfzeile wechselt hell und dunkel, auch ohne Anmeldung', asy
   await login(page, 'mitglied2');
   await expect(page.locator('.topbar').getByRole('button', { name: 'Konto' })).toHaveCount(0);
   await openKonto(page);
+  await kontoBereich(page, 'Darstellung');
   const choice = page.getByRole('navigation', { name: 'Darstellung' });
   await page.locator('.topbar').getByRole('button', { name: 'Helle Darstellung' }).click();
   await expect(choice.getByRole('button', { name: 'Hell' })).toHaveAttribute('aria-pressed', 'true');
@@ -3820,6 +3833,7 @@ test.describe('Android', () => {
     await expect(page.locator('.tabbar').getByRole('button', { name: 'Meins' })).toBeVisible();
     await expect(once).toHaveCount(0);
     await openKonto(page);
+    await kontoBereich(page, 'Benachrichtigungen');
     await page.getByRole('button', { name: 'Benachrichtigungen einstellen' }).click();
     await expect(page.getByLabel('Punkte: neue Einträge')).toBeChecked();
     await expect(page.getByLabel('Kasse: neue Einträge')).toBeChecked();
@@ -3899,6 +3913,7 @@ test.describe('Android', () => {
     await expect(page.getByText('Benachrichtigungen sind an')).toBeVisible();
     await expect(hint).toHaveCount(0);
     await openKonto(page);
+    await kontoBereich(page, 'Benachrichtigungen');
     await page.getByRole('button', { name: 'Benachrichtigungen einstellen' }).click();
     for (const label of [
       'Punkte: neue Einträge',
@@ -4416,10 +4431,11 @@ test('Vorschau: Admin sieht die App als Mitglied und ohne Anmeldung, nur zum Ans
 
   // Nur ansehen: Der Server lehnt Änderungen ab, die App zeigt die Meldung.
   await openKonto(page);
+  await kontoBereich(page, 'Passwort ändern');
   await page.getByLabel('Aktuelles Passwort').fill(ADMIN_PASSWORD);
   await page.getByLabel(/^Neues Passwort \(/).fill('Vorschau-Passwort-1');
   await page.getByLabel('Neues Passwort wiederholen').fill('Vorschau-Passwort-1');
-  await page.getByRole('button', { name: 'Passwort ändern' }).click();
+  await page.locator('form').getByRole('button', { name: 'Passwort ändern' }).click();
   await expect(page.locator('.form-error')).toHaveText('In der Vorschau kannst du nichts ändern.');
   await expect(banner).toBeVisible();
 
@@ -4750,6 +4766,7 @@ test('iPhone: Banner führt zur bebilderten Installationsanleitung', async ({ pa
 
   await login(page, 'mitglied1');
   await openKonto(page);
+  await kontoBereich(page, 'App aufs Handy holen');
   await page.getByRole('button', { name: 'App installieren' }).click();
   await expect(page.locator('.topbar-title')).toHaveText('App installieren');
 });
@@ -5075,6 +5092,7 @@ test('Sprachen: Admin schaltet Englisch ein, Flagge oben, Wahl gilt am Konto, zu
     await menu.locator('.admin-menu-toggle').click();
     await menu.locator('.admin-menu-list').getByRole('button', { name: 'Account', exact: true }).click();
   }
+  await kontoBereich(page, 'Language');
   const card = page.locator('.account-card', { hasText: 'Language' });
   await expect(card.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true');
   await card.getByRole('button', { name: 'Deutsch' }).click();
@@ -8357,6 +8375,7 @@ test('Schwarzes Brett: Signatur einrichten (Sprung ins Konto, Entwurf bleibt), e
   await login(page, 'admin', ADMIN_PASSWORD);
   // Ausgangslage: keine Signatur
   await openKonto(page);
+  await kontoBereich(page, 'Signatur');
   const signatureCard = page.locator('.signature-card');
   // Erst wenn die Signatur geladen ist, steht fest, ob es eine gibt (sonst bliebe eine aus einem früheren Lauf stehen).
   await expect(
@@ -8406,6 +8425,7 @@ test('Schwarzes Brett: Signatur einrichten (Sprung ins Konto, Entwurf bleibt), e
 
   // Signatur ändern: die Nachricht bleibt, wie sie ist.
   await openKonto(page);
+  await kontoBereich(page, 'Signatur');
   await page.locator('.signature-card').getByRole('button', { name: 'Ändern' }).click();
   await page.locator('.signature-card').getByLabel('Signatur').fill('Ganz andere Signatur');
   await page.locator('.signature-card').getByRole('button', { name: 'Speichern' }).click();
@@ -8768,6 +8788,7 @@ test('Geburtstage: Mitglied trägt seinen ein, ein anderes sieht ihn unter „An
   autoAsk(member);
   await login(member, 'mitglied1');
   await openKonto(member);
+  await kontoBereich(member, 'Geburtstag');
   const card = member.locator('.birthday-card');
   await card.getByLabel('Tag').selectOption(String(in3.getDate()));
   await card.getByLabel('Monat').selectOption(String(in3.getMonth() + 1));
@@ -8852,6 +8873,8 @@ test('Seite in der Mitgliederliste: Geburtstag und Eintrittsjahr nur, wem das Mi
   autoAsk(member);
   await login(member, 'mitglied2');
   await openKonto(member);
+  await kontoBereich(member, 'Geburtstag');
+  await kontoBereich(member, 'Eintritt');
   const birthday = member.locator('.birthday-card');
   await birthday.getByLabel('Tag').selectOption('12');
   await birthday.getByLabel('Monat').selectOption('3');
@@ -8874,6 +8897,8 @@ test('Seite in der Mitgliederliste: Geburtstag und Eintrittsjahr nur, wem das Mi
     '01.04.2005',
   );
   await openKonto(member);
+  await kontoBereich(member, 'Geburtstag');
+  await kontoBereich(member, 'Eintritt');
 
   // Ein anderes Mitglied sieht beides auf der Seite.
   const today = new Date();

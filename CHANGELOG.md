@@ -41,6 +41,12 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   nächsten Öffnen oder nach einem Funkloch dort weiter, wo sie stand, ohne Angekommenes doppelt zu schicken. Ein Hinweis
   oben in der App zeigt, wie weit es ist.
 
+### Geändert
+- **Konto-Seite mit eingeklappten Bereichen**: Unter [Meins → Konto](app:meins/konto) sind alle Bereiche (Kontakt,
+  Geburtstag, Benachrichtigungen, Signatur, Darstellung, Kalender abonnieren, KI-Assistenten, Passwort ändern usw.)
+  zunächst eingeklappt; nur Name und Rolle stehen offen da. Ein Tipp auf die Überschrift klappt einen Bereich auf.
+  Wer von **Signatur einrichten** am Brett oder bei einer E-Mail kommt, findet die Signatur schon aufgeklappt.
+
 ## [0.16.0] – 2026-12-21
 
 ### Neu

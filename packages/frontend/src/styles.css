@@ -2565,6 +2565,40 @@ code {
 .install-konto {
   margin-top: 12px;
 }
+/* Konto: Bereiche beginnen eingeklappt (accountCard.tsx); der ganze Kopf der Karte ist zum Antippen */
+.account-fold {
+  padding: 0;
+}
+.account-fold > h3 {
+  margin: 0;
+}
+.account-fold-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  text-align: left;
+}
+.account-fold-toggle[aria-expanded='true'] {
+  padding-bottom: 4px;
+}
+.account-fold-toggle[aria-expanded='true'] .fold-arrow {
+  transform: rotate(90deg);
+}
+.account-fold-body {
+  padding: 0 16px 16px;
+}
 .theme-choice {
   margin: 12px 0 0;
 }
