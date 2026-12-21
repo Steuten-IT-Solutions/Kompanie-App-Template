@@ -243,6 +243,19 @@ $c->ok($d->request('POST', '/users', ['name' => 'X', 'email' => 'kpwp-neu@exampl
 $c->ok(wp_authenticate($u['username'], $u['password']) instanceof WP_User, 'Anmeldung mit Startpasswort bei WordPress');
 wp_delete_user($u['id']);
 
+$c->section('Anmeldung verlängern');
+// Beim Verlängern nach 30 Tagen bleibt das Sitzungstoken: Anfragen mit dem alten Cookie bleiben angemeldet
+// (Session::maybeRenew; ein sofort gelöschtes Token gab beim Öffnen das Push-Abo des Geräts frei).
+$tokens = WP_Session_Tokens::get_instance($admin);
+$oldExpiry = time() + KompanieApp\WordPress\Session::LIFETIME - KompanieApp\WordPress\Session::RENEW_AFTER - DAY_IN_SECONDS;
+$token = $tokens->create($oldExpiry);
+$oldCookie = wp_generate_auth_cookie($admin, $oldExpiry, 'logged_in', $token);
+$c->ok(KompanieApp\WordPress\Session::extendToken($admin, $token, time()), 'Sitzungstoken verlängert');
+$c->ok(abs((int) ($tokens->get($token)['expiration'] ?? 0) - (time() + KompanieApp\WordPress\Session::LIFETIME)) < 60, 'Neue Ablaufzeit 400 Tage ab jetzt, gleiches Token');
+$c->ok(wp_validate_auth_cookie($oldCookie, 'logged_in') === $admin, 'Altes Cookie bleibt nach dem Verlängern gültig');
+$c->ok(!KompanieApp\WordPress\Session::extendToken($admin, 'gibt-es-nicht', time()), 'Unbekanntes Token wird nicht verlängert');
+$tokens->destroy($token);
+
 $c->section('Benutzername ändern');
 // WordPress schreibt user_login bei wp_update_user() nicht; die App ändert ihn direkt, ID und Daten bleiben.
 $d->actAs($admin);

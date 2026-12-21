@@ -258,11 +258,16 @@ try {
 
     $old = $cookieOf($login('max', 'neues-max-passwort'));
     $kernel->db()->execute('UPDATE {sessions} SET renewed_at = ? WHERE token_hash = ?', [gmdate('Y-m-d H:i:s', time() - 31 * 86400), hash('sha256', (string) $old)]);
+    $csrfBefore = $as($old, 'GET', 'auth/csrf')[1]['token'];
     $r = $as($old, 'GET', 'config');
     $renewed = $cookieOf($r);
-    $c->ok($renewed !== null && $renewed !== $old, 'Nach 30 Tagen verlängert sich die Sitzung beim Öffnen (neuer Schlüssel)');
-    $c->ok($as($old, 'GET', 'me')[0] === 401 && $as($renewed, 'GET', 'me')[0] === 200, 'Alter Schlüssel ungültig, neuer gültig');
-    $c->ok($as($renewed, 'GET', 'auth/csrf')[1]['token'] === $r[1]['csrf']['token'], 'CSRF-Token der Antwort passt zur neuen Sitzung');
+    $row = $kernel->db()->selectOne('SELECT renewed_at, expires_at FROM {sessions} WHERE token_hash = ?', [hash('sha256', (string) $old)]);
+    $c->ok($renewed === $old && str_contains($r[2]['set-cookie'], 'expires=')
+        && abs((int) strtotime($row['expires_at'] . ' UTC') - (time() + Sessions::LIFETIME)) < 60
+        && abs((int) strtotime($row['renewed_at'] . ' UTC') - time()) < 60, 'Nach 30 Tagen verlängert sich die Sitzung beim Öffnen (gleicher Schlüssel, neue Ablaufzeit)');
+    // Anfragen, die beim Öffnen gleichzeitig mit dem alten Cookie unterwegs sind, bleiben angemeldet (Änderungsprotokoll 18.12.2026).
+    $c->ok($as($old, 'GET', 'me')[0] === 200 && $cookieOf($as($old, 'GET', 'config')) === null, 'Nach der Verlängerung weiter angemeldet, kein zweites Verlängern');
+    $c->ok($r[1]['csrf']['token'] === $csrfBefore, 'CSRF-Token bleibt nach der Verlängerung gültig');
 
     // Daten der App auf dem Gerät zurücksetzen (Http\DeviceReset): nur per POST, nur ohne Anmeldung, nicht von fremden Seiten
     $reset = static fn (string $method, array $h = []) => $d->send($method, $base . 'index.php?r=/zuruecksetzen', $h, null);
