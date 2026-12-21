@@ -29,6 +29,16 @@ Bist du schon in einem Album, tippst du dort oben auf **Bilder und Videos in die
 3. Setze den Haken beim Einverständnis.
 4. Tippe auf **Einreichen**. Die App lädt die Dateien nacheinander hoch und zeigt, wie weit sie ist, bei einem Video auch in Prozent. Lass die Seite dabei offen.
 
+### Aus der Galerie des Handys teilen (Android)
+
+Hast du die App auf einem Android-Handy installiert, geht es auch andersherum:
+
+1. Markiere in der Galerie oder Fotos-App deines Handys ein oder mehrere Bilder und Videos.
+2. Tippe auf **Teilen** und wähle die App deiner Kompanie.
+3. Die App öffnet diese Seite, die Dateien sind schon ausgewählt. Wähle das **Album**, setze den Haken und tippe auf **Einreichen**.
+
+Die geteilten Dateien bleiben auf dem Handy, bis du sie einreichst oder andere Dateien auswählst. Dateien in anderen Formaten (z. B. GIF oder HEIC) übernimmt die App nicht und sagt dir, wie viele es waren.
+
 ### Eine Einreichung zurückziehen
 
 Solange ein Bild oder Video auf die Freigabe wartet, tippst du daneben auf **Zurückziehen** und bestätigst. Die Datei wird gelöscht.
@@ -37,6 +47,7 @@ Solange ein Bild oder Video auf die Freigabe wartet, tippst du daneben auf **Zur
 
 - Fehlt der Knopf **Bilder und Videos einreichen** (auch im Album), hat ein Admin das Einreichen ausgeschaltet. Schon eingereichte Bilder und Videos bleiben und werden weiter geprüft.
 - Der Server entfernt beim Einreichen eines Bildes Metadaten wie den Aufnahmeort und speichert das Bild höchstens so groß wie die übrigen Bilder der {bereich.gallery}. Nutzt die {bereich.gallery} Google Drive, kommt das Bild danach im Hintergrund in einen privaten Ordner in Drive und erst mit der Freigabe ins Album.
+- Die App erscheint beim Teilen nur, wenn sie über Chrome oder Samsung Internet installiert ist. Auf dem iPhone und in Firefox gibt es das nicht, dort wählst du die Dateien wie oben auf dieser Seite. War die App schon vorher installiert, kann es ein paar Tage dauern, bis Android sie beim Teilen anbietet (das Handy holt sich die Änderung, wenn es lädt und im WLAN ist). Schneller geht es, wenn du die App entfernst und neu installierst.
 - Ein Video lädt die App in Stücken hoch, so klappt es auch mit großen Handyvideos. Als Vorschau nimmt sie ein Standbild aus der ersten Sekunde.
 - Wer prüft, bekommt eine Benachrichtigung, wenn du Bilder oder Videos einreichst. Du bekommst eine, sobald ein Bild oder Video freigegeben oder abgelehnt ist (unter **Meins → Benachrichtigungen** einstellbar).
 - Abgelehnte Bilder und Videos löscht der Server sofort; der Grund bleibt hier stehen.

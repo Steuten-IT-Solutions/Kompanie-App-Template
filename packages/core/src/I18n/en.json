@@ -5514,5 +5514,10 @@
   },
   "Achtung: Eingeschränkte {documents} sieht am Termin jeder mit dem internen Kalender.": "Note: restricted {documents} can be seen at the event by anyone with the internal calendar.",
   "Wird öffentlich:": "Becomes public:",
-  "Ein Dokument an einem öffentlichen Termin kann jeder öffnen, der den Termin sieht, auch ohne Anmeldung. Das gilt auch für Dokumente, die im Bereich {documents} nur intern oder eingeschränkt sind.": "Anyone who can see a public event can open its documents, also without logging in. This also applies to documents that are only internal or restricted in the {documents} section."
+  "Ein Dokument an einem öffentlichen Termin kann jeder öffnen, der den Termin sieht, auch ohne Anmeldung. Das gilt auch für Dokumente, die im Bereich {documents} nur intern oder eingeschränkt sind.": "Anyone who can see a public event can open its documents, also without logging in. This also applies to documents that are only internal or restricted in the {documents} section.",
+  "{files} aus dem Teilen übernommen. Wähle das Album und reiche sie ein.": "{files} taken over from sharing. Choose the album and submit them.",
+  "{count} geteilte Dateien haben ein Format, das die Galerie nicht annimmt.": {
+    "one": "{count} shared file has a format the gallery does not accept.",
+    "other": "{count} shared files have a format the gallery does not accept."
+  }
 }

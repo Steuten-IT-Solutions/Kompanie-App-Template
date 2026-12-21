@@ -61,6 +61,10 @@
  *   liefert weniger, als ein 4K-Handyvideo braucht. Der Service Worker beantwortet die Anfrage des Players (Range ab einer
  *   Stelle) mit vielen Ausschnitten am Stück, von denen VIDEO_PARALLEL gleichzeitig unterwegs sind. Nichts
  *   wird gespeichert. Nur für den Player (destination video); fetch() der App (Herunterladen) geht direkt.
+ * - Teilen an die App (share_target im Manifest, Http\ShareTarget): Teilt jemand Bilder oder Videos an die installierte
+ *   App, kommen sie per POST an die Adresse der App mit ?kompanie-teilen=1. Der Service Worker legt sie im Speicher
+ *   SHARE_CACHE ab (die vorigen fallen weg) und öffnet „Bilder und Videos einreichen“ (#/galerie/einreichen), wo die App
+ *   sie übernimmt (sharedFiles.ts). Zum Server geht dabei nichts.
  * Wo API und Programmdateien liegen, steht in den Parametern ?api=…&assets=…
  * Beim Abmelden löscht die App alle Speicher.
  */
@@ -83,6 +87,10 @@ const PHOTOS_MAX = 600;
 const PHOTOS_LARGE_MAX = 80;
 const IMAGES_CACHE = 'kompanie-bilder-v1';
 const IMAGES_MAX = 500;
+/** An die App geteilte Bilder und Videos, bis sie eingereicht sind (gleich in src/sharedFiles.ts). */
+const SHARE_CACHE = 'kompanie-geteilt-v1';
+const SHARE_PARAM = 'kompanie-teilen';
+const SHARE_FIELD = 'media';
 // Gerüste der Seiten, von der App selbst gespeichert (src/skeleton.tsx); bleiben bei einem Update.
 const VIEWS_CACHE = 'kompanie-ansicht-';
 const params = new URL(self.location.href).searchParams;
@@ -180,6 +188,7 @@ self.addEventListener('activate', (event) => {
                   HELP_IMAGES_CACHE,
                   PHOTOS_CACHE,
                   IMAGES_CACHE,
+                  SHARE_CACHE,
                 ].includes(k) && !k.startsWith(VIEWS_CACHE),
             )
             .map((k) => caches.delete(k)),
@@ -893,9 +902,45 @@ async function announce(key, ok) {
   for (const w of windows) w.postMessage({ type: 'kompanie-data', url: key });
 }
 
+/**
+ * Geteilte Bilder und Videos entgegennehmen: im Speicher ablegen (je Datei eine Antwort mit Name und Änderungszeit in
+ * Kopfzeilen, Schlüssel in Reihenfolge) und mit 303 zu „Bilder und Videos einreichen“ weiterleiten. Die Adresse der App
+ * bleibt dabei dieselbe (ohne den Parameter), damit sie als App-Seite gilt.
+ */
+async function receiveShare(request, url) {
+  const target = new URL(url.href);
+  target.searchParams.delete(SHARE_PARAM);
+  target.hash = '#/galerie/einreichen';
+  try {
+    const form = await request.formData();
+    const files = form.getAll(SHARE_FIELD).filter((f) => typeof f !== 'string');
+    await caches.delete(SHARE_CACHE);
+    const cache = await caches.open(SHARE_CACHE);
+    const stamp = Date.now();
+    for (const [i, file] of files.entries()) {
+      const headers = new Headers({
+        'Content-Type': file.type || 'application/octet-stream',
+        'X-Kompanie-Name': encodeURIComponent(file.name || ''),
+        'X-Kompanie-Modified': String(file.lastModified || stamp),
+      });
+      await cache.put(
+        self.registration.scope + '?kompanie-geteilt=' + stamp + '-' + String(i).padStart(4, '0'),
+        new Response(file, { headers }),
+      );
+    }
+  } catch {
+    // Nicht lesbar oder kein Platz: Die App öffnet das Formular trotzdem, dort lassen sich Dateien von Hand wählen.
+  }
+  return Response.redirect(target.href, 303);
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
+  if (request.method === 'POST' && url.origin === self.location.origin && url.searchParams.has(SHARE_PARAM)) {
+    event.respondWith(receiveShare(request, url));
+    return;
+  }
   if (request.method !== 'GET') {
     // Eigene Änderung: Nichts gilt mehr als eben frisch geholt.
     // Ausnahme wie in der App (api.ts): die Abfrage des Push-Status beim Start ändert nichts an den Daten.

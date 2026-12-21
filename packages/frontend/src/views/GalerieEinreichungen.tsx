@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, can, type GallerySubmission } from '../api';
 import { goBack } from '../router';
 import { Empty, ErrorBox, FileInput, Loading, useAsync } from '../ui';
@@ -6,12 +6,14 @@ import { confirmAsk, promptAsk } from '../ask';
 import { IconButton } from '../icons';
 import { InternToggle } from '../galleryIntern';
 import { VIDEO_ACCEPT, countFiles, isVideoFile, submitVideo } from '../videoUpload';
-import { t } from '../i18n';
+import { t, tn } from '../i18n';
+import { clearSharedFiles, readSharedFiles, type SharedFiles } from '../sharedFiles';
 
 /**
  * Bilder und Videos (Issue #350) für die Galerie einreichen (submit_gallery) und Einreichungen prüfen (review_gallery),
  * Issue #286. Unter Galerie → „Bilder und Videos einreichen“ bzw. „Einreichungen prüfen“. Aus einem Album heraus
- * (#/galerie/einreichen/<album>) ist dieses Album schon gewählt, und „‹ Zum Album“ führt dorthin zurück.
+ * (#/galerie/einreichen/<album>) ist dieses Album schon gewählt, und „‹ Zum Album“ führt dorthin zurück. Hat jemand
+ * Bilder oder Videos über das Teilen-Menü des Handys an die App geschickt (sharedFiles.ts), sind sie schon ausgewählt.
  */
 export default function GalerieEinreichungen({
   mode,
@@ -46,6 +48,36 @@ function Submit({ albumId, onToast }: { albumId?: number; onToast: (msg: string)
   const [files, setFiles] = useState<File[]>([]);
   const [progress, setProgress] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [shared, setShared] = useState<SharedFiles | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const formShown = data !== undefined && data !== null && data.enabled !== false && data.albums.length > 0;
+
+  // Geteilte Dateien übernehmen, sobald das Formular da ist. Auch ins Dateifeld legen, damit es ihre Namen zeigt
+  // (DataTransfer; klappt das nicht, gilt trotzdem die Auswahl hier, das Feld ist dann nicht Pflicht).
+  useEffect(() => {
+    if (!formShown) return;
+    let gone = false;
+    readSharedFiles()
+      .then((found) => {
+        if (gone || (found.files.length === 0 && found.skipped === 0)) return;
+        const input = inputRef.current;
+        if (input && found.files.length > 0) {
+          try {
+            const list = new DataTransfer();
+            found.files.forEach((f) => list.items.add(f));
+            input.files = list.files;
+          } catch {
+            // Browser ohne DataTransfer-Konstruktor: Auswahl nur hier
+          }
+        }
+        setFiles(found.files);
+        setShared(found);
+      })
+      .catch(() => undefined);
+    return () => {
+      gone = true;
+    };
+  }, [formShown]);
 
   async function send() {
     setFormError(null);
@@ -74,6 +106,10 @@ function Submit({ albumId, onToast }: { albumId?: number; onToast: (msg: string)
       onToast(t('{files} eingereicht', { files: countFiles(files) }));
       setFiles([]);
       setConsent(false);
+      if (shared) {
+        setShared(null);
+        void clearSharedFiles();
+      }
     } catch (e) {
       const message = (e as Error).message;
       setFormError(done > 0 ? t('{count} eingereicht, dann: {error}', { count: done, error: message }) : message);
@@ -120,14 +156,35 @@ function Submit({ albumId, onToast }: { albumId?: number; onToast: (msg: string)
             <label className="field">
               <span>{t('Bilder oder Videos')}</span>
               <FileInput
+                inputRef={inputRef}
                 accept={`.jpg,.jpeg,.png,.webp,${VIDEO_ACCEPT}`}
                 multiple
-                required
+                required={files.length === 0}
                 disabled={busy}
-                onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
+                onChange={(e) => {
+                  setFiles(Array.from(e.target.files ?? []));
+                  // Andere Dateien gewählt: die geteilten werden nicht mehr gebraucht
+                  if (shared) {
+                    setShared(null);
+                    void clearSharedFiles();
+                  }
+                }}
               />
               <span className="small muted">{t('Bilder als JPG, PNG oder WebP, Videos als MP4 oder WebM bis 1 GB.')}</span>
             </label>
+            {shared && (
+              <p className="small" role="status">
+                {shared.files.length > 0 &&
+                  t('{files} aus dem Teilen übernommen. Wähle das Album und reiche sie ein.', { files: countFiles(shared.files) })}
+                {shared.files.length > 0 && shared.skipped > 0 && ' '}
+                {shared.skipped > 0 &&
+                  tn(
+                    '{count} geteilte Datei hat ein Format, das die Galerie nicht annimmt.',
+                    '{count} geteilte Dateien haben ein Format, das die Galerie nicht annimmt.',
+                    shared.skipped,
+                  )}
+              </p>
+            )}
             <label className="toggle">
               <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required />
               <span>{t('Ich habe die Rechte an den Bildern und Videos, und die erkennbaren Personen sind einverstanden.')}</span>
