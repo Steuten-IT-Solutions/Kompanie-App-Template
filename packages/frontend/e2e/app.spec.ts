@@ -2713,6 +2713,7 @@ test('Galerie: Bilder einreichen, prüfen, freigeben und ablehnen (Issue #286)',
 });
 
 test('Galerie: Bilder und Videos über das Teilen-Menü an die App schicken (share_target)', async ({ page }) => {
+  test.setTimeout(150_000);
   const n = Date.now() % 1000000;
   const title = `Geteilt ${n}`;
   await login(page, 'admin', ADMIN_PASSWORD);
@@ -2817,8 +2818,11 @@ test('Galerie: Bilder und Videos über das Teilen-Menü an die App schicken (sha
   await expect(direct.getByRole('button', { name: 'Hochladen' })).toBeDisabled();
   await direct.getByLabel('Album').selectOption({ label: `2026 · ${title}` });
   await direct.getByRole('button', { name: 'Hochladen' }).click();
-  await expect(page.locator('.toast')).toHaveText('1 Bild hochgeladen');
-  await expect(page).toHaveURL(new RegExp(`#/galerie/${albumId}$`));
+  // Der Service Worker steuert die Seite: Mit Background Fetch lädt Chromium selbst hoch, die App geht zur Übersicht.
+  // Die Meldung „hochgeladen“ kommt vom Service Worker; Chromium schickt ihm das Ende hier erst nach etwa 30 Sekunden.
+  await expect(page.locator('.toast')).toHaveText(/^Lädt im Hintergrund hoch/);
+  await expect(page).toHaveURL(/#\/galerie$/);
+  await expect(page.locator('.toast')).toHaveText('1 Bild hochgeladen', { timeout: 60000 });
   expect(await page.evaluate(() => caches.has('kompanie-geteilt-v1'))).toBe(false);
   const uploads = await page.evaluate(async (id) => {
     const cfg = window.KOMPANIE_CONFIG!;

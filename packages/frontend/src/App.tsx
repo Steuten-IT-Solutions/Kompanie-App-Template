@@ -11,6 +11,8 @@ import { caps } from './sharpS';
 import PushHint from './PushHint';
 import UpdateBanner from './UpdateBanner';
 import OfflineRejectedBanner from './OfflineRejectedBanner';
+import UploadBanner from './UploadBanner';
+import { onUploadDone, startUploadQueue } from './uploadQueue';
 import { boardReadable, canManagePolls, canPostBoard, pollsVisible } from './board';
 import { ErrorBoundary, lazyView, Loading } from './ui';
 import { forgetPushOnLogout } from './push';
@@ -601,6 +603,15 @@ export default function App({ notice = null }: { notice?: string | null }) {
     return () => clearTimeout(t);
   }, [toast]);
 
+  // Bilder und Videos für die Galerie, deren Hochladen unterbrochen wurde, weiter hochladen; Meldung, wenn eins fertig
+  // ist (auch aus dem Hintergrund), uploadQueue.ts.
+  const signedIn = !!user;
+  useEffect(() => {
+    if (!signedIn) return;
+    startUploadQueue();
+    return onUploadDone(showToast);
+  }, [signedIn, showToast]);
+
   // Offline gespeicherte Änderungen übertragen: beim Start und sobald wieder Netz da ist (offlineSync.ts).
   useEffect(() => {
     const sync = () =>
@@ -733,6 +744,7 @@ export default function App({ notice = null }: { notice?: string | null }) {
       )}
       <UpdateBanner />
       {user && <OfflineRejectedBanner />}
+      {user && <UploadBanner />}
       {boardReadable() && tab !== 'brett' && <BoardBanner />}
       {!online && <div className="offline">{t('Offline – angezeigt werden die zuletzt geladenen Daten.')}</div>}
       {online && stale && (

@@ -34,6 +34,12 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Haken setzen, einreichen. Wer die Galerie verwalten darf, lädt sie dort ohne Prüfung direkt in ein Album hoch (auf
   Wunsch intern). Das geht mit Chrome und Samsung Internet, nicht auf dem iPhone. Schon installierte Apps
   bekommen das, sobald Android ihre Angaben neu abholt (kann ein paar Tage dauern), sofort nach einer Neuinstallation.
+- **Hochladen in die Galerie läuft weiter, auch nach dem Schließen**: Beim Einreichen, beim Hochladen in ein Album unter
+  [Einstellungen → Galerie](app:einstellungen/galerie) und beim Teilen legt die App die Dateien zuerst auf dem Gerät ab.
+  Mit Chrome und Samsung Internet lädt der Browser dann selbst im Hintergrund hoch, auch bei geschlossener App, mit
+  Fortschritt in einer Benachrichtigung. Auf dem iPhone, in Safari und Firefox geht das nicht; dort macht die App beim
+  nächsten Öffnen oder nach einem Funkloch dort weiter, wo sie stand, ohne Angekommenes doppelt zu schicken. Ein Hinweis
+  oben in der App zeigt, wie weit es ist.
 
 ## [0.16.0] – 2026-12-21
 

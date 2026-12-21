@@ -5,7 +5,8 @@ import { Empty, ErrorBox, FileInput, Loading, useAsync } from '../ui';
 import { confirmAsk, promptAsk } from '../ask';
 import { IconButton } from '../icons';
 import { InternToggle } from '../galleryIntern';
-import { VIDEO_ACCEPT, countFiles, isVideoFile, submitVideo } from '../videoUpload';
+import { VIDEO_ACCEPT, countFiles } from '../videoUpload';
+import { queueUpload, uploadResultText } from '../uploadQueue';
 import { t, tn } from '../i18n';
 import { clearSharedFiles, readSharedFiles, type SharedFiles } from '../sharedFiles';
 
@@ -81,38 +82,27 @@ function Submit({ albumId, onToast }: { albumId?: number; onToast: (msg: string)
 
   async function send() {
     setFormError(null);
-    let done = 0;
+    setProgress(t('Lädt …'));
     try {
-      for (const f of files) {
-        const step = { current: done + 1, total: files.length };
-        setProgress(files.length > 1 ? t('Lädt {current} von {total} …', step) : t('Lädt …'));
-        if (isVideoFile(f)) {
-          await submitVideo(f, {
-            albumId: Number(album),
-            onProgress: (share) => {
-              const percent = Math.floor(share * 100);
-              setProgress(
-                files.length > 1
-                  ? t('Lädt {current} von {total} … {percent} %', { ...step, percent })
-                  : t('Lädt … {percent} %', { percent }),
-              );
-            },
-          });
-        } else {
-          await api.submitGalleryPhoto(Number(album), f);
-        }
-        done++;
-      }
-      onToast(t('{files} eingereicht', { files: countFiles(files) }));
+      // Erst auf dem Gerät ablegen, dann im Hintergrund oder durch die App hochladen (uploadQueue.ts); unterbrochen geht
+      // es beim nächsten Öffnen weiter. Die Meldung „… eingereicht“ kommt, wenn alles angekommen ist.
+      const r = await queueUpload({
+        files,
+        albumId: Number(album),
+        purpose: 'submission',
+        onPrepare: (share) => setProgress(t('Bereitet vor … {percent} %', { percent: Math.floor(share * 100) })),
+      });
       setFiles([]);
       setConsent(false);
       if (shared) {
         setShared(null);
         void clearSharedFiles();
       }
+      const note = uploadResultText(r);
+      if (note && r.failed.length > 0) setFormError(note);
+      else if (note) onToast(note);
     } catch (e) {
-      const message = (e as Error).message;
-      setFormError(done > 0 ? t('{count} eingereicht, dann: {error}', { count: done, error: message }) : message);
+      setFormError((e as Error).message);
     } finally {
       setProgress(null);
       reload();
