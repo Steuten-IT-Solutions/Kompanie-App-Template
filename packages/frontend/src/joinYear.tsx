@@ -8,6 +8,7 @@ import { editYearOrDate, formatYearOrDate } from './format';
 import brand from './generated/brand';
 import { Caps, ErrorBox, useAsync } from './ui';
 import { confirmAsk } from './ask';
+import { AccountCard } from './accountCard';
 import { t } from './i18n';
 
 const sec = brand.labels.sections;
@@ -151,26 +152,27 @@ export function OwnJoinYearCard({ onToast }: { onToast: (msg: string) => void })
   }
 
   return (
-    <form className="form card account-card join-year-card" onSubmit={save}>
-      <h3>{t('Eintritt')}</h3>
-      <p className="muted small">{t('Wann du eingetreten bist: das Datum oder nur das Jahr. So steht es auch auf deiner Seite.')}</p>
-      <DateField value={v} onChange={setValue} disabled={busy || pending} />
-      <ProfileSelect value={p} onChange={setProfile} disabled={busy || pending} />
-      <p className="muted small">{profileHint(p)}</p>
-      {formError && (
-        <p className="form-error" role="alert">
-          {formError}
-        </p>
-      )}
-      <button className="btn btn-block" type="submit" disabled={busy || pending}>
-        {busy ? t('Speichert …') : t('Eintritt speichern')}
-      </button>
-      {current && (
-        <button type="button" className="btn btn-secondary btn-block join-year-remove" disabled={busy} onClick={remove}>
-          {t('Entfernen')}
+    <AccountCard title={t('Eintritt')} className="join-year-card">
+      <form className="form" onSubmit={save}>
+        <p className="muted small">{t('Wann du eingetreten bist: das Datum oder nur das Jahr. So steht es auch auf deiner Seite.')}</p>
+        <DateField value={v} onChange={setValue} disabled={busy || pending} />
+        <ProfileSelect value={p} onChange={setProfile} disabled={busy || pending} />
+        <p className="muted small">{profileHint(p)}</p>
+        {formError && (
+          <p className="form-error" role="alert">
+            {formError}
+          </p>
+        )}
+        <button className="btn btn-block" type="submit" disabled={busy || pending}>
+          {busy ? t('Speichert …') : t('Eintritt speichern')}
         </button>
-      )}
-    </form>
+        {current && (
+          <button type="button" className="btn btn-secondary btn-block join-year-remove" disabled={busy} onClick={remove}>
+            {t('Entfernen')}
+          </button>
+        )}
+      </form>
+    </AccountCard>
   );
 }
 

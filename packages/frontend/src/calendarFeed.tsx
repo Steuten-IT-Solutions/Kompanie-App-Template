@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api, config } from './api';
 import { confirmAsk } from './ask';
+import { AccountCard } from './accountCard';
 import { t } from './i18n';
 import { ErrorBox, Loading, Sheet, useAsync } from './ui';
 
@@ -83,10 +84,9 @@ function FeedLinks({ onToast }: { onToast: (msg: string) => void }) {
 export function CalendarFeedCard({ onToast }: { onToast: (msg: string) => void }) {
   if (!calendarFeedAvailable()) return null;
   return (
-    <section className="card account-card calendar-feed-card stack">
-      <h3>{t('Kalender abonnieren')}</h3>
+    <AccountCard title={t('Kalender abonnieren')} className="calendar-feed-card" bodyClassName="stack">
       <FeedLinks onToast={onToast} />
-    </section>
+    </AccountCard>
   );
 }
 

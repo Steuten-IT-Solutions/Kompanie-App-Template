@@ -74,8 +74,12 @@ const gruppe: Gruppe = async (f) => {
 
   await f.oeffnen('meins/konto');
   await f.foto('anmelden-und-konto');
+  // Die Bereiche beginnen eingeklappt: für die Ausschnitte Geburtstag und Passwort aufklappen.
+  for (const name of ['Geburtstag', 'Passwort ändern']) {
+    await p.locator('.account-fold > h3').getByRole('button', { name, exact: true }).click();
+  }
   await ausschnitt('geburtstage-eintragen', p.locator('.birthday-card'));
-  await ausschnitt('anmelden-und-konto-passwort', p.locator('form.account-card').filter({ hasText: 'Aktuelles Passwort' }));
+  await ausschnitt('anmelden-und-konto-passwort', p.locator('.account-fold').filter({ hasText: 'Aktuelles Passwort' }));
   await p.locator('.meins-menu .admin-menu-toggle').click();
   await expect(p.locator('.admin-menu-list')).toBeVisible();
   await f.foto('anmelden-und-konto-menue');
