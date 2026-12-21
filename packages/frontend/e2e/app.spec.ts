@@ -5092,6 +5092,7 @@ test('Sprachen: Admin schaltet Englisch ein, Flagge oben, Wahl gilt am Konto, zu
     await menu.locator('.admin-menu-toggle').click();
     await menu.locator('.admin-menu-list').getByRole('button', { name: 'Account', exact: true }).click();
   }
+  await kontoBereich(page, 'Language');
   const card = page.locator('.account-card', { hasText: 'Language' });
   await expect(card.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true');
   await card.getByRole('button', { name: 'Deutsch' }).click();
