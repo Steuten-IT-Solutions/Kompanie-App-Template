@@ -62,12 +62,29 @@ final class Session
         if ($remaining <= 3 * DAY_IN_SECONDS || $remaining > self::LIFETIME - self::RENEW_AFTER) {
             return false;
         }
+        // Gleiches Sitzungstoken, nur länger gültig: Anfragen, die beim Öffnen gleichzeitig mit dem alten Cookie
+        // unterwegs sind (Service Worker, Daten der App), und ein altes Cookie, falls die Antwort das Gerät nie
+        // erreicht, bleiben angemeldet. Ein sofort gelöschtes altes Token machte sie zu Anfragen ohne Anmeldung; die
+        // App gab dann das Push-Abo des Geräts frei (siehe Standalone\Sessions::maybeRenew).
         $userId = get_current_user_id();
-        $oldToken = $cookie['token'];
-        self::withCookieSync(static fn () => wp_set_auth_cookie($userId, true, is_ssl()));
-        if ($oldToken) {
-            \WP_Session_Tokens::get_instance($userId)->destroy($oldToken);
+        $token = (string) $cookie['token'];
+        if (!self::extendToken($userId, $token, $now)) {
+            return false;
         }
+        self::withCookieSync(static fn () => wp_set_auth_cookie($userId, true, is_ssl(), $token));
+        return true;
+    }
+
+    /** Sitzungstoken eines Kontos um LIFETIME ab jetzt verlängern; false, wenn es das Token nicht (mehr) gibt. */
+    public static function extendToken(int $userId, string $token, int $now): bool
+    {
+        $tokens = \WP_Session_Tokens::get_instance($userId);
+        $session = $token !== '' ? $tokens->get($token) : null;
+        if (!is_array($session)) {
+            return false;
+        }
+        $session['expiration'] = $now + self::LIFETIME;
+        $tokens->update($token, $session);
         return true;
     }
 

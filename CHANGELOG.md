@@ -111,6 +111,11 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Behoben
 
+- **Benachrichtigungen bleiben nach 30 Tagen eingeschaltet**: Mit „Angemeldet bleiben“ verlängert die App die
+  Anmeldung beim Öffnen alle 30 Tage. Dabei galt die bisherige Anmeldung sofort nicht mehr. Lief beim Öffnen gerade
+  noch eine Anfrage mit ihr, konnte die App das Gerät für abgemeldet halten: Sie schaltete dort die
+  Benachrichtigungen aus und bat um eine neue Anmeldung. Jetzt bleibt die Anmeldung beim Verlängern dieselbe und gilt
+  nur länger.
 - **Videos stocken beim Abspielen weniger, auch in 4K**: Videos aus der [Galerie](app:galerie) lädt die App beim
   Abspielen jetzt in mehreren Stücken gleichzeitig und in Stücken bis 16 MB statt 4 MB. Vorher kam jedes Stück erst,
   wenn das vorige fertig war, und jedes kostet auf langsamem Webspace rund 2 Sekunden, bevor überhaupt Daten fließen;
