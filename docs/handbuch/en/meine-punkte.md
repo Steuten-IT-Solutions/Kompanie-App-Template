@@ -6,7 +6,7 @@ Here you see how many {bereich.points} you have and what you got them for. The p
 ![My {bereich.points} with total and history](bild:meine-punkte)
 
 ## How to open this page
-Tap **My area** at the bottom, then the menu at the top, and choose **{bereich.points}**. Or tap the **{bereich.points}** tile in the overview.
+Tap **My area** at the bottom, then the **{bereich.points}** tab at the top. Or tap the **{bereich.points}** tile in the overview.
 
 ## What you see here
 - **My {bereich.points}**: your total.

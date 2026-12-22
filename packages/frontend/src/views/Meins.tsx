@@ -10,7 +10,7 @@ import { MyPassives } from './Passive';
 import Punkte from './Punkte';
 import Strafen from './Strafen';
 import { TitleBadges } from '../TitleBadges';
-import { AdminIcon } from '../adminNav';
+import { IconTabs } from '../adminNav';
 import { ZoomableAvatar } from '../memberPhoto';
 import { RankBadge, rankName } from '../RankBadge';
 import { formatBirthday, ownBirthday } from '../birthdays';
@@ -22,7 +22,8 @@ import { localeTag, t } from '../i18n';
 
 const sec = brand.labels.sections;
 
-const ICON: Record<string, string> = { strafen: 'strafe', dienstgrad: 'dienstgrade', ausruestung: 'inventar' };
+/** Symbole der Tabs, wo sie in der Verwaltung anders heißen als die Seite hier. */
+const ICONS: Record<string, string> = { strafen: 'strafe', dienstgrad: 'dienstgrade', ausruestung: 'inventar' };
 
 const Konto = lazyView(() => import('./Konto'));
 
@@ -76,14 +77,18 @@ export default function Meins({
   return (
     <div>
       {parts.length > 1 && (
-        <nav className={`icon-tabs icon-tabs-${localStorage.getItem('proto') ?? 'b'}`} aria-label={t('Meine Daten')}>
-          {parts.map(([id, label]) => (
-            <button key={id} type="button" className={id === active ? 'active' : ''} aria-current={id === active ? 'page' : undefined} aria-label={label} title={label} onClick={() => navigate(`meins/${id}`)}>
-              <AdminIcon id={ICON[id] ?? id} />
-              <span>{label.replace(/^Meine /, '')}</span>
-            </button>
-          ))}
-        </nav>
+        <IconTabs
+          label={t('Meine Daten')}
+          className="meins-menu"
+          active={active}
+          items={parts.map(([id, label]) => ({
+            id,
+            label,
+            short: id === 'passive' ? t('Passiven') : id === 'ausruestung' ? t('Ausrüstung') : undefined,
+            icon: ICONS[id] ?? id,
+            onSelect: () => navigate(`meins/${id}`),
+          }))}
+        />
       )}
       {active === 'konto' ? (
         <Konto onToast={onToast} onLogout={onLogout} />

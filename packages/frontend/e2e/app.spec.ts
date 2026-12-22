@@ -93,11 +93,11 @@ async function internMenu(page: Page, name: string) {
   await page.getByRole('navigation', { name: 'Intern' }).getByRole('button', { name, exact: true }).click();
 }
 
-/** Bereich unter „Meins“ wählen (Burger-Menü). */
+/** Bereich unter „Meins“ wählen (Tabs mit Symbolen). */
 async function meinsMenu(page: Page, name: string) {
-  const nav = page.locator('.meins-menu');
-  await nav.locator('.admin-menu-toggle').click();
-  await nav.locator('.admin-menu-list').getByRole('button', { name, exact: true }).click();
+  const tab = page.locator('.meins-menu').getByRole('button', { name, exact: true });
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-current', 'page');
 }
 
 /** Konto öffnen: „Meins“ und dort „Konto“ (ohne eigene Daten unter „Meins“ steht das Konto gleich da). */
@@ -4178,7 +4178,7 @@ test('Admin stuft ein Mitglied zum Gast herab und zurück', async ({ page }) => 
   await shot(page, '13-rolle');
 
   await login(page, 'mitglied2');
-  // Als Gast keine eigenen Daten: „Meins“ zeigt nur das Konto, ohne Menü.
+  // Als Gast keine eigenen Daten: „Meins“ zeigt nur das Konto, ohne Tabs.
   await openKonto(page);
   await expect(page.locator('.meins-menu')).toHaveCount(0);
 
@@ -5088,10 +5088,7 @@ test('Sprachen: Admin schaltet Englisch ein, Flagge oben, Wahl gilt am Konto, zu
   // Zurück unter Meins → Konto
   await page.goto('/app/#/meins');
   const menu = page.locator('.meins-menu');
-  if (await menu.count()) {
-    await menu.locator('.admin-menu-toggle').click();
-    await menu.locator('.admin-menu-list').getByRole('button', { name: 'Account', exact: true }).click();
-  }
+  if (await menu.count()) await menu.getByRole('button', { name: 'Account', exact: true }).click();
   await kontoBereich(page, 'Language');
   const card = page.locator('.account-card', { hasText: 'Language' });
   await expect(card.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true');

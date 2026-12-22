@@ -94,8 +94,8 @@ Anfangs sind keine Alter eingetragen, die Erinnerung ist also aus. Leerst du das
 ## Gut zu wissen
 - **Nur sehen:** Mit dem Recht **Passive sehen** ohne **Passive verwalten** siehst du die Liste mit Betreuer, Beitrag und Zahlungen. **+ Passiven anlegen**, **Tabelle importieren**, **Zahlung eintragen**, **Ändern**, **Bearbeiten**, **Löschen** und die Einstellungen zu Beitrag, Zahlungsarten und Erinnerung an Geburtstage fehlen dann.
 - Adresse, Telefon, E-Mail-Adresse und Geburtsdatum sind persönliche Angaben. Sie sieht nur, wer das Recht **Persönliche Angaben sehen** hat, und ändert nur, wer **Persönliche Angaben pflegen** hat. Ohne diese Rechte siehst und pflegst du nur die Namen, den Betreuer, den Eintritt und die Bemerkung, und beim Import übergeht die App die Spalten mit persönlichen Angaben.
-- Der Betreuer sieht seine eigenen Passiven unter **Meins → Meine Passiven** mit allen Angaben, auch ohne die Rechte für persönliche Angaben. Ändern kann er dort nichts.
-- Zahlungen trägt ein, wer **Passive verwalten** darf, auch ohne die Rechte für persönliche Angaben. Der Betreuer sieht unter **Meins → Meine Passiven**, ob der Beitrag für das laufende Jahr bezahlt ist.
+- Der Betreuer sieht seine eigenen Passiven unter **Meins → Passiven** mit allen Angaben, auch ohne die Rechte für persönliche Angaben. Ändern kann er dort nichts.
+- Zahlungen trägt ein, wer **Passive verwalten** darf, auch ohne die Rechte für persönliche Angaben. Der Betreuer sieht unter **Meins → Passiven**, ob der Beitrag für das laufende Jahr bezahlt ist.
 - **Eintritt in der Zukunft:** Steht beim Eintritt ein Jahr, z. B. 2027 oder 01.03.2027, ist der Beitrag erst ab diesem Jahr fällig. Davor zählt der Passive weder als offen noch erscheint er bei **nur offen**. Bei einem Eintritt wie „vor 2014“ oder ohne Jahr gilt der Beitrag in jedem Jahr.
 - Betreuer kann nur ein Mitglied sein. Wird das Konto des Betreuers gelöscht, bleibt der Passive ohne Betreuer eingetragen.
 - Der Geburtstag eines Passiven erscheint nicht bei den {bereich.birthdays} der Mitglieder.

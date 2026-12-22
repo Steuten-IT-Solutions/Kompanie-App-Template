@@ -6,7 +6,7 @@ The app can notify you on your phone or computer when there is something new, ev
 ![Notifications with the list of types, all ticked](bild:benachrichtigungen)
 
 ## How to open this page
-- With an account: tap **My area** at the bottom, choose **Account** in the menu at the top and tap **Set up notifications**. If your device doesn’t have notifications yet, the **Never miss a thing** window also opens after you log in (see below).
+- With an account: tap **My area** at the bottom, choose the **Account** tab at the top and tap **Set up notifications**. If your device doesn’t have notifications yet, the **Never miss a thing** window also opens after you log in (see below).
 - Without an account: under **{bereich.events}**, tap **Notify me about new events**, or under **{bereich.news}**, tap **Notify me about new posts**.
 
 ## What you see here

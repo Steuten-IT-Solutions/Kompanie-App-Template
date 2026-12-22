@@ -17,7 +17,7 @@ Tippe unten auf **{bereich.events}**. Oben steht die Karte **Anstehende {bereich
 
 ## So gehst du vor
 ### Deinen Geburtstag eintragen
-1. Tippe unten auf **Meins**, dann oben im Menü auf **Konto**. Dort steht die Karte **Geburtstag**.
+1. Tippe unten auf **Meins**, dann oben auf den Tab **Konto**. Dort steht die Karte **Geburtstag**.
 2. Wähle **Tag** und **Monat**. Das **Jahr** ist freiwillig.
 3. Lass **Anderen Mitgliedern zeigen** eingeschaltet, wenn die anderen deinen Geburtstag sehen sollen. Ist der Haken weg, sieht ihn niemand, und es kommt auch keine Benachrichtigung an die anderen.
 4. Setze den Haken bei **Alter anzeigen**, wenn bei den anderen z. B. „wird 45“ stehen soll. Das geht nur mit Jahr. Dein Geburtsjahr selbst steht in den {bereich.birthdays} nie.

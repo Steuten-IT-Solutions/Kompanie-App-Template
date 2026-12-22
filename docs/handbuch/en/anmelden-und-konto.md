@@ -6,9 +6,7 @@ Your account holds your name, your role, your email address, your mobile number 
 ![My account with name, role and the collapsed sections](bild:anmelden-und-konto)
 
 ## How to open this page
-Tap **My area** at the bottom and choose **Account** in the menu at the top. If there is nothing else for you under **My area** (e.g. as a candidate), the account opens directly, without a menu.
-
-![Expanded menu under My area with the Account entry](bild:anmelden-und-konto-menue)
+Tap **My area** at the bottom and choose the **Account** tab at the top. If there is nothing else for you under **My area** (e.g. as a candidate), the account opens directly, without tabs.
 
 ## What you see here
 Your name and role are at the top. All sections below start collapsed, so you see them all at a glance. Tap the heading of a section to expand it, and tap it again to collapse it. If you come from **Set up signature** on the board or in an email, the **Signature** section is already expanded.

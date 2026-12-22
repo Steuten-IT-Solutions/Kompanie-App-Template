@@ -4,7 +4,7 @@ titel: Connect an AI assistant
 You can connect an AI assistant such as Claude to the app if an {rolle.admin} has switched this on. The AI assistant can then, for example, look up events for you or tell you who has accepted. It acts with your permissions: it only sees and changes what you may see and change in the app.
 
 ## How to open this page
-Tap **My area** at the bottom and choose **Account** in the menu at the top. The **AI assistants** card only appears if the access is switched on or you have already connected an AI assistant.
+Tap **My area** at the bottom and choose the **Account** tab at the top. The **AI assistants** card only appears if the access is switched on or you have already connected an AI assistant.
 
 ## How to proceed
 ### Connect

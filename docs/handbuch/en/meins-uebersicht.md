@@ -6,10 +6,10 @@ The overview shows your own details at a glance: {begriff.rank}, {bereich.points
 ![The overview under My area with badge, tiles and titles](bild:meins-uebersicht)
 
 ## How to open this page
-Tap **My area** at the bottom. The overview is the first page. If the menu at the top shows something else, tap the menu and choose **Overview**.
+Tap **My area** at the bottom. The overview is the first page. If another tab is selected at the top, tap **Overview**.
 
 ## What you see here
-- **Menu at the top** (three lines): switches between **Overview**, your {bereich.points}, your {bereich.penalties}, your {begriff.rank}, your {bereich.attendance}, **My passive members** (if you look after passive members), **My equipment** (if you have been given equipment from the {bereich.inventory} or something is reserved for you, for viewing only) and **Account**. It only lists the sections you use.
+- **Tabs at the top** (icon with name): switch between **Overview**, your {bereich.points}, your {bereich.penalties}, your {begriff.rank}, your {bereich.attendance}, **Passive members** (if you look after passive members), **Equipment** (if you have been given equipment from the {bereich.inventory} or something is reserved for you, for viewing only) and **Account**. Only the sections you use appear.
 - **Your name**, below it the badge with your {begriff.rank} (if you use {bereich.ranks}) and your photo, if one has been added.
 - **Role** or **Roles**: which role(s) you have in the app.
 - **{bereich.points} tile**: your total of {bereich.points}.
@@ -19,8 +19,6 @@ Tap **My area** at the bottom. The overview is the first page. If the menu at th
 - **{bereich.offices}**: your offices as a timeline, plus your joining date as a separate point in its year, otherwise “You have no {bereich.offices} entered.”
 
 Tiles and rows only appear if you use the section.
-
-![The opened menu under My area](bild:meins-uebersicht-menue)
 
 ## Step by step
 ### View details

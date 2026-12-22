@@ -14,7 +14,7 @@ Tap **{bereich.events}** at the bottom. The **Upcoming {bereich.birthdays}** car
 
 ## Step by step
 ### Enter your birthday
-1. Tap **My area** at the bottom, then **Account** in the menu at the top. The **Birthday** card is there.
+1. Tap **My area** at the bottom, then the **Account** tab at the top. The **Birthday** card is there.
 2. Choose **Day** and **Month**. The **Year** is optional.
 3. Leave **Show to other members** switched on if the others should see your birthday. Without the tick nobody sees it, and the others don’t get a notification either.
 4. Tick **Show age** if the others should see e.g. “turns 45”. This only works with a year. Your year of birth itself never appears in the {bereich.birthdays}.

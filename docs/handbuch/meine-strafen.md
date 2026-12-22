@@ -9,7 +9,7 @@ Hier siehst du, wie viel du bei den {bereich.penalties} noch zahlen musst und we
 ![Meine {bereich.penalties} mit offenem Betrag und den Listen Offen und Bezahlt](bild:meine-strafen)
 
 ## So öffnest du die Seite
-Tippe unten auf **Meins**, dann oben auf das Menü und wähle **{bereich.penalties}**. Oder tippe in der Übersicht auf die Kachel **Offen**.
+Tippe unten auf **Meins**, dann oben auf den Tab **{bereich.penalties}**. Oder tippe in der Übersicht auf die Kachel **Offen**.
 
 ## Was du hier siehst
 - **Offen: {bereich.penalties}**: der Betrag, der noch offen ist.

@@ -6,7 +6,7 @@ Here you see your {begriff.rank}, all {bereich.ranks} in order and when your {be
 ![My {begriff.rank} with badge, progress and the list of all {bereich.ranks}](bild:mein-dienstgrad)
 
 ## How to open this page
-Tap **My area** at the bottom, then the menu at the top, and choose **{begriff.rank}**. Or tap your badge in the overview.
+Tap **My area** at the bottom, then the **{begriff.rank}** tab at the top. Or tap your badge in the overview.
 
 ## What you see here
 - **Badge**: large at the top, if the people responsible have added one.

@@ -8,9 +8,7 @@ In deinem Konto stehen dein Name, deine Rolle, deine E-Mail-Adresse, deine Handy
 ![Mein Konto mit Name, Rolle und den eingeklappten Bereichen](bild:anmelden-und-konto)
 
 ## So öffnest du die Seite
-Tippe unten auf **Meins** und wähle oben im Menü **Konto**. Gibt es unter **Meins** für dich sonst nichts (z. B. als Anwärter), öffnet sich das Konto direkt, ohne Menü.
-
-![Aufgeklapptes Menü unter Meins mit dem Eintrag Konto](bild:anmelden-und-konto-menue)
+Tippe unten auf **Meins** und wähle oben den Tab **Konto**. Gibt es unter **Meins** für dich sonst nichts (z. B. als Anwärter), öffnet sich das Konto direkt, ohne Tabs.
 
 ## Was du hier siehst
 Oben stehen dein Name und deine Rolle. Alle Bereiche darunter sind zunächst eingeklappt, damit du alle auf einen Blick siehst. Tippe auf die Überschrift eines Bereichs, um ihn aufzuklappen, und noch einmal, um ihn wieder einzuklappen. Kommst du von **Signatur einrichten** am Brett oder bei einer E-Mail, ist der Bereich **Signatur** schon aufgeklappt.

@@ -8,10 +8,10 @@ Die Übersicht zeigt deine eigenen Angaben auf einen Blick: {begriff.rank}, {ber
 ![Die Übersicht unter Meins mit Abzeichen, Kacheln und Titeln](bild:meins-uebersicht)
 
 ## So öffnest du die Seite
-Tippe unten auf **Meins**. Die Übersicht ist die erste Seite. Steht oben im Menü etwas anderes, tippe auf das Menü und wähle **Übersicht**.
+Tippe unten auf **Meins**. Die Übersicht ist die erste Seite. Ist oben ein anderer Tab ausgewählt, tippe auf **Übersicht**.
 
 ## Was du hier siehst
-- **Menü oben** (drei Striche): wechselt zwischen **Übersicht**, deinen {bereich.points}, deinen {bereich.penalties}, deinem {begriff.rank}, deiner {bereich.attendance}, **Meine Passiven** (wenn du Passive betreust), **Meine Ausrüstung** (wenn du Ausrüstung aus dem {bereich.inventory} bekommen hast oder etwas für dich vorgemerkt ist, nur zum Ansehen) und **Konto**. Es stehen nur die Bereiche darin, die es bei euch gibt.
+- **Tabs oben** (Symbol mit Name): wechseln zwischen **Übersicht**, deinen {bereich.points}, deinen {bereich.penalties}, deinem {begriff.rank}, deiner {bereich.attendance}, **Passiven** (wenn du Passive betreust), **Ausrüstung** (wenn du Ausrüstung aus dem {bereich.inventory} bekommen hast oder etwas für dich vorgemerkt ist, nur zum Ansehen) und **Konto**. Es stehen nur die Bereiche da, die es bei euch gibt.
 - **Dein Name**, darunter das Abzeichen mit deinem {begriff.rank} (wenn es bei euch {bereich.ranks} gibt) und dein Foto, falls eines hinterlegt ist.
 - **Rolle** bzw. **Rollen**: welche Rolle(n) du in der App hast.
 - **Kachel {bereich.points}**: deine Summe der {bereich.points}.
@@ -21,8 +21,6 @@ Tippe unten auf **Meins**. Die Übersicht ist die erste Seite. Steht oben im Men
 - **{bereich.offices}**: deine Ämter als Zeitstrahl, dazu dein Eintritt als eigener Punkt an seinem Jahr, sonst „Du hast keine {bereich.offices} eingetragen.“
 
 Kacheln und Zeilen erscheinen nur, wenn es den Bereich bei euch gibt.
-
-![Das aufgeklappte Menü unter Meins](bild:meins-uebersicht-menue)
 
 ## So gehst du vor
 ### Einzelheiten ansehen
