@@ -6,7 +6,7 @@ Your signature is a closing with your name and e.g. office, phone number or logo
 ![The Signature card in the account with toolbar](bild:signatur)
 
 ## How to open this page
-Tap **My area** at the bottom, choose **Account** in the menu at the top and scroll to the **Signature** card. If you are writing a message and don’t have a signature yet, **No signature yet – set one up now** brings you straight here.
+Tap **My area** at the bottom, choose the **Account** tab at the top and scroll to the **Signature** card. If you are writing a message and don’t have a signature yet, **No signature yet – set one up now** brings you straight here.
 
 ## What you see here
 - **Set up signature**: if you don’t have one yet.

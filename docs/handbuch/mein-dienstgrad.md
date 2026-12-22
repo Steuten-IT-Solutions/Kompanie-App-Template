@@ -9,7 +9,7 @@ Hier siehst du deinen {begriff.rank}, alle {bereich.ranks} der Reihe nach und wa
 ![Mein {begriff.rank} mit Abzeichen, Fortschritt und der Liste aller {bereich.ranks}](bild:mein-dienstgrad)
 
 ## So öffnest du die Seite
-Tippe unten auf **Meins**, dann oben auf das Menü und wähle **{begriff.rank}**. Oder tippe in der Übersicht auf dein Abzeichen.
+Tippe unten auf **Meins**, dann oben auf den Tab **{begriff.rank}**. Oder tippe in der Übersicht auf dein Abzeichen.
 
 ## Was du hier siehst
 - **Abzeichen**: groß oben, wenn die Verantwortlichen eines hinterlegt haben.

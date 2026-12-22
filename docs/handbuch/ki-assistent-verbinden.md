@@ -6,7 +6,7 @@ rechte: []
 Du kannst einen KI-Assistenten wie Claude mit der App verbinden, wenn ein {rolle.admin} das eingeschaltet hat. Der KI-Assistent kann dann für dich zum Beispiel Termine nachsehen oder dir sagen, wer zugesagt hat. Er handelt mit deinen Rechten: Er sieht und ändert nur, was du auch in der App sehen und ändern darfst.
 
 ## So öffnest du die Seite
-Tippe unten auf **Meins** und wähle oben im Menü **Konto**. Die Karte **KI-Assistenten** steht nur da, wenn der Zugang eingeschaltet ist oder du schon einen KI-Assistenten verbunden hast.
+Tippe unten auf **Meins** und wähle oben den Tab **Konto**. Die Karte **KI-Assistenten** steht nur da, wenn der Zugang eingeschaltet ist oder du schon einen KI-Assistenten verbunden hast.
 
 ## So gehst du vor
 ### Verbinden

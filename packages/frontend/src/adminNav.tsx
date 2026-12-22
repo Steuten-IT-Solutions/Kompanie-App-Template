@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { flatOrder, setupOrder, SETUP, sortByIds, startOrder } from './navigation';
 import { can, config, type Feature } from './api';
 import { boardSeesAll, canManagePolls } from './board';
@@ -170,77 +170,60 @@ function startTabs(): AdminTab[] {
   return sortByIds([...tabs, entry], startOrder(config?.admin_order));
 }
 
-export type MenuItem = { id: string; label: string; onSelect: () => void };
+/** short: kürzerer Name im Tab, wenn der volle dort zu lang ist (vorgelesen wird der volle). */
+export type IconTab = { id: string; label: string; short?: string; icon: string; onSelect: () => void };
 
-/**
- * Aufklappmenü (Burger-Menü): Der Knopf zeigt den aktuellen Eintrag, ein Tipp klappt die Liste aller Einträge auf.
- * Schließt bei Auswahl, Escape oder Tipp daneben. Für „Meins“ und für die Seiten eines Mitglieds.
- */
-export function MenuNav({
+/** Tabs mit Symbol und Name, alle auf einen Blick (für „Meins“): auf dem Handy bis vier je Zeile, am Computer eine Zeile. */
+export function IconTabs({
   label,
   items,
   active,
   className = '',
 }: {
   label: string;
-  items: MenuItem[];
+  items: IconTab[];
   active: string;
   className?: string;
 }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLElement>(null);
-  const listId = `menu-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('pointerdown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
   if (items.length < 2) return null;
-  const current = items.find((t) => t.id === active) ?? items[0];
+  // Fünf oder sechs Tabs zu dritt, damit in der zweiten Zeile keiner allein steht
+  const cols = items.length <= 4 ? items.length : items.length <= 6 ? 3 : 4;
   return (
-    <nav className={`admin-menu ${className}`.trim()} aria-label={label} ref={ref}>
-      <button type="button" className="admin-menu-toggle" aria-expanded={open} aria-controls={listId} onClick={() => setOpen((o) => !o)}>
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-          <path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z" fill="currentColor" />
-        </svg>
-        <span className="admin-menu-current">
-          <Caps text={current.label} />
-        </span>
-        <span className="admin-menu-chevron" aria-hidden="true">
-          {open ? '▴' : '▾'}
-        </span>
-      </button>
-      {open && (
-        <ul id={listId} className="card admin-menu-list">
-          {items.map((t) => (
-            <li key={t.id}>
-              <button
-                type="button"
-                className={t.id === current.id ? 'active' : ''}
-                aria-current={t.id === current.id ? 'page' : undefined}
-                onClick={() => {
-                  setOpen(false);
-                  t.onSelect();
-                }}
-              >
-                <Caps text={t.label} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+    <nav className={`icon-tabs ${className}`.trim()} aria-label={label} style={{ '--cols': cols } as CSSProperties}>
+      {items.map((tab) => (
+        <button
+          key={tab.id}
+          type="button"
+          className={tab.id === active ? 'active' : ''}
+          aria-current={tab.id === active ? 'page' : undefined}
+          aria-label={tab.short ? tab.label : undefined}
+          onClick={tab.onSelect}
+        >
+          <AdminIcon id={tab.icon} />
+          <span>{tab.short ?? tab.label}</span>
+        </button>
+      ))}
     </nav>
   );
 }
 
-/** Symbole der Verwaltung und von „Intern“ (24 × 24, Linien in Textfarbe). */
+/** Symbole der Verwaltung, von „Intern“ und „Meins“ (24 × 24, Linien in Textfarbe). */
 const ADMIN_ICONS: Record<string, ReactNode> = {
+  // „Meins“: Ausweis (Übersicht) und Person im Kreis (Konto)
+  uebersicht: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <circle cx="8.5" cy="10.5" r="2" />
+      <path d="M5.5 16c.3-1.7 1.4-2.6 3-2.6s2.7.9 3 2.6M14.5 10h4M14.5 14h4" />
+    </>
+  ),
+  konto: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="10" r="3" />
+      <path d="M6.3 18.8c.8-2.6 2.9-4 5.7-4s4.9 1.4 5.7 4" />
+    </>
+  ),
   // Termine, News und Galerie: als Knopf in einem Untermenü der Navigation (Einstellungen → Navigation, Issue #277)
   termine: (
     <>

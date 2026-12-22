@@ -7,7 +7,7 @@ bereiche: [passive]
 Bist du als Betreuer von passiven Mitgliedern eingetragen, siehst du sie hier. Auf der Karte eines Passiven stehen alle Angaben: Name, Adresse, Telefon, E-Mail-Adresse, Geburtsdatum, Eintritt und Bemerkung, dazu ob der Beitrag für das laufende Jahr bezahlt ist.
 
 ## So öffnest du die Seite
-Tippe unten auf **Meins**. Tippe dann oben auf das Menü und wähle **Meine Passiven**. Den Punkt gibt es nur, wenn du mindestens einen Passiven betreust.
+Tippe unten auf **Meins**. Tippe dann oben auf den Tab **Passiven**. Den Tab gibt es nur, wenn du mindestens einen Passiven betreust.
 
 ## Was du hier siehst
 - Eine Liste mit den Namen deiner Passiven (Nachname, Vorname). Antippen öffnet die Karte des Passiven.

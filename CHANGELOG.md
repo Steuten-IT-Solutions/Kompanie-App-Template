@@ -34,6 +34,11 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   **installiert**, auch wenn sie eine Vorabversion ist. Vorabversionen erscheinen nur, wenn ihr sie unter
   [Einstellungen → Zustand und Updates](app:einstellungen/zustand) eingeschaltet habt.
 
+### Geändert
+- **Meins mit Tabs statt Aufklappmenü**: Oben unter **Meins** stehen jetzt alle eigenen Bereiche als Tabs mit Symbol und
+  Name, z. B. Übersicht, Punkte und Konto. Man sieht sie auf einen Blick und wechselt mit einem Tipp, ohne erst ein Menü
+  aufzuklappen. Auf dem Handy stehen sie bei vielen Bereichen in zwei Zeilen, am Computer in einer.
+
 ## [0.17.0] – 2026-12-22
 
 ### Neu

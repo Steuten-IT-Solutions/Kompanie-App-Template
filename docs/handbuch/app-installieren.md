@@ -9,7 +9,7 @@ Die App der {kompanie.name} läuft im Browser und lässt sich wie jede andere Ap
 
 ## So öffnest du die Seite
 - Tippe im Hinweis **Die App aufs Handy holen** oben auf **So geht's**.
-- Mit Konto: Tippe unten auf **Meins**, wähle oben im Menü **Konto** und tippe auf **App installieren**.
+- Mit Konto: Tippe unten auf **Meins**, wähle oben den Tab **Konto** und tippe auf **App installieren**.
 
 ## Was du hier siehst
 - **App installieren** (oben): erscheint nur, wenn dein Browser die Installation direkt anbietet (z. B. Chrome auf Android). Ein Tipp genügt.

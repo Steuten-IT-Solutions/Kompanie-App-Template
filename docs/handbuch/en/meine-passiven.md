@@ -4,7 +4,7 @@ titel: My passive members
 If you are recorded as the contact person for passive members, you see them here. A passive member’s card shows all details: name, address, phone, email address, date of birth, joining date and remarks, and whether the fee for the current year has been paid.
 
 ## How to open this page
-Tap **My area** at the bottom. Then tap the menu at the top and choose **My passive members**. The item only exists if you look after at least one passive member.
+Tap **My area** at the bottom. Then tap the **Passive members** tab at the top. The tab only exists if you look after at least one passive member.
 
 ## What you see here
 - A list with the names of your passive members (surname, first name). Tapping one opens their card.

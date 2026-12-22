@@ -8,7 +8,7 @@ Die App kann dich auf dem Handy oder am Computer benachrichtigen, wenn es etwas 
 ![Benachrichtigungen mit der Liste der Arten, alle angehakt](bild:benachrichtigungen)
 
 ## So öffnest du die Seite
-- Mit Konto: Tippe unten auf **Meins**, wähle oben im Menü **Konto** und tippe auf **Benachrichtigungen einstellen**. Hat dein Gerät noch keine Benachrichtigungen, öffnet sich nach der Anmeldung außerdem das Fenster **Nichts mehr verpassen** (siehe unten).
+- Mit Konto: Tippe unten auf **Meins**, wähle oben den Tab **Konto** und tippe auf **Benachrichtigungen einstellen**. Hat dein Gerät noch keine Benachrichtigungen, öffnet sich nach der Anmeldung außerdem das Fenster **Nichts mehr verpassen** (siehe unten).
 - Ohne Konto: Tippe unter **{bereich.events}** auf **Bei neuen Terminen benachrichtigen** oder unter **{bereich.news}** auf **Bei neuen Beiträgen benachrichtigen**.
 
 ## Was du hier siehst

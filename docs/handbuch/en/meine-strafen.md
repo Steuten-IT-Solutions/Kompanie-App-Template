@@ -6,7 +6,7 @@ Here you see how much you still have to pay in {bereich.penalties} and which ent
 ![My {bereich.penalties} with the outstanding amount and the Open and Paid lists](bild:meine-strafen)
 
 ## How to open this page
-Tap **My area** at the bottom, then the menu at the top, and choose **{bereich.penalties}**. Or tap the **Open** tile in the overview.
+Tap **My area** at the bottom, then the **{bereich.penalties}** tab at the top. Or tap the **Open** tile in the overview.
 
 ## What you see here
 - **Outstanding: {bereich.penalties}**: the amount still outstanding.

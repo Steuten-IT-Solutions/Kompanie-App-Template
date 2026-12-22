@@ -69,7 +69,7 @@ For larger changes, tap **Edit** at the place, enter the new **Quantity**, add a
 4. Enter a note if needed, e.g. “Size 52” or “Sabre no. 12”.
 5. Tap **Issue**.
 
-The quantity is taken from this place. The person sees their equipment under **My area → My equipment**.
+The quantity is taken from this place. The person sees their equipment under **My area → Equipment**.
 
 If the item is reserved and there would not be enough left for the reservations after issuing, the form shows a warning with the quantity that is still available. You can still issue it.
 
@@ -84,7 +84,7 @@ A reservation keeps an item free for a member on whole days, e.g. for a festival
 
 If not enough is available in the period, the app reports “Only … available in this period.” and there is no reservation. Available is what is at all places together, minus what is already reserved or issued from a reservation on any day of the period. What was issued without a reservation is no longer at the place and so doesn’t count anyway.
 
-You change a reservation with **Edit reservation** (pencil) and remove it with **Cancel** (bin), both under **Reserved for** or under **Reservations**. The person sees the reservation under **My area → My equipment**. There are no notifications for it.
+You change a reservation with **Edit reservation** (pencil) and remove it with **Cancel** (bin), both under **Reserved for** or under **Reservations**. The person sees the reservation under **My area → Equipment**. There are no notifications for it.
 
 ### Issue a reservation
 From the first day of the reservation, it shows **to collect today** and the button **Issue now**.

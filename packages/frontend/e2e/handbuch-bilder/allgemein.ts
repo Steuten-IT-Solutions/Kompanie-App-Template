@@ -80,9 +80,6 @@ const gruppe: Gruppe = async (f) => {
   }
   await ausschnitt('geburtstage-eintragen', p.locator('.birthday-card'));
   await ausschnitt('anmelden-und-konto-passwort', p.locator('.account-fold').filter({ hasText: 'Aktuelles Passwort' }));
-  await p.locator('.meins-menu .admin-menu-toggle').click();
-  await expect(p.locator('.admin-menu-list')).toBeVisible();
-  await f.foto('anmelden-und-konto-menue');
 
   await f.oeffnen('galerie');
   await f.foto('galerie');

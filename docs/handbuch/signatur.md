@@ -10,7 +10,7 @@ Deine Signatur ist ein Gruß mit deinem Namen und z. B. Amt, Telefonnummer oder 
 ![Die Karte Signatur im Konto mit Werkzeugleiste](bild:signatur)
 
 ## So öffnest du die Seite
-Tippe unten auf **Meins**, wähle oben im Menü **Konto** und scrolle zur Karte **Signatur**. Schreibst du gerade eine Nachricht und hast noch keine Signatur, führt **Noch keine Signatur – jetzt einrichten** direkt hierher.
+Tippe unten auf **Meins**, wähle oben den Tab **Konto** und scrolle zur Karte **Signatur**. Schreibst du gerade eine Nachricht und hast noch keine Signatur, führt **Noch keine Signatur – jetzt einrichten** direkt hierher.
 
 ## Was du hier siehst
 - **Signatur einrichten**: wenn du noch keine hast.
