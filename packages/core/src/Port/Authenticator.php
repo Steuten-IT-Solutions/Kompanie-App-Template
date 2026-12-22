@@ -61,4 +61,7 @@ interface Authenticator
      * mit diesem Konto aufheben, damit sich die Person gleich anmelden kann. Meldet nicht an.
      */
     public function afterPasswordReset(int $userId): void;
+
+    /** Angemeldete Geräte; null, wenn die Umgebung ihre Sitzungen selbst verwaltet (WordPress). */
+    public function devices(): ?DeviceSessions;
 }

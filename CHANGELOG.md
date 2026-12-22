@@ -42,6 +42,9 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   festlegen. Im Anmeldeformular steht dafür **Passwort vergessen?**, der Link kommt per Mail und gilt 60 Minuten. Nötig
   sind ein eingerichteter [Mailversand](app:einstellungen/email) und eine E-Mail-Adresse beim Konto. Ein neues
   Startpasswort durch Admins geht weiterhin.
+- **Angemeldete Geräte sehen und abmelden**: In der eigenständigen Version zeigt [Meins → Konto](app:meins/konto) unter
+  **Angemeldete Geräte**, auf welchen Geräten man angemeldet ist und wann sie zuletzt benutzt wurden. Einzelne oder alle
+  anderen lassen sich dort abmelden, z. B. nach dem Verlust eines Handys.
 
 ### Geändert
 - **Meins mit Tabs statt Aufklappmenü**: Oben unter **Meins** stehen jetzt alle eigenen Bereiche als Tabs mit Symbol und

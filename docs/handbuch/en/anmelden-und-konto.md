@@ -63,6 +63,13 @@ The choice only applies on this device and is kept after you log out. You can al
 
 The new password must be at least 8 characters long, differ from the old one and must not begin or end with a space. You stay logged in on this device; on all other devices you have to log in again.
 
+### View and log out your devices
+Only in the standalone version.
+1. Open the card **Logged-in devices**. For each device you see the browser and operating system, e.g. “Chrome on Android”, when it was last used and since when it has been logged in.
+2. Tap the log-out symbol next to a device, for example if you have lost a phone, or tap **Log out all other devices**.
+
+If you do not recognise a device, log it out and then change your password. The app does not store IP addresses for this.
+
 ### Download your data
 1. In the **My details** card, tap **Download my data**.
 2. The browser saves a file `meine-daten-<date>.json` with everything the app has stored about you: account, roles, birthday, photo and your entries (e.g. {bereich.points}, attendance, answers in polls). This is your right of access under the GDPR (Art. 15).

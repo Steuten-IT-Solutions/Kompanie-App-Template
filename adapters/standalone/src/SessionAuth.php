@@ -9,6 +9,7 @@ use KompanieApp\Core\Http\ApiError;
 use KompanieApp\Core\I18n\I18n;
 use KompanieApp\Core\Port\AuthContext;
 use KompanieApp\Core\Port\Authenticator;
+use KompanieApp\Core\Port\DeviceSessions;
 
 /**
  * Anmeldung der eigenständigen Version: Anmeldeformular in der App, eigene Sitzung.
@@ -212,6 +213,11 @@ final class SessionAuth implements Authenticator, AuthContext
     public function afterPasswordReset(int $userId): void
     {
         $this->throttle->forget('u' . $userId, $this->http->clientIp());
+    }
+
+    public function devices(): DeviceSessions
+    {
+        return $this->sessions;
     }
 
     private function sameOrigin(string $origin): bool

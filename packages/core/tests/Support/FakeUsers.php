@@ -323,4 +323,9 @@ final class FakeUsers implements UserDirectory, AuthContext, Authenticator
         $this->users[$id]['level'] = $role;
         unset($this->users[$id]['disabled']);
     }
+
+    public function devices(): ?\KompanieApp\Core\Port\DeviceSessions
+    {
+        return null;
+    }
 }

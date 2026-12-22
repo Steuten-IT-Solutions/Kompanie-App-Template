@@ -648,6 +648,26 @@ try {
     $d->forgetSessions();
     $kernel->db()->execute('DELETE FROM {login_attempts}');
 
+    $c->section('Angemeldete Geräte');
+    $dora = $users->add('Dora Gerät', 'dora', 'dora@example.org', 'dora-passwort', Roles::MEMBER);
+    $android = 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36';
+    $d1 = (string) $cookieOf($login('dora', 'dora-passwort', true, ['User-Agent' => $android]));
+    $d2 = (string) $cookieOf($login('dora', 'dora-passwort'));
+    $d3 = (string) $cookieOf($login('dora', 'dora-passwort'));
+    $csrfOf = static fn (string $t): array => ['X-CSRF-Token' => (string) $as($t, 'GET', 'auth/csrf')[1]['token']];
+    [$s, $list] = $as($d2, 'GET', 'me/devices');
+    $byAgent = array_values(array_filter($list['devices'] ?? [], static fn (array $x): bool => $x['system'] === 'Android'));
+    $c->ok($s === 200 && count($list['devices']) === 3 && $list['devices'][0]['current'] === true && array_sum(array_column($list['devices'], 'current')) === 1, 'Eigene Geräte, das aktuelle zuerst');
+    $c->ok(($byAgent[0]['browser'] ?? '') === 'Chrome' && !str_contains((string) json_encode($list), 'Pixel') && !str_contains((string) json_encode($list), 'token'), 'Browser und System, weder User-Agent noch Schlüssel');
+    $c->ok($as($token, 'DELETE', 'me/devices/' . $byAgent[0]['id'], null, $csrfOf((string) $token))[0] === 404, 'Geräte anderer lassen sich nicht abmelden');
+    $c->ok($as($d2, 'DELETE', 'me/devices/' . $byAgent[0]['id'], null, $csrfOf($d2))[0] === 200 && $as($d1, 'GET', 'me')[0] === 401 && $as($d3, 'GET', 'me')[0] === 200, 'Ein Gerät abmelden');
+    $c->ok($as($d2, 'DELETE', 'me/devices', null, $csrfOf($d2))[1] === ['ended' => 1] && $as($d3, 'GET', 'me')[0] === 401 && $as($d2, 'GET', 'me')[0] === 200, 'Alle anderen abmelden, dieses bleibt');
+    $kernel->db()->execute("UPDATE {sessions} SET browser = '', system = '', last_seen_at = NULL WHERE user_id = ?", [$dora]);
+    $as($d2, 'GET', 'config', null, ['User-Agent' => $android]);
+    $c->ok($as($d2, 'GET', 'me/devices')[1]['devices'][0]['system'] === 'Android', 'Sitzung von vor dem Update: beim nächsten Öffnen erkannt');
+    $users->removeAccount($dora);
+    $d->forgetSessions();
+
     $c->section('Dokumente: Fassung in der Adresse, Prüfung per ETag');
     [$s, $upDoc] = $d->request('POST', '/documents', ['title' => 'Kpsa Satzung', 'date' => '2026-10-01', 'file' => ['name' => 'satzung.pdf', 'data' => base64_encode("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n")]]);
     $docUrl = (string) ($upDoc['url'] ?? '');

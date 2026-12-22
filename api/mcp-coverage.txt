@@ -19,6 +19,8 @@ POST /mcp                         | Der MCP-Endpunkt selbst
 * /oauth/*                        | Anmeldung des KI-Assistenten (OAuth)
 GET /.well-known/*                | Metadaten für die Anmeldung des KI-Assistenten (OAuth)
 * /me/ai-access                   | KI-Zugänge verwaltet nur die Person selbst in der App, nie ein KI-Assistent
+* /me/devices                     | Angemeldete Geräte verwaltet nur die Person selbst in der App, nie ein KI-Assistent
+* /me/devices/*                   | Angemeldete Geräte verwaltet nur die Person selbst in der App, nie ein KI-Assistent
 * /admin/ai-access                | KI-Zugänge verwaltet nur die Person selbst in der App, nie ein KI-Assistent
 
 # Löschen (Entscheidung MCP-Plan, 22.11.2026)

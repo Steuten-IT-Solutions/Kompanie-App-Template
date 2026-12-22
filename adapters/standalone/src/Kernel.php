@@ -537,6 +537,7 @@ final class Kernel
             if ($path === '/config') {
                 // Vor dem Erzeugen der Antwort, damit das CSRF-Token zur neuen Sitzung passt.
                 $this->sessions()->maybeRenew();
+                $this->sessions()->seen();
             }
             $query = $_GET;
             unset($query['r']);

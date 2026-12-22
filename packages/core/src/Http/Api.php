@@ -28,6 +28,7 @@ use KompanieApp\Core\Domain\Text;
 use KompanieApp\Core\I18n\I18n;
 use KompanieApp\Core\Mcp\Areas as McpAreas;
 use KompanieApp\Core\Mcp\Tools as McpTools;
+use KompanieApp\Core\Port\DeviceSessions;
 use KompanieApp\Core\Push\PushService;
 use KompanieApp\Core\Storage\BackupCrypto;
 use KompanieApp\Core\Storage\Sql\DatabaseException;
@@ -70,6 +71,13 @@ final class Api
 
     public function __construct(private readonly App $app)
     {
+    }
+
+    /** Angemeldete Geräte; nicht in der Vorschau einer anderen Person und nur mit eigener Sitzungsverwaltung. */
+    private function devices(): DeviceSessions
+    {
+        $devices = $this->app->preview()->active() ? null : $this->app->authenticator->devices();
+        return $devices ?? throw ApiError::notFound(I18n::t('Angemeldete Geräte lassen sich hier nicht anzeigen.'));
     }
 
     /** @return Route[] */
@@ -874,6 +882,8 @@ final class Api
                 'mode' => $a->authenticator->mode(),
                 'loginUrl' => $a->authenticator->loginUrl(),
                 'logoutUrl' => $a->authenticator->logoutUrl(),
+                // Angemeldete Geräte unter Meins → Konto
+                'devices' => !$a->preview()->active() && $a->authenticator->devices() !== null,
             ],
             'features' => $features,
             // Fehlermeldungen (Issue #64): gehen zuerst an die Admins, darum immer möglich (Knopf „Fehler melden“);
@@ -1146,6 +1156,15 @@ final class Api
             // Kalender-Abo (Issue #571): eigene Adresse ansehen und durch eine neue ersetzen (die alte gilt danach nicht mehr)
             new Route('GET', '/me/calendar-feed', $L, fn () => $a->calendarFeed()->mine($this->user())),
             new Route('POST', '/me/calendar-feed', $L, fn () => $a->calendarFeed()->renew($this->user())),
+            // Angemeldete Geräte (eigenständige Version): eigene ansehen, eines oder alle anderen abmelden
+            new Route('GET', '/me/devices', $L, fn () => ['devices' => $this->devices()->of($this->user()->id)]),
+            new Route('DELETE', '/me/devices', $L, fn () => ['ended' => $this->devices()->endOthers($this->user()->id)]),
+            new Route('DELETE', '/me/devices/{id}', $L, function (Request $r) {
+                if (!$this->devices()->end($this->user()->id, $r->id())) {
+                    throw ApiError::notFound(I18n::t('Dieses Gerät ist nicht mehr angemeldet.'));
+                }
+                return ['deleted' => true];
+            }),
             // Zugänge für KI-Assistenten (Plan „MCP-Server“): eigene ansehen und widerrufen
             new Route('GET', '/me/ai-access', $L, fn () => $this->aiAccess($this->user()->id)),
             new Route('DELETE', '/me/ai-access/{id}', $L, function (Request $r) use ($a) {

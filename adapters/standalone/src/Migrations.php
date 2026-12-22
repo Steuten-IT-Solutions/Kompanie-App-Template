@@ -116,6 +116,20 @@ final class Migrations
                 'mysql' => ['ALTER TABLE {users} ADD COLUMN disabled_at datetime DEFAULT NULL'],
                 'sqlite' => ['ALTER TABLE {users} ADD COLUMN disabled_at TEXT DEFAULT NULL'],
             ],
+            // Angemeldete Geräte (Sessions::of): Browser und System zum Wiedererkennen, zuletzt benutzt (höchstens stündlich
+            // geschrieben). Bestehende Sitzungen bekommen beides beim nächsten Öffnen der App.
+            4 => [
+                'mysql' => [
+                    "ALTER TABLE {sessions} ADD COLUMN browser varchar(30) NOT NULL DEFAULT ''",
+                    "ALTER TABLE {sessions} ADD COLUMN system varchar(30) NOT NULL DEFAULT ''",
+                    'ALTER TABLE {sessions} ADD COLUMN last_seen_at datetime DEFAULT NULL',
+                ],
+                'sqlite' => [
+                    "ALTER TABLE {sessions} ADD COLUMN browser TEXT NOT NULL DEFAULT ''",
+                    "ALTER TABLE {sessions} ADD COLUMN system TEXT NOT NULL DEFAULT ''",
+                    'ALTER TABLE {sessions} ADD COLUMN last_seen_at TEXT DEFAULT NULL',
+                ],
+            ],
         ];
     }
 }

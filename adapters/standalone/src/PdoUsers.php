@@ -225,7 +225,7 @@ final class PdoUsers implements UserDirectory
         $row = $this->db->selectOne('SELECT created_at, updated_at, last_login_at, disabled_at FROM {users} WHERE id = ?', [$id]) ?? [];
         try {
             // Sitzungen ohne token_hash (der Schlüssel der Anmeldung)
-            $sessions = $this->db->select('SELECT created_at, renewed_at, expires_at, remember FROM {sessions} WHERE user_id = ? ORDER BY created_at', [$id]);
+            $sessions = $this->db->select('SELECT browser, system, created_at, last_seen_at, renewed_at, expires_at, remember FROM {sessions} WHERE user_id = ? ORDER BY created_at', [$id]);
         } catch (\RuntimeException) {
             $sessions = [];
         }

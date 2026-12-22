@@ -704,6 +704,64 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
 
+  /me/devices:
+    get:
+      tags: [Eigene Daten]
+      summary: Eigene angemeldete Geräte
+      description: |
+        Nur mit eigener Sitzungsverwaltung (eigenständige Version, `auth.devices` in `/config`), sonst 404. Aktuelles Gerät zuerst,
+        danach zuletzt benutzte. Ohne IP-Adressen.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [devices]
+                properties:
+                  devices:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, current, browser, system, remember, created_at, last_seen_at]
+                      properties:
+                        id: { type: integer }
+                        current: { type: boolean, description: Das Gerät dieser Anfrage }
+                        browser: { type: string, description: 'z. B. Chrome; leer: unbekannt' }
+                        system: { type: string, description: 'z. B. Android; leer: unbekannt' }
+                        remember: { type: boolean, description: Mit „Angemeldet bleiben“ }
+                        created_at: { type: integer, description: Angemeldet seit (Unix-Zeit) }
+                        last_seen_at: { type: integer, description: 'Zuletzt benutzt (Unix-Zeit), höchstens stündlich geschrieben' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Eigene Daten]
+      summary: Alle anderen eigenen Geräte abmelden
+      responses:
+        '200':
+          description: Abgemeldet
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ended]
+                properties:
+                  ended: { type: integer, description: Anzahl der abgemeldeten Geräte }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /me/devices/{id}:
+    delete:
+      tags: [Eigene Daten]
+      summary: Ein eigenes Gerät abmelden
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200': { $ref: '#/components/responses/Deleted' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
   /me/ai-access:
     get:
       tags: [Eigene Daten]
@@ -13263,6 +13321,7 @@ components:
               type: [string, 'null']
               description: 'Nur bei `redirect`; leitet nach der Anmeldung zurück zur App mit `?anmeldung=1`'
             logoutUrl: { type: [string, 'null'], description: Nur bei `redirect` und Anmeldung }
+            devices: { type: boolean, description: Angemeldete Geräte unter `/me/devices` verfügbar }
         roles:
           type: array
           description: Rollen der Installation in der Reihenfolge der Anzeige (Bezeichnungen, Punktefaktor).

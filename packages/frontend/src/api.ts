@@ -160,7 +160,7 @@ export interface AppConfig {
   csrf: { header: string; token: string; expiresAt?: number | null; refreshUrl: string };
   /** Daten der App auf dem Gerät zurücksetzen, wenn die Anmeldung dort nicht ankommt (loginRepair.ts); fehlt bei älteren Servern */
   resetUrl?: string;
-  auth: { mode: 'form' | 'redirect'; loginUrl: string | null; logoutUrl: string | null };
+  auth: { mode: 'form' | 'redirect'; loginUrl: string | null; logoutUrl: string | null; devices?: boolean };
   features: Record<Feature, boolean>;
   /** Handbuch auf der Webseite der Kompanie (GitHub Pages); null ohne Update-Adresse */
   handbookUrl?: string | null;
@@ -3492,6 +3492,17 @@ export interface CalendarFeed {
   google: string;
 }
 
+/** Ein Gerät, auf dem die Person angemeldet ist; browser und system leer, solange unbekannt; Zeiten in Unix-Sekunden */
+export interface Device {
+  id: number;
+  current: boolean;
+  browser: string;
+  system: string;
+  remember: boolean;
+  created_at: number;
+  last_seen_at: number;
+}
+
 export interface AiAccess {
   enabled: boolean;
   /** Adresse des MCP-Endpunkts zum Eintragen im KI-Assistenten (ältere Server: fehlt) */
@@ -4246,6 +4257,10 @@ export const api = {
   unhonorJubilee: (id: number) => request<{ deleted: boolean }>('DELETE', `/jubilees/honors/${id}`),
   myCalendarFeed: () => request<CalendarFeed>('GET', '/me/calendar-feed'),
   renewCalendarFeed: () => request<CalendarFeed>('POST', '/me/calendar-feed'),
+  /** Angemeldete Geräte (eigenständige Version, config.auth.devices) */
+  myDevices: () => request<{ devices: Device[] }>('GET', '/me/devices'),
+  endDevice: (id: number) => request<{ deleted: boolean }>('DELETE', `/me/devices/${id}`),
+  endOtherDevices: () => request<{ ended: number }>('DELETE', '/me/devices'),
   myAiAccess: () => request<AiAccess>('GET', '/me/ai-access'),
   revokeMyAiAccess: (id: number) => request<{ deleted: boolean }>('DELETE', `/me/ai-access/${id}`),
   /** Alle Zugänge und der Schalter (manage_settings) */

@@ -8,6 +8,7 @@ use KompanieApp\Core\Auth\User;
 use KompanieApp\Core\Http\ApiError;
 use KompanieApp\Core\I18n\I18n;
 use KompanieApp\Core\Port\Authenticator;
+use KompanieApp\Core\Port\DeviceSessions;
 
 /**
  * Anmeldung über WordPress. Standard ist die Weiterleitung zu wp-login.php, damit
@@ -104,5 +105,11 @@ final class WpAuthenticator implements Authenticator
     /** „Passwort vergessen“ gehört hier zur Anmeldeseite von WordPress. */
     public function afterPasswordReset(int $userId): void
     {
+    }
+
+    /** Sitzungen verwaltet WordPress (Benutzer → Profil → Überall sonst abmelden). */
+    public function devices(): ?DeviceSessions
+    {
+        return null;
     }
 }

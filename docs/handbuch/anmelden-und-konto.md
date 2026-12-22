@@ -65,6 +65,13 @@ Die Wahl gilt nur auf diesem Gerät und bleibt auch nach dem Abmelden erhalten. 
 
 Das neue Passwort muss mindestens 8 Zeichen lang sein, sich vom bisherigen unterscheiden und darf nicht mit einem Leerzeichen beginnen oder enden. Du bleibst auf diesem Gerät angemeldet; auf allen anderen Geräten musst du dich neu anmelden.
 
+### Angemeldete Geräte ansehen und abmelden
+Nur in der eigenständigen Version.
+1. Öffne die Karte **Angemeldete Geräte**. Du siehst je Gerät Browser und Betriebssystem, z. B. „Chrome auf Android“, wann es zuletzt benutzt wurde und seit wann es angemeldet ist.
+2. Tippe neben einem Gerät auf das Symbol zum Abmelden, z. B. wenn du ein Handy verloren hast, oder auf **Alle anderen Geräte abmelden**.
+
+Kennst du ein Gerät nicht, melde es ab und ändere danach dein Passwort. IP-Adressen speichert die App dafür nicht.
+
 ### Deine Daten herunterladen
 1. Tippe in der Karte **Meine Daten** auf **Meine Daten herunterladen**.
 2. Der Browser speichert eine Datei `meine-daten-<Datum>.json` mit allem, was die App über dich gespeichert hat: Konto, Rollen, Geburtstag, Foto und deine Einträge (z. B. {bereich.points}, Anwesenheit, Antworten in Umfragen). Das ist deine Auskunft nach der DSGVO (Art. 15).
