@@ -2,7 +2,15 @@
 // dreimal je Minute.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { RELOAD_AGAIN_MS, RELOAD_MAX, RELOAD_WINDOW_MS, recentReloads, shouldReload } from '../src/pageReload.ts';
+import {
+  RELOAD_AGAIN_MS,
+  RELOAD_MAX,
+  RELOAD_RETRY_MS,
+  RELOAD_WINDOW_MS,
+  recentReloads,
+  reloadForSure,
+  shouldReload,
+} from '../src/pageReload.ts';
 
 const NOW = 1_000_000_000;
 
@@ -29,4 +37,21 @@ test('Mehrere Änderungen kurz hintereinander kommen an, aber keine Schleife', (
   const old = full.map((t) => t - RELOAD_AGAIN_MS);
   assert.equal(shouldReload({ reload: true }, 500, old, NOW, false), true);
   assert.deepEqual(recentReloads([NOW + 5000, NOW - 10], NOW), [NOW - 10]);
+});
+
+test('Bleibt das Neuladen hängen, folgt genau ein zweiter Versuch', () => {
+  let reloads = 0;
+  const timers: { fn: () => void; ms: number }[] = [];
+  reloadForSure(
+    () => reloads++,
+    (fn, ms) => timers.push({ fn, ms }),
+  );
+  assert.equal(reloads, 1, 'sofort');
+  assert.deepEqual(
+    timers.map((t) => t.ms),
+    [RELOAD_RETRY_MS],
+  );
+  timers[0]!.fn();
+  assert.equal(reloads, 2);
+  assert.equal(timers.length, 1, 'danach kein weiterer');
 });
