@@ -157,6 +157,9 @@ R="$T/releases/v$CORE.1"
   && ok "Erstes Veröffentlichen: Version $CORE.1 mit genau vier Dateien, neuer Kern als Vorab-Release" || fail "Release-Dateien: $(ls "$R")"
 pages
 [ -f "$T/pages/updates.json" ] && [ -f "$T/pages/index.html" ] && [ -f "$T/pages/brand/theme.css" ] && ok "gh-pages: Update-Liste, Download-Seite, Branding" || fail "gh-pages-Inhalt"
+INFO="$(php -r '$e = json_decode(file_get_contents($argv[1]), true); $c = json_decode(base64_decode($e["payload"]), true);
+  echo $e["format"], " ", $c["type"], " ", $c["kompanie"], " ", $c["version"], " ", count($c["versionen"]) > 0 ? "ok" : "leer";' "$T/pages/changelog.json")"
+[ "$INFO" = "kompanie-app-signed changelog org/kompanie-test $CORE.1 ok" ] && ok "gh-pages: signiertes Changelog der neuesten Version" || fail "changelog.json: $INFO"
 INFO="$(php -r '$e = json_decode(file_get_contents($argv[1]), true); $r = json_decode(base64_decode($e["payload"]), true);
   echo $r["kompanie"], " ", $r["kompanieCommit"], " ", $r["installer"]["sha256"] === hash_file("sha256", $argv[2]) ? "ok" : "falsch", " ", strlen($r["coreCode"]);' "$R/release.json" "$R/install.php")"
 [ "$INFO" = "org/kompanie-test $SHA1 ok 64" ] && ok "release.json: Kompanie, Commit, Prüfsumme von install.php, Code-Prüfsumme" || fail "release.json: $INFO"

@@ -15,6 +15,9 @@
  *
  *   php scripts/updates.php --list=updates.json [--add=…] --maintenance=JJJJ-MM-TT|unbefristet|keine
  *       setzt „Wartung bis“ in der Liste (keine = Angabe entfernen); die App zeigt es Admins an
+ *   php scripts/updates.php --list=updates.json [--add=…] --changelog=datei --changelog-version=1.2.3.4
+ *       legt changelog.json (signiert) neben die Liste: das Changelog dieser Version aus scripts/changelog.php --app. Die App
+ *       zeigt damit unter „Was ist neu“ auch Änderungen, die noch nicht installiert sind
  *
  * --channel=auto (Standard): stable, wenn der Kern schon auf der Demo geprüft ist (--stable-core=Inhalt
  * von STABLE_CORE: „Kern-Version Code-Prüfsumme“) oder sich nur das Aussehen ändert; sonst early.
@@ -31,8 +34,10 @@ require dirname(__DIR__) . '/adapters/standalone/autoload.php';
 use KompanieApp\Core\Update\SignedEnvelope;
 use KompanieApp\Core\Update\TrustedKeys;
 use KompanieApp\Core\Update\UpdateList;
+use KompanieApp\Core\Update\UpdateService;
+use KompanieApp\Core\Update\Version;
 
-$opt = getopt('', ['list:', 'add:', 'base-url:', 'channel:', 'promote:', 'withdraw:', 'show', 'kompanie:', 'stable-core:', 'dry-run', 'next-version:', 'find:', 'core-code:', 'config-hash:', 'checked-version', 'maintenance:']);
+$opt = getopt('', ['list:', 'add:', 'base-url:', 'channel:', 'promote:', 'withdraw:', 'show', 'kompanie:', 'stable-core:', 'dry-run', 'next-version:', 'find:', 'core-code:', 'config-hash:', 'checked-version', 'maintenance:', 'changelog:', 'changelog-version:']);
 $fail = static function (string $msg): never {
     fwrite(STDERR, "Fehler: $msg\n");
     exit(1);
@@ -133,6 +138,15 @@ try {
     if (isset($opt['show'])) {
         echo json_encode($list->toArray(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), "\n";
         exit(0);
+    }
+    if (isset($opt['changelog'])) {
+        $changelog = json_decode((string) @file_get_contents((string) $opt['changelog']), true);
+        $v = (string) ($opt['changelog-version'] ?? '');
+        if (!is_array($changelog) || !is_array($changelog['versionen'] ?? null) || !Version::valid($v)) {
+            $fail('--changelog braucht die Ausgabe von scripts/changelog.php --app und --changelog-version.');
+        }
+        $payload = ['type' => UpdateService::CHANGELOG_TYPE, 'kompanie' => $list->kompanie(), 'version' => $v] + $changelog;
+        file_put_contents(dirname($file) . '/changelog.json', SignedEnvelope::sign($payload, $secret, $keyId));
     }
     file_put_contents($file, SignedEnvelope::sign($list->toArray(), $secret, $keyId));
 } catch (RuntimeException $e) {

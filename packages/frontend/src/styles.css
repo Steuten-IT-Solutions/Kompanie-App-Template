@@ -3442,6 +3442,13 @@ fieldset.rights-tree legend {
 }
 
 /* Was ist neu (Changelog) */
+.changelog-hint a {
+  color: var(--accent-text);
+}
+.changelog-version h3 .badge,
+.changelog-title .badge {
+  margin-left: 0;
+}
 .changelog-version > summary {
   cursor: pointer;
   display: flex;

@@ -9885,6 +9885,43 @@ paths:
         '502': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
 
+  /admin/update/changelog:
+    get:
+      tags: [Wartung]
+      summary: Änderungen neuerer Versionen, die hier noch nicht installiert sind (für „Was ist neu“)
+      description: |
+        Aus dem signierten Changelog neben der Update-Liste, Stand der letzten Prüfung auf Updates. Im Kanal stable nur bis
+        zur freigegebenen Version; `vorab` (Einträge einer Vorabversion) nur im Kanal early. Leer, wenn es nichts Neueres
+        gibt oder das Changelog noch nicht geladen ist.
+      x-capability: manage_settings
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [versionen, vorab]
+                properties:
+                  versionen:
+                    type: array
+                    items:
+                      type: object
+                      required: [version, datum, abschnitte]
+                      properties:
+                        version: { type: string, example: 1.5.0, description: Kern-Version }
+                        datum: { type: string, format: date }
+                        abschnitte: { $ref: '#/components/schemas/ChangelogSections' }
+                  vorab:
+                    type: object
+                    nullable: true
+                    required: [version, abschnitte]
+                    properties:
+                      version: { type: string, example: 1.4.0.28 }
+                      abschnitte: { $ref: '#/components/schemas/ChangelogSections' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
   /admin/update/install:
     post:
       tags: [Wartung]
@@ -12853,6 +12890,23 @@ components:
           code: { type: string, description: 'Fehlercode wie in den Statusmeldungen, z. B. CALENDAR_FETCH' }
           detail: { type: string, description: 'Ursache wie in den Statusmeldungen, z. B. ics_http_404; leer, wenn unbekannt' }
           message: { type: string, description: Fehlertext }
+
+    ChangelogSections:
+      type: array
+      items:
+        type: object
+        required: [art, eintraege]
+        properties:
+          art: { type: string, description: Neu, Geändert, Behoben, Entfernt oder Sicherheit }
+          eintraege:
+            type: array
+            items:
+              type: object
+              required: [id, titel, html]
+              properties:
+                id: { type: string }
+                titel: { type: string, nullable: true, description: HTML, maskiert }
+                html: { type: string, description: HTML, maskiert }
 
     UpdateStatus:
       type: object

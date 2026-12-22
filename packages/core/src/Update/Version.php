@@ -15,6 +15,12 @@ final class Version
         return (bool) preg_match('/^\d{1,4}\.\d{1,4}\.\d{1,4}(\.\d{1,6})?\z/', $v);
     }
 
+    /** Kern-Version (1.4.0) einer Version (1.4.0.27). */
+    public static function core(string $v): string
+    {
+        return implode('.', array_slice(explode('.', $v), 0, 3));
+    }
+
     /** -1, 0 oder 1 wie version_compare, aber nur für gültige Versionen. */
     public static function compare(string $a, string $b): int
     {

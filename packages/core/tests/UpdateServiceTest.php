@@ -32,6 +32,8 @@ final class UpdateServiceTest extends TestCase
     /** @var array<string, string> Paketinhalt je Version */
     private array $zips = [];
     private string $listJson = '';
+    /** changelog.json (signiert); leer: 404 */
+    private string $changelogJson = '';
     private int $serial = 100;
     private FakeHttpClient $http;
     private MemorySettings $settings;
@@ -65,6 +67,9 @@ final class UpdateServiceTest extends TestCase
         $this->http = new FakeHttpClient(function (string $m, string $url): array {
             if (str_ends_with($url, 'updates.json')) {
                 return ['status' => 200, 'body' => $this->listJson];
+            }
+            if (str_ends_with($url, 'changelog.json')) {
+                return ['status' => $this->changelogJson === '' ? 404 : 200, 'body' => $this->changelogJson];
             }
             $v = ltrim(basename(dirname($url)), 'v');
             return isset($this->zips[$v]) ? ['status' => 200, 'body' => $this->zips[$v]] : ['status' => 404, 'body' => ''];
@@ -275,6 +280,62 @@ final class UpdateServiceTest extends TestCase
         $this->publish(['1.0.0.4', '2.0.0.1'], ['2.0.0.1']);
         $s->runTask();
         $this->assertSame(['version' => '2.0.0.1', 'major' => true], $s->takeNotice());
+    }
+
+    /** @param array<string, mixed> $extra */
+    private function publishChangelog(string $version, array $extra = []): void
+    {
+        $section = static fn (string $id): array => [['art' => 'Neu', 'eintraege' => [['id' => $id, 'titel' => $id, 'html' => $id]]]];
+        $v = static fn (string $n): array => ['version' => $n, 'datum' => '2026-12-22', 'abschnitte' => $section('e' . $n)];
+        $this->changelogJson = SignedEnvelope::sign($extra + ['type' => 'changelog', 'kompanie' => 'org/k', 'version' => $version,
+            'versionen' => [$v('1.3.0'), $v('1.2.0'), $v('1.1.0'), $v('1.0.0')], 'unveroeffentlicht' => $section('evorab')], $this->secret, $this->keyId);
+    }
+
+    public function testNewerChangesFollowTheChannel(): void
+    {
+        $this->publish(['1.1.0.1', '1.2.0.1', '1.3.0.1'], ['1.1.0.1', '1.2.0.1']);
+        $this->publishChangelog('1.3.0.1');
+        $s = $this->service('1.1.0.1');
+        $this->assertSame(['versionen' => [], 'vorab' => null], $s->newerChanges(), 'noch nie geprüft');
+        $s->check();
+        // stable: nur bis zur freigegebenen Version, keine Vorabversion
+        $this->assertSame(['1.2.0'], array_column($s->newerChanges()['versionen'], 'version'));
+        $this->assertNull($s->newerChanges()['vorab']);
+        $s->setChannel('early');
+        $this->assertSame(['1.3.0', '1.2.0'], array_column($s->newerChanges()['versionen'], 'version'));
+        $this->assertSame('1.3.0.1', $s->newerChanges()['vorab']['version'] ?? null);
+        // Nach dem Update ist nichts mehr neuer, auch ohne neue Prüfung
+        $this->assertSame(['versionen' => [], 'vorab' => null], $this->service('1.3.0.1')->newerChanges());
+        // Zurückgezogen: weder die Version noch ihre Vorab-Einträge
+        $this->publish(['1.1.0.1', '1.2.0.1', '1.3.0.1'], ['1.1.0.1', '1.2.0.1'], ['1.3.0.1']);
+        $s->check();
+        $this->assertSame(['1.2.0'], array_column($s->newerChanges()['versionen'], 'version'));
+        $this->assertNull($s->newerChanges()['vorab']);
+    }
+
+    public function testBadChangelogNeverStopsTheUpdateCheck(): void
+    {
+        $this->publish(['1.1.0.1', '1.2.0.1'], ['1.1.0.1', '1.2.0.1']);
+        $s = $this->service('1.1.0.1');
+        $empty = ['versionen' => [], 'vorab' => null];
+        $s->check(); // 404
+        $this->assertSame($empty, $s->newerChanges());
+        $this->changelogJson = '{"versionen":[]}'; // nicht signiert
+        $s->check();
+        $this->assertSame($empty, $s->newerChanges());
+        $this->publishChangelog('1.2.0.1', ['kompanie' => 'org/andere']);
+        $s->check();
+        $this->assertSame($empty, $s->newerChanges());
+        $this->changelogJson = $this->listJson; // richtig signiert, aber keine Changelog-Datei
+        $s->check();
+        $this->assertSame($empty, $s->newerChanges());
+        $this->assertSame('', $s->status()['error']);
+        $this->publishChangelog('1.2.0.1');
+        $s->check();
+        $this->assertSame(['1.2.0'], array_column($s->newerChanges()['versionen'], 'version'));
+        $this->changelogJson = ''; // später nicht erreichbar: letzter Stand bleibt
+        $s->check();
+        $this->assertSame(['1.2.0'], array_column($s->newerChanges()['versionen'], 'version'));
     }
 
     public function testMaintenanceFromTheSignedList(): void

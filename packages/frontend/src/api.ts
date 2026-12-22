@@ -1,6 +1,7 @@
 // Zugriff auf die API der Kompanie-App (siehe api/openapi.yaml), unabhängig davon,
 // ob sie von WordPress oder der eigenständigen Version kommt.
 
+import type { NewerChanges } from './changelogFocus';
 import type { Address } from './address';
 import { readBase64 } from './backupFile';
 import { dataCache } from './dataCache';
@@ -4144,6 +4145,7 @@ export const api = {
 
   status: () => request<AdminStatus>('GET', '/admin/status'),
   updateStatus: () => request<UpdateStatus>('GET', '/admin/update'),
+  newerChanges: () => request<NewerChanges>('GET', '/admin/update/changelog'),
   checkUpdates: () => request<UpdateStatus>('POST', '/admin/update/check'),
   installUpdate: (version: string, major = false, withoutDrive = false) =>
     request<{ installed: string }>('POST', '/admin/update/install', { version, major, without_drive: withoutDrive }),
