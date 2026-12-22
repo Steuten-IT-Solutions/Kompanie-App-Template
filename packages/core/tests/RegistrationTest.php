@@ -226,7 +226,9 @@ final class RegistrationTest extends TestCase
 
         $this->assertSame('link_invalid', $this->api($app, 'POST', '/registration/confirm', ['token' => str_repeat('0', 64)])[1]['code']);
         $this->assertSame(['status' => 'pending'], $this->api($app, 'POST', '/registration/confirm', ['token' => $m[1]])[1]);
-        $this->assertSame('link_invalid', $this->api($app, 'POST', '/registration/confirm', ['token' => $m[1]])[1]['code'], 'Link nur einmal');
+        $mails = count($this->mailer->sent);
+        $this->assertSame(['status' => 'pending'], $this->api($app, 'POST', '/registration/confirm', ['token' => $m[1]])[1], 'Link noch einmal geöffnet');
+        $this->assertCount($mails, $this->mailer->sent, 'keine zweite Benachrichtigung');
         $list = $this->asAdmin($app, 'GET', '/registrations')[1];
         $this->assertTrue($list['requests'][0]['email_confirmed']);
 
@@ -234,6 +236,7 @@ final class RegistrationTest extends TestCase
         $this->assertSame(200, $s, json_encode($d));
         $this->assertTrue($d['mailed']);
         $this->assertSame('erika.m', $d['member']['username']);
+        $this->assertSame('link_invalid', $this->api($app, 'POST', '/registration/confirm', ['token' => $m[1]])[1]['code'], 'nach der Freigabe nicht mehr gültig');
         $this->assertStringContainsString('Benutzername: erika.m', end($this->mailer->sent)->text);
     }
 

@@ -37,6 +37,7 @@ import Nutzung from './Nutzung';
 import Uebersetzungen from './Uebersetzungen';
 import GalleryAlbums from './GalerieAlben';
 import { MaintenanceCard } from '../maintenance';
+import { usePageTitle } from '../pageTitle';
 import { goBack, navigate, redirect } from '../router';
 import { formatBytes, formatUntil } from '../format';
 import { menuSources, prefetchOnTap, sources, usePrefetchMenu } from '../viewData';
@@ -123,6 +124,7 @@ export default function Einstellungen({ path, onToast }: { path: string[]; onToa
     else if (moved) redirect(`einstellungen/${moved}`);
   }, [fromGoogle, moved]);
   const page = PAGES.find((p) => p.id === path[0]);
+  usePageTitle(page?.title ?? '');
   if ((fromGoogle || moved) && !page) return <Loading shape="form" />;
   if (!page) return <Overview />;
   return (

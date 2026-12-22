@@ -43,6 +43,15 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 - **Keine Überbuchung bei begrenzten Plätzen**: Sagten bei einem Termin mit begrenzten Plätzen mehrere Personen im selben
   Augenblick zu, konnten mehr Zusagen entstehen als Plätze da waren. Jetzt bekommt jeden Platz nur eine Person, die
   anderen kommen auf die Warteliste.
+- **Listen mit der Tastatur bedienen**: Zeilen in Listen, z. B. unter [Verwaltung → Mitglieder](app:verwaltung/mitglieder)
+  oder im Handbuch, lassen sich jetzt auch mit der Tabulator- und der Eingabetaste und mit einem Screenreader öffnen.
+- **Name der Seite im Browser-Tab**: Tabs, Verlauf und Lesezeichen nennen jetzt die geöffnete Seite, z. B. „Termine“,
+  statt überall nur den Namen der Kompanie.
+- **Bestätigungslink noch einmal öffnen**: Wer den Link aus der Mail zur Anfrage auf einen Zugang ein zweites Mal öffnet,
+  sieht jetzt, dass die Adresse bestätigt ist und die Anfrage wartet. Bisher hieß es, der Link sei ungültig.
+- **Hinweis bei falscher Internetadresse**: Eine unvollständige Adresse in den Einstellungen oder an einem Termin meldete
+  „Es ist ein Fehler aufgetreten“. Jetzt steht dort, was falsch ist.
+- **Inaktive Einträge besser lesbar**: Inaktive Titel, Dienstgrade, Kompanien und Katalogeinträge waren zu blass.
 
 ## [0.17.0] – 2026-12-22
 

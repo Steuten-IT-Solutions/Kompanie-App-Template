@@ -4,7 +4,7 @@ import { promptAsk } from '../ask';
 import { formatUntil } from '../format';
 import { t } from '../i18n';
 import { goBack, navigate } from '../router';
-import { Empty, ErrorBox, Loading, useAsync } from '../ui';
+import { Empty, ErrorBox, Loading, useAsync, RowOpen } from '../ui';
 import { sources } from '../viewData';
 import { dutyPlaces, dutyWhen } from '../workDuties';
 
@@ -44,7 +44,7 @@ function Overview() {
             <li key={d.id} className="card row clickable" onClick={() => navigate(`arbeitsdienste/${d.id}`)}>
               <div className="row-main">
                 <div className="row-title">
-                  {d.title} <MineBadge duty={d} />
+                  <RowOpen>{d.title}</RowOpen> <MineBadge duty={d} />
                 </div>
                 <div className="row-sub">{[dutyWhen(d), d.location, dutyPlaces(d)].filter(Boolean).join(' · ')}</div>
               </div>

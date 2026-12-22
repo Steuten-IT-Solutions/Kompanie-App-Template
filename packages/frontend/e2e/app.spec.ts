@@ -264,7 +264,7 @@ test.describe.configure({ mode: 'serial' });
 test('Gestaltung kommt aus kompanie.json, ohne fremde Motive', async ({ page }) => {
   await page.context().clearCookies();
   await page.goto('/app/');
-  await expect(page).toHaveTitle('Musterkompanie Beispielstadt');
+  await expect(page).toHaveTitle('Termine – Musterkompanie Beispielstadt');
   await expect(page.locator('.topbar-sub')).toHaveText('Musterkompanie Beispielstadt');
   const primary = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--primary').trim());
   expect(primary).toBe('#2e6b3f');
@@ -3354,7 +3354,7 @@ test('Listen: anlegen, Mitglieder aktualisieren, Spalten und Zeilen, Vorschau, C
   await page.getByRole('button', { name: /Alle Listen/ }).click();
   await askOk(page);
   await expect(page).toHaveURL(/#\/verwaltung\/listen$/);
-  await expect(page).toHaveTitle('Musterkompanie Beispielstadt');
+  await expect(page).toHaveTitle('Listen – Verwaltung – Musterkompanie Beispielstadt');
   await page.locator('.row', { hasText: title }).first().getByRole('button', { name: 'Kopieren' }).click();
   await expect(page.locator('.toast')).toHaveText('Liste kopiert');
   // Abstand zwischen der letzten Liste und „Neue Liste“ (Issue #179), erst wenn die Kopie in der Liste steht
@@ -6083,6 +6083,11 @@ test('Hilfe: Seiten passend zu Rechten, Bereichen und Variante, mit eigenen Beze
   await expect(page.locator('.hilfe-seite')).toBeVisible();
   await page.getByRole('button', { name: '‹ Alle Hilfeseiten' }).click();
   await expect(item('Die App aufs Handy holen')).toBeVisible();
+  // Titel des Browser-Tabs nennt die Ansicht; Zeilen öffnen sich auch mit der Tastatur
+  await expect(page).toHaveTitle('Hilfe – Musterkompanie Beispielstadt');
+  await item('Die App aufs Handy holen').getByRole('button').press('Enter');
+  await expect(page).toHaveURL(/#\/hilfe\/.+/);
+  await page.getByRole('button', { name: '‹ Alle Hilfeseiten' }).click();
   await expect(page.getByRole('heading', { name: 'Für Admins' })).toHaveCount(0);
   await expect(item('Meine Punkte')).toHaveCount(0);
   // Lizenzen (Issue #173): für alle, mit Lizenz der App, Quellcode und den Bausteinen aus dem Build samt Lizenztext

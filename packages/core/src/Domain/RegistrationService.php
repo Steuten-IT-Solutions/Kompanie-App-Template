@@ -386,15 +386,16 @@ final class RegistrationService
         $row = is_string($token) && preg_match('/^[0-9a-f]{64}$/D', $token)
             ? $this->db()->selectOne('SELECT * FROM {registration_requests} WHERE token_hash = ? AND expires_at >= ?', [hash('sha256', $token), $nowUtc])
             : null;
-        if ($row === null) {
+        if ($row === null || $row['status'] === self::REJECTED) {
             throw new ApiError(400, 'link_invalid', I18n::t('Der Link ist ungültig oder abgelaufen. Bitte stelle die Anfrage neu.'));
         }
+        // Link noch einmal geöffnet (oder die Seite neu geladen): schon bestätigt, nichts weiter zu tun. Dafür bleibt der
+        // Hash des Links gespeichert, solange die Anfrage wartet.
         if ($row['status'] !== self::UNCONFIRMED) {
             return ['status' => self::PENDING];
         }
         $this->db()->update('registration_requests', [
             'status' => self::PENDING,
-            'token_hash' => null,
             'confirmed_at' => $nowUtc,
             'expires_at' => gmdate('Y-m-d H:i:s', $now + self::PENDING_DAYS * 86400),
         ], ['id' => (int) $row['id']]);

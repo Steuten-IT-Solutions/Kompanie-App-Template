@@ -19,7 +19,7 @@ import { kindName } from '../names';
 import { formatDate, formatEventWhen, todayYmd } from '../format';
 import brand from '../generated/brand';
 import { goBack, navigate, useEntryState } from '../router';
-import { Caps, Empty, ErrorBox, Loading, useAsync, useUnsaved } from '../ui';
+import { Caps, Empty, ErrorBox, Loading, useAsync, useUnsaved, RowOpen } from '../ui';
 import { prefetchOnTap, sources } from '../viewData';
 import { confirmAsk } from '../ask';
 import { queuedMessage, shouldQueue } from '../offlineQueue';
@@ -172,7 +172,8 @@ function Overview({ onToast }: { onToast: (msg: string) => void }) {
             >
               <div className="row-main">
                 <div className="row-title">
-                  {l.title} {pendingIds.includes(l.id) && <span className="badge badge-level-guest">{t('Noch nicht übertragen')}</span>}
+                  <RowOpen>{l.title}</RowOpen>{' '}
+                  {pendingIds.includes(l.id) && <span className="badge badge-level-guest">{t('Noch nicht übertragen')}</span>}
                 </div>
                 <div className="row-sub">
                   {formatDate(l.date)}
@@ -228,7 +229,7 @@ function EventList({
           >
             <div className="row-main">
               <div className="row-title">
-                {ev.title} {ev.list_id && <span className="badge badge-level-guest">{t('Liste vorhanden')}</span>}
+                <RowOpen>{ev.title}</RowOpen> {ev.list_id && <span className="badge badge-level-guest">{t('Liste vorhanden')}</span>}
               </div>
               <div className="row-sub">
                 {formatEventWhen(ev)}
