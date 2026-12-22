@@ -581,12 +581,13 @@ final class Api
     private function memberDetail(int $id): array
     {
         $a = $this->app;
-        return $a->members()->detail($id, $this->user())
+        $detail = $a->members()->detail($id, $this->user());
+        return $detail
             // Foto: sehen alle hier; ändern nur, wer das Konto verwalten darf
             + ['photo_url' => $a->memberPhotos()->url($id), 'photo_editable' => $a->memberPhotos()->canEdit($this->user(), $id)]
             + $this->memberRank($id)
             // Zweiter Faktor eingerichtet: nur für Admins, die ihn zurücksetzen dürfen
-            + ($this->user()->isAdmin() && $a->secondFactor()->available() ? ['second_factor' => $a->secondFactor()->required($id)] : [])
+            + ($this->user()->isAdmin() && $a->secondFactor()->available() ? ['second_factor' => $detail['level'] === Roles::ADMIN && $a->secondFactor()->required($id)] : [])
             + ($this->showTitles() ? ['titles' => $a->titles()->of($id)] : [])
             + ($this->showCompanies() ? ['companies' => $a->companies()->of($id)] : [])
             // Persönliche Angaben (E-Mail, Handynummer, Adresse) und Geburtstag mit Jahr und Schaltern (Issue #1) nur mit

@@ -35,10 +35,10 @@ final class SecondFactorService
         return $this->app->authenticator->mode() === 'form';
     }
 
-    /** Muss dieses Konto beim Anmelden einen Code eingeben? */
+    /** Muss dieses Konto beim Anmelden einen Code eingeben? Nur, solange es Admin ist (abschalten könnte es ihn sonst nicht). */
     public function required(int $userId): bool
     {
-        return $this->row($userId, true) !== null;
+        return ($this->app->users->find($userId)?->isAdmin() ?? false) && $this->row($userId, true) !== null;
     }
 
     /** @return array{enabled: bool, recovery_left: int} */

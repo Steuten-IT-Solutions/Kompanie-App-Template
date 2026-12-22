@@ -131,6 +131,17 @@ final class SecondFactorTest extends TestCase
         $this->assertSame(404, $this->api('DELETE', '/members/' . $this->admin . '/second-factor')[0]);
     }
 
+    public function testAppliesOnlyWhileAdmin(): void
+    {
+        $this->enable();
+        $this->assertTrue($this->app->secondFactor()->required($this->admin));
+        // Ohne Admin-Recht ließe er sich nicht mehr abschalten; wieder Admin, gilt er wieder.
+        $this->users->setRole($this->admin, Roles::MEMBER);
+        $this->assertFalse($this->app->secondFactor()->required($this->admin));
+        $this->users->setRole($this->admin, Roles::ADMIN);
+        $this->assertTrue($this->app->secondFactor()->required($this->admin));
+    }
+
     public function testNotInBackups(): void
     {
         $this->assertNotContains('second_factors', Backup::CORE_TABLES);
