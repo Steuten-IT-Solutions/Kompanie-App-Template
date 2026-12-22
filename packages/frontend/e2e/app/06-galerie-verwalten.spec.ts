@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect } from '@playwright/test';
 import { askOk } from '../ask';
-import { test, ADMIN_PASSWORD, login, WEBM, PNG } from './helpers';
+import { test, ADMIN_PASSWORD, login, WEBM, PNG, appReady } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -563,7 +563,7 @@ test('Galerie: Bilder und Videos über das Teilen-Menü an die App schicken (sha
   expect(share.params.files[0].accept).toEqual(expect.arrayContaining(['image/jpeg', 'video/mp4', '.webm']));
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
-  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await appReady(page);
   const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
   expect(share.action.startsWith(scope)).toBe(true);
 

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { expect } from '@playwright/test';
 import { askCancel, askOk } from '../ask';
-import { test, ADMIN_PASSWORD, MANAGER, adminMenu, STANDALONE, login, shot } from './helpers';
+import { test, ADMIN_PASSWORD, MANAGER, adminMenu, STANDALONE, login, shot, appReady } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -127,7 +127,7 @@ test('Neue Version: Hinweis „Neu starten“, neu geladen erst auf Knopfdruck u
   await login(page, 'admin', ADMIN_PASSWORD);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
-  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await appReady(page);
   const hint = page.locator('.update-hint');
   // Der erste Service Worker ist keine neue Version.
   await expect(hint).toHaveCount(0);
@@ -369,7 +369,7 @@ test('Hilfe: Seiten passend zu Rechten, Bereichen und Variante, mit eigenen Beze
     await navigator.serviceWorker.ready;
   });
   await page.reload();
-  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await appReady(page);
   await page.context().setOffline(true);
   try {
     await page.goto('/app/#/hilfe/app-installieren');

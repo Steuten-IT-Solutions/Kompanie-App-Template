@@ -12,6 +12,7 @@ import {
   fillLogin,
   login,
   shot,
+  appReady,
 } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -253,7 +254,7 @@ test('Admin sieht Zustand, Updates und lädt eine Sicherung herunter', async ({ 
       }
       return urls;
     });
-  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await appReady(page);
   const apiBase = await page.evaluate(() => new URL(window.KOMPANIE_CONFIG!.apiBase, location.href).href);
   await expect.poll(async () => (await cachedUrls()).some((u) => u.startsWith(decodeURIComponent(apiBase)))).toBe(true);
   expect((await cachedUrls()).filter((u) => u.includes('/admin/') || /[/=]sicherung\/?$/.test(u))).toEqual([]);

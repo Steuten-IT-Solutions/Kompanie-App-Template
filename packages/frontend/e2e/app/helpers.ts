@@ -199,6 +199,17 @@ export async function login(page: Page, user: string, password = PASSWORD) {
 }
 
 /**
+ * Warten, bis der Service Worker die Seite steuert und die App mit der Anmeldung läuft. Nach dem ersten Neuladen zeigt er
+ * kurz noch die abgemeldete Seite, und die App lädt dann selbst neu (pageUpdate.ts). waitForFunction übersteht das;
+ * page.evaluate bräche mittendrin ab.
+ */
+export async function appReady(page: Page) {
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller && !!window.KOMPANIE_CONFIG?.user, undefined, {
+    timeout: 15_000,
+  });
+}
+
+/**
  * „+ Block einfügen“ (bzw. „+ Block darunter einfügen“) in `scope` antippen und im Fenster die Blockart `type` wählen.
  * Die Kacheln tragen die Blockart in data-kind, weil der Name (z. B. Sponsoren) aus der Konfiguration kommen kann.
  */

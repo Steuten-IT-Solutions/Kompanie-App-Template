@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { test, ADMIN_PASSWORD, adminMenu, internMenu, meinsMenu, login, shot } from './helpers';
+import { test, ADMIN_PASSWORD, adminMenu, internMenu, meinsMenu, login, shot, appReady } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -45,7 +45,7 @@ test('Abzeichen: PNG und SVG hochladen, Mitglied sieht sie in der Liste und in �
   await expect(promo).toContainText('„Unteroffizier“');
 
   await login(page, 'mitglied2');
-  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await appReady(page);
   await page.locator('.tabbar').getByRole('button', { name: 'Meins' }).click();
   await meinsMenu(page, 'Dienstgrad');
   const loaded = (alt: string, scope: string) =>
@@ -198,7 +198,7 @@ test('Anwesenheit offline: auf dem Gerät gespeichert, nach dem Neustart noch da
     await navigator.serviceWorker.ready;
   });
   await page.reload();
-  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await appReady(page);
   // Übersicht und Liste einmal online laden, damit sie auch offline da sind.
   await openList();
 
@@ -264,7 +264,7 @@ test('Dokumente: hochladen, Kategorien eingeklappt, PDF anzeigen, Sortierung gem
   await expect(page.locator('.toast')).toHaveText(`„Protokoll ${id}“ hochgeladen`);
 
   await login(page, 'mitglied1');
-  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await appReady(page);
   await internMenu(page, 'Dokumente');
   const group = page.locator('.doc-group', { hasText: `Satzungen ${id}` });
   const doc = group.locator('.doc-card', { hasText: `Satzung ${id}` });
