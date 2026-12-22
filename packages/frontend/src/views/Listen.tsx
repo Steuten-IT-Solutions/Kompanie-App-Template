@@ -5,7 +5,7 @@ import brand from '../generated/brand';
 import { t, tc } from '../i18n';
 import { longBirthday } from '../lists';
 import { goBack, navigate } from '../router';
-import { Empty, ErrorBox, Loading, useAsync } from '../ui';
+import { Empty, ErrorBox, Loading, useAsync, RowOpen } from '../ui';
 import { sources } from '../viewData';
 
 const sec = brand.labels.sections;
@@ -43,7 +43,7 @@ function FillOverview() {
         <li key={l.id} className="card row clickable" onClick={() => navigate(`listen/${l.id}`)}>
           <div className="row-main">
             <div className="row-title">
-              {l.title} <StateBadge list={l} />
+              <RowOpen>{l.title}</RowOpen> <StateBadge list={l} />
             </div>
             {(l.subtitle || l.fill_until) && (
               <div className="row-sub">

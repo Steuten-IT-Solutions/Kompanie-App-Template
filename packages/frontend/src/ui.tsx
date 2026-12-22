@@ -39,6 +39,18 @@ import {
 } from './address';
 
 /**
+ * Name in einer antippbaren Zeile (`.row.clickable` mit onClick) als Knopf, damit man sie auch mit der Tastatur und dem
+ * Screenreader öffnen kann. Ein eigenes onClick braucht er nicht: Der Klick, auch per Eingabetaste, geht an die Zeile.
+ */
+export function RowOpen({ children }: { children: ReactNode }) {
+  return (
+    <button type="button" className="row-open">
+      {children}
+    </button>
+  );
+}
+
+/**
  * Lädt Daten asynchron; reload() lädt neu.
  * Mit `key` zeigt die Ansicht beim nächsten Öffnen sofort die zuletzt geladenen Daten und
  * aktualisiert sie im Hintergrund (z. B. beim Wechsel zwischen den Tabs; siehe dataCache.ts).

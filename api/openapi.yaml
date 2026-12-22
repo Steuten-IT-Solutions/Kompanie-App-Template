@@ -990,7 +990,8 @@ paths:
       summary: Programm selbst eintragen (Dynamic Client Registration, RFC 7591)
       description: |
         Für Programme ohne Metadaten-Dokument. Nur öffentliche Programme (`token_endpoint_auth_method: none`), höchstens
-        10 Rücksprung-Adressen (https, http nur für localhost). Lange nicht benutzte Einträge werden entfernt.
+        10 Rücksprung-Adressen (https, http nur für localhost). Lange nicht benutzte Einträge werden entfernt. Höchstens
+        20 neue Einträge je Absender und Stunde (sonst 429).
       security: []
       requestBody:
         required: true
@@ -11720,6 +11721,7 @@ components:
           reports_review,
           reports,
           updates,
+          backup,
           penalties,
           points,
           ranks,

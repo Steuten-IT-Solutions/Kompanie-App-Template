@@ -30,6 +30,10 @@ final class CurlStreamTest extends TestCase
                 echo '{"error":"not found"}';
                 return;
             }
+            if ($_SERVER['REQUEST_URI'] === '/weiter') {
+                header('Location: /fehlt', true, 302);
+                return;
+            }
             $total = 3 * 1024 * 1024;
             $start = 0;
             $end = $total - 1;
@@ -127,6 +131,12 @@ final class CurlStreamTest extends TestCase
             return true;
         });
         $this->assertSame([false, 404, ''], [$complete, $status, $data]);
+    }
+
+    public function testRedirectsOnlyWhenAllowed(): void
+    {
+        $this->assertSame(404, (new CurlHttpClient())->request('GET', $this->url('/weiter'))['status']);
+        $this->assertSame(302, (new CurlHttpClient())->request('GET', $this->url('/weiter'), [], null, 5, false)['status']);
     }
 
     public function testNetworkErrorBeforeTheHeadThrows(): void

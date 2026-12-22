@@ -2853,6 +2853,11 @@ WHERE title IS NULL",
                     'CREATE INDEX IF NOT EXISTS {event_documents}_document_id ON {event_documents} (document_id)',
                 ],
             ],
+            // Alle Arten der Benachrichtigungen zusammen passen mit den neuen kaum noch in 255 Zeichen.
+            93 => [
+                'mysql' => ["ALTER TABLE {push_subscriptions} MODIFY types varchar(1000) NOT NULL DEFAULT '', MODIFY offered varchar(1000) DEFAULT NULL"],
+                'sqlite' => [],
+            ],
         ];
     }
 

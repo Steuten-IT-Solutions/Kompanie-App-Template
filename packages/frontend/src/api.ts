@@ -4438,6 +4438,7 @@ export type PushType =
   | 'reports_review'
   | 'reports'
   | 'updates'
+  | 'backup'
   | 'penalties'
   | 'points'
   | 'ranks'

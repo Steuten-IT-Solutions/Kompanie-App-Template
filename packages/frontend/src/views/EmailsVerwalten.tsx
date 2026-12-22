@@ -16,7 +16,7 @@ import { ComposeEditor } from '../composeEditor';
 import { formatShortTime } from '../format';
 import RichTextView from '../richtext/RichTextView';
 import { goBack, navigate } from '../router';
-import { ErrorBox, Loading } from '../ui';
+import { ErrorBox, Loading, RowOpen } from '../ui';
 import { confirmAsk } from '../ask';
 import { IconButton } from '../icons';
 import { t, tn } from '../i18n';
@@ -541,7 +541,9 @@ function History({ items, keepDays }: { items: MailListItem[]; keepDays: number 
           {items.map((m) => (
             <li key={m.id} className="card row clickable mail-history-item" onClick={() => navigate(`verwaltung/mail/${m.id}`)}>
               <div className="row-main">
-                <div className="row-title">{m.subject}</div>
+                <div className="row-title">
+                  <RowOpen>{m.subject}</RowOpen>
+                </div>
                 <div className="row-sub">
                   {m.author_name ?? t('Unbekannt')} · {formatShortTime(m.created_at)} · {mailSummaryText(m.mail)}
                 </div>

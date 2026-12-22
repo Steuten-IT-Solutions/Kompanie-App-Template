@@ -113,6 +113,7 @@ h3,
   min-width: 0;
 }
 .topbar-title {
+  margin: 0;
   font-family: var(--font-head);
   font-weight: 700;
   /* Lange Titel (z. B. „Einstellungen“) neben Hilfe und Konto: auf schmalen Handys kleiner, notfalls mit „…“ */
@@ -516,8 +517,32 @@ h3,
 .promotions .row.below::before {
   background: var(--danger);
 }
-.row.inactive {
-  opacity: 0.55;
+/* Inaktiv: gedämpft über Farbe statt Deckkraft, damit der Text lesbar bleibt (Kontrast mindestens 4,5:1) */
+.row.inactive .row-title,
+.row.inactive .row-value,
+.company-card.inactive .row-title {
+  color: var(--muted);
+}
+.row.inactive::before {
+  background: var(--line-strong);
+}
+.row.inactive img,
+.company-card.inactive img,
+.company-page.inactive .company-page-head img {
+  opacity: 0.6;
+}
+/* Name einer Zeile, die man antippen kann: Knopf für Tastatur und Screenreader. Der Klick geht an die Zeile weiter. */
+.row-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  overflow-wrap: inherit;
+  hyphens: inherit;
+  cursor: pointer;
 }
 .row-main {
   flex: 1;
@@ -7364,10 +7389,6 @@ button.attachment-link {
    transparente Logos auf der Karte stehen (hell wie dunkel); nur der Kurzname ohne Logo steht in einem Kasten. */
 .company-card {
   padding: 0;
-}
-.company-card.inactive,
-.company-page.inactive .company-page-head {
-  opacity: 0.75;
 }
 .company-summary {
   display: flex;

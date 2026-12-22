@@ -264,7 +264,7 @@ test.describe.configure({ mode: 'serial' });
 test('Gestaltung kommt aus kompanie.json, ohne fremde Motive', async ({ page }) => {
   await page.context().clearCookies();
   await page.goto('/app/');
-  await expect(page).toHaveTitle('Musterkompanie Beispielstadt');
+  await expect(page).toHaveTitle('Termine – Musterkompanie Beispielstadt');
   await expect(page.locator('.topbar-sub')).toHaveText('Musterkompanie Beispielstadt');
   const primary = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--primary').trim());
   expect(primary).toBe('#2e6b3f');
@@ -336,7 +336,7 @@ test('Mehrere Terminarten am Termin ankreuzen (unter „Termin einstellen“), j
   expect((await api('admin/event-kinds', 'PUT', { kinds: ['Versammlung', 'Arbeitsdienst'], hidden: [] })).status).toBe(200);
   try {
     await page.goto('/app/');
-    await page.locator('.tabbar').getByRole('button', { name: 'Termine' }).click();
+    await page.locator('.tabbar').getByRole('button', { name: 'Termine', exact: true }).click();
     await page.getByText('Vereinsabend').click();
     const card = page.locator('.card.event.open');
     const checks = card.getByRole('group', { name: 'Terminarten' });
@@ -548,7 +548,7 @@ test('Mitgliederliste: Zurück aus einem Mitglied steht wieder an derselben Stel
   }
 
   // Neu geöffnet beginnt die Liste wieder oben.
-  await page.locator('.tabbar').getByRole('button', { name: 'Termine' }).click();
+  await page.locator('.tabbar').getByRole('button', { name: 'Termine', exact: true }).click();
   await adminMenu(page, 'Mitglieder');
   await expect(page.getByLabel('Mitglied suchen')).toHaveValue('');
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
@@ -1478,11 +1478,11 @@ test('Navigation einrichten (Issue #277): Untermenü umbenennen, Termine hineins
     const tabbar = page.locator('.tabbar');
     await expect(tabbar.getByRole('button', { name: 'Verein' })).toBeVisible();
     await expect(tabbar.getByRole('button', { name: 'Intern' })).toHaveCount(0);
-    await expect(tabbar.getByRole('button', { name: 'Termine' })).toHaveCount(0);
+    await expect(tabbar.getByRole('button', { name: 'Termine', exact: true })).toHaveCount(0);
 
     // Mitglied: dieselbe Leiste, nur was es sehen darf; Termine im Untermenü, „‹ Verein“ führt zurück.
     await login(page, 'mitglied1');
-    await expect(tabbar.getByRole('button', { name: 'Termine' })).toHaveCount(0);
+    await expect(tabbar.getByRole('button', { name: 'Termine', exact: true })).toHaveCount(0);
     await tabbar.getByRole('button', { name: 'Verein' }).click();
     await expect(page).toHaveURL(/#\/menue\/1$/);
     await expect(page.locator('.topbar-title')).toHaveText('Verein');
@@ -1507,7 +1507,7 @@ test('Navigation einrichten (Issue #277): Untermenü umbenennen, Termine hineins
     await askOk(page);
     await expect(page.getByText('Standardnavigation wiederhergestellt')).toBeVisible();
     await expect(tabbar.getByRole('button', { name: 'Intern' })).toBeVisible();
-    await expect(tabbar.getByRole('button', { name: 'Termine' })).toBeVisible();
+    await expect(tabbar.getByRole('button', { name: 'Termine', exact: true })).toBeVisible();
   } finally {
     await login(page, 'admin', ADMIN_PASSWORD).catch(() => undefined);
     await resetNavigation(page).catch(() => undefined);
@@ -3354,7 +3354,7 @@ test('Listen: anlegen, Mitglieder aktualisieren, Spalten und Zeilen, Vorschau, C
   await page.getByRole('button', { name: /Alle Listen/ }).click();
   await askOk(page);
   await expect(page).toHaveURL(/#\/verwaltung\/listen$/);
-  await expect(page).toHaveTitle('Musterkompanie Beispielstadt');
+  await expect(page).toHaveTitle('Listen – Verwaltung – Musterkompanie Beispielstadt');
   await page.locator('.row', { hasText: title }).first().getByRole('button', { name: 'Kopieren' }).click();
   await expect(page.locator('.toast')).toHaveText('Liste kopiert');
   // Abstand zwischen der letzten Liste und „Neue Liste“ (Issue #179), erst wenn die Kopie in der Liste steht
@@ -3944,7 +3944,7 @@ test('Tab-Wechsel zeigt sofort die zuletzt geladenen Daten', async ({ page }) =>
   try {
     await page.getByRole('button', { name: 'News' }).click();
     await expect(page.locator('.news-card').first()).toBeVisible();
-    await page.getByRole('button', { name: 'Termine' }).click();
+    await page.getByRole('button', { name: 'Termine', exact: true }).click();
     await expect(page.getByText('Tag der offenen Tür')).toBeVisible({ timeout: 1500 });
   } finally {
     await page.context().unrouteAll({ behavior: 'ignoreErrors' });
@@ -3992,7 +3992,7 @@ test('Ohne gespeicherte Daten zeigt eine Seite beim Laden ihr Gerüst statt „L
   await page.getByRole('button', { name: 'News' }).click();
   await expect(page.locator('.news-card').first()).toBeVisible();
   // Sofort weiter (wie in WordPress, wo die Daten schnell da sind): Das Gerüst ist trotzdem gemerkt.
-  await page.getByRole('button', { name: 'Termine' }).click();
+  await page.getByRole('button', { name: 'Termine', exact: true }).click();
   await expect(page.getByText('Tag der offenen Tür')).toBeVisible();
   await expect.poll(async () => (await layouts()).some((l) => l.includes('/news|'))).toBe(true);
   // Nur der Aufbau, kein Text
@@ -4605,7 +4605,7 @@ test('Galerie: Zurück führt an die Stelle der Übersicht, Schließen der Groß
   await expect.poll(near(bottom)).toBe(true);
 
   // Neu über die Tableiste geöffnet beginnt die Übersicht oben.
-  await page.locator('.tabbar').getByRole('button', { name: 'Termine' }).click();
+  await page.locator('.tabbar').getByRole('button', { name: 'Termine', exact: true }).click();
   await page.locator('.tabbar').getByRole('button', { name: 'Galerie' }).click();
   await expect(card).toBeVisible();
   expect(await scrollY()).toBe(0);
@@ -6083,6 +6083,11 @@ test('Hilfe: Seiten passend zu Rechten, Bereichen und Variante, mit eigenen Beze
   await expect(page.locator('.hilfe-seite')).toBeVisible();
   await page.getByRole('button', { name: '‹ Alle Hilfeseiten' }).click();
   await expect(item('Die App aufs Handy holen')).toBeVisible();
+  // Titel des Browser-Tabs nennt die Ansicht; Zeilen öffnen sich auch mit der Tastatur
+  await expect(page).toHaveTitle('Hilfe – Musterkompanie Beispielstadt');
+  await item('Die App aufs Handy holen').getByRole('button').press('Enter');
+  await expect(page).toHaveURL(/#\/hilfe\/.+/);
+  await page.getByRole('button', { name: '‹ Alle Hilfeseiten' }).click();
   await expect(page.getByRole('heading', { name: 'Für Admins' })).toHaveCount(0);
   await expect(item('Meine Punkte')).toHaveCount(0);
   // Lizenzen (Issue #173): für alle, mit Lizenz der App, Quellcode und den Bausteinen aus dem Build samt Lizenztext

@@ -341,7 +341,7 @@ final class CalendarTest extends TestCase
             /** @var array<int, string[]> */
             public array $batches = [];
 
-            public function request(string $method, string $url, array $headers = [], ?string $body = null, int $timeoutSeconds = 15): array
+            public function request(string $method, string $url, array $headers = [], ?string $body = null, int $timeoutSeconds = 15, bool $followRedirects = true): array
             {
                 $this->batches[] = [$url];
                 return ['status' => 200, 'headers' => [], 'body' => '{"items":[]}'];

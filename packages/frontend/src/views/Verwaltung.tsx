@@ -21,6 +21,7 @@ import {
 } from '../api';
 import brand from '../generated/brand';
 import { formatDate, formatEuro, formatPoints, formatYearOrDate, parseEuroToCents, groupCounts as countLabels, todayYmd } from '../format';
+import { usePageTitle } from '../pageTitle';
 import { goBack, navigate, redirect as redirectTo, useEntryState } from '../router';
 import { batchFrom, neighbors, prefetchOrder, usePrefetchChain, useSwipeDrag } from '../swipe';
 import { AdminBack, AdminMenu, adminTabs, setupTabs } from '../adminNav';
@@ -42,6 +43,7 @@ import {
   StatCard,
   trimName,
   useAsync,
+  RowOpen,
 } from '../ui';
 import { normalizeEmail } from '../email';
 import { normalizePhone } from '../phone';
@@ -212,6 +214,7 @@ export default function Verwaltung({ path, onToast }: { path: string[]; onToast:
   const only = tabs.length === 1 ? tabs[0] : null;
   const active: Sub | null = subs.some((t) => t.id === sub) ? (sub as Sub) : !sub && only && !only.route ? (only.id as Sub) : null;
   const redirect = !sub && only?.route ? only.route : null;
+  usePageTitle(tabs.find((tab) => tab.id === active)?.label ?? '');
   useEffect(() => {
     if (redirect) redirectTo(redirect);
   }, [redirect]);
@@ -510,7 +513,7 @@ function Members() {
             {withPhotos && <MemberAvatar url={m.photo_url} name={m.name} size="medium" />}
             <div className="row-main">
               <div className="row-title">
-                {listName(m, order.sort)} <TitleBadges titles={m.titles} role={admitRole(m.level)} />
+                <RowOpen>{listName(m, order.sort)}</RowOpen> <TitleBadges titles={m.titles} role={admitRole(m.level)} />
                 {m.no_access && <span className="badge badge-no-access">{t('ohne Zugang')}</span>}
               </div>
               <div className="row-sub">

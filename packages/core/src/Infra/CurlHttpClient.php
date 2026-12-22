@@ -26,13 +26,13 @@ final class CurlHttpClient implements ExtendedHttpClient, StreamingHttpClient
     ) {
     }
 
-    public function request(string $method, string $url, array $headers = [], ?string $body = null, int $timeoutSeconds = 15): array
+    public function request(string $method, string $url, array $headers = [], ?string $body = null, int $timeoutSeconds = 15, bool $followRedirects = true): array
     {
         self::checkUrl($url);
         $lines = self::lines($headers);
         return function_exists('curl_init')
-            ? $this->curl($method, $url, $lines, $body, $timeoutSeconds)
-            : $this->phpStream($method, $url, $lines, $body, $timeoutSeconds);
+            ? $this->curl($method, $url, $lines, $body, $timeoutSeconds, $followRedirects)
+            : $this->phpStream($method, $url, $lines, $body, $timeoutSeconds, $followRedirects);
     }
 
     public function requestAll(array $requests, int $timeoutSeconds = 15): array
@@ -208,10 +208,11 @@ final class CurlHttpClient implements ExtendedHttpClient, StreamingHttpClient
         return $lines;
     }
 
-    private function curl(string $method, string $url, array $lines, ?string $body, int $timeout): array
+    private function curl(string $method, string $url, array $lines, ?string $body, int $timeout, bool $followRedirects): array
     {
         $state = new \stdClass();
         $ch = $this->handle($method, $url, $lines, $body, $timeout, $state);
+        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, $followRedirects);
         $result = curl_exec($ch);
         try {
             return $this->result($ch, $state, $result === false ? (curl_error($ch) ?: I18n::t('Keine Verbindung.')) : '');
@@ -285,7 +286,7 @@ final class CurlHttpClient implements ExtendedHttpClient, StreamingHttpClient
         return ['status' => (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE), 'headers' => $state->headers, 'body' => $state->data];
     }
 
-    private function phpStream(string $method, string $url, array $lines, ?string $body, int $timeout): array
+    private function phpStream(string $method, string $url, array $lines, ?string $body, int $timeout, bool $followRedirects = true): array
     {
         $context = stream_context_create(['http' => [
             'method' => strtoupper($method),
@@ -293,7 +294,7 @@ final class CurlHttpClient implements ExtendedHttpClient, StreamingHttpClient
             'content' => $body ?? '',
             'timeout' => $timeout,
             'ignore_errors' => true,
-            'follow_location' => 1,
+            'follow_location' => $followRedirects ? 1 : 0,
             'max_redirects' => 5,
         ]]);
         $result = @file_get_contents($url, false, $context, 0, $this->maxBytes + 1);

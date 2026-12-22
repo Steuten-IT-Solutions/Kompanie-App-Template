@@ -21,6 +21,7 @@ import { columnWidths, csvFileName, csvPhone, listFileBase, longBirthday, sortRo
 import { sortRowsByName, splitName } from '../memberSort';
 import { goBack, navigate } from '../router';
 import { Empty, ErrorBox, Loading, useAsync } from '../ui';
+import { useDocumentTitle } from '../pageTitle';
 import { sources } from '../viewData';
 import { confirmAsk } from '../ask';
 import { Icon, IconButton } from '../icons';
@@ -1308,15 +1309,7 @@ function PrintPortal({ draft }: { draft: Draft }) {
     };
   }, []);
   // Name der PDF-Datei: Browser schlagen beim Speichern den Titel der Seite vor, solange die Liste offen ist der der Liste.
-  useEffect(() => {
-    const before = document.title;
-    return () => {
-      document.title = before;
-    };
-  }, []);
-  useEffect(() => {
-    document.title = listFileBase(draft.title) || t('Liste');
-  }, [draft.title]);
+  useDocumentTitle(listFileBase(draft.title) || t('Liste'));
   useEffect(() => {
     // Seitenzahlen unten rechts nur beim Drucken einer Liste (die Regel gibt es nur, solange die Liste offen ist)
     if (style.current)

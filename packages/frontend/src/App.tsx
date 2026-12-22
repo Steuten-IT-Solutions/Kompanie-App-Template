@@ -17,6 +17,7 @@ import { boardReadable, canManagePolls, canPostBoard, pollsVisible } from './boa
 import { ErrorBoundary, lazyView, Loading } from './ui';
 import { forgetPushOnLogout } from './push';
 import { endPreview, previewRole, PUBLIC_PREVIEW, stopPreview } from './preview';
+import { useViewTitle } from './pageTitle';
 import { goBack, navigate, redirect, startOver, useRoute, viewKey } from './router';
 import { focusId } from './focus';
 import { AdminBack, adminTabs } from './adminNav';
@@ -221,6 +222,12 @@ const titles = (): Record<View, string> => ({
   einrichtung: t('Einrichtung'),
   hilfe: t('Hilfe'),
 });
+
+/** Name der Ansicht: Überschrift der Seite und Titel des Browser-Tabs. */
+function ViewTitle({ title }: { title: string }) {
+  useViewTitle(title);
+  return <h1 className="topbar-title">{title}</h1>;
+}
 
 /** Kopfzeile: zwischen hell und dunkel wechseln (feste Wahl und „Wie Gerät“ unter Meins → Konto). */
 function ThemeButton() {
@@ -678,7 +685,7 @@ export default function App({ notice = null }: { notice?: string | null }) {
     <header className="topbar">
       <img src={logoUrl} alt="" className="logo" />
       <div className="topbar-text">
-        <div className="topbar-title">{title}</div>
+        <ViewTitle title={title} />
         <div className="topbar-sub">{user ? greeting(user.name) : brand.name}</div>
       </div>
       {!['anmelden', 'einrichtung'].includes(tab) && !(tab === 'registrieren' && path[1] === 'bestaetigen') && (

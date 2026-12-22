@@ -5,7 +5,7 @@ import { formatDate } from '../format';
 import { t, tn } from '../i18n';
 import { kindName } from '../names';
 import { navigate } from '../router';
-import { ErrorBox, Loading, useAsync } from '../ui';
+import { ErrorBox, Loading, useAsync, RowOpen } from '../ui';
 import { describeRule, missingText } from '../admissionRule';
 import { RuleResult } from '../admissionRuleView';
 import { sources } from '../viewData';
@@ -75,7 +75,9 @@ export function Admissions() {
               onClick={() => navigate(`verwaltung/mitglied/${a.id}/konto`)}
             >
               <div className="row-main">
-                <div className="row-title">{a.name}</div>
+                <div className="row-title">
+                  <RowOpen>{a.name}</RowOpen>
+                </div>
                 <div className="row-sub">
                   {a.role}
                   {a.since ? ' ' + t('seit {date}', { date: formatDate(a.since) }) : ''}
