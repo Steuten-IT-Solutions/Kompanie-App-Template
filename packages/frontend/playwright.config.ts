@@ -9,7 +9,10 @@ export default defineConfig({
     ? 'handbuch-bilder.spec.ts'
     : process.env.KOMPANIE_SCREENSHOTS
       ? 'screenshots.spec.ts'
-      : 'app.spec.ts',
+      : 'app/*.spec.ts',
+  // Die Dateien in e2e/app/ laufen in der Reihenfolge ihrer Nummern, und spätere bauen auf Daten der früheren auf (z. B.
+  // Einrichtung, angelegte Konten). Nach dem ersten Fehler wären die übrigen Ergebnisse deshalb wertlos.
+  maxFailures: process.env.KOMPANIE_HANDBUCH_BILDER || process.env.KOMPANIE_SCREENSHOTS ? 0 : 1,
   globalSetup: './e2e/global-setup.ts',
   workers: 1,
   timeout: 60_000,

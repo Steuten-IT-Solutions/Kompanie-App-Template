@@ -1,0 +1,569 @@
+/* Postanschrift (AddressFields): Straße und Nr., PLZ und Ort nebeneinander; Nr. und PLZ schmal */
+.address-fields .field {
+  margin-bottom: 8px;
+}
+.address-row {
+  display: flex;
+  gap: 8px;
+}
+.address-row > .field {
+  flex: 1;
+  min-width: 0;
+}
+.address-row > .address-house-number {
+  flex: 0 0 5.5em;
+}
+.address-row > .address-postal-code {
+  flex: 0 0 7em;
+}
+.address-lines {
+  margin: 0;
+  white-space: pre-line;
+}
+.address-fields {
+  margin: 0 0 12px;
+  min-width: 0;
+}
+.bulk-address {
+  margin: 0 0 12px;
+}
+.bulk-address summary {
+  cursor: pointer;
+  padding: 4px 0;
+}
+
+/* Sponsoren (Issue #279): Logos auf hellen Kacheln, damit dunkle Logos auch im dunklen Modus lesbar bleiben. */
+.sponsor-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+}
+.sponsor-card {
+  background: #fff;
+  color: #1d1d1f;
+  aspect-ratio: 3 / 2;
+  display: flex;
+  overflow: hidden;
+}
+.sponsor-card > a,
+.sponsor-card > .sponsor-logo,
+.sponsor-card > .sponsor-name {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.sponsor-card .sponsor-logo {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.sponsor-card > a > .sponsor-logo {
+  width: 100%;
+  height: 100%;
+}
+.sponsor-name {
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.sponsor-card > img.sponsor-logo {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+}
+.sponsor-admin-logo {
+  flex: 0 0 72px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  color: #1d1d1f;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  font-size: 0.75rem;
+  overflow: hidden;
+}
+.sponsor-admin-logo .sponsor-logo {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.sponsor-admin-logo .sponsor-name {
+  padding: 2px 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Kompanien (Issue #280): Karten mit Logo, Antippen öffnet die Seite der Kompanie. Logos ohne eigenen Grund, damit
+   transparente Logos auf der Karte stehen (hell wie dunkel); nur der Kurzname ohne Logo steht in einem Kasten. */
+.company-card {
+  padding: 0;
+}
+.company-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.company-summary .chevron {
+  margin-left: auto;
+}
+.company-logo-box,
+.company-admin-logo {
+  flex: 0 0 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.company-admin-logo {
+  flex-basis: 48px;
+  height: 48px;
+}
+.company-logo {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  /* Ohne Rundung: Logos erscheinen so, wie sie hochgeladen sind */
+}
+.company-logo-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 0.8rem;
+  text-align: center;
+  padding: 2px;
+  overflow: hidden;
+}
+.company-head {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.company-head .row-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+/* Seite einer Kompanie: großes Logo neben Name und Angaben */
+.company-page-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 4px 0 12px;
+}
+.company-page-logo {
+  flex-basis: 88px;
+  height: 88px;
+  padding: 4px;
+}
+.company-page-head .member-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.company-page-head .row-sub {
+  margin: 4px 0 0;
+}
+/* Webseite und App der Kompanie als Knöpfe im Stil der App (wie „Mehr Infos“ bei Terminen). */
+.company-links {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 12px 0 0;
+}
+.company-members {
+  margin-top: 8px;
+}
+.company-member-options {
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+/* Gemeinsame Amtszeiten einer Ämtergruppe (Vorstand mit Gruppenbild) */
+.joint-terms {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.joint-term {
+  padding: 0;
+  overflow: hidden;
+}
+.joint-term.current {
+  border-color: var(--accent);
+}
+.joint-term-image {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+  object-fit: cover;
+  background: var(--line);
+}
+.joint-term-body {
+  padding: 12px 14px;
+}
+/* Kopf einer gemeinsamen Amtszeit: klappt die Karte auf und zu (wie .office-head) */
+.joint-term-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 14px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+.joint-term-head-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.joint-term-head[aria-expanded='true'] .office-arrow {
+  transform: rotate(90deg);
+}
+.joint-term-names {
+  overflow-wrap: anywhere;
+}
+.joint-term-content {
+  border-top: 1px solid var(--line);
+}
+.joint-term-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: 1.05rem;
+}
+.joint-term-offices {
+  margin: 0;
+  display: grid;
+  /* Bezeichnungen so breit wie die längste (höchstens 45 %, die Namen brauchen auch Platz), damit „Ordonnanzoffizier*in“ möglichst in eine Zeile
+     passt; alle Zeilen teilen sich die Spalten (subgrid), die Namen stehen also bündig */
+  grid-template-columns: fit-content(45%) 1fr;
+  /* Abstand und feine Linie zwischen den Ämtern, damit eine zweizeilige Bezeichnung nicht an der nächsten klebt */
+  gap: 10px 8px;
+}
+.joint-term-offices > div {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+.joint-term-offices > div + div {
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+}
+@supports not (grid-template-columns: subgrid) {
+  .joint-term-offices > div {
+    grid-template-columns: minmax(110px, 40%) 1fr;
+    gap: 8px;
+  }
+}
+.joint-term-offices dt {
+  color: var(--muted);
+  /* Lange Bezeichnungen brechen an den Stellen aus titleBreaks um (nach „/“, vor „*in“), nicht mitten im Wort; die
+     Spalte ist nie schmaler als das längste Stück (break-word zählt nicht zur Mindestbreite, anders als anywhere) */
+  overflow-wrap: break-word;
+}
+.joint-term-offices dd {
+  margin: 0;
+}
+.joint-admin {
+  margin: 8px 0 16px;
+}
+/* Abstand zwischen der letzten Karte und „Neue gemeinsame Amtszeit“ (die Liste ist leer, wenn es noch keine gibt) */
+.joint-admin > .card-list:not(:empty) + .btn {
+  margin-top: 16px;
+}
+.joint-admin-image {
+  flex: 0 0 64px;
+  width: 64px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.joint-term-form-image {
+  display: block;
+  max-width: 100%;
+  max-height: 220px;
+  margin: 6px 0;
+  border-radius: 8px;
+}
+
+/* Foto eines freien Namens in einer Amtszeit (Issue #283) */
+.office-holder-photo {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Alben und eigene Bilder in Einstellungen → Galerie (Issue #285) */
+.gallery-album-list,
+.gallery-upload-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+.gallery-album-item {
+  border-top: 1px solid var(--line);
+}
+.gallery-album-head {
+  display: block;
+  width: 100%;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.gallery-album-body {
+  display: grid;
+  gap: 10px;
+  padding: 0 0 12px;
+}
+.gallery-upload {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+}
+.gallery-upload img {
+  flex: 0 0 56px;
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 6px;
+  background: var(--line);
+}
+/* Video (Issue #350): Standbild mit ▶ darüber, ohne Standbild nur ▶ */
+.gallery-upload-video {
+  position: relative;
+  flex: 0 0 56px;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 6px;
+  background: var(--line);
+  color: var(--muted);
+  font-size: 1.1rem;
+}
+.gallery-upload-video img {
+  position: absolute;
+  inset: 0;
+}
+.gallery-upload-video img + span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding-left: 2px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 0.8rem;
+}
+.gallery-upload .small {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* Zuletzt freigegeben: Vorschau links, rechts Name und darunter Haken und Knopf, damit der Name die volle Breite hat */
+.gallery-approved {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  column-gap: 10px;
+  row-gap: 6px;
+  padding: 8px 0;
+}
+.gallery-approved + .gallery-approved {
+  border-top: 1px solid var(--line);
+}
+.gallery-approved > img,
+.gallery-approved > .gallery-upload-video {
+  grid-row: span 2;
+  align-self: start;
+}
+/* auch ohne Vorschau (kein Standbild) rechts */
+.gallery-approved > .small,
+.gallery-approved-actions {
+  grid-column: 2;
+}
+.gallery-approved-actions .toggle {
+  margin: 0;
+}
+section.settings-section > .gallery-upload-list:last-child {
+  margin-bottom: 0;
+}
+.gallery-approved-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+/* Einreichungen der Galerie (Issue #286) */
+.gallery-actions {
+  margin-bottom: 12px;
+}
+/* Knopf „Album herunterladen“ in der Reihe neben Einreichen: beim Laden dreht sich darin ein Ring, nicht abgeblendet */
+.album-download-btn {
+  position: relative;
+}
+.icon-btn.album-download-btn:disabled {
+  opacity: 1;
+}
+.album-download-btn .album-download-busy {
+  width: 22px;
+  height: 22px;
+}
+.album-download-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.album-download-progress p {
+  margin: 0;
+}
+.gallery-review-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.gallery-review-item video {
+  display: block;
+  width: 100%;
+  max-height: 360px;
+  border-radius: 8px;
+  background: #000;
+}
+.gallery-review-item img {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
+/* Eigene Seiten (Issue #287): Kacheln je Seite, darunter die Seite mit ihrem Text */
+.page-tiles {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
+}
+.page-tile {
+  width: 100%;
+  min-height: 88px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 6px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.page-tile .badge {
+  margin-left: 0;
+}
+.page-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 0;
+}
+.page-meta .badge {
+  margin-left: 0;
+}
+
+/* Zugang beantragen (Issue #314) */
+.registration-hint {
+  margin: 4px 0 12px;
+  text-align: center;
+}
+.registration-card .registration-message {
+  white-space: pre-line;
+}
+.registration-card-actions {
+  justify-content: center;
+}
+.registration-footnote {
+  margin-top: 14px;
+}
+/* „Kompanie zuordnen“ einklappbar: Knopf als Überschrift, eingeklappt nur die gewählten Kompanien */
+.registration-companies h3 {
+  margin: 0;
+}
+.registration-companies-toggle {
+  font-size: inherit;
+  font-weight: inherit;
+  color: inherit;
+  padding-left: 0;
+}
+.registration-companies-summary {
+  margin: 0 0 8px;
+}
+/* Tag der Anfrage mittig unter dem Namen */
+.registration-date {
+  text-align: center;
+}
+.registration-result {
+  margin: 0;
+}
+.settings-link-code {
+  display: block;
+  overflow-wrap: anywhere;
+  margin: 4px 0 8px;
+}

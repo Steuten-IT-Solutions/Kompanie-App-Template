@@ -96,6 +96,18 @@ Was passiert, wenn etwas davon nicht geht, steht in [Abschnitt 11](#11-updates-u
 
 Grundregel: **Im Kern steht kein einziger WordPress-Aufruf.** Alles, was von der Umgebung abhängt, läuft über eine Schnittstelle in `packages/core/src/Port/`. `scripts/check-core-boundary.sh` sichert das in der CI ab.
 
+### Aufgeteilte Dateien
+
+Große Dateien sind nach Themen geteilt; der Einstieg bleibt die bisherige Datei:
+
+| Einstieg                                                  | Teile                                                                                                                      |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `packages/core/src/Http/Api.php`                          | Routen je Thema in `Http/Routes/`; die erste passende Route gilt, deshalb zählt die Reihenfolge in `build()`               |
+| `packages/frontend/src/api.ts`                            | Typen in `src/api/`; importiert wird weiter aus `api.ts`                                                                   |
+| `packages/frontend/src/styles.css`                        | `src/styles/`, in der Reihenfolge der Nummern (spätere überschreiben frühere)                                              |
+| `src/views/Einstellungen.tsx`, `src/views/Verwaltung.tsx` | `src/views/einstellungen/`, `src/views/verwaltung/`                                                                        |
+| E2E-Tests                                                 | `packages/frontend/e2e/app/`, laufen in der Reihenfolge der Nummern und bauen aufeinander auf; Gemeinsames in `helpers.ts` |
+
 ## 5. Neutral und erkennbar
 
 ### Was aus der ersten Umsetzung entfernt wird
@@ -873,7 +885,7 @@ Jede Kompanie kann in der App unter _Einstellungen → Zustand und Updates_ auf 
 ### Update-Liste und gestaffelte Verteilung
 
 - Die Server fragen **nicht die GitHub-API** (Limit von 60 Anfragen pro Stunde je IP-Adresse; auf Webspace teilen sich viele Seiten eine Adresse). Stattdessen liest jeder Server einmal täglich die **signierte Update-Liste** `updates.json` seiner Kompanie von GitHub Pages.
-- Gibt es dort eine neuere Version, lädt er auch das **signierte Changelog** `changelog.json` daneben. *Einstellungen → Was ist neu* zeigt damit Änderungen, die noch nicht installiert sind (im Kanal `stable` nur freigegebene Versionen). Fehlt es, bleibt es beim mitgelieferten Changelog; Updates hängen nicht davon ab.
+- Gibt es dort eine neuere Version, lädt er auch das **signierte Changelog** `changelog.json` daneben. _Einstellungen → Was ist neu_ zeigt damit Änderungen, die noch nicht installiert sind (im Kanal `stable` nur freigegebene Versionen). Fehlt es, bleibt es beim mitgelieferten Changelog; Updates hängen nicht davon ab.
 - **Erst die Demo, dann alle:** Jede Version mit neuem Programmcode läuft zuerst auf unserer Demo-Installation (Kanal `early`) und wird getestet (automatisch: Phase 6). Danach bekommen sie alle Kompanien (Kanal `stable`, Freigabe im Kern-Repo). Testkompanien gibt es nicht.
 - Eine **zurückgezogene Version** rollen die Server automatisch zurück, auf die zuletzt freigegebene derselben Hauptversion (gibt es keine, zeigt die Statusseite das rot an).
 

@@ -1,0 +1,528 @@
+/* Anwesenheit */
+.attendance .field-row .field:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.free-event {
+  margin-top: 18px;
+}
+.free-event p {
+  margin: 0;
+}
+.attendance-counts {
+  margin: 10px 2px 6px;
+  font-weight: 650;
+  color: var(--ink-2);
+}
+/* Offline gespeichert, noch nicht übertragen (attendanceSync.ts): Farben wie der Hinweis „Offline“ oben */
+.attendance-pending {
+  margin: 6px 0 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f6dfb6;
+  color: #5a3a06;
+}
+.attendance-pending .inline-link {
+  color: inherit;
+  text-decoration: underline;
+}
+.attendance-list {
+  max-height: none;
+  padding: 0;
+}
+.attendance-list li {
+  border-bottom: 1px solid var(--line);
+}
+.attendance-list li:last-child {
+  border-bottom: 0;
+}
+.attendance-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, 74px);
+  align-items: center;
+  padding: 0 4px 0 14px;
+}
+.attendance-head {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.attendance-col {
+  text-align: center;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+@media (max-width: 380px) {
+  .attendance-grid {
+    grid-template-columns: minmax(0, 1fr) repeat(3, 64px);
+    padding-left: 12px;
+  }
+  .attendance-col {
+    font-size: 0.68rem;
+  }
+}
+.attendance-col-present {
+  color: var(--good);
+}
+.attendance-col-excused {
+  color: var(--ink-2);
+}
+.attendance-col-absent {
+  color: var(--danger);
+}
+.attendance-cell {
+  display: flex;
+  justify-content: center;
+}
+.attendance-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 11px 0;
+  overflow-wrap: anywhere;
+}
+.attendance-name .badge {
+  margin-left: 6px;
+  vertical-align: 2px;
+}
+/* Optionsfelder als Häkchen: je Person höchstens eins gesetzt. */
+.attendance-check {
+  appearance: none;
+  -webkit-appearance: none;
+  margin: 0;
+  width: 28px;
+  height: 28px;
+  cursor: pointer;
+  border: 2px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--card);
+  display: grid;
+  place-content: center;
+}
+.attendance-check::after {
+  content: '';
+  width: 8px;
+  height: 14px;
+  border: solid transparent;
+  border-width: 0 3px 3px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.attendance-check:checked::after {
+  border-color: #fff;
+}
+.attendance-check-present:checked {
+  background: #1f6b3a;
+  border-color: #1f6b3a;
+}
+.attendance-check-excused:checked {
+  background: #7a5d14;
+  border-color: #7a5d14;
+}
+.attendance-check-absent:checked {
+  background: #a3301a;
+  border-color: #a3301a;
+}
+/* Kommender Termin: anwesend/fehlt gesperrt (gestrichelt, blass). */
+.attendance-check:disabled {
+  cursor: not-allowed;
+  border-style: dashed;
+  opacity: 0.35;
+}
+.attendance-check:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+.attendance-booked {
+  font-size: 0.78rem;
+  color: var(--good);
+  font-weight: 650;
+}
+/* Zu- oder Absage der Person zum Termin (Liste aus dem Kalender); mit offener Frist als Auswahl zum Eintragen */
+.attendance-response {
+  align-self: flex-start;
+  margin-top: 2px;
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--muted);
+}
+select.attendance-response {
+  width: auto;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 2px 8px;
+}
+.attendance-response-yes {
+  color: var(--good);
+}
+.attendance-response-no {
+  color: var(--danger);
+}
+.attendance-response-note {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.attendance-declines {
+  margin-bottom: 10px;
+}
+.attendance-save,
+.attendance-book {
+  margin-top: 14px;
+}
+.btn-link.nowrap {
+  white-space: nowrap;
+}
+.btn-link.inline-link {
+  padding: 0;
+}
+.danger-link {
+  color: var(--danger);
+}
+.card.row.disabled {
+  opacity: 0.6;
+  pointer-events: none;
+}
+.badge-att-present {
+  background: #d8ead9;
+  color: #1d5a31;
+}
+.badge-att-excused {
+  background: #f1e6c4;
+  color: #5c4610;
+}
+.badge-att-absent {
+  background: #f6d9cf;
+  color: #7a2412;
+}
+@media (prefers-color-scheme: dark) {
+  .badge-att-present {
+    background: #163a24;
+    color: #9fdcb2;
+  }
+  .badge-att-excused {
+    background: #3d3115;
+    color: #ecd28f;
+  }
+  .badge-att-absent {
+    background: #4a1e14;
+    color: #f6b8a6;
+  }
+}
+.attendance-group-form {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.attendance-group-form h4 {
+  margin: 0;
+}
+/* Einstellungen → Benachrichtigungen: zuletzt verschickt je Art, angenommen bzw. abgelehnt vom Push-Dienst. */
+.push-log {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.push-log h4 {
+  margin: 0 0 6px;
+}
+.push-log ul {
+  margin: 0 0 8px;
+  padding-left: 18px;
+}
+.push-log p {
+  margin: 4px 0 0;
+}
+.field-inline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  align-items: center;
+  gap: 10px;
+}
+
+/* Dokumente (Issue #2): Kategorien einklappbar (FoldSection, siehe unten). */
+.doc-card {
+  padding: 14px 16px 2px;
+}
+.doc-head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.doc-icon {
+  flex: none;
+  color: var(--primary-text);
+  padding-top: 2px;
+}
+.doc-icon-image,
+.doc-icon-file {
+  color: var(--accent-dark);
+}
+.doc-offline {
+  margin-top: 4px;
+  font-size: 0.82rem;
+  color: var(--good);
+  font-weight: 650;
+}
+.doc-stand {
+  margin-bottom: 12px;
+}
+.doc-sort {
+  margin: 0 0 6px;
+}
+/* Fundstellen im Text einer Datei, wenn nur dort ein Suchwort steht: je eine Zeile, bei PDFs zum Antippen */
+.doc-snippets {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.doc-snippet-open {
+  display: block;
+  width: 100%;
+  padding: 4px 8px;
+  margin: 0 -8px;
+  box-sizing: content-box;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.doc-snippet-open:hover,
+.doc-snippet-open:focus-visible {
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+}
+.doc-snippets-more {
+  padding: 2px 0;
+  font-size: 0.85rem;
+}
+.doc-snippet mark {
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+/* Zahl der Treffer unter dem Suchfeld der Dokumente (das Feld hat unten 14px Abstand) */
+.doc-search-count {
+  margin: -6px 0 10px;
+}
+.member-sort {
+  margin: -4px 0 14px;
+}
+.member-sort-dir {
+  flex: 0 0 auto;
+}
+.member-sort-dir .btn {
+  min-height: 46px;
+  white-space: nowrap;
+}
+.doc-group + .doc-group {
+  margin-top: 6px;
+}
+/* Einklappbarer Abschnitt (ui.tsx, FoldSection): Dokument-Kategorien und „Konto und Rolle“ in den Mitgliedsdetails */
+.doc-group .fold-title {
+  margin: 10px 2px;
+}
+.fold-toggle {
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  text-align: center;
+}
+.fold-arrow {
+  flex: none;
+  display: inline-block;
+  font-size: 1.3rem;
+  line-height: 1;
+  transition: transform 0.15s ease;
+}
+.fold-toggle[aria-expanded='true'] .fold-arrow {
+  transform: rotate(90deg);
+}
+.fold-body {
+  margin-bottom: 18px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fold-arrow {
+    transition: none;
+  }
+}
+.button-row.single {
+  grid-template-columns: 1fr;
+}
+.doc-edit {
+  padding: 14px 16px;
+}
+.pdf-viewer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pdf-page {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  box-shadow: var(--shadow);
+}
+/* Seite mit den Markierungen der Fundstellen darüber (Lage in Prozent der Seite, findInPdf.ts) */
+.pdf-page-box {
+  position: relative;
+}
+.pdf-hit {
+  position: absolute;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+  pointer-events: none;
+}
+.pdf-hit-current {
+  background: color-mix(in srgb, var(--accent) 60%, transparent);
+  outline: 2px solid var(--accent);
+}
+/* Links in der PDF (pdfLinks.ts): unsichtbare Fläche über dem gezeichneten Link, über den Markierungen der Suche */
+.pdf-link {
+  position: absolute;
+  z-index: 1;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  cursor: pointer;
+}
+.pdf-link:hover,
+.pdf-link:focus-visible {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  outline: 2px solid var(--accent);
+}
+/* Von Fundstelle zu Fundstelle: unten am Bildschirm über der Leiste, wie Speichern in langen Listen */
+.pdf-find {
+  position: sticky;
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 8px);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  align-self: center;
+  padding: 6px 8px;
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.pdf-find .btn {
+  min-width: 44px;
+  padding: 6px 12px;
+}
+.pdf-find-count {
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* Platzhalter einer Seite, bis sie gezeichnet ist (Seitenverhältnis aus der Größe der Zeichenfläche). */
+.pdf-page.pdf-pending {
+  opacity: 0.6;
+}
+/* Sechs Tabs passen auch auf schmale Handys: Tabs dürfen schmaler werden als ihre Beschriftung,
+ * die Schrift wird enger, notfalls endet sie mit „…“ statt über den Rand zu laufen. */
+.tabbar button {
+  min-width: 0;
+  padding: 0 2px;
+}
+.tabbar button span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tabbar button:first-child:nth-last-child(n + 6),
+.tabbar button:first-child:nth-last-child(n + 6) ~ button {
+  flex: 1 1 auto;
+  font-size: 0.64rem;
+  letter-spacing: 0.02em;
+}
+/* Sieben Tabs (mit der Mitgliederliste): noch etwas kleiner und ohne Sperrung. */
+.tabbar button:first-child:nth-last-child(n + 7),
+.tabbar button:first-child:nth-last-child(n + 7) ~ button {
+  font-size: 0.58rem;
+  letter-spacing: 0;
+}
+@media (max-width: 380px) {
+  .tabbar button {
+    letter-spacing: 0.02em;
+  }
+}
+/* Beliebig viele Punkte (Issue #362): ab 8 Tabs Schrift und Symbol in Stufen kleiner (Klassen aus App.tsx tabbarClass).
+ * Nicht in der Leiste am linken Rand (Querformat, flach): Dort stehen die Tabs untereinander und lassen sich rollen. */
+@media (orientation: portrait), (min-height: 521px) {
+  .tabbar.tabs-8 button {
+    flex: 1 1 0;
+    gap: 2px;
+    font-size: 0.52rem;
+    letter-spacing: 0;
+  }
+  .tabbar.tabs-8 button svg {
+    width: 20px;
+    height: 20px;
+  }
+  .tabbar.tabs-10 button {
+    font-size: 0.48rem;
+  }
+  .tabbar.tabs-10 button svg {
+    width: 18px;
+    height: 18px;
+  }
+  .tabbar.tabs-12 button {
+    font-size: 0.44rem;
+  }
+  .tabbar.tabs-12 button svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+/* Breiter Bildschirm: genug Platz für die Schrift von sieben Tabs, nur die Symbole bleiben etwas kleiner. */
+@media (min-width: 900px) and ((orientation: portrait) or (min-height: 521px)) {
+  .tabbar.tabs-8 button {
+    font-size: 0.58rem;
+  }
+}
+/* Nur Symbole (Einstellungen → Navigation): Der Name steht weiter als aria-label am Knopf. */
+.tabbar.tabbar-icons button span {
+  display: none;
+}
+.tabbar.tabbar-icons button svg {
+  width: 24px;
+  height: 24px;
+}
+.tabbar.tabbar-icons.tabs-12 button svg {
+  width: 20px;
+  height: 20px;
+}
+/* Einstellungen → Navigation: Umbenennen je Bereich */
+.nav-rename {
+  margin-top: 6px;
+}
+.nav-rename summary {
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+.nav-rename .field {
+  margin-top: 8px;
+}

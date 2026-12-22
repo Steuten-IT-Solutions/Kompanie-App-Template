@@ -11,6 +11,8 @@ Tap **Admin** at the bottom and then **Settings**.
 ## What you see here
 Tiles, sorted into groups. Tap a tile to open its page. With **‹ Settings** at the top you get back to the overview from there.
 
+If you don’t know which page something is on, type it into **Search settings …** at the top, e.g. “SMTP” or “backup”. The app shows the matching pages and, below each, which setting matches.
+
 - **App**
   - **Sections**: which sections the app has for everyone. See [Sections](seite:admin-bereiche).
   - **Navigation**: which sections are in the bar at the bottom and which in submenus, and the order of the admin buttons. See [Navigation](seite:admin-navigation).

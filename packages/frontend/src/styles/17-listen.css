@@ -1,0 +1,411 @@
+/* Mitgliederliste: die ganze Zeile öffnet die Seite der Person, das Foto (darüber) vergrößert; Pflege der Ämter */
+.member-row-link {
+  cursor: pointer;
+}
+.member-row-link:hover {
+  border-color: color-mix(in srgb, var(--primary-text) 35%, var(--line));
+}
+.member-row-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+.member-row-open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.member-row-link .member-photo-open,
+.member-row-link > .member-avatar {
+  position: relative;
+  z-index: 1;
+}
+.member-page-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 8px;
+  text-align: center;
+}
+.member-page-head .member-name,
+.member-page-head .member-peek-name {
+  margin: 6px 0 0;
+}
+.member-page-titles {
+  margin: 0;
+}
+.office-admin-group {
+  margin-bottom: 18px;
+}
+.office-admin-terms {
+  margin: 8px 0 16px;
+}
+.office-term-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.office-term-row .row-actions {
+  margin-left: auto;
+}
+.office-holder-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
+  margin-bottom: 8px;
+}
+.office-holder-row .field {
+  flex: 1 1 140px;
+  min-width: 0;
+  margin: 0;
+}
+/* Begleitpersonen eines Inhabers: eingerückt unter seiner Zeile */
+.office-holder {
+  margin-bottom: 8px;
+}
+.office-holder > .office-holder-row {
+  margin-bottom: 4px;
+}
+.office-companions {
+  margin-left: 16px;
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
+}
+.office-companions legend {
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+.office-companion-add {
+  padding-left: 0;
+}
+.office-import textarea {
+  width: 100%;
+  min-height: 140px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85rem;
+}
+.office-import-rows {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  max-height: 360px;
+  overflow-y: auto;
+}
+.office-import-rows li {
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+.office-import-rows .form-error {
+  margin: 2px 0 0;
+}
+
+/* Listen (Issue #121): Bearbeiten, Vorschau und Druck */
+.list-editor .card + .card,
+.list-editor .card + .list-save {
+  margin-top: 0;
+}
+.list-output {
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.list-output h3 {
+  margin-top: 0;
+}
+.list-columns .row,
+.list-rows .row {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+.list-columns .row-actions {
+  align-items: center;
+  margin-top: 8px;
+}
+.list-columns .field.narrow,
+.list-sort .field.narrow {
+  /* Platz für „automatisch“ bzw. „absteigend“ */
+  flex: 0 0 150px;
+}
+.list-columns .toggle {
+  margin: 0 8px 0 2px;
+}
+.list-add-column,
+.list-sort {
+  align-items: flex-end;
+}
+.list-sort {
+  margin-top: 12px;
+}
+.list-add-column .btn,
+.list-sort .btn {
+  flex: none;
+  min-height: 46px;
+}
+.list-rows {
+  gap: 6px;
+}
+.list-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+.list-groups legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.list-row-nr {
+  flex: none;
+  min-width: 2ch;
+  text-align: right;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.list-row input[type='text'] {
+  min-height: 40px;
+  padding: 6px 10px;
+}
+.list-sync {
+  padding: 12px 14px;
+  border-color: var(--accent);
+}
+.list-sync p {
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+.list-sync .button-row {
+  margin-bottom: 0;
+}
+/* Unten am Bildschirm, damit Speichern auch bei langen Listen erreichbar ist */
+.list-save {
+  position: sticky;
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 8px);
+  z-index: 3;
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 0 16px;
+  pointer-events: none;
+}
+.list-save .btn {
+  pointer-events: auto;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 18%);
+}
+/* Vorschau: ein Blatt Papier, scrollt in sich (breite Tabellen), die Seite selbst nicht */
+.list-preview {
+  max-height: 70vh;
+  overflow: auto;
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+.list-preview .list-sheet {
+  /* Breite wie gedruckt (PrintSheet), der Rand der Vorschau kommt dazu */
+  box-sizing: content-box;
+  padding: 16px;
+}
+.list-sheet {
+  --list-color: #333;
+  color: #000;
+  background: #fff;
+  font-size: 10.5pt;
+  /* Farbige Flächen auch drucken (sonst lassen Browser Hintergründe weg) */
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+/* Titelbalken wie in den Tabellen der Kompanie: Farbe der Kompanie, weiße fette Schrift, zentriert */
+.list-sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 12mm;
+  padding: 6px 10px;
+  background: var(--list-color);
+  color: #fff;
+}
+.list-sheet-logo {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  flex: none;
+  /* Weißer Grund: Logos in der Farbe der Kompanie bleiben auf dem Balken sichtbar */
+  background: #fff;
+  border-radius: 6px;
+  padding: 2px;
+}
+.list-sheet-heading {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  /* Gegengewicht zum Logo, damit der Titel in der Mitte steht */
+  margin-right: 46px;
+}
+.list-sheet-title {
+  font-size: 17pt;
+  font-weight: 700;
+  margin: 0;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+.list-sheet-subtitle {
+  margin: 2px 0 0;
+  font-size: 10pt;
+  color: #fff;
+}
+.list-sheet-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 4px 0 8px;
+  font-size: 8.5pt;
+  color: #444;
+}
+.list-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.list-table th,
+.list-table td {
+  border: 1px solid #555;
+  padding: 3px 6px;
+  height: 8.5mm;
+  text-align: left;
+  vertical-align: middle;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  color: #000;
+}
+/* Kopfzeile: weiß und fett auf der Farbe der Kompanie, zentriert */
+.list-table th {
+  background: var(--list-color);
+  color: #fff;
+  font-weight: 700;
+  text-align: center;
+  height: auto;
+  padding: 5px 6px;
+}
+/*
+ * Gedrehte Überschrift wie in Tabellenkalkulationen (SlantedHead in ListenVerwalten.tsx): Ab der ersten gedrehten
+ * Spalte (ab der Spalte davor) ist der Kopf eine Zelle, die alles selbst als Grafik zeichnet, ohne über sich
+ * hinauszuragen (Chrome schneidet das beim Drucken ab). Rahmen hat sie oben, links nur vor einer geraden Spalte, rechts
+ * nur, wenn keine gedrehte Spalte am Ende überragt; unten liegen die Rahmen der Zeilen.
+ */
+.list-table th.list-th-slanted {
+  position: relative;
+  padding: 0;
+  border-left-width: 0;
+  border-right-width: 0;
+  border-bottom-width: 0;
+  background: none;
+}
+.list-table th.list-th-slanted-left {
+  border-left-width: 1px;
+}
+.list-table th.list-th-slanted-right {
+  border-right-width: 1px;
+}
+.list-th-slanted-inner {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.list-th-slanted-inner > svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+/* Mitte des Textes auf der Mittellinie des Felds: unten in der Spaltenmitte, 3 mm höher also 3 mm weiter rechts */
+.list-th-label {
+  position: absolute;
+  bottom: 3mm;
+  transform-origin: 0 50%;
+  transform: translateY(50%) rotate(-45deg);
+  white-space: nowrap;
+  line-height: 1;
+}
+/* Gerade Spalte hinter einer gedrehten: Überschrift wie in den anderen Kopfzellen */
+.list-th-straight {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 6px;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+/* Gerade Spalte, in die ein gekippter Kopf davor oben hineinragt: Text fließt um die schräge Kante (StraightLabel) */
+.list-th-straight-under {
+  display: block;
+  line-height: 1.2;
+  text-align: center;
+  padding-bottom: 0;
+  /* Wörter nicht trennen: Passt eins neben der Kante nicht, rutscht die Zeile tiefer */
+  overflow-wrap: normal;
+  hyphens: manual;
+}
+.list-th-shape {
+  float: left;
+  shape-outside: polygon(0 0, 100% 0, 0 100%);
+  shape-margin: 3px;
+}
+.list-table thead {
+  display: table-header-group;
+}
+.list-table tr {
+  break-inside: avoid;
+}
+.list-table .list-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.list-table .list-spare {
+  border: 0;
+  background: none;
+}
+/*
+ * Zeilen abwechselnd leicht in der Farbe der Kompanie über alle Spalten (wie die Tabellenformatvorlage der
+ * Kompanie-Tabellen: erste Zeile gefärbt, Farbe um 80 % aufgehellt)
+ */
+.list-table tbody tr:nth-child(odd) td:not(.list-spare) {
+  background: color-mix(in srgb, var(--list-color) 20%, #fff);
+}
+.list-table .list-blank {
+  text-align: center;
+  font-size: 13pt;
+}
+/* Nur beim Drucken: die Tabelle unter <body> (ListenVerwalten.tsx, PrintPortal) */
+.list-print-root {
+  display: none;
+}
+@media print {
+  body.list-printing > *:not(.list-print-root) {
+    display: none !important;
+  }
+  body.list-printing .list-print-root {
+    display: block;
+  }
+  html:has(> body.list-printing),
+  body.list-printing {
+    background: #fff !important;
+  }
+}

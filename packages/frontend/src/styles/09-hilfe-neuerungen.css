@@ -1,0 +1,353 @@
+/* Hilfe (Handbuch) */
+.hilfe-text h2 {
+  font-family: var(--font-head);
+  font-size: 1.15rem;
+  margin: 22px 0 6px;
+  color: var(--primary-text);
+}
+.hilfe-text h3 {
+  font-size: 1rem;
+  margin: 18px 0 4px;
+}
+.hilfe-text ol,
+.hilfe-text ul {
+  padding-left: 1.3em;
+}
+.hilfe-text li {
+  margin: 4px 0;
+}
+.hilfe-text .hinweis {
+  background: var(--card);
+  border-left: 4px solid var(--accent);
+  padding: 10px 14px;
+  border-radius: 6px;
+}
+.hilfe-text .hilfe-bild {
+  margin: 14px 0 18px;
+  text-align: center;
+}
+.hilfe-text .hilfe-bild img {
+  display: block;
+  margin: 0 auto;
+  max-width: min(100%, 320px);
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--shadow, 0 2px 10px rgba(0, 0, 0, 0.12));
+}
+.hilfe-text .hilfe-bild figcaption {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin-top: 6px;
+}
+.hilfe-web {
+  margin-top: 18px;
+}
+
+/* Links auf Impressum und Datenschutz (Einstellungen → Impressum und Datenschutz) */
+.account-legal {
+  margin-top: 18px;
+  text-align: center;
+}
+
+/* Lizenzen (Issue #173) */
+.hilfe-text .lizenz-liste {
+  list-style: none;
+  padding-left: 0;
+}
+.lizenz-liste summary,
+.lizenzen details > summary {
+  cursor: pointer;
+}
+.lizenz-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  max-height: 24rem;
+  overflow: auto;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px;
+}
+
+/* Was ist neu (Changelog) */
+.changelog-hint a {
+  color: var(--accent-text);
+}
+.changelog-version h3 .badge,
+.changelog-title .badge {
+  margin-left: 0;
+}
+.changelog-version > summary {
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.changelog-title {
+  font-weight: 600;
+  font-size: 1.05rem;
+}
+/* Arten der Änderungen (Neu, Geändert, Behoben …): farbige Überschrift mit Anzahl, damit sie sich klar von den fetten
+   Titeln der Einträge abhebt; dieselbe Farbe als Punkt vor der Anzahl unter der Version */
+.changelog-kind {
+  --kind-bg: var(--line);
+  --kind-ink: var(--ink-2);
+}
+.changelog-kind-neu {
+  --kind-bg: #d8ead9;
+  --kind-ink: #1d5a31;
+}
+.changelog-kind-geaendert {
+  --kind-bg: #dbe6f5;
+  --kind-ink: #1d3f73;
+}
+.changelog-kind-behoben {
+  --kind-bg: #f6e6c4;
+  --kind-ink: #6b4a0a;
+}
+.changelog-kind-sicherheit {
+  --kind-bg: #f6d9cf;
+  --kind-ink: #7a2412;
+}
+.changelog-text .changelog-kind {
+  margin-top: 18px;
+}
+.changelog-text .changelog-kind:first-child {
+  margin-top: 8px;
+}
+.changelog-text .changelog-kind h4 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  padding: 3px 6px 3px 12px;
+  border-radius: 999px;
+  background: var(--kind-bg);
+  color: var(--kind-ink);
+  font-family: var(--font-head);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.changelog-kind-count {
+  min-width: 1.5em;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--kind-ink) 14%, transparent);
+  text-align: center;
+  letter-spacing: 0;
+}
+.changelog-count {
+  white-space: nowrap;
+}
+/* Dunkel nach den hellen Farben, damit es sie überschreibt */
+@media (prefers-color-scheme: dark) {
+  .changelog-kind-neu {
+    --kind-bg: #163a24;
+    --kind-ink: #9fdcb2;
+  }
+  .changelog-kind-geaendert {
+    --kind-bg: #172a45;
+    --kind-ink: #a9c6f0;
+  }
+  .changelog-kind-behoben {
+    --kind-bg: #3a2c0c;
+    --kind-ink: #f3dca4;
+  }
+  .changelog-kind-sicherheit {
+    --kind-bg: #4a1e14;
+    --kind-ink: #f6b8a6;
+  }
+}
+/* Einträge mit dem Knopf „Link zu diesem Eintrag“ rechts daneben; der verlinkte Eintrag ist kurz hervorgehoben */
+.changelog-entry {
+  border-radius: 6px;
+  transition: background-color 0.3s;
+}
+.changelog-entry-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+.changelog-entry-row > span {
+  flex: 1;
+  min-width: 0;
+}
+/* Einträge eingeklappt: nur der Titel, fett wie im aufgeklappten Eintrag; Tipp auf Titel oder Pfeil zeigt alles */
+.changelog-entry-text.collapsed {
+  font-weight: 700;
+}
+.changelog-entry-text.foldable {
+  cursor: pointer;
+}
+.changelog-fold {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  /* Fingergroß wie der Knopf für den Link daneben; der negative Rand hält die Zeile so hoch wie der Text */
+  width: 44px;
+  height: 44px;
+  margin: -10px -10px -10px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.changelog-fold:hover {
+  color: var(--accent-text);
+  background: color-mix(in srgb, var(--accent-text) 10%, transparent);
+}
+.changelog-fold[aria-expanded='true'] .fold-arrow {
+  transform: rotate(90deg);
+}
+.changelog-fold:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.changelog-entry.focused {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.changelog-link {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  /* Fingergroße Fläche (44 px) wie bei den anderen Symbol-Knöpfen; der negative Rand hält die Zeile so hoch wie der Text */
+  width: 44px;
+  height: 44px;
+  margin: -10px -10px -10px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.changelog-link svg {
+  width: 16px;
+  height: 16px;
+}
+.changelog-link:hover {
+  color: var(--accent-text);
+  background: color-mix(in srgb, var(--accent-text) 10%, transparent);
+}
+.changelog-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Fehler melden (Issue #64) */
+.hilfe-melden {
+  margin-top: 18px;
+}
+.report-form .back {
+  align-self: flex-start;
+}
+.report-form .news-headline {
+  margin: 0;
+}
+/* Honeypot: für Menschen unsichtbar, auch für Screenreader (aria-hidden), nicht per Tab erreichbar */
+.report-hp {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.report-shot {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.report-shot img {
+  max-width: 120px;
+  max-height: 90px;
+  border-radius: 6px;
+  border: 1px solid var(--line-strong);
+  object-fit: contain;
+}
+.report-details {
+  border-left: 4px solid var(--accent);
+  padding: 4px 12px;
+}
+.report-details h3 {
+  font-size: 0.95rem;
+  margin: 6px 0;
+}
+.report-details dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  font-size: 0.85rem;
+}
+.report-details dt {
+  font-weight: 700;
+  color: var(--ink-2);
+  margin-top: 6px;
+}
+.report-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.report-consent {
+  align-items: flex-start;
+  margin-bottom: 0;
+}
+.report-consent input {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+.report-done {
+  padding: 16px;
+}
+/* Eigene Meldungen unter dem Formular und Eingang der Admins (Verwaltung → Fehlermeldungen) */
+.my-reports {
+  margin-top: 16px;
+  padding: 16px;
+}
+.my-reports ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.report-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  margin: 6px 0;
+}
+.report-review .report-meta {
+  margin: 8px 0;
+}
+.report-review .report-meta dl {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+}
+.report-review .report-meta dt {
+  font-weight: 700;
+  color: var(--ink-2);
+  margin-top: 6px;
+}
+.report-review .report-meta dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.report-shot-full {
+  display: block;
+  max-width: 100%;
+  margin: 8px 0;
+  border-radius: 6px;
+  border: 1px solid var(--line-strong);
+}
+.reports-review h3.section-title {
+  margin-top: 20px;
+}

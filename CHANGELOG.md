@@ -37,7 +37,6 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   von selbst eine Benachrichtigung, wenn die letzte Sicherung außerhalb des Servers über 30 Tage alt ist oder eine
   automatische Sicherung nicht klappt. Bisher stand das nur unter
   [Einstellungen → Zustand und Updates](app:einstellungen/zustand).
-
 - **Passwort vergessen per E-Mail**: In der eigenständigen Version können Mitglieder ihr Passwort jetzt selbst neu
   festlegen. Im Anmeldeformular steht dafür **Passwort vergessen?**, der Link kommt per Mail und gilt 60 Minuten. Nötig
   sind ein eingerichteter [Mailversand](app:einstellungen/email) und eine E-Mail-Adresse beim Konto. Ein neues
@@ -48,6 +47,8 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 - **Zweiter Faktor für Admins**: In der eigenständigen Version können Admins ihre Anmeldung unter
   [Meins → Konto](app:meins/konto) zusätzlich mit einem Code aus einer Authenticator-App schützen. Dazu gibt es zehn
   Ersatzcodes für den Fall, dass das Handy fehlt. Andere Admins können ihn zurücksetzen. Er ist freiwillig.
+- **Einstellungen durchsuchen**: Die [Einstellungen](app:einstellungen) haben oben ein Suchfeld. Es findet die Seite auch
+  über das, was dort einzustellen ist, z. B. „SMTP“, „Backup“ oder „Terminarten“.
 
 ### Geändert
 - **Meins mit Tabs statt Aufklappmenü**: Oben unter **Meins** stehen jetzt alle eigenen Bereiche als Tabs mit Symbol und
