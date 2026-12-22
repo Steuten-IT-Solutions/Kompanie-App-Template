@@ -38,6 +38,11 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   automatische Sicherung nicht klappt. Bisher stand das nur unter
   [Einstellungen → Zustand und Updates](app:einstellungen/zustand).
 
+- **Passwort vergessen per E-Mail**: In der eigenständigen Version können Mitglieder ihr Passwort jetzt selbst neu
+  festlegen. Im Anmeldeformular steht dafür **Passwort vergessen?**, der Link kommt per Mail und gilt 60 Minuten. Nötig
+  sind ein eingerichteter [Mailversand](app:einstellungen/email) und eine E-Mail-Adresse beim Konto. Ein neues
+  Startpasswort durch Admins geht weiterhin.
+
 ### Geändert
 - **Meins mit Tabs statt Aufklappmenü**: Oben unter **Meins** stehen jetzt alle eigenen Bereiche als Tabs mit Symbol und
   Name, z. B. Übersicht, Punkte und Konto. Man sieht sie auf einen Blick und wechselt mit einem Tipp, ohne erst ein Menü

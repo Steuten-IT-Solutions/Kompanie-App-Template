@@ -100,4 +100,9 @@ final class WpAuthenticator implements Authenticator
             Session::withCookieSync(static fn () => wp_set_auth_cookie($userId, true, is_ssl()));
         }
     }
+
+    /** „Passwort vergessen“ gehört hier zur Anmeldeseite von WordPress. */
+    public function afterPasswordReset(int $userId): void
+    {
+    }
 }

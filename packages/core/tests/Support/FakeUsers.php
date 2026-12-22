@@ -155,6 +155,17 @@ final class FakeUsers implements UserDirectory, AuthContext, Authenticator
         $this->users[$id]['password'] = $passwordHash;
     }
 
+    public function idsForLogin(string $loginOrEmail): array
+    {
+        foreach (['login', 'email'] as $field) {
+            $ids = array_keys(array_filter($this->users, static fn (array $u): bool => strcasecmp($u[$field], $loginOrEmail) === 0));
+            if ($ids !== []) {
+                return $ids;
+            }
+        }
+        return [];
+    }
+
     public function loginExists(string $login): bool
     {
         foreach ($this->users as $u) {
@@ -245,6 +256,10 @@ final class FakeUsers implements UserDirectory, AuthContext, Authenticator
     public function afterPasswordChange(int $userId): void
     {
         $this->passwordChanges++;
+    }
+
+    public function afterPasswordReset(int $userId): void
+    {
     }
 
     public function profile(int $id): ?array

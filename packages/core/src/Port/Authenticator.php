@@ -55,4 +55,10 @@ interface Authenticator
 
     /** Nach einer Änderung von Passwort oder eigenem Benutzernamen: andere Sitzungen beenden, diese Sitzung erneuern. */
     public function afterPasswordChange(int $userId): void;
+
+    /**
+     * Nach „Passwort vergessen“ (neues Passwort mit dem Link aus der Mail): Die Sperre wegen falscher Versuche dieses Geräts
+     * mit diesem Konto aufheben, damit sich die Person gleich anmelden kann. Meldet nicht an.
+     */
+    public function afterPasswordReset(int $userId): void;
 }

@@ -74,7 +74,7 @@ The new password must be at least 8 characters long, differ from the old one and
 ## Good to know
 - Logging out needs an internet connection. Without a network, everything stays as it is.
 - After logging out, your account no longer gets notifications on this device.
-- Forgotten your password? An {rolle.admin} of {kompanie.name} (or anyone allowed to create members) can give you a new starting password.
+- Forgotten your password? See [Log in](seite:anmelden). An {rolle.admin} of {kompanie.name} (or anyone allowed to create members) can also give you a new starting password.
 - As an {rolle.admin}, you won’t find the app’s settings here but under **Admin**.
 
 ## See also

@@ -628,6 +628,26 @@ try {
     [$s, $mail] = $d->request('PATCH', '/admin/mail', ['from' => 'info@example.org', 'host' => 'smtp.example.org', 'password' => 'geheim-smtp']);
     $c->ok($s === 200 && ($mail['password_set'] ?? false) === true && !str_contains((string) json_encode($mail), 'geheim-smtp'), 'SMTP-Passwort gespeichert, nie ausgeliefert');
 
+    $c->section('Passwort vergessen');
+    $kernel->db()->execute('DELETE FROM {login_attempts}');
+    $c->ok(($as(null, 'GET', 'config')[1]['passwordReset'] ?? null) === true, '/config: mit Mailversand möglich');
+    $c->ok($as(null, 'POST', 'auth/password-reset', ['username' => 'gibt-es-nicht'])[1] === ['requested' => true], 'Ohne Konto dieselbe Antwort');
+    $petraId = $users->add('Petra Passwort', 'petra', 'petra@example.org', 'petra-passwort', Roles::MEMBER);
+    $c->ok($kernel->app()->users->idsForLogin('PETRA') === [$petraId] && $kernel->app()->users->idsForLogin('petra@example.org') === [$petraId] && $kernel->app()->users->idsForLogin('gibt-es-nicht') === [], 'Konto über Benutzername oder E-Mail-Adresse');
+    $login('petra', 'petra-passwort');
+    for ($i = 0; $i < 6; $i++) {
+        $login('petra', 'falsch');
+    }
+    $resetToken = bin2hex(random_bytes(32));
+    $kernel->db()->insert('password_resets', ['user_id' => $petraId, 'email' => 'petra@example.org', 'token_hash' => hash('sha256', $resetToken), 'created_at' => gmdate('Y-m-d H:i:s'), 'expires_at' => gmdate('Y-m-d H:i:s', time() + 3600)]);
+    $c->ok($as(null, 'POST', 'auth/password-reset/confirm', ['token' => $resetToken, 'password' => 'petra-neues-passwort'])[1] === ['changed' => true], 'Neues Passwort mit dem Link');
+    $c->ok((int) $kernel->db()->scalar('SELECT COUNT(*) FROM {sessions} WHERE user_id = ?', [$petraId]) === 0, 'Alle Geräte abgemeldet, niemand angemeldet');
+    $c->ok($login('petra', 'petra-neues-passwort')[0] === 200, 'Anmelden geht gleich, auch nach zu vielen Fehlversuchen');
+    $c->ok($as(null, 'POST', 'auth/password-reset/confirm', ['token' => $resetToken, 'password' => 'petra-noch-eins'])[0] === 400, 'Link nur ein Mal');
+    $users->removeAccount($petraId);
+    $d->forgetSessions();
+    $kernel->db()->execute('DELETE FROM {login_attempts}');
+
     $c->section('Dokumente: Fassung in der Adresse, Prüfung per ETag');
     [$s, $upDoc] = $d->request('POST', '/documents', ['title' => 'Kpsa Satzung', 'date' => '2026-10-01', 'file' => ['name' => 'satzung.pdf', 'data' => base64_encode("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n")]]);
     $docUrl = (string) ($upDoc['url'] ?? '');

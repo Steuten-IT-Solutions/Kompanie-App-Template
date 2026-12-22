@@ -53,6 +53,7 @@ use KompanieApp\Core\Domain\MemberImportService;
 use KompanieApp\Core\Domain\MemberService;
 use KompanieApp\Core\Domain\PollService;
 use KompanieApp\Core\Domain\RankService;
+use KompanieApp\Core\Domain\PasswordResetService;
 use KompanieApp\Core\Domain\RegistrationService;
 use KompanieApp\Core\Domain\RequestLogService;
 use KompanieApp\Core\Domain\RoleService;
@@ -160,6 +161,7 @@ final class App
         ChangeLogService::TASK => ChangeLogService::INTERVAL,
         FormerMemberService::RETENTION_TASK => FormerMemberService::RETENTION_INTERVAL,
         RegistrationService::TASK => RegistrationService::INTERVAL,
+        PasswordResetService::TASK => PasswordResetService::INTERVAL,
     ];
 
     /**
@@ -382,6 +384,8 @@ final class App
             FormerMemberService::RETENTION_TASK => $this->formerMembers()->retention()['years'] > 0,
             // Selbstregistrierung (Issue #314): stündlich abgelaufene Anfragen löschen, auch nach dem Ausschalten.
             RegistrationService::TASK => true,
+            // „Passwort vergessen“: Mails gleich nach der Anfrage (runSoon), sonst stündlich Abgelaufenes löschen.
+            PasswordResetService::TASK => $this->authenticator->mode() === 'form',
         ];
         foreach ($wanted as $task => $on) {
             $on ? $this->scheduler->schedule($task, self::TASKS[$task]) : $this->scheduler->unschedule($task);
@@ -539,6 +543,8 @@ final class App
                 $this->formerMembers()->purgeExpired();
             } elseif ($task === RegistrationService::TASK) {
                 $this->registrations()->runTask();
+            } elseif ($task === PasswordResetService::TASK) {
+                $this->passwordResets()->runTask();
             }
         } catch (\Throwable $e) {
             error_log('Kompanie-App: Aufgabe ' . $task . ' fehlgeschlagen: ' . $e->getMessage());
@@ -1019,6 +1025,12 @@ final class App
     public function registrations(): RegistrationService
     {
         return $this->service(RegistrationService::class, fn () => new RegistrationService($this));
+    }
+
+    /** „Passwort vergessen“ per E-Mail (nur mit dem Anmeldeformular der App) */
+    public function passwordResets(): PasswordResetService
+    {
+        return $this->service(PasswordResetService::class, fn () => new PasswordResetService($this));
     }
 
     public function formerMembers(): FormerMemberService

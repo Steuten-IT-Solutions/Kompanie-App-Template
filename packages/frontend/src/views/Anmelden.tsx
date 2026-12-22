@@ -71,7 +71,15 @@ export default function Anmelden() {
       <button className="btn btn-block" type="submit" disabled={busy}>
         {busy ? t('Meldet an …') : t('Anmelden')}
       </button>
-      <p className="muted small">{t('Passwort vergessen? Bitte bei einem Admin melden – er kann ein neues Startpasswort erzeugen.')}</p>
+      {config?.passwordReset ? (
+        <p className="muted small">
+          <button type="button" className="btn btn-link inline-link" onClick={() => navigate('passwort')}>
+            {t('Passwort vergessen?')}
+          </button>
+        </p>
+      ) : (
+        <p className="muted small">{t('Passwort vergessen? Bitte bei einem Admin melden – er kann ein neues Startpasswort erzeugen.')}</p>
+      )}
       {config?.registration && (
         <p className="muted small">
           {t('Noch keinen Zugang?')}{' '}

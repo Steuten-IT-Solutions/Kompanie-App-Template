@@ -8468,7 +8468,7 @@ test('Schwarzes Brett: Signatur einrichten (Sprung ins Konto, Entwurf bleibt), e
   await expect(page.locator('.toast')).toHaveText('Nachricht gelöscht');
 });
 
-test('Einstellungen → E-Mail: Kompanieadresse und Mailserver speichern, Passwort nie angezeigt', async ({ page }) => {
+test('Einstellungen → E-Mail: Kompanieadresse und Mailserver speichern, Passwort nie angezeigt', async ({ page, browser }) => {
   await login(page, 'admin', ADMIN_PASSWORD);
   await page.goto('/app/#/einstellungen');
   await page.getByRole('button', { name: /^E-Mail/ }).click();
@@ -8484,6 +8484,24 @@ test('Einstellungen → E-Mail: Kompanieadresse und Mailserver speichern, Passwo
   await expect(section.getByRole('button', { name: 'Verbindung prüfen' })).toBeVisible();
   await expect(page.locator('body')).not.toContainText('geheimes-smtp-passwort');
   await shot(page, '33d-einstellungen-email');
+  if (STANDALONE) {
+    // Mit Mailversand: „Passwort vergessen?“ im Anmeldeformular; die Antwort verrät nicht, ob es das Konto gibt
+    const guest = await quietPage(browser);
+    await guest.goto('/app/#/anmelden');
+    await guest.getByRole('button', { name: 'Passwort vergessen?' }).click();
+    await guest.getByLabel('Benutzername oder E-Mail-Adresse').fill('gibt-es-nicht');
+    await guest.getByRole('button', { name: 'Link anfordern' }).click();
+    await expect(guest.getByRole('heading', { name: 'Schau in dein Postfach' })).toBeVisible();
+    await shot(guest, '33e-passwort-vergessen');
+    await guest.goto(`/app/#/passwort/${'0'.repeat(64)}`);
+    await guest.getByLabel(/^Neues Passwort \(/).fill('ein-neues-passwort');
+    await guest.getByLabel('Neues Passwort wiederholen').fill('ein-neues-passwort');
+    await guest.getByRole('button', { name: 'Passwort speichern' }).click();
+    await expect(guest.getByRole('alert')).toContainText('Der Link ist ungültig oder abgelaufen');
+    await guest.getByRole('button', { name: 'Neuen Link anfordern' }).click();
+    await expect(guest.getByRole('button', { name: 'Link anfordern' })).toBeVisible();
+    await guest.close();
+  }
   // Aufräumen: Mailversand wieder aus (andere Tests erwarten den Haken „E-Mail senden“ deaktiviert)
   await section.getByLabel('Mailserver (SMTP)').fill('');
   await section.getByRole('button', { name: 'Speichern' }).click();
@@ -8606,6 +8624,24 @@ test('E-Mails: an Rolle, Mitglied und freie Adressen (An, Cc, Bcc) mit dem Edito
   await expect(groups.locator('.mail-group-item')).toHaveCount(2);
   await page.evaluate(() => localStorage.removeItem('kompanie-mail-draft'));
 
+  if (STANDALONE) {
+    // Mit Mailversand: „Passwort vergessen?“ im Anmeldeformular; die Antwort verrät nicht, ob es das Konto gibt
+    const guest = await quietPage(browser);
+    await guest.goto('/app/#/anmelden');
+    await guest.getByRole('button', { name: 'Passwort vergessen?' }).click();
+    await guest.getByLabel('Benutzername oder E-Mail-Adresse').fill('gibt-es-nicht');
+    await guest.getByRole('button', { name: 'Link anfordern' }).click();
+    await expect(guest.getByRole('heading', { name: 'Schau in dein Postfach' })).toBeVisible();
+    await shot(guest, '33e-passwort-vergessen');
+    await guest.goto(`/app/#/passwort/${'0'.repeat(64)}`);
+    await guest.getByLabel(/^Neues Passwort \(/).fill('ein-neues-passwort');
+    await guest.getByLabel('Neues Passwort wiederholen').fill('ein-neues-passwort');
+    await guest.getByRole('button', { name: 'Passwort speichern' }).click();
+    await expect(guest.getByRole('alert')).toContainText('Der Link ist ungültig oder abgelaufen');
+    await guest.getByRole('button', { name: 'Neuen Link anfordern' }).click();
+    await expect(guest.getByRole('button', { name: 'Link anfordern' })).toBeVisible();
+    await guest.close();
+  }
   // Aufräumen: Mailversand wieder aus (andere Tests erwarten den Haken „E-Mail senden“ deaktiviert)
   await page.goto('/app/#/einstellungen/email');
   await section.getByLabel('Mailserver (SMTP)').fill('');

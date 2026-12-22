@@ -52,7 +52,7 @@ export async function shareLink(url: string, title: string, onToast: (msg: strin
 export function rememberRoute(hash: string): void {
   const route = hash.replace(/^#\/?/, '');
   try {
-    if (route === '' || /^anmelden(\/|$)/.test(route)) sessionStorage.removeItem(KEY);
+    if (route === '' || /^(anmelden|passwort)(\/|$)/.test(route)) sessionStorage.removeItem(KEY);
     else sessionStorage.setItem(KEY, '#/' + route);
   } catch {
     // Ohne sessionStorage startet die App nach der Anmeldung auf der Startseite.

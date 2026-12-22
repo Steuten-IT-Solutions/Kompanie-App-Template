@@ -71,6 +71,12 @@ final class MemberService
     }
 
     /** Grundrolle vor dem Ausscheiden, wenn die Person ehemalig ist; sonst null. */
+    /** Hat die Person ein Konto zum Anmelden (kein Mitglied ohne Zugang, nicht ehemalig)? */
+    public function canSignIn(User $user): bool
+    {
+        return !$this->hasNoAccess($user->id) && $this->formerRole($user) === null;
+    }
+
     private function formerRole(User $user): ?string
     {
         return $this->formerRole !== null ? ($this->formerRole)($user) : null;

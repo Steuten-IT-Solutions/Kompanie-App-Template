@@ -209,6 +209,11 @@ final class SessionAuth implements Authenticator, AuthContext
         $this->user = false;
     }
 
+    public function afterPasswordReset(int $userId): void
+    {
+        $this->throttle->forget('u' . $userId, $this->http->clientIp());
+    }
+
     private function sameOrigin(string $origin): bool
     {
         $o = parse_url($origin);

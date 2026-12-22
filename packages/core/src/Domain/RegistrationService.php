@@ -279,7 +279,7 @@ final class RegistrationService
             throw ApiError::invalid(I18n::t('Der Benutzername darf nur Buchstaben (a–z), Ziffern sowie . _ - @ enthalten.'));
         }
         $password = is_string($in['password'] ?? null) ? $in['password'] : '';
-        self::checkNewPassword($password);
+        Passwords::check($password);
         $message = Text::multiline($in['message'] ?? null);
         if (mb_strlen($message) > self::MESSAGE_MAX) {
             throw ApiError::invalid(I18n::t('Die Nachricht darf höchstens {max} Zeichen lang sein.', ['max' => self::MESSAGE_MAX]));
@@ -356,21 +356,6 @@ final class RegistrationService
             throw $e;
         }
         return $answer;
-    }
-
-    /** Neues Passwort: gleiche Regeln wie beim Passwortwechsel (MemberService::changeOwnPassword). */
-    private static function checkNewPassword(string $password): void
-    {
-        if (mb_strlen($password) < Passwords::MIN_LENGTH) {
-            throw ApiError::invalid(I18n::t('Das Passwort muss mindestens {min} Zeichen lang sein.', ['min' => Passwords::MIN_LENGTH]));
-        }
-        if ($password !== trim($password)) {
-            throw ApiError::invalid(I18n::t('Das Passwort darf nicht mit Leerzeichen beginnen oder enden.'));
-        }
-        if (strlen($password) > 72) {
-            // bcrypt (PASSWORD_DEFAULT) wertet nur die ersten 72 Bytes aus.
-            throw ApiError::invalid(I18n::t('Das Passwort ist zu lang (höchstens 72 Zeichen ohne Umlaute).'));
-        }
     }
 
     /**
@@ -881,12 +866,8 @@ final class RegistrationService
     private function send(string $to, string $name, string $subject, array $paragraphs): bool
     {
         try {
-            $html = implode('', array_map(static function (string $p): string {
-                $escaped = nl2br(htmlspecialchars($p, ENT_QUOTES, 'UTF-8'));
-                return '<p>' . (string) preg_replace('#(https?://[^\s<]+)#', '<a href="$1">$1</a>', $escaped) . '</p>';
-            }, $paragraphs));
             $mailer = $this->app->mailer();
-            $result = $mailer->send(new Mail($to, $name, $subject, $html, implode("\n\n", $paragraphs)));
+            $result = $mailer->send(Mail::fromParagraphs($to, $name, $subject, $paragraphs));
             $mailer->close();
             if (!$result->ok) {
                 error_log('Kompanie-App: Mail zur Anfrage auf einen Zugang nicht gesendet: ' . $result->error);

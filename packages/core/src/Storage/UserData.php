@@ -178,6 +178,12 @@ final class UserData
             // Tabelle fehlt (ältere Version auf einer anderen Seite des Netzwerks): dort gibt es auch keine Zugänge
         }
         try {
+            // Links zu „Passwort vergessen“: nur Hashes, gelten höchstens eine Stunde, nicht in der Auskunft
+            $db->execute('DELETE FROM {password_resets} WHERE user_id = ?', [$userId]);
+        } catch (\RuntimeException) {
+            // Tabelle fehlt (ältere Version auf einer anderen Seite des Netzwerks)
+        }
+        try {
             if (!$keepChronicle) {
                 $db->execute('UPDATE {office_holders} SET user_id = NULL WHERE user_id = ?', [$userId]);
                 $db->execute('UPDATE {office_terms} SET ended_for = NULL WHERE ended_for = ?', [$userId]);

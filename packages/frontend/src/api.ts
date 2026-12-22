@@ -172,6 +172,8 @@ export interface AppConfig {
   openReports?: number | null;
   /** Zugang beantragen (Issue #314) eingeschaltet: Link „Zugang beantragen“ für Gäste; fehlt bei älteren Servern */
   registration?: boolean;
+  /** „Passwort vergessen“ per E-Mail möglich (eigenständige Version mit eingerichtetem Mailversand) */
+  passwordReset?: boolean;
   /** Offene Anfragen auf einen Zugang; nur für Angemeldete mit create_users, sonst null */
   pendingRegistrations?: number | null;
   /**
@@ -4254,6 +4256,10 @@ export const api = {
   oauthRequest: (key: string) => request<OAuthRequest>('GET', `/oauth/requests/${encodeURIComponent(key)}`),
   decideOAuthRequest: (key: string, approve: boolean, scope?: 'read' | 'write', areas?: string[]) =>
     request<{ redirect: string }>('POST', `/oauth/requests/${encodeURIComponent(key)}`, approve ? { approve, scope, areas } : { approve }),
+  /** „Passwort vergessen“: Link per Mail anfordern (Antwort immer gleich) und damit ein neues Passwort festlegen */
+  requestPasswordReset: (username: string) => request<{ requested: true }>('POST', '/auth/password-reset', { username }),
+  confirmPasswordReset: (token: string, password: string) =>
+    request<{ changed: true }>('POST', '/auth/password-reset/confirm', { token, password }),
   registrationForm: () => request<RegistrationForm>('GET', '/registration/form'),
   register: (data: RegistrationInput) => request<{ status: 'confirm_email' | 'pending' }>('POST', '/registration', data),
   confirmRegistration: (token: string) => request<{ status: 'pending' }>('POST', '/registration/confirm', { token }),

@@ -60,6 +60,13 @@ final class LoginThrottle
         }
     }
 
+    /** Nach „Passwort vergessen“: falsche Versuche mit diesem Konto (von dieser Adresse und insgesamt) zählen nicht mehr. */
+    public function forget(string $account, string $ip): void
+    {
+        $keys = $this->keys($account, $ip, false);
+        $this->db->execute('DELETE FROM {login_attempts} WHERE name IN (?, ?)', [$keys['pair'], $keys['account']]);
+    }
+
     /** Erhöht den Zähler in einer Anweisung (atomar) und gibt den neuen Stand zurück. */
     private function increment(string $key): int
     {

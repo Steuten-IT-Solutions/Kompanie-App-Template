@@ -1308,6 +1308,69 @@ paths:
         '429': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
 
+  /auth/password-reset:
+    post:
+      tags: [Anmeldung]
+      summary: Passwort vergessen – Link per E-Mail anfordern
+      description: |
+        Nur mit dem Anmeldeformular der App (eigenständige Version) und eingerichtetem Mailversand, sonst 404
+        `password_reset_unavailable` (siehe `passwordReset` in `/config`). Die Antwort ist immer dieselbe und verrät nicht, ob es ein
+        Konto gibt. Der Link in der Mail gilt 60 Minuten und ein Mal. Höchstens fünf Anfragen je Absender und Stunde (429).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username]
+              properties:
+                username: { type: string, maxLength: 190, description: Benutzername oder E-Mail-Adresse }
+      responses:
+        '200':
+          description: Angenommen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [requested]
+                properties:
+                  requested: { type: boolean, enum: [true] }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+  /auth/password-reset/confirm:
+    post:
+      tags: [Anmeldung]
+      summary: Neues Passwort mit dem Link aus der Mail festlegen
+      description: |
+        Meldet alle Geräte ab und beendet Zugänge für KI-Assistenten und die Adresse des Kalender-Abos; angemeldet wird niemand.
+        Ungültiger oder abgelaufener Link 400 `link_invalid`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, password]
+              properties:
+                token: { type: string, pattern: '^[0-9a-f]{64}$' }
+                password: { type: string, minLength: 8 }
+      responses:
+        '200':
+          description: Gespeichert
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [changed]
+                properties:
+                  changed: { type: boolean, enum: [true] }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
   /registration/confirm:
     post:
       tags: [Zugang beantragen]
@@ -13025,6 +13088,7 @@ components:
         reports: { type: boolean, description: 'Fehler melden möglich (Knopf „Fehler melden“); Meldungen gehen zuerst an die Admins' }
         openReports: { type: [integer, 'null'], description: 'Offene Fehlermeldungen; nur für Angemeldete mit view_reports, sonst null' }
         registration: { type: boolean, description: 'Zugang beantragen eingeschaltet (Issue #314): Link „Zugang beantragen“ für Gäste' }
+        passwordReset: { type: boolean, description: '„Passwort vergessen“ per E-Mail möglich (eigenständige Version mit eingerichtetem Mailversand)' }
         pendingRegistrations:
           { type: [integer, 'null'], description: 'Offene Anfragen auf einen Zugang; nur für Angemeldete mit view_accounts, sonst null' }
         listsToFill:

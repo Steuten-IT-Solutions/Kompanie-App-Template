@@ -60,7 +60,7 @@ final class Api
      * Formular zum Fehlermelden) oder ist Technik des Geräts (Push-Abo an- und abmelden, auch beim Abmelden vom Konto). Die
      * Anmeldung erfasst ihre Route selbst (Aktion login), die Abmeldung gar nicht.
      */
-    private const NOT_TRACKED = ['/config', '/auth/csrf', '/auth/login', '/auth/logout', '/push/status', '/me/push/status', '/push', '/me/push', '/reports/form', '/registration/form', self::MCP_PATH, '/oauth/protected-resource', '/.well-known/oauth-protected-resource', '/.well-known/oauth-authorization-server', '/.well-known/openid-configuration', '/oauth/authorize', '/oauth/token', '/oauth/register', '/oauth/requests/{key}'];
+    private const NOT_TRACKED = ['/config', '/auth/csrf', '/auth/login', '/auth/logout', '/auth/password-reset', '/auth/password-reset/confirm', '/push/status', '/me/push/status', '/push', '/me/push', '/reports/form', '/registration/form', self::MCP_PATH, '/oauth/protected-resource', '/.well-known/oauth-protected-resource', '/.well-known/oauth-authorization-server', '/.well-known/openid-configuration', '/oauth/authorize', '/oauth/token', '/oauth/register', '/oauth/requests/{key}'];
 
     /** @var Route[]|null */
     private ?array $routes = null;
@@ -883,6 +883,8 @@ final class Api
             // Zugang beantragen (Issue #314): Link „Zugang beantragen“ für Gäste; pendingRegistrations: offene Anfragen
             // für alle, die freigeben (Zähler in der Verwaltung), sonst null
             'registration' => $a->registrations()->enabled(),
+            // „Passwort vergessen“ per E-Mail möglich: Link im Anmeldeformular
+            'passwordReset' => $a->passwordResets()->enabled(),
             'pendingRegistrations' => $user !== null && $this->can(Cap::ViewAccounts) ? $a->registrations()->countPending() : null,
             // Einreichen von Bildern und Videos erlaubt (Einstellungen → Galerie): sonst kein Knopf „einreichen“
             'gallerySubmissions' => ($features['gallery'] ?? false) && $a->gallerySubmissions()->enabled(),
@@ -1076,6 +1078,9 @@ final class Api
                 $a->activity()->record($user, 'login', 'login');
                 return $this->config();
             }),
+            // „Passwort vergessen“ per E-Mail (eigenständige Version mit eingerichtetem Mailversand)
+            new Route('POST', '/auth/password-reset', $P, fn (Request $r) => $a->passwordResets()->request($r->input('username'), $r->client)),
+            new Route('POST', '/auth/password-reset/confirm', $P, fn (Request $r) => $a->passwordResets()->confirm($r->input('token'), $r->input('password'))),
             new Route('POST', '/auth/logout', $L, function () use ($a) {
                 $a->authenticator->logout();
                 return ['logged_out' => true];
@@ -1135,6 +1140,7 @@ final class Api
                 // Kalender-Abos.
                 $a->accessTokens()->revokeAllFor($this->user()->id);
                 $a->calendarFeed()->revokeAll($this->user()->id);
+                $a->passwordResets()->forget($this->user()->id);
                 return ['changed' => true];
             }),
             // Kalender-Abo (Issue #571): eigene Adresse ansehen und durch eine neue ersetzen (die alte gilt danach nicht mehr)
@@ -1880,6 +1886,7 @@ final class Api
                 // Startpasswort: Zugänge für KI-Assistenten der Person enden wie ihre Sitzungen, ebenso die Adresse ihres Kalender-Abos.
                 $a->accessTokens()->revokeAllFor($r->id());
                 $a->calendarFeed()->revokeAll($r->id());
+                $a->passwordResets()->forget($r->id());
                 return $result;
             }, null, $denyUsers),
             new Route('POST', '/users', Cap::CreateUsers, function (Request $r) use ($a) {

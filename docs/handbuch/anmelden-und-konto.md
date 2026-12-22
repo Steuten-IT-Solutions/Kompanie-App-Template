@@ -76,7 +76,7 @@ Das neue Passwort muss mindestens 8 Zeichen lang sein, sich vom bisherigen unter
 ## Gut zu wissen
 - Abmelden braucht eine Internetverbindung. Ohne Netz bleibt alles, wie es ist.
 - Nach dem Abmelden bekommt dein Konto auf diesem Gerät keine Benachrichtigungen mehr.
-- Passwort vergessen? Ein {rolle.admin} der {kompanie.name} (oder wer Mitglieder anlegen darf) kann dir ein neues Startpasswort geben.
+- Passwort vergessen? Siehe [Anmelden](seite:anmelden). Ein {rolle.admin} der {kompanie.name} (oder wer Mitglieder anlegen darf) kann dir auch ein neues Startpasswort geben.
 - Die Einstellungen der App findest du als {rolle.admin} nicht hier, sondern unter **Verwaltung**.
 
 ## Siehe auch

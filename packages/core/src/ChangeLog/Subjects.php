@@ -33,7 +33,9 @@ final class Subjects
      */
     public const NOT_RECORDED = [
         // Anmelden, Abmelden; Anfragen und Meldungen ohne Konto oder an die Admins (die Bearbeitung wird erfasst)
-        'POST /auth/login', 'POST /auth/logout', 'POST /registration', 'POST /registration/confirm', 'POST /registration/status', 'POST /reports',
+        'POST /auth/login', 'POST /auth/logout', 'POST /auth/password-reset', 'POST /registration', 'POST /registration/confirm', 'POST /registration/status', 'POST /reports',
+        // Neues Passwort mit dem Link aus der Mail: hält PasswordResetService selbst fest (ohne Anmeldung gibt es keine Person)
+        'POST /auth/password-reset/confirm',
         // Benachrichtigungen auf einem Gerät: Einschalten, Ändern und Entfernen hält PushService selbst fest (mit altem und neuem
         // Wert, ohne Gäste); zählen auch nicht als Nutzung
         'POST /me/push/status', 'POST /push/status', 'POST /me/push', 'POST /push', 'PUT /me/push', 'PUT /push', 'DELETE /me/push', 'DELETE /push',
