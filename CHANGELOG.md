@@ -33,6 +33,10 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   vor einem Update, was es bringt. Sie tragen das Zeichen **noch nicht installiert**, die laufende Version das Zeichen
   **installiert**, auch wenn sie eine Vorabversion ist. Vorabversionen erscheinen nur, wenn ihr sie unter
   [Einstellungen → Zustand und Updates](app:einstellungen/zustand) eingeschaltet habt.
+- **Hinweis, wenn die Datensicherung veraltet ist oder scheitert**: Wer die Einstellungen verwalten darf, bekommt jetzt
+  von selbst eine Benachrichtigung, wenn die letzte Sicherung außerhalb des Servers über 30 Tage alt ist oder eine
+  automatische Sicherung nicht klappt. Bisher stand das nur unter
+  [Einstellungen → Zustand und Updates](app:einstellungen/zustand).
 
 ### Geändert
 - **Meins mit Tabs statt Aufklappmenü**: Oben unter **Meins** stehen jetzt alle eigenen Bereiche als Tabs mit Symbol und

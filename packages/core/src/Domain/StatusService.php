@@ -16,6 +16,12 @@ final class StatusService
     public const BACKUP_SETTING = 'backup_last';
     /** Ohne Sicherung außerhalb des Servers (heruntergeladen oder in Google Drive) so viele Tage: gelb. */
     public const BACKUP_REMIND_DAYS = 30;
+    /** Gründe von backupProblem() */
+    public const BACKUP_ACCESS = 'access';
+    public const BACKUP_DRIVE = 'drive';
+    public const BACKUP_SERVER = 'server';
+    public const BACKUP_OLD = 'old';
+    public const BACKUP_NONE = 'none';
 
     public function __construct(private readonly App $app)
     {
@@ -152,6 +158,7 @@ final class StatusService
 
     private function backup(): array
     {
+        // Reihenfolge und Bedingungen wie in backupProblem()
         $last = $this->app->settings->get(self::BACKUP_SETTING);
         // WordPress liefert Zahlen aus den Options als Zeichenkette zurück.
         $last = is_numeric($last) && (int) $last > 0 ? (int) $last : null;
@@ -189,6 +196,35 @@ final class StatusService
             return $this->item('backup', I18n::t('Datensicherung'), 'warn', $text . ' ' . I18n::t('Bitte unter Einstellungen → Datensicherung eine Sicherung herunterladen und aufbewahren oder Sicherungen in Google Drive einschalten.') . $hint);
         }
         return $this->item('backup', I18n::t('Datensicherung'), $hint !== '' ? 'warn' : 'ok', $text . $hint);
+    }
+
+    /**
+     * Was an der Datensicherung nicht stimmt (für die Benachrichtigung der Admins, BackupReminderService): Verbindung zu
+     * Google verloren, Hochladen oder Sicherung auf dem Server fehlgeschlagen, letzte Sicherung außerhalb des Servers zu
+     * alt oder noch gar keine; null, wenn alles in Ordnung ist.
+     */
+    public function backupProblem(): ?string
+    {
+        if ($this->app->backup === null) {
+            return null;
+        }
+        $drive = $this->app->backupUpload()->status();
+        if ($drive['enabled'] && !$drive['access']) {
+            return self::BACKUP_ACCESS;
+        }
+        if ($drive['enabled'] && $drive['error'] !== null) {
+            return self::BACKUP_DRIVE;
+        }
+        $server = $this->app->serverBackup()->status();
+        if ($server['enabled'] && $server['error'] !== null) {
+            return self::BACKUP_SERVER;
+        }
+        $last = $this->app->settings->get(self::BACKUP_SETTING);
+        $newest = max(is_numeric($last) ? (int) $last : 0, $drive['enabled'] ? (int) $drive['last_ok'] : 0);
+        if ($newest <= 0) {
+            return self::BACKUP_NONE;
+        }
+        return $newest < $this->app->time()->timestamp() - self::BACKUP_REMIND_DAYS * 86400 ? self::BACKUP_OLD : null;
     }
 
     /** Impressum und Datenschutzerklärung: gelb, solange ein Link fehlt (Einstellungen → Impressum und Datenschutz). */

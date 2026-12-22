@@ -15,6 +15,7 @@ use KompanieApp\Core\Domain\LanguageService;
 use KompanieApp\Core\Domain\ChangeLogService;
 use KompanieApp\Core\Domain\AttendanceService;
 use KompanieApp\Core\Domain\BackupEncryptionService;
+use KompanieApp\Core\Domain\BackupReminderService;
 use KompanieApp\Core\Domain\BackupUploadService;
 use KompanieApp\Core\Domain\PersonalDataExport;
 use KompanieApp\Core\Domain\ReportService;
@@ -154,6 +155,7 @@ final class App
         BugReportService::TASK => BugReportService::INTERVAL,
         BackupUploadService::TASK => BackupUploadService::INTERVAL,
         ServerBackupService::TASK => ServerBackupService::INTERVAL,
+        BackupReminderService::TASK => BackupReminderService::INTERVAL,
         ActivityService::TASK => ActivityService::INTERVAL,
         ChangeLogService::TASK => ChangeLogService::INTERVAL,
         FormerMemberService::RETENTION_TASK => FormerMemberService::RETENTION_INTERVAL,
@@ -370,6 +372,8 @@ final class App
             BackupUploadService::TASK => $this->backupUpload()->active(),
             // Sicherung auf dem eigenen Server: täglich prüfen, wöchentlich sichern.
             ServerBackupService::TASK => $this->serverBackup()->active(),
+            // Hinweis an die Admins, wenn die Sicherung veraltet oder fehlgeschlagen ist: täglich prüfen.
+            BackupReminderService::TASK => $this->backup !== null,
             // Nutzungsauswertung (Issue #175): täglich Einträge je Person nach 90 Tagen und Pseudonyme nach 31 Tagen löschen.
             ActivityService::TASK => true,
             // Änderungsprotokoll: täglich Einträge nach der eingestellten Frist löschen.
@@ -523,6 +527,8 @@ final class App
                 if (($this->serverBackup()->status()['last_ok'] ?? null) !== $before) {
                     $this->changeLog()->event(ChangeLogService::SYSTEM, 'Sicherung auf dem Server automatisch erstellt');
                 }
+            } elseif ($task === BackupReminderService::TASK) {
+                $this->backupReminder()->runTask();
             } elseif ($task === ActivityService::TASK) {
                 $this->activity()->prune();
                 // Anfragen-Protokoll: Dateien nach der Frist löschen
@@ -1105,6 +1111,12 @@ final class App
     public function serverBackup(): ServerBackupService
     {
         return $this->service(ServerBackupService::class, fn () => new ServerBackupService($this));
+    }
+
+    /** Benachrichtigung der Admins bei Problemen mit der Datensicherung */
+    public function backupReminder(): BackupReminderService
+    {
+        return $this->service(BackupReminderService::class, fn () => new BackupReminderService($this));
     }
 
     public function status(): StatusService

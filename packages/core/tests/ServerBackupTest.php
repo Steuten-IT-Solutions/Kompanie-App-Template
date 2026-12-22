@@ -9,6 +9,9 @@ use KompanieApp\Core\Auth\Capability;
 use KompanieApp\Core\Auth\User;
 use KompanieApp\Core\Domain\ServerBackupService;
 use KompanieApp\Core\Http\Request;
+use KompanieApp\Core\Domain\BackupReminderService;
+use KompanieApp\Core\Domain\StatusService;
+use KompanieApp\Core\Push\WebPushCrypto;
 use KompanieApp\Core\Port\BackupProvider;
 use KompanieApp\Core\Storage\Backup;
 use KompanieApp\Core\Tests\Support\FakeUsers;
@@ -265,5 +268,59 @@ final class ServerBackupTest extends TestCase
     {
         $this->assertContains(ServerBackupService::SETTING, Backup::LOCAL_SETTINGS);
         $this->assertContains(ServerBackupService::STATE_SETTING, Backup::LOCAL_SETTINGS);
+    }
+
+    public function testAdminsAreNotifiedAboutBackupProblems(): void
+    {
+        $push = $this->app->push();
+        if (!$push->supported()) {
+            $this->markTestSkipped('ohne Push-Unterstützung');
+        }
+        $member = $this->users->add('ben', 'member');
+        foreach ([$this->users->current => 'anna', $member => 'ben'] as $id => $device) {
+            $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+            $this->assertNotFalse($key);
+            $keys = ['p256dh' => WebPushCrypto::b64uEncode(WebPushCrypto::rawPublic($key)), 'auth' => WebPushCrypto::b64uEncode(random_bytes(16))];
+            // Abo von früher, ohne die neue Art
+            $push->subscribe($this->users->find((int) $id), 'https://fcm.googleapis.com/fcm/send/' . $device, $keys, ['reports'], null, '1.2.3.4');
+        }
+        $run = function (): array {
+            $this->app->db->execute('DELETE FROM {push_queue}');
+            $this->app->runTask(BackupReminderService::TASK);
+            return array_column($this->app->db->select('SELECT s.endpoint FROM {push_queue} q JOIN {push_subscriptions} s ON s.id = q.subscription_id'), 'endpoint');
+        };
+        $anna = ['https://fcm.googleapis.com/fcm/send/anna'];
+        $this->assertSame(BackupReminderService::INTERVAL, $this->scheduler->scheduled[BackupReminderService::TASK] ?? null);
+
+        // Neue Installation ohne Sicherung: erst nach einer Woche, nur an Admins, dann 30 Tage Ruhe
+        $this->assertSame([], $run());
+        $this->days(6);
+        $this->assertSame([], $run());
+        $this->days(1);
+        $this->assertSame($anna, $run());
+        $this->days(29);
+        $this->assertSame([], $run());
+        $this->days(1);
+        $this->assertSame($anna, $run(), 'nach 30 Tagen wieder');
+
+        // Heruntergeladen: alles gut, bis die Sicherung zu alt ist
+        $this->app->settings->set(StatusService::BACKUP_SETTING, $this->clock->now()->getTimestamp());
+        $this->assertSame([], $run());
+        $this->assertNull($this->app->settings->get(BackupReminderService::STATE));
+        $this->days(30);
+        $this->assertSame([], $run());
+        $this->days(1);
+        $this->assertSame($anna, $run(), 'zu alt');
+
+        // Fehlschlag auf dem Server: erst, wenn er einen Tag besteht
+        $this->app->settings->set(StatusService::BACKUP_SETTING, $this->clock->now()->getTimestamp());
+        $this->assertSame([], $run());
+        $this->holder->fail = true;
+        $this->api('PUT', '/admin/backup/server', ['enabled' => true]);
+        $this->app->runTask(ServerBackupService::TASK);
+        $this->assertSame(StatusService::BACKUP_SERVER, $this->app->status()->backupProblem());
+        $this->assertSame([], $run());
+        $this->days(1);
+        $this->assertSame($anna, $run());
     }
 }

@@ -8,6 +8,7 @@ use KompanieApp\Core\App;
 use KompanieApp\Core\Domain\BoardService;
 use KompanieApp\Core\Domain\PassiveMemberService;
 use KompanieApp\Core\Domain\RankService;
+use KompanieApp\Core\Domain\StatusService;
 use KompanieApp\Core\I18n\I18n;
 
 /**
@@ -345,6 +346,32 @@ final class PushTriggers
                     : I18n::t('Version {version} steht zum Update bereit.', ['version' => $version]),
                 'einstellungen/zustand',
                 'update-' . $version,
+            ),
+            $only ?? static fn (int $uid): bool => true,
+        ));
+    }
+
+    /**
+     * Die Datensicherung braucht Aufmerksamkeit (BackupReminderService): an alle mit manage_settings. Öffnet die Seite
+     * Datensicherung. $problem ist einer der Gründe von StatusService::backupProblem.
+     */
+    public function backupProblem(string $problem): int
+    {
+        // Bestehende Abos bekommen die Art einmalig dazu, sonst erführe es von selbst niemand.
+        $this->push->offerTypeToExisting(PushService::TYPE_BACKUP);
+        return $this->perLanguage(fn (?\Closure $only): int => $this->push->notifyAudience(
+            PushService::TYPE_BACKUP,
+            PushService::message(
+                I18n::t('Datensicherung prüfen'),
+                match ($problem) {
+                    StatusService::BACKUP_ACCESS => I18n::t('Die App kann keine Sicherungen mehr in Google Drive ablegen. Bitte neu mit Google verbinden.'),
+                    StatusService::BACKUP_DRIVE => I18n::t('Die Sicherung in Google Drive ist fehlgeschlagen.'),
+                    StatusService::BACKUP_SERVER => I18n::t('Die Sicherung auf dem Server ist fehlgeschlagen.'),
+                    StatusService::BACKUP_NONE => I18n::t('Es gibt noch keine Sicherung außerhalb des Servers. Bitte eine herunterladen oder Google Drive einschalten.'),
+                    default => I18n::t('Die letzte Sicherung außerhalb des Servers ist über {days} Tage alt. Bitte eine neue herunterladen oder Google Drive einschalten.', ['days' => StatusService::BACKUP_REMIND_DAYS]),
+                },
+                'einstellungen/datensicherung',
+                'datensicherung',
             ),
             $only ?? static fn (int $uid): bool => true,
         ));

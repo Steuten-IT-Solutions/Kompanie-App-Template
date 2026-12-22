@@ -88,6 +88,7 @@ Only for {rolle.member} accounts:
 
 For everyone who may install updates (usually {rolle.admin}):
 - **Updates: new version available**: once per version, when the daily check finds a new version that the app does not install itself. Tapping it opens **Settings → Status and updates**.
+- **Backup: outdated or failed**: when the last backup outside the server is more than 30 days old, there is none yet, or an automatic backup has not worked for at least a day. If nothing changes, the note comes again every 30 days. Tapping it opens **Settings → Backup**.
 
 {bereich.points}, {bereich.penalties}, {begriff.rank} and {bereich.titles} are always only about your own entries.
 

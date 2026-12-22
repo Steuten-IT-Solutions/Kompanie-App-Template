@@ -5535,5 +5535,12 @@
   "Bereitet vor … {percent} %": "Preparing … {percent}%",
   "Die Datei ist auf dem Gerät nicht mehr da.": "The file is no longer on the device.",
   "Galerie: {files} einreichen": "Gallery: submit {files}",
-  "Galerie: {files} hochladen": "Gallery: upload {files}"
+  "Galerie: {files} hochladen": "Gallery: upload {files}",
+  "Datensicherung: veraltet oder fehlgeschlagen": "Backup: outdated or failed",
+  "Datensicherung prüfen": "Check the backup",
+  "Die App kann keine Sicherungen mehr in Google Drive ablegen. Bitte neu mit Google verbinden.": "The app can no longer store backups in Google Drive. Please connect to Google again.",
+  "Die Sicherung in Google Drive ist fehlgeschlagen.": "The backup to Google Drive failed.",
+  "Die Sicherung auf dem Server ist fehlgeschlagen.": "The backup on the server failed.",
+  "Es gibt noch keine Sicherung außerhalb des Servers. Bitte eine herunterladen oder Google Drive einschalten.": "There is no backup outside the server yet. Please download one or switch on Google Drive.",
+  "Die letzte Sicherung außerhalb des Servers ist über {days} Tage alt. Bitte eine neue herunterladen oder Google Drive einschalten.": "The last backup outside the server is more than {days} days old. Please download a new one or switch on Google Drive."
 }
