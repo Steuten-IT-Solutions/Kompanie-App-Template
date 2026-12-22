@@ -12,6 +12,19 @@ Die erste Umsetzung war eine App für eine einzelne Kompanie (Repo `Marinekompan
 4. **Updates sind in jedem Fall einfach.** Normalerweise automatisch; wenn das nicht geht, mit einem Klick; als letzter Ausweg mit derselben Datei wie bei der Installation. Jede Kompanie kann auf eine ältere Version zurückgehen.
 5. **Kein technisches Wissen nötig.** Die App erklärt in Alltagssprache, was zu tun ist. Begriffe wie Cron, OAuth, PHP oder Datenbank tauchen in der Oberfläche nur auf, wenn es nicht anders geht, und dann mit Erklärung.
 
+
+## Aufgeteilte Dateien
+
+Große Dateien sind nach Themen geteilt; der Einstieg bleibt die bisherige Datei:
+
+| Einstieg                                            | Teile                                                                                                |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `packages/core/src/Http/Api.php`                    | Routen je Thema in `Http/Routes/`; die erste passende Route gilt, deshalb zählt die Reihenfolge in `build()` |
+| `packages/frontend/src/api.ts`                      | Typen in `src/api/`; importiert wird weiter aus `api.ts`                                             |
+| `packages/frontend/src/styles.css`                  | `src/styles/`, in der Reihenfolge der Nummern (spätere überschreiben frühere)                        |
+| `src/views/Einstellungen.tsx`, `src/views/Verwaltung.tsx` | `src/views/einstellungen/`, `src/views/verwaltung/`                                             |
+| E2E-Tests                                           | `packages/frontend/e2e/app/`, laufen in der Reihenfolge der Nummern und bauen aufeinander auf; Gemeinsames in `helpers.ts` |
+
 ## 2. Entscheidungen
 
 | Frage                                | Entscheidung                                                                                                                                                                                            |

@@ -234,7 +234,7 @@ p.small + p.small:not(.muted) {
   bottom: 12px;
   width: 96px;
   opacity: 0.12;
-  background: no-repeat right center / contain url('./generated/logo-small.webp');
+  background: no-repeat right center / contain url('../generated/logo-small.webp');
   filter: grayscale(1) brightness(2);
 }
 .stat > * {

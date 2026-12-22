@@ -7,7 +7,7 @@ test.describe.configure({ mode: 'serial' });
 
 test('Was ist neu: Admin sieht das Changelog der gebauten Version, Mitglied nicht', async ({ page }) => {
   // So, wie scripts/changelog.php es beim Bauen in die App gelegt hat.
-  const changelog = JSON.parse(readFileSync(new URL('../src/generated/changelog.json', import.meta.url), 'utf8')) as {
+  const changelog = JSON.parse(readFileSync(new URL('../../src/generated/changelog.json', import.meta.url), 'utf8')) as {
     versionen: { version: string; abschnitte: { eintraege: { id: string }[] }[] }[];
     unveroeffentlicht: unknown[] | null;
   };
