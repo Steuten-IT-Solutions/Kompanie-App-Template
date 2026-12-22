@@ -62,6 +62,7 @@ final class ApiScenario
             $this->pages();
             $this->newsInApp();
             $this->activity();
+            $this->versions();
             $this->accounts();
             $this->formerMembers();
             $this->events();
@@ -1726,6 +1727,39 @@ final class ApiScenario
         $c->ok($this->req('DELETE', "/members/$m")[0] === 200, 'Konto löschen');
         [, $e] = $this->req('GET', '/admin/activity/entries', [], ['user_id' => $m]);
         $c->ok(($e['entries'] ?? null) === [], 'Gelöschtes Konto: keine Einträge mehr');
+    }
+
+    /** Genaue Versionen für die Sicherheitsprüfung: nur Admins, eigenes Feld, nicht im Lebenszeichen. */
+    private function versions(): void
+    {
+        $c = $this->c;
+        $c->section('Versionen der Software');
+        $admin = $this->user('kptest_versionen_admin', 'admin');
+        $m = $this->user('kptest_versionen_m', 'member');
+        $this->d->actAs($m);
+        $c->ok($this->req('GET', '/admin/status')[0] === 403, 'Mitglied sieht die Versionen nicht → 403');
+        $this->d->actAs(null);
+        $c->ok(in_array($this->req('GET', '/admin/status')[0], [401, 403], true), 'Ohne Anmeldung keine Versionen');
+
+        $this->d->actAs($admin);
+        [$s, $status] = $this->req('GET', '/admin/status');
+        $v = is_array($status['versions'] ?? null) ? $status['versions'] : [];
+        $db = is_array($v['database'] ?? null) ? $v['database'] : [];
+        $c->ok($s === 200 && ($v['php'] ?? null) === PHP_VERSION && is_string($v['app'] ?? null) && $v['app'] !== '', 'Versionen: PHP und App');
+        $c->ok(in_array($db['product'] ?? null, ['MySQL', 'MariaDB', 'SQLite'], true) && preg_match('/^\d+\.\d+/', (string) ($db['version'] ?? '')) === 1, 'Versionen: Datenbank mit Produkt und Nummer');
+        $c->ok(array_column((array) ($status['items'] ?? []), 'key') !== [] && in_array('server', array_column((array) $status['items'], 'key'), true), 'Ampel bleibt wie bisher');
+        $wp = $v['wordpress'] ?? null;
+        if (($v['variant'] ?? '') === 'wordpress') {
+            $plugins = is_array($wp['plugins'] ?? null) ? $wp['plugins'] : [];
+            $c->ok(is_string($wp['version'] ?? null) && $plugins !== [], 'WordPress: Version und Plugins');
+            $c->ok(array_filter($plugins, static fn (mixed $p): bool => !is_array($p) || !is_string($p['slug'] ?? null) || !array_key_exists('name', $p) || !array_key_exists('version', $p) || !is_bool($p['active'] ?? null)) === [], 'WordPress: jedes Plugin mit Slug, Name, Version, aktiv');
+            $c->ok(is_array($wp['theme'] ?? null) && is_string($wp['theme']['slug'] ?? null), 'WordPress: aktives Theme');
+        } else {
+            $c->ok(array_key_exists('wordpress', $v) && $wp === null, 'Ohne WordPress: wordpress ist null');
+        }
+        $payload = (string) json_encode($status['statusReports']['payload'] ?? null);
+        $c->ok(!str_contains($payload, '"plugins"') && !str_contains($payload, '"versions"'), 'Versionen nicht im Lebenszeichen an die Betreuer');
+        $this->d->actAs(null);
     }
 
     private function birthdays(): void

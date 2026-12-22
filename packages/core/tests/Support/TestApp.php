@@ -62,6 +62,7 @@ final class TestApp
         ?BackupProvider $backup = null,
         ?Mailer $mailer = null,
         ?\KompanieApp\Core\Port\WebsiteHost $websiteHost = null,
+        ?\KompanieApp\Core\Port\PlatformVersions $platformVersions = null,
     ): App {
         $filesDir ??= sys_get_temp_dir() . '/kompanie-test-' . bin2hex(random_bytes(4));
         $app = new App(
@@ -83,6 +84,7 @@ final class TestApp
             packageConfig: $packageConfig,
             customMailer: $mailer,
             websiteHost: $websiteHost,
+            platformVersions: $platformVersions,
         );
         $users->capabilities = static fn (string $role, int $id): array => $app->roles()->capabilitiesFor($id, $role);
         $app->upgrade();

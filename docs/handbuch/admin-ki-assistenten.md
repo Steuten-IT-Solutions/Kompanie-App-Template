@@ -26,6 +26,7 @@ Tippe unten auf **Verwaltung**, dann auf **Einstellungen** und auf **KI-Assisten
 - Der KI-Assistent sieht und ändert nur, was die Person auch in der App sieht und ändern darf. Persönliche Angaben anderer sieht er nur mit dem Recht dazu.
 - Änderungen stehen im [Änderungsprotokoll](seite:admin-aenderungen) als „Name über Claude“.
 - Lesen kann ein KI-Assistent alles, was die Person in der App sieht, auch Konten mit Mailadresse und versendete E-Mails, wenn sie das Recht dazu hat und den Bereich beim Verbinden angehakt hat. Löschen, Rollen ändern, Konten ändern, E-Mails versenden, Einstellungen, Updates und Sicherungen kann er nicht. Nachrichten ans Brett schickt er nie per Mail.
+- Für Admins liest ein KI-Assistent auch den Zustand der App (Bereich „Verwaltung und Protokolle“ beim Verbinden angehakt), mit den genauen Versionen von PHP und Datenbank und bei WordPress von WordPress selbst, dem aktiven Theme und allen installierten Plugins (auch inaktiven). So kann er prüfen, ob etwas veraltet ist. Diese Liste steht nur dort, nicht in den Statusmeldungen an die Betreuer der App.
 - Wird ein Zugang 30 Tage lang nicht benutzt, endet er. Ändert eine Person ihr Passwort, enden alle ihre Zugänge.
 - Die Anmeldung aus dem KI-Assistenten braucht schöne Adressen: bei WordPress Permalinks, bei der eigenständigen Version Adressen ohne `index.php?r=`. Sonst steht hier ein Hinweis statt der Adresse.
 

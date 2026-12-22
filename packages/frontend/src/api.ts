@@ -4657,6 +4657,38 @@ export interface AdminStatus {
   setupDone: boolean;
   /** Fehlerprotokoll dieser Installation, neueste zuerst (bleibt auf dem Server) */
   errorLog: ErrorLogEntry[];
+  /**
+   * Genaue Versionen (PHP, Datenbank, bei WordPress Core, Theme und Plugins) für die Sicherheitsprüfung durch
+   * KI-Assistenten; die App zeigt sie nicht an. Was sich nicht ermitteln lässt, ist null.
+   */
+  versions?: SoftwareVersions;
+}
+
+export interface PlatformPlugin {
+  slug: string;
+  file: string;
+  name: string | null;
+  version: string | null;
+  active: boolean;
+}
+
+export interface SoftwareVersions {
+  app: string;
+  variant: 'wordpress' | 'standalone';
+  php: string;
+  database: { product: 'MySQL' | 'MariaDB' | 'SQLite' | null; version: string | null; server: string | null; comment: string | null };
+  wordpress: {
+    version: string | null;
+    theme: {
+      slug: string;
+      name: string | null;
+      version: string | null;
+      parent: { slug: string; name: string | null; version: string | null } | null;
+    } | null;
+    plugins: PlatformPlugin[] | null;
+    mustUsePlugins: PlatformPlugin[] | null;
+    dropins: PlatformPlugin[] | null;
+  } | null;
 }
 
 /** Anfragen-Protokoll (nur WordPress zeichnet auf): an für wenige Tage, danach von selbst aus. */
