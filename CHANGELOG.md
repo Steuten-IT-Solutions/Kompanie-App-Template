@@ -39,6 +39,11 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Name, z. B. Übersicht, Punkte und Konto. Man sieht sie auf einen Blick und wechselt mit einem Tipp, ohne erst ein Menü
   aufzuklappen. Auf dem Handy stehen sie bei vielen Bereichen in zwei Zeilen, am Computer in einer.
 
+### Behoben
+- **Keine Überbuchung bei begrenzten Plätzen**: Sagten bei einem Termin mit begrenzten Plätzen mehrere Personen im selben
+  Augenblick zu, konnten mehr Zusagen entstehen als Plätze da waren. Jetzt bekommt jeden Platz nur eine Person, die
+  anderen kommen auf die Warteliste.
+
 ## [0.17.0] – 2026-12-22
 
 ### Neu
