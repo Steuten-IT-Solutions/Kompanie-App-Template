@@ -90,7 +90,7 @@ export default function Neuerungen({ focus: segment, onToast }: { focus?: string
   const [newer, setNewer] = useState<NewerChanges | null>(null);
   useEffect(() => {
     let active = true;
-    api
+    void api
       .newerChanges()
       .catch(() => ({ versionen: [], vorab: null }))
       .then((n) => active && setNewer(n));

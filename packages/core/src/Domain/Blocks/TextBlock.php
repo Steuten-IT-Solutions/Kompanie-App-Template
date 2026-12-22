@@ -27,7 +27,7 @@ final class TextBlock implements BlockType
     public function validate(array $in): array
     {
         $html = $in['html'] ?? '';
-        if ($html !== null && !is_string($html)) {
+        if (!is_string($html)) {
             throw ApiError::invalid(I18n::t('Ungültiger Text.'));
         }
         $html = RichText::sanitize((string) $html);

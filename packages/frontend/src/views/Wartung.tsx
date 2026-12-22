@@ -207,10 +207,10 @@ function Updates({ status, onChanged, onToast }: { status: AdminStatus; onChange
    */
   async function follow(version: string | null, done?: Promise<unknown>): Promise<void> {
     let finished = !done;
-    let failure: unknown = null;
+    let failure = null as Error | null;
     done?.then(
       () => (finished = true),
-      (err) => {
+      (err: Error) => {
         finished = true;
         failure = err;
       },
@@ -584,7 +584,7 @@ function Updates({ status, onChanged, onToast }: { status: AdminStatus; onChange
               disabled={!!busy}
               onChange={(e) => {
                 const on = e.target.checked;
-                run('reports', async () => {
+                void run('reports', async () => {
                   await api.updateOptions({ status_reports: on });
                   setReports(on);
                 });

@@ -12,7 +12,7 @@ const gruppe: Gruppe = async (f) => {
     await page.setViewportSize({ width: 390, height: 2400 });
     const stil = await page.addStyleTag({ content: '.topbar, .tabbar { visibility: hidden !important; }' });
     await f.foto(name, page.locator(selector));
-    await stil.evaluate((el) => el.remove());
+    await stil.evaluate((el) => (el as Element).remove());
     await page.setViewportSize({ width: 390, height: 844 });
   };
   await f.anmelden('admin');

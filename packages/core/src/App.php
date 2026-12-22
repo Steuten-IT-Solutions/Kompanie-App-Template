@@ -1237,7 +1237,7 @@ final class App
 
     /**
      * @template T of object
-     * @param class-string<T> $id
+     * @param string $id Klasse, oder ein eigener Name bei mehreren Diensten derselben Klasse
      * @param callable(): T $factory
      * @return T
      */

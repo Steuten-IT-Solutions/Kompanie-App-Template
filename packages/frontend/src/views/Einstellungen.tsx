@@ -1314,7 +1314,7 @@ export function Calendar({ settings, onSaved, onToast }: SectionProps) {
     if (!url.trim() && !c.ics_url_set) return onlyCache ? save(cache) : setError(t('Bitte die iCal-Adresse eintragen.'));
     if (!changed && !url.trim() && !('calendar_cache_minutes' in cache))
       return onToast(t('Nichts geändert – der Kalender ist schon eingerichtet.'));
-    save({ calendar_source: 'ics', ...(url.trim() ? { calendar_ics_url: url.trim() } : {}), ...cache }, () => setUrl(''));
+    void save({ calendar_source: 'ics', ...(url.trim() ? { calendar_ics_url: url.trim() } : {}), ...cache }, () => setUrl(''));
   }
 
   return (
@@ -1466,7 +1466,7 @@ function CalendarFeedSetting({ settings, onSaved, onToast }: SectionProps) {
   function submit(e: FormEvent) {
     e.preventDefault();
     if (enabled === c.feed) return onToast(t('Nichts geändert.'));
-    save({ calendar_feed: enabled ? '1' : '0' });
+    void save({ calendar_feed: enabled ? '1' : '0' });
   }
 
   return (
@@ -1508,7 +1508,7 @@ function CalendarResponses({ settings, onSaved, onToast }: SectionProps) {
     const n = Number(days);
     const same = on === c.response_reminder && n === c.response_reminder_days;
     if ((!switchable || enabled === c.responses) && (same || !enabled)) return onToast(t('Nichts geändert.'));
-    save({
+    void save({
       ...(switchable ? { calendar_responses: enabled ? '1' : '0' } : {}),
       ...(enabled ? { calendar_response_reminder: on ? '1' : '0', ...(on ? { calendar_response_reminder_days: n } : {}) } : {}),
     });
@@ -1787,7 +1787,7 @@ export function Gallery({ settings, onSaved, onToast }: SectionProps) {
           ))
         )
           return;
-        save(
+        void save(
           g.source === undefined
             ? { gallery_root: root.trim() }
             : {
@@ -2012,7 +2012,7 @@ export function News({ settings, onSaved, onToast }: SectionProps) {
       onSubmit={(e) => {
         e.preventDefault();
         if (needsUrl && !url.trim()) return setError(t('Bitte die Adresse angeben.'));
-        save({ news_source: source, ...(needsUrl ? { news_url: url.trim() } : {}) });
+        void save({ news_source: source, ...(needsUrl ? { news_url: url.trim() } : {}) });
       }}
     >
       <label className="field">
@@ -2077,7 +2077,7 @@ export function Languages({ settings, onSaved, onToast }: SectionProps) {
       error={error}
       onSubmit={(e) => {
         e.preventDefault();
-        save({ languages: enabled.join(',') });
+        void save({ languages: enabled.join(',') });
       }}
     >
       <p className="small muted">
@@ -2129,7 +2129,7 @@ export function Legal({ settings, onSaved, onToast }: SectionProps) {
       error={error}
       onSubmit={(e) => {
         e.preventDefault();
-        save({ legal_imprint_url: imprint.trim(), legal_privacy_url: privacy.trim() });
+        void save({ legal_imprint_url: imprint.trim(), legal_privacy_url: privacy.trim() });
       }}
     >
       <label className="field">

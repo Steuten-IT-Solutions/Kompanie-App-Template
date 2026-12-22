@@ -665,7 +665,7 @@ final class FormerMemberService
 
     /**
      * @param array<string, mixed> $row aus dem Repository
-     * @return array{id: int, name: string, first_name: string, last_name: string, reason: string, joined_on: string, founder: bool, left_on: string, previous_level: string}
+     * @return array{id: int, name: string, first_name: string, last_name: string, reason: string, joined_on: string, founder: bool, left_on: string, previous_level: string, personal_deleted: bool}
      */
     private static function out(User $user, array $row): array
     {

@@ -121,6 +121,15 @@ jobs:
       - name: Abhängigkeiten
         run: composer install --no-interaction --no-progress
 
+      # Nur die PHP-Pakete, die mit der App ausgeliefert werden (PHPMailer). Eine neue Meldung heißt: Paket aktualisieren.
+      - name: Bekannte Sicherheitslücken (composer audit)
+        run: composer audit --no-dev --locked
+
+      # Eine PHP-Version reicht: PHPStan prüft den Code, ohne ihn auszuführen.
+      - name: Statische Prüfung (PHPStan)
+        if: matrix.php == '8.3'
+        run: vendor/bin/phpstan analyse --memory-limit=2G --no-progress
+
       - name: Kern-Tests (SQLite und MariaDB)
         env:
           KOMPANIE_TEST_MYSQL: 127.0.0.1;kompanie_test;kompanie;kompanie
@@ -154,6 +163,10 @@ jobs:
       - name: Abhängigkeiten
         run: npm ci --no-audit --no-fund
 
+      # Nur Pakete, die im Browser der Mitglieder landen, ab Stufe „hoch“. Eine neue Meldung heißt: Paket aktualisieren.
+      - name: Bekannte Sicherheitslücken (npm audit)
+        run: npm audit --omit=dev --audit-level=high
+
       - name: Formatierung (Prettier)
         run: npm run format:check
 
@@ -168,6 +181,10 @@ jobs:
 
       - name: Frontend bauen (inkl. TypeScript-Prüfung)
         run: npm run build
+
+      # Nach dem Bauen, weil ESLint die Typen braucht und src/generated/ dabei entsteht.
+      - name: TypeScript der E2E-Tests und ESLint
+        run: npx tsc --noEmit -p packages/frontend/e2e && npm run lint
 
   wordpress:
     runs-on: ubuntu-latest

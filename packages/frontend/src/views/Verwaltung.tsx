@@ -2427,7 +2427,7 @@ function Catalog({ onToast }: { onToast: (msg: string) => void }) {
                     if (next === null) return;
                     const n = Number(next);
                     if (!Number.isInteger(n)) return onToast(t('Bitte eine ganze Zahl angeben.'));
-                    run(() => api.updateCatalogItem(c.id, { points: n }), t('Gespeichert'));
+                    void run(() => api.updateCatalogItem(c.id, { points: n }), t('Gespeichert'));
                   }}
                 >
                   {t('Wert ändern')}

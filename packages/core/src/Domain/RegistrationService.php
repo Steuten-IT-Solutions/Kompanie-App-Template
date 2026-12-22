@@ -442,6 +442,7 @@ final class RegistrationService
         }
         if ($rows === []) {
             // Gleiche Antwortzeit, ob es einen Antrag gibt oder nicht.
+            // @phpstan-ignore function.resultUnused (nur die Rechenzeit zählt)
             password_verify($password, '$2y$10$' . str_repeat('a', 53));
         }
         return null;

@@ -16,6 +16,7 @@ export function useKeepInPlace(deps: unknown[]): (el: Element | null) => void {
     if (!a || !a.el.isConnected) return;
     const shift = a.el.getBoundingClientRect().top - a.top;
     if (Math.abs(shift) >= 1) window.scrollBy({ top: shift, behavior: 'instant' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- die Werte bestimmt, wer den Hook benutzt
   }, deps);
   return (el) => {
     anchor.current = el ? { el, top: el.getBoundingClientRect().top } : null;

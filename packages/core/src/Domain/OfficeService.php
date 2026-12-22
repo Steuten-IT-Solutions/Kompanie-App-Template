@@ -1424,7 +1424,7 @@ final class OfficeService
         return ['add' => $describe($plan['add']), 'remove' => $describe($plan['remove'])];
     }
 
-    /** @param Term $t */
+    /** @param array{kind: string, end_year: int|null, ...} $t */
     private static function current(array $t): bool
     {
         return $t['kind'] === self::KIND_PERIOD && $t['end_year'] === null;
@@ -1433,8 +1433,9 @@ final class OfficeService
     /**
      * Laufende zuerst, dann nach Beginn und Ende absteigend; gleiche Jahre in der Reihenfolge der Erfassung.
      *
-     * @param list<Term> $terms
-     * @return list<Term>
+     * @template T of array{id: int, kind: string, start_year: int, end_year: int|null, ...}
+     * @param list<T> $terms
+     * @return list<T>
      */
     private static function sortTerms(array $terms): array
     {

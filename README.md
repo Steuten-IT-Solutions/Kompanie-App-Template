@@ -59,11 +59,13 @@ scripts/check-neutral.sh         # keine Namen oder Motive einer bestimmten Komp
 php scripts/check-adr.php        # Architekturentscheidungen vollständig und in der Liste (ADR 0001)
 scripts/check-migrations.sh      # Migrationen nur additiv (ADR 0004)
 scripts/check-mcp-backlog.sh     # Liste der Routen ohne MCP-Werkzeug wird nicht länger (ADR 0007)
+npm run lint                     # ESLint: vergessene Promises, Abhängigkeiten von Hooks (nach npm run typecheck)
 npm run format:check             # Formatierung von TypeScript, JavaScript und CSS (Prettier; npm run format korrigiert)
 npm run test:frontend            # Service Worker und Zwischenspeicher der App
 ```
 
 ```bash
+vendor/bin/phpstan analyse --memory-limit=2G   # statische Prüfung (phpstan.neon)
 vendor/bin/phpunit                         # Kern
 php tests/standalone/run-tests.php         # eigenständige Version (HTTP)
 scripts/e2e-standalone.sh                  # E2E (Playwright), eigenständige Version

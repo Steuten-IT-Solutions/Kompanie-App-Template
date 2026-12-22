@@ -447,9 +447,7 @@ final class Subjects
             [$albums, 'POST /admin/gallery/albums', 'PATCH /admin/gallery/albums/{id}', 'DELETE /admin/gallery/albums/{id}'],
             [$mailings, 'POST /mails', null, null],
         ] as [$spec, $create, $update, $delete]) {
-            if ($create !== null) {
-                $map[$create] = $this->table($spec, static fn (): array => [], true);
-            }
+            $map[$create] = $this->table($spec, static fn (): array => [], true);
             foreach ([$update, $delete] as $key) {
                 if ($key !== null) {
                     $map[$key] = $this->table($spec);
@@ -1149,7 +1147,7 @@ final class Subjects
         $out = [];
         foreach ($data as $k => $v) {
             $key = $prefix . $k;
-            if (is_array($v) && !array_is_list($v) && $v !== []) {
+            if (is_array($v) && !array_is_list($v)) {
                 $out += self::flatten($v, $key . '.');
             } else {
                 $out[$key] = $v;

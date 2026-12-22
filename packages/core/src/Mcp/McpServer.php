@@ -219,7 +219,7 @@ final class McpServer
         }
         $structured = is_array($data) ? $data : ['result' => $data];
         $text = (string) json_encode($structured, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
-        return $this->result($id, ['content' => [['type' => 'text', 'text' => $text]], 'structuredContent' => $structured === [] ? new \stdClass() : $structured, 'isError' => false], $modern);
+        return $this->result($id, ['content' => [['type' => 'text', 'text' => $text]], 'structuredContent' => $structured, 'isError' => false], $modern);
     }
 
     /**

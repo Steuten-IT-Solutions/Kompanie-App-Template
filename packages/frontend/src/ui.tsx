@@ -462,7 +462,6 @@ export function reloadAfterChunkError(): boolean {
  * preload() lädt den Teil schon vorher (Issue #104, z. B. beim Antippen eines Tabs). Ist er schon da, erscheint die
  * Ansicht ohne Umweg über „Lädt …“: React übernimmt ein sofort erfülltes then synchron.
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function lazyView<T extends ComponentType<any>>(load: () => Promise<{ default: T }>) {
   let loaded: { default: T } | undefined;
   let running: Promise<{ default: T }> | undefined;

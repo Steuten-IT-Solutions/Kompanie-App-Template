@@ -68,7 +68,7 @@ final class IcsRecurrence
                     return false;
                 }
                 // Ordnungszahl (z. B. 2MO) nur bei MONTHLY/YEARLY.
-                if (($m[1] ?? '') !== '' && !in_array($freq, ['MONTHLY', 'YEARLY'], true)) {
+                if ($m[1] !== '' && !in_array($freq, ['MONTHLY', 'YEARLY'], true)) {
                     return false;
                 }
             }
@@ -261,7 +261,7 @@ final class IcsRecurrence
         $out = [];
         foreach (array_filter(explode(',', $this->rule['BYDAY'] ?? '')) as $v) {
             if (preg_match('/^([+-]?\d{1,2})?(MO|TU|WE|TH|FR|SA|SU)$/', $v, $mm)) {
-                $out[] = [(int) ($mm[1] ?? 0), self::DAYS[$mm[2]]];
+                $out[] = [(int) $mm[1], self::DAYS[$mm[2]]];
             }
         }
         return $out;

@@ -5892,6 +5892,7 @@ test('Neue Version: Hinweis „Neu starten“, neu geladen erst auf Knopfdruck u
   // Neuer Build auf dem Server: Den Abruf von sw.js selbst kann Playwright nicht abfangen. Stattdessen hängt die Seite
   // eine Build-Nummer an die Adresse des Service Workers; eine neue Adresse installiert ihn neu wie ein neuer Build.
   await page.addInitScript(() => {
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- unten mit call() aufgerufen
     const register = ServiceWorkerContainer.prototype.register;
     ServiceWorkerContainer.prototype.register = function (url, options) {
       const u = new URL(String(url), location.href);
@@ -7899,6 +7900,7 @@ test('PDF: Seiten erst zeichnen, wenn sie ins Bild scrollen, als JPEG', async ({
   await page.addInitScript(() => {
     const types: string[] = [];
     (window as unknown as { pdfImageTypes: string[] }).pdfImageTypes = types;
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- unten mit call() aufgerufen
     const toBlob = HTMLCanvasElement.prototype.toBlob;
     HTMLCanvasElement.prototype.toBlob = function (callback, type, quality) {
       types.push(String(type));
@@ -8571,6 +8573,7 @@ test('Einstellungen → E-Mail: Kompanieadresse und Mailserver speichern, Passwo
 
 test('E-Mails: an Rolle, Mitglied und freie Adressen (An, Cc, Bcc) mit dem Editor des Bretts schreiben, Bestätigung, Verlauf', async ({
   page,
+  browser,
 }) => {
   const id = Date.now().toString(36);
   const dialogs: string[] = [];
@@ -9500,6 +9503,8 @@ test('Anfragen auf einen Zugang: Liste nur mit Namen, Karte je Anfrage zum Blät
     email_confirmed: false,
     expires_at: '2026-12-10 08:00:00',
     matches: [],
+    companies: [] as { id: number; name: string }[],
+    company_choice: '',
     ...extra,
   });
   let requests = [request(9101, 'Zora', 'Zander'), request(9102, 'Anna', 'Ahrens', { message: 'Ich bin neu dabei.' })];

@@ -236,7 +236,7 @@ final class TileLayoutService
     /**
      * Gespeicherter Wert; was nicht (mehr) passt, fällt weg.
      *
-     * @return array<string, list<Tile>>
+     * @return array<int|string, list<Tile>> PHP macht aus der Spaltenzahl einen ganzzahligen Schlüssel
      */
     private static function decode(string $value): array
     {

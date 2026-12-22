@@ -122,8 +122,7 @@ export type Feature =
   | 'companies'
   | 'pages'
   | 'website'
-  | 'passive'
-  | 'work_duties';
+  | 'passive';
 
 export interface AppUser {
   id: number;
