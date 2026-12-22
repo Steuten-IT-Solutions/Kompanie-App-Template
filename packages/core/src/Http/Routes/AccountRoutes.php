@@ -121,7 +121,7 @@ trait AccountRoutes
                 }
                 return ['deleted' => true];
             }),
-            // Zweiter Faktor (Admins, eigenständige Version): Stand, einrichten, mit dem ersten Code einschalten, ausschalten
+            // Zweiter Faktor (eigenständige Version): Stand, einrichten, mit dem ersten Code einschalten, ausschalten
             new Route('GET', '/me/second-factor', $L, fn () => $a->secondFactor()->status($this->user())),
             new Route('POST', '/me/second-factor', $L, fn (Request $r) => $a->secondFactor()->begin($this->user(), $r->input('current_password'))),
             new Route('POST', '/me/second-factor/confirm', $L, fn (Request $r) => $a->secondFactor()->confirm($this->user(), $r->input('code'))),

@@ -25,7 +25,7 @@ export function CodeInput({ value, onChange, autoFocus }: { value: string; onCha
   );
 }
 
-/** Zweiter Faktor unter Meins → Konto (Admins, eigenständige Version): einrichten, Ersatzcodes, ausschalten. */
+/** Zweiter Faktor unter Meins → Konto (eigenständige Version, für alle Rollen): einrichten, Ersatzcodes, ausschalten. */
 export function SecondFactorCard({ onToast }: { onToast: (msg: string) => void }) {
   return (
     <AccountCard title={t('Zweiter Faktor bei der Anmeldung')} className="second-factor-card" bodyClassName="stack">
@@ -121,8 +121,9 @@ function StartForm({ onStart }: { onStart: (setup: SecondFactorSetup) => void })
     <form className="form" onSubmit={submit}>
       <p className="muted small">
         {t(
-          'Als Admin siehst und änderst du alles. Mit dem zweiten Faktor reicht dein Passwort allein nicht mehr zum Anmelden: Die App fragt zusätzlich nach einem Code aus einer Authenticator-App auf deinem Handy.',
+          'Mit dem zweiten Faktor reicht dein Passwort allein nicht mehr zum Anmelden: Die App fragt zusätzlich nach einem Code aus einer Authenticator-App auf deinem Handy. Das ist freiwillig.',
         )}
+        {config?.user?.level === 'admin' && <> {t('Als Admin siehst und änderst du alles, deshalb ist er für dich besonders wichtig.')}</>}
       </p>
       <PasswordField value={password} onChange={setPassword} />
       {message}

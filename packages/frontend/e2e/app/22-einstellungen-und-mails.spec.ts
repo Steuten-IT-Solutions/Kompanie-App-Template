@@ -71,6 +71,14 @@ test('Konto: angemeldete Geräte, zweiter Faktor einrichten, damit anmelden, aus
   await factor.getByLabel('Code aus der Authenticator-App oder Ersatzcode').fill(codes[1]);
   await factor.getByRole('button', { name: 'Zweiten Faktor ausschalten' }).click();
   await expect(factor.getByRole('button', { name: 'Zweiten Faktor einrichten' })).toBeVisible();
+
+  // Freiwillig für alle Konten, nicht nur für Admins
+  await login(page, 'mitglied1');
+  await openKonto(page);
+  await factor.getByRole('button', { name: 'Zweiter Faktor bei der Anmeldung' }).click();
+  await expect(factor).toContainText('Das ist freiwillig.');
+  await expect(factor).not.toContainText('Als Admin');
+  await expect(factor.getByRole('button', { name: 'Zweiten Faktor einrichten' })).toBeVisible();
 });
 
 test('Einstellungen → E-Mail: Kompanieadresse und Mailserver speichern, Passwort nie angezeigt', async ({ page, browser }) => {

@@ -96,17 +96,19 @@ test('Abgelaufenes Token wird erneuert, ohne dass die App auffällt', async ({ p
 
 test('Mitglied ändert sein Passwort und bleibt angemeldet', async ({ page }) => {
   const NEW = 'Neues-Testpasswort-1';
+  // Nach dem aktuellen Passwort fragt auch die Karte für den zweiten Faktor.
+  const card = page.locator('.account-fold').filter({ hasText: 'Neues Passwort wiederholen' });
   await login(page, 'mitglied2');
   await openKonto(page);
   await kontoBereich(page, 'Passwort ändern');
 
-  await page.getByLabel('Aktuelles Passwort').fill('falsch');
+  await card.getByLabel('Aktuelles Passwort').fill('falsch');
   await page.getByLabel(/^Neues Passwort \(/).fill(NEW);
   await page.getByLabel('Neues Passwort wiederholen').fill(NEW);
   await page.locator('form').getByRole('button', { name: 'Passwort ändern' }).click();
   await expect(page.locator('.form-error')).toHaveText('Das aktuelle Passwort ist falsch.');
 
-  await page.getByLabel('Aktuelles Passwort').fill(PASSWORD);
+  await card.getByLabel('Aktuelles Passwort').fill(PASSWORD);
   await page.locator('form').getByRole('button', { name: 'Passwort ändern' }).click();
   await expect(page.locator('.toast')).toContainText('Passwort geändert');
   await shot(page, '9-konto');
@@ -118,7 +120,7 @@ test('Mitglied ändert sein Passwort und bleibt angemeldet', async ({ page }) =>
   await login(page, 'mitglied2', NEW);
   await openKonto(page);
   await kontoBereich(page, 'Passwort ändern');
-  await page.getByLabel('Aktuelles Passwort').fill(NEW);
+  await card.getByLabel('Aktuelles Passwort').fill(NEW);
   await page.getByLabel(/^Neues Passwort \(/).fill(PASSWORD);
   await page.getByLabel('Neues Passwort wiederholen').fill(PASSWORD);
   await page.locator('form').getByRole('button', { name: 'Passwort ändern' }).click();

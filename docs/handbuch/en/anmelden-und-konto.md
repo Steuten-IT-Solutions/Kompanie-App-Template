@@ -63,14 +63,14 @@ The choice only applies on this device and is kept after you log out. You can al
 
 The new password must be at least 8 characters long, differ from the old one and must not begin or end with a space. You stay logged in on this device; on all other devices you have to log in again.
 
-### Set up a second factor (admins only)
-Only in the standalone version. The password alone is then no longer enough to log in; the app also asks for a code from an authenticator app.
+### Set up a second factor
+Only in the standalone version, optional and available for every account. Admins should set it up because their account can do everything. The password alone is then no longer enough to log in; the app also asks for a code from an authenticator app.
 1. Open the card **Second factor at login**, enter your current password and tap **Set up second factor**.
 2. Scan the QR code with an authenticator app on your phone, or enter the key there by hand.
 3. Enter the code shown and tap **Switch on**. All other devices are logged out.
 4. Save the ten recovery codes in a safe place, for example in a password manager. Each works once, in case you do not have your phone.
 
-Lost your phone and the recovery codes? Another admin opens your page in the member administration and taps **Phone lost? Reset second factor**. If there is no other admin, it can be done on the server with `php bin/kompanie.php second-factor-off --login=…`. **Forgotten your password?** does not switch off the second factor. It is not included in backups: after moving to a new server, set it up again.
+Lost your phone and the recovery codes? An admin (for admins, another admin) opens your page in the member administration and taps **Phone lost? Reset second factor**. If there is none, it can be done on the server with `php bin/kompanie.php second-factor-off --login=…`. **Forgotten your password?** does not switch off the second factor. It is not included in backups: after moving to a new server, set it up again.
 
 ### View and log out your devices
 Only in the standalone version.

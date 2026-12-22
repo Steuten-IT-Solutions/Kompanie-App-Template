@@ -100,7 +100,7 @@ try {
             break;
 
         case 'second-factor-off':
-            // Handy und Ersatzcodes verloren und kein anderer Admin da, der den zweiten Faktor zurücksetzen könnte
+            // Handy und Ersatzcodes verloren und kein (anderer) Admin da, der den zweiten Faktor zurücksetzen könnte
             $kernel->upgrade();
             $row = $kernel->users()->findForLogin($str('login'));
             if (!$row) {

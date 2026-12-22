@@ -15,7 +15,7 @@ use KompanieApp\Core\Tests\Support\FixedClock;
 use KompanieApp\Core\Tests\Support\TestApp;
 use PHPUnit\Framework\TestCase;
 
-/** Zweiter Faktor für Admins: Codes nach RFC 6238, einrichten, Ersatzcodes, zurücksetzen. */
+/** Zweiter Faktor: Codes nach RFC 6238, einrichten, Ersatzcodes, zurücksetzen. */
 final class SecondFactorTest extends TestCase
 {
     private FixedClock $clock;
@@ -111,14 +111,11 @@ final class SecondFactorTest extends TestCase
         $this->assertFalse($this->app->secondFactor()->required($this->admin));
     }
 
-    public function testOnlyAdminsAndResetByAnotherAdmin(): void
+    public function testResetOnlyByAnotherAdmin(): void
     {
         $this->enable();
-        $member = $this->users->add('max', Roles::MEMBER);
-        $this->users->current = $member;
-        $this->assertSame(403, $this->api('GET', '/me/second-factor')[0]);
+        $this->users->current = $this->users->add('max', Roles::MEMBER);
         $this->assertSame(403, $this->api('DELETE', '/members/' . $this->admin . '/second-factor')[0]);
-        $this->assertFalse($this->api('GET', '/config')[1]['auth']['secondFactor']);
 
         $this->users->current = $this->admin;
         $this->assertSame(400, $this->api('DELETE', '/members/' . $this->admin . '/second-factor')[0], 'nicht der eigene');
@@ -131,14 +128,39 @@ final class SecondFactorTest extends TestCase
         $this->assertSame(404, $this->api('DELETE', '/members/' . $this->admin . '/second-factor')[0]);
     }
 
-    public function testAppliesOnlyWhileAdmin(): void
+    /** Für alle Rollen: selbst einrichten und ausschalten; ein Admin setzt zurück, wer Konten verwaltet nicht. */
+    public function testForEveryRole(): void
+    {
+        foreach ([Roles::MEMBER, Roles::GUEST] as $role) {
+            $id = $this->users->add('konto-' . $role, $role);
+            $this->users->current = $id;
+            $this->assertTrue($this->api('GET', '/config')[1]['auth']['secondFactor']);
+            $this->assertSame([200, ['enabled' => false, 'recovery_left' => 0]], $this->api('GET', '/me/second-factor'));
+            [, $codes] = $this->enable();
+            $this->assertTrue($this->app->secondFactor()->required($id));
+
+            // Wer verwaltet, aber kein Admin ist, sieht ihn nicht und setzt ihn nicht zurück
+            $this->users->current = $this->users->add('verwalter-' . $role, Roles::MANAGER);
+            $this->assertArrayNotHasKey('second_factor', $this->api('GET', '/members/' . $id)[1]);
+            $this->assertSame(403, $this->api('DELETE', '/members/' . $id . '/second-factor')[0]);
+            $this->users->current = $this->admin;
+            $this->assertTrue($this->api('GET', '/members/' . $id)[1]['second_factor']);
+
+            $this->users->current = $id;
+            $this->assertSame(200, $this->api('POST', '/me/second-factor/disable', ['current_password' => 'geheim123', 'code' => $codes[0]])[0]);
+            $this->assertFalse($this->app->secondFactor()->required($id));
+
+            $this->enable();
+            $this->users->current = $this->admin;
+            $this->assertSame(200, $this->api('DELETE', '/members/' . $id . '/second-factor')[0]);
+            $this->assertFalse($this->app->secondFactor()->required($id));
+        }
+    }
+
+    public function testStaysWhenTheRoleChanges(): void
     {
         $this->enable();
-        $this->assertTrue($this->app->secondFactor()->required($this->admin));
-        // Ohne Admin-Recht ließe er sich nicht mehr abschalten; wieder Admin, gilt er wieder.
         $this->users->setRole($this->admin, Roles::MEMBER);
-        $this->assertFalse($this->app->secondFactor()->required($this->admin));
-        $this->users->setRole($this->admin, Roles::ADMIN);
         $this->assertTrue($this->app->secondFactor()->required($this->admin));
     }
 

@@ -44,9 +44,9 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 - **Angemeldete Geräte sehen und abmelden**: In der eigenständigen Version zeigt [Meins → Konto](app:meins/konto) unter
   **Angemeldete Geräte**, auf welchen Geräten man angemeldet ist und wann sie zuletzt benutzt wurden. Einzelne oder alle
   anderen lassen sich dort abmelden, z. B. nach dem Verlust eines Handys.
-- **Zweiter Faktor für Admins**: In der eigenständigen Version können Admins ihre Anmeldung unter
+- **Zweiter Faktor bei der Anmeldung**: In der eigenständigen Version können alle ihre Anmeldung unter
   [Meins → Konto](app:meins/konto) zusätzlich mit einem Code aus einer Authenticator-App schützen. Dazu gibt es zehn
-  Ersatzcodes für den Fall, dass das Handy fehlt. Andere Admins können ihn zurücksetzen. Er ist freiwillig.
+  Ersatzcodes für den Fall, dass das Handy fehlt. Admins können ihn bei anderen zurücksetzen. Er ist freiwillig.
 - **Einstellungen durchsuchen**: Die [Einstellungen](app:einstellungen) haben oben ein Suchfeld. Es findet die Seite auch
   über das, was dort einzustellen ist, z. B. „SMTP“, „Backup“ oder „Terminarten“.
 

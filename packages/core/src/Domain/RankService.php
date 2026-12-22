@@ -470,13 +470,24 @@ final class RankService
     }
 
     /**
+     * Stand und Verlauf zusammen (Seite einer Person in der Verwaltung): Die Dienstgrade werden nur einmal gelesen.
+     *
+     * @return array{status: array<string, mixed>, history: list<array<string, mixed>>}
+     */
+    public function statusAndHistory(int $userId): array
+    {
+        $ranks = $this->repository()->all(false);
+        return ['status' => $this->status($userId, $ranks), 'history' => $this->history($userId, $ranks)];
+    }
+
+    /**
      * Dienstgrad eines Mitglieds; mit Punkten zusätzlich nächster Dienstgrad, fehlende Punkte und Schwellen.
      *
      * @return array<string, mixed>
      */
-    public function status(int $userId): array
+    public function status(int $userId, ?array $ranks = null): array
     {
-        $ranks = $this->repository()->all(false);
+        $ranks ??= $this->repository()->all(false);
         $current = $this->byId($ranks, $this->repository()->rankOf($userId));
         $out = ['rank' => $this->ref($current)];
         if (!$this->usesPoints()) {
@@ -509,14 +520,11 @@ final class RankService
     }
 
     /** @return list<array<string, mixed>> neueste zuerst */
-    public function history(int $userId): array
+    public function history(int $userId, ?array $ranks = null): array
     {
         $rows = $this->repository()->history($userId);
         $names = (new UserNames($this->app->users))->prime(array_column($rows, 'changed_by'));
-        $ranks = [];
-        foreach ($this->repository()->all(false) as $r) {
-            $ranks[$r['id']] = $r;
-        }
+        $ranks = array_column($ranks ?? $this->repository()->all(false), null, 'id');
         // Der Verlauf speichert nur die Bezeichnungen; das Abzeichen ist das heutige des Dienstgrads (falls es ihn noch gibt).
         return array_map(fn (array $h): array => [
             'id' => $h['id'],

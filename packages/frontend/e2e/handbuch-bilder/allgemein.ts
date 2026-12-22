@@ -79,7 +79,7 @@ const gruppe: Gruppe = async (f) => {
     await p.locator('.account-fold > h3').getByRole('button', { name, exact: true }).click();
   }
   await ausschnitt('geburtstage-eintragen', p.locator('.birthday-card'));
-  await ausschnitt('anmelden-und-konto-passwort', p.locator('.account-fold').filter({ hasText: 'Aktuelles Passwort' }));
+  await ausschnitt('anmelden-und-konto-passwort', p.locator('.account-fold').filter({ hasText: 'Neues Passwort wiederholen' }));
 
   await f.oeffnen('galerie');
   await f.foto('galerie');

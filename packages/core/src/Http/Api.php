@@ -540,10 +540,11 @@ final class Api
         if (!$this->app->features()->enabled('ranks')) {
             return [];
         }
-        $status = $this->showRanks() ? $this->app->ranks()->status($userId) : null;
+        $full = $this->showRanks() ? $this->app->ranks()->statusAndHistory($userId) : null;
+        $status = $full['status'] ?? null;
         $rank = $status !== null ? $status['rank'] : $this->app->ranks()->current($userId);
         return ['rank_id' => $rank['id'] ?? null, 'rank_title' => $rank['title'] ?? null, 'rank_badge_url' => $rank['badge_url'] ?? null]
-            + ($status !== null ? ['rank' => $status, 'rank_history' => $this->app->ranks()->history($userId)] : []);
+            + ($full !== null ? ['rank' => $full['status'], 'rank_history' => $full['history']] : []);
     }
 
     /**
@@ -604,7 +605,7 @@ final class Api
             + ['photo_url' => $a->memberPhotos()->url($id), 'photo_editable' => $a->memberPhotos()->canEdit($this->user(), $id)]
             + $this->memberRank($id)
             // Zweiter Faktor eingerichtet: nur für Admins, die ihn zurücksetzen dürfen
-            + ($this->user()->isAdmin() && $a->secondFactor()->available() ? ['second_factor' => $detail['level'] === Roles::ADMIN && $a->secondFactor()->required($id)] : [])
+            + ($this->user()->isAdmin() && $a->secondFactor()->available() ? ['second_factor' => $a->secondFactor()->required($id)] : [])
             + ($this->showTitles() ? ['titles' => $a->titles()->of($id)] : [])
             + ($this->showCompanies() ? ['companies' => $a->companies()->of($id)] : [])
             // Persönliche Angaben (E-Mail, Handynummer, Adresse) und Geburtstag mit Jahr und Schaltern (Issue #1) nur mit
@@ -905,7 +906,7 @@ final class Api
                 // Angemeldete Geräte unter Meins → Konto
                 'devices' => !$a->preview()->active() && $a->authenticator->devices() !== null,
                 // Zweiter Faktor unter Meins → Konto
-                'secondFactor' => $user !== null && $user->isAdmin() && !$a->preview()->active() && $a->secondFactor()->available(),
+                'secondFactor' => $user !== null && !$a->preview()->active() && $a->secondFactor()->available(),
             ],
             'features' => $features,
             // Fehlermeldungen (Issue #64): gehen zuerst an die Admins, darum immer möglich (Knopf „Fehler melden“);
