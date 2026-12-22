@@ -1922,6 +1922,7 @@
   "Es gehen höchstens {max} Terminarten.": "At most {max} event types are possible.",
   "Es gehen höchstens {max} Zahlungsarten.": "At most {max} payment methods are possible.",
   "Es gibt kein zurückgestelltes Update.": "There is no postponed update.",
+  "Es gibt neuere Versionen, die hier noch nicht installiert sind.": "There are newer versions that are not installed here yet.",
   "Es gibt noch kein anderes Album. Lege es zuerst an.": "There’s no other album yet. Create one first.",
   "Es gibt noch keine Seite, die für alle sichtbar ist. Bitte unter Verwaltung → Seiten eine anlegen und bei „Für wen?“ „Alle, auch ohne Anmeldung“ wählen.": "There is no page visible to everyone yet. Please create one under Admin → Pages and choose “Everyone, even without signing in” for “For whom?”.",
   "Es gibt schon Antworten: Art, Antwortmöglichkeiten, Anonymität und Sichtbarkeit der Ergebnisse lassen sich nicht mehr ändern.": "There are already answers: the type, answer options, anonymity and visibility of results can no longer be changed.",
@@ -2951,6 +2952,7 @@
   "Noch nicht erreicht": "Not reached yet",
   "noch nicht fällig": "not due yet",
   "noch nicht für alle freigegeben": "not yet released to everyone",
+  "noch nicht installiert": "not installed yet",
   "Noch nicht übertragen": "Not sent yet",
   "Noch nicht übertragen – die App sendet es, sobald die Verbindung wieder klappt.": "Not sent yet – the app will send it as soon as the connection is back.",
   "Noch nicht übertragen: offline gespeicherte Änderungen bei {count} Personen. Die App sendet sie, sobald die Verbindung wieder klappt.": {
@@ -3756,6 +3758,7 @@
   "Vor- und Nachname dürfen je höchstens {max} Zeichen lang sein.": "First and last name can each be at most {max} characters long.",
   "Vor- und Nachname sind zusammen zu lang (höchstens {max} Zeichen).": "First and last name together are too long (at most {max} characters).",
   "Vorabversion": "Pre-release",
+  "Vorabversion {version}": "Pre-release {version}",
   "Vorabversionen erhalten (zum Testen)": "Receive pre-releases (for testing)",
   "Vorabversionen erhalten? Diese Installation bekommt dann jede neue Version, bevor sie für alle freigegeben ist – zum Testen, kann noch Fehler enthalten.": "Receive pre-releases? This installation will then get every new version before it is released to everyone – for testing, it may still contain bugs.",
   "Voraussetzung erfüllt": "Requirement met",

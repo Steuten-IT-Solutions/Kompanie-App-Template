@@ -27,6 +27,13 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Was ist neu zeigt auch neuere Versionen**: Unter [Einstellungen → Was ist neu](app:einstellungen/neuerungen) stehen
+  jetzt auch die Änderungen von Versionen, die es schon gibt, die bei euch aber noch nicht installiert sind. So seht ihr
+  vor einem Update, was es bringt. Sie tragen das Zeichen **noch nicht installiert**, die laufende Version das Zeichen
+  **installiert**, auch wenn sie eine Vorabversion ist. Vorabversionen erscheinen nur, wenn ihr sie unter
+  [Einstellungen → Zustand und Updates](app:einstellungen/zustand) eingeschaltet habt.
+
 ## [0.17.0] – 2026-12-22
 
 ### Neu

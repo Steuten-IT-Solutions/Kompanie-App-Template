@@ -5846,6 +5846,33 @@ test('Was ist neu: Admin sieht das Changelog der gebauten Version, Mitglied nich
     await expect(page.locator('.changelog-version').first()).toBeVisible();
   }
 
+  // Neuere Versionen vom Server stehen oben, eingeklappt und als noch nicht installiert gekennzeichnet
+  await page.route('**/admin/update/changelog*', (route) =>
+    route.fulfill({
+      json: {
+        versionen: [
+          {
+            version: '99.0.0',
+            datum: '2026-12-22',
+            abschnitte: [
+              { art: 'Neu', eintraege: [{ id: 'eaaaaaaaa', titel: 'Künftiges', html: '<strong>Künftiges</strong>: Kommt noch.' }] },
+            ],
+          },
+        ],
+        vorab: null,
+      },
+    }),
+  );
+  await page.goto('/app/#/einstellungen/neuerungen');
+  await page.reload();
+  const pending = page.locator('details.changelog-version').first();
+  await expect(pending.locator('summary')).toContainText('Version 99.0.0');
+  await expect(pending.locator('summary')).toContainText('noch nicht installiert');
+  await expect(pending.locator('.changelog-text')).toBeHidden();
+  await expect(page.getByText('Es gibt neuere Versionen, die hier noch nicht installiert sind.')).toBeVisible();
+  await shot(page, '19-was-ist-neu-neuere');
+  await page.unroute('**/admin/update/changelog*');
+
   await login(page, 'mitglied1');
   await page.goto('/app/#/einstellungen/neuerungen');
   await expect(page.locator('.changelog-text')).toHaveCount(0);

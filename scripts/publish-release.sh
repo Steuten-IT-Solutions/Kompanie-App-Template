@@ -137,10 +137,13 @@ BILDER=""
 [ -d "$DIST/handbuch/bilder" ] && BILDER="$DIST/handbuch/bilder"
 # „Wartung bis“ für die Update-Liste (die App zeigt es Admins); ohne Eintrag keine Angabe
 MAINTENANCE="$(php "$ROOT/scripts/wartung.php" --until="$REPO")"   # eigene Zuweisung: Fehler im Aufbau brechen ab
+# Changelog dieser Version neben die Update-Liste: „Was ist neu“ zeigt damit auch noch nicht installierte Änderungen
+php "$ROOT/scripts/changelog.php" --app="$WORK/changelog.json" > /dev/null
 # Update-Liste und Download-Seite; bei gleichzeitiger Änderung (Push abgelehnt) neu holen und wiederholen
 for attempt in 1 2 3 4 5; do
   [ "$attempt" -gt 1 ] && fetch_pages
-  ADDED="$(updates --add="$WORK/release/release.json" --base-url="$BASE_URL" --stable-core="$STABLE_CORE" --maintenance="${MAINTENANCE:-keine}")"
+  ADDED="$(updates --add="$WORK/release/release.json" --base-url="$BASE_URL" --stable-core="$STABLE_CORE" --maintenance="${MAINTENANCE:-keine}" \
+    --changelog="$WORK/changelog.json" --changelog-version="$VERSION")"
   echo "$ADDED"
   if grep -q "schon in der Liste" <<< "$ADDED"; then
     # Der vorige Push kam an, nur die Rückmeldung nicht.

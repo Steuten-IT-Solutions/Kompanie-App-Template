@@ -35,7 +35,11 @@ final class UpdateService
 {
     public const TASK = 'update_check';
     public const INTERVAL = 86400;
+    /** type in changelog.json (scripts/updates.php --changelog) */
+    public const CHANGELOG_TYPE = 'changelog';
     private const STATE = 'update_state';
+    /** Changelog der neuesten Version, gekürzt auf das, was neuer ist als die installierte: {version, versionen, unveroeffentlicht} */
+    private const CHANGELOG = 'update_changelog';
     private const LAST = 'update_last';
     private const AUTO = 'update_auto';
     private const SKIP = 'update_skip';
@@ -146,7 +150,74 @@ final class UpdateService
             throw ApiError::upstream($e->getMessage());
         }
         $this->settings->set(self::STATE, $state);
-        return UpdateList::fromPayload($state['list']);
+        $this->loadChangelog($list);
+        return $list;
+    }
+
+    /**
+     * Changelog der neuesten Version laden (changelog.json neben der Update-Liste, genauso signiert), damit „Was ist neu“
+     * auch Änderungen zeigt, die hier noch nicht installiert sind. Nur ein Zusatz: Fehlt die Datei oder stimmt etwas
+     * nicht, bleibt der letzte Stand, und das Update läuft weiter.
+     */
+    private function loadChangelog(UpdateList $list): void
+    {
+        $newest = $list->available()[0]['version'] ?? null;
+        $url = (string) preg_replace('#/updates\.json$#', '/changelog.json', $this->updatesUrl(), 1, $replaced);
+        if ($newest === null || $replaced !== 1 || Version::compare($newest, $this->currentVersion) <= 0) {
+            return;
+        }
+        try {
+            $res = $this->http->request('GET', $url, ['Accept' => 'application/json', 'Cache-Control' => 'no-cache'], null, 10);
+            if ($res['status'] !== 200) {
+                return;
+            }
+            $payload = SignedEnvelope::open($res['body'], $this->trustedKeys());
+        } catch (\RuntimeException) {
+            return;
+        }
+        $version = $payload['version'] ?? null;
+        if (($payload['type'] ?? null) !== self::CHANGELOG_TYPE || ($payload['kompanie'] ?? null) !== $list->kompanie()
+            || !is_string($version) || !Version::valid($version) || !is_array($payload['versionen'] ?? null)) {
+            return;
+        }
+        $this->settings->set(self::CHANGELOG, [
+            'version' => $version,
+            'versionen' => array_values(array_filter($payload['versionen'], fn (mixed $v): bool => is_array($v)
+                && is_string($v['version'] ?? null) && Version::valid($v['version'])
+                && Version::compare($v['version'], Version::core($this->currentVersion)) > 0)),
+            'unveroeffentlicht' => is_array($payload['unveroeffentlicht'] ?? null) ? $payload['unveroeffentlicht'] : null,
+        ]);
+    }
+
+    /**
+     * Änderungen, die im eingestellten Kanal schon da, hier aber noch nicht installiert sind („Was ist neu“). Im Kanal
+     * stable nur bis zur freigegebenen Version; Einträge einer Vorabversion (vorab) nur im Kanal early.
+     *
+     * @return array{versionen: list<array<string, mixed>>, vorab: array{version: string, abschnitte: list<mixed>}|null}
+     */
+    public function newerChanges(): array
+    {
+        $out = ['versionen' => [], 'vorab' => null];
+        $state = (array) $this->settings->get(self::STATE, []);
+        $log = $this->settings->get(self::CHANGELOG);
+        if (!$this->configured() || !is_array($state['list'] ?? null) || !is_array($log)) {
+            return $out;
+        }
+        $list = UpdateList::fromPayload($state['list']);
+        $head = $list->channel($this->channel());
+        if ($head === null || Version::compare($head, $this->currentVersion) <= 0) {
+            return $out;
+        }
+        foreach ((array) $log['versionen'] as $v) {
+            if (Version::compare($v['version'], Version::core($this->currentVersion)) > 0 && Version::compare($v['version'], Version::core($head)) <= 0) {
+                $out['versionen'][] = $v;
+            }
+        }
+        if ($this->channel() === 'early' && is_array($log['unveroeffentlicht'] ?? null) && !$list->isWithdrawn($log['version'])
+            && Version::compare($log['version'], $this->currentVersion) > 0 && Version::compare($log['version'], $head) <= 0) {
+            $out['vorab'] = ['version' => $log['version'], 'abschnitte' => array_values($log['unveroeffentlicht'])];
+        }
+        return $out;
     }
 
     /** @return array<string, mixed> Stand für die Statusseite und die Einstellungen */

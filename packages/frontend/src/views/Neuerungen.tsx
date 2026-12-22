@@ -1,5 +1,5 @@
-import { Fragment, useState } from 'react';
-import { config } from '../api';
+import { Fragment, useEffect, useState } from 'react';
+import { api, config } from '../api';
 import brand from '../generated/brand';
 import changelog from '../generated/changelog.json';
 import { focusId, useFocusEntry } from '../focus';
@@ -7,15 +7,15 @@ import { Icon } from '../icons';
 import { Empty } from '../ui';
 import { localeTag, t, tn } from '../i18n';
 import { shareLink } from '../share';
-import { changelogFocus, changelogUrl, type ChangelogSection } from '../changelogFocus';
+import {
+  changelogFocus,
+  changelogUrl,
+  notInstalled,
+  type ChangelogSection,
+  type ChangelogVersion,
+  type NewerChanges,
+} from '../changelogFocus';
 import { kindCounts, kindKey, sortSections, type ChangelogKind } from '../changelogKinds';
-
-interface Version {
-  version: string;
-  /** JJJJ-MM-TT */
-  datum: string;
-  abschnitte: ChangelogSection[];
-}
 
 /** Kern-Version (1.4.0) aus der Version der Installation (1.4.0.27). */
 function coreVersion(): string | null {
@@ -77,58 +77,106 @@ function kindCount(key: ChangelogKind, n: number): string {
  *
  * Auch die einzelnen Einträge sind anfangs eingeklappt: Sie zeigen nur ihren Titel (den fetten Anfang des Eintrags),
  * ein Tipp auf den Pfeil oder den Titel zeigt den ganzen Eintrag. Ein Eintrag aus einem Link steht gleich ganz da.
+ *
+ * Darüber stehen eingeklappt die Versionen, die es schon gibt, hier aber noch nicht installiert sind. Sie kommen vom
+ * Server (letzte Prüfung auf Updates); ohne Verbindung fehlen sie einfach. Die installierte Version trägt immer das
+ * Schild „installiert“, auch wenn es eine Vorabversion ist.
  */
 export default function Neuerungen({ focus: segment, onToast }: { focus?: string; onToast: (msg: string) => void }) {
-  const versionen = changelog.versionen as Version[];
+  const versionen = changelog.versionen as ChangelogVersion[];
   const vorab = changelog.unveroeffentlicht as ChangelogSection[] | null;
   const installiert = coreVersion();
-  const target = changelogFocus(segment, versionen, vorab);
+  // null: noch nicht geladen
+  const [newer, setNewer] = useState<NewerChanges | null>(null);
+  useEffect(() => {
+    let active = true;
+    api
+      .newerChanges()
+      .catch(() => ({ versionen: [], vorab: null }))
+      .then((n) => active && setNewer(n));
+    return () => {
+      active = false;
+    };
+  }, []);
+  const neuer = newer ? notInstalled(newer, versionen, vorab) : [];
+  const target = changelogFocus(segment, [...neuer, ...versionen], vorab);
   const flash = useFocusEntry(target.entry ? focusId(segment) : undefined, !!target.entry);
-  if (versionen.length === 0 && !vorab) return <Empty>{t('Noch keine Einträge.')}</Empty>;
+  if (versionen.length === 0 && !vorab && neuer.length === 0) return <Empty>{t('Noch keine Einträge.')}</Empty>;
   // Aufgeklappt: die Version aus dem Link, sonst die installierte bzw. neueste (bei einer Vorabversion keine)
   const offen = target.version ?? (vorab ? null : (versionen.find((v) => v.version === installiert) ?? versionen[0])?.version);
   const share = (id: string) =>
     void shareLink(changelogUrl(config?.appUrl ?? window.location.href, id), `${brand.shortName}: ${t('Was ist neu')}`, onToast);
+  const card = { offen, flash, linked: target.entry ? segment : undefined, onShare: share };
   return (
     <>
-      {target.missing && (
-        <p className="card hinweis" role="status">
+      {target.missing && newer && (
+        <p className="card settings-section changelog-hint" role="status">
           {t('Den verlinkten Eintrag gibt es so nicht mehr. Er wurde inzwischen geändert oder mit anderen zusammengefasst.')}
         </p>
       )}
+      {neuer.length > 0 && (
+        <p className="card settings-section changelog-hint">
+          {t('Es gibt neuere Versionen, die hier noch nicht installiert sind.')}{' '}
+          <a href="#/einstellungen/zustand">{t('Zustand und Updates')}</a>
+        </p>
+      )}
+      {neuer.map((v) => (
+        <VersionCard key={v.version} v={v} badge="pending" {...card} />
+      ))}
       {vorab && (
         <section className="card settings-section changelog-version" aria-labelledby="neu-vorab">
           <h3 id="neu-vorab">
-            {t('Vorabversion')} <span className="badge badge-role">{t('noch nicht für alle freigegeben')}</span>
+            {t('Vorabversion')} <span className="badge badge-role">{t('installiert')}</span>{' '}
+            <span className="badge badge-no-access">{t('noch nicht für alle freigegeben')}</span>
           </h3>
           <Abschnitte abschnitte={vorab} flash={flash} linked={target.entry ? segment : undefined} onShare={share} />
         </section>
       )}
-      {versionen.map((v) => {
-        const counts = kindCounts(v.abschnitte);
-        return (
-          <details key={v.version} className="card settings-section changelog-version" open={v.version === offen}>
-            <summary>
-              <span className="changelog-title">
-                {t('Version {version}', { version: v.version })}{' '}
-                {v.version === installiert && !vorab && <span className="badge badge-role">{t('installiert')}</span>}
-              </span>
-              <span className="small muted">
-                <span className="changelog-count">{datum(v.datum)}</span>
-                {/* Umbruch nur zwischen den Angaben, nie mitten in „7 behoben“ oder im Datum */}
-                {counts.map((c) => (
-                  <Fragment key={c.key}>
-                    {' · '}
-                    <span className="changelog-count">{kindCount(c.key, c.count)}</span>
-                  </Fragment>
-                ))}
-              </span>
-            </summary>
-            <Abschnitte abschnitte={v.abschnitte} flash={flash} linked={target.entry ? segment : undefined} onShare={share} />
-          </details>
-        );
-      })}
+      {versionen.map((v) => (
+        <VersionCard key={v.version} v={v} badge={v.version === installiert && !vorab ? 'installed' : undefined} {...card} />
+      ))}
     </>
+  );
+}
+
+/** Eine auf- und zuklappbare Version; pending: gibt es schon, ist hier aber noch nicht installiert. */
+function VersionCard({
+  v,
+  badge,
+  offen,
+  flash,
+  linked,
+  onShare,
+}: {
+  v: ChangelogVersion;
+  badge?: 'installed' | 'pending';
+  offen?: string | null;
+  flash: string | null;
+  linked?: string;
+  onShare: (id: string) => void;
+}) {
+  const info = kindCounts(v.abschnitte).map((c) => kindCount(c.key, c.count));
+  if (v.datum) info.unshift(datum(v.datum));
+  return (
+    <details className="card settings-section changelog-version" open={v.version === offen}>
+      <summary>
+        <span className="changelog-title">
+          {v.vorab ? t('Vorabversion {version}', { version: v.version }) : t('Version {version}', { version: v.version })}{' '}
+          {badge === 'installed' && <span className="badge badge-role">{t('installiert')}</span>}
+          {badge === 'pending' && <span className="badge badge-no-access">{t('noch nicht installiert')}</span>}
+        </span>
+        <span className="small muted">
+          {/* Umbruch nur zwischen den Angaben, nie mitten in „7 behoben“ oder im Datum */}
+          {info.map((text, i) => (
+            <Fragment key={text}>
+              {i > 0 && ' · '}
+              <span className="changelog-count">{text}</span>
+            </Fragment>
+          ))}
+        </span>
+      </summary>
+      <Abschnitte abschnitte={v.abschnitte} flash={flash} linked={linked} onShare={onShare} />
+    </details>
   );
 }
 

@@ -2100,6 +2100,8 @@ final class Api
             }, null, $denySettings),
             // Leichter Abruf für die Fortschrittsanzeige während eines Updates (running, progress).
             new Route('GET', '/admin/update', Cap::ManageSettings, fn () => $a->updates()->status(), null, $denySettings),
+            // „Was ist neu“: Änderungen, die hier noch nicht installiert sind.
+            new Route('GET', '/admin/update/changelog', Cap::ManageSettings, fn () => $a->updates()->newerChanges(), null, $denySettings),
             new Route('PATCH', '/admin/update', Cap::ManageSettings, function (Request $r) use ($a) {
                 if ($r->has('auto')) {
                     $a->updates()->setAuto(Input::bool($r->input('auto')));
