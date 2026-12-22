@@ -27,6 +27,8 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ## [Unveröffentlicht]
 
+## [0.17.0] – 2026-12-22
+
 ### Neu
 - **Genaue Versionen für KI-Assistenten**: Ein verbundener KI-Assistent eines Admins liest im Zustand der App jetzt
   auch die genauen Versionen von PHP und Datenbank (MySQL, MariaDB oder SQLite) und bei WordPress von WordPress, dem
