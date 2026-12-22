@@ -32,7 +32,7 @@ Kacheln und Zeilen erscheinen nur, wenn es den Bereich bei euch gibt.
 1. Tippe auf die Zeile **Geburtstag**. Die Seite **Konto** öffnet sich.
 2. Ändere die Angabe dort und speichere.
 
-Deinen Eintritt trägt ein, wer Mitglieder anlegen darf; du kannst ihn nicht selbst ändern. Gibt es bei euch die {bereich.directory}, führt die Zeile **Eintritt** ebenfalls zum **Konto**. Dort wählst du, wer ihn sieht.
+Deinen Eintritt trägt ein, wer Mitglieder anlegen darf; du kannst ihn nicht selbst ändern. Stimmt er nicht oder fehlt er, melde dich dort.
 
 ## Gut zu wissen
 - Diese Seite sehen nur Mitglieder. Ohne Mitgliedschaft zeigt **Meins** nur dein Konto.

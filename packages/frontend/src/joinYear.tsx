@@ -1,14 +1,13 @@
-// Seite einer Person in der Mitgliederliste: wem Geburtstag und Eintrittsjahr dort erscheinen (wählt nur die Person
-// selbst), dazu der Eintritt (Datum oder nur das Jahr) unter „Mein Konto“ (nur ansehen) und in den Mitgliedsdetails (ändern,
-// wer Mitglieder anlegen darf). Auf der Seite steht er, wie er eingetragen ist (Datum oder nur das Jahr).
+// Seite einer Person in der Mitgliederliste: wem der Geburtstag dort erscheint (wählt nur die Person selbst), dazu der
+// Eintritt (Datum oder nur das Jahr) in den Mitgliedsdetails (ändern, wer Mitglieder anlegen darf). Den Eintritt sehen alle,
+// auch ohne Anmeldung.
 
 import { useState, type FormEvent } from 'react';
 import { api, can, config, type JoinYear, type ProfileVisibility } from './api';
 import { editYearOrDate, formatYearOrDate } from './format';
 import brand from './generated/brand';
-import { Caps, ErrorBox, useAsync } from './ui';
+import { Caps } from './ui';
 import { confirmAsk } from './ask';
-import { AccountCard } from './accountCard';
 import { t } from './i18n';
 
 const sec = brand.labels.sections;
@@ -101,62 +100,7 @@ function DateField({ value, onChange, disabled }: { value: string; onChange: (v:
   );
 }
 
-/** „Mein Konto“: eigener Eintritt (nur ansehen, eintragen kann ihn die Verwaltung) und wem er auf der eigenen Seite erscheint. */
-export function OwnJoinYearCard({ onToast }: { onToast: (msg: string) => void }) {
-  const { data, error, loading, reload, setData } = useAsync(() => api.myJoinYear(), [], 'me/join-year');
-  const [profile, setProfile] = useState<ProfileVisibility | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
-
-  const pending = loading && !data;
-  if (error) return <ErrorBox message={error} onRetry={reload} />;
-  const current = data?.join_year ?? null;
-  const p = profile ?? current?.profile ?? 'members';
-
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    setFormError(null);
-    setBusy(true);
-    try {
-      const res = await api.saveMyJoinYearProfile(p);
-      setData({ join_year: res.join_year });
-      setProfile(null);
-      onToast(t('Anzeige gespeichert'));
-    } catch (err) {
-      setFormError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <AccountCard title={t('Eintritt')} className="join-year-card">
-      <form className="form" onSubmit={save}>
-        {!pending && <p className="join-year-current">{current ? joinedSentence(current) : t('Nicht eingetragen.')}</p>}
-        <p className="muted small">{t('Den Eintritt trägt ein, wer Mitglieder anlegen darf. Stimmt er nicht, melde dich dort.')}</p>
-        {current && (
-          <>
-            <ProfileSelect value={p} onChange={setProfile} disabled={busy} />
-            <p className="muted small">{profileHint(p)}</p>
-            {formError && (
-              <p className="form-error" role="alert">
-                {formError}
-              </p>
-            )}
-            <button className="btn btn-block" type="submit" disabled={busy}>
-              {busy ? t('Speichert …') : t('Anzeige speichern')}
-            </button>
-          </>
-        )}
-      </form>
-    </AccountCard>
-  );
-}
-
-/**
- * Mitgliedsdetails (create_users): Eintritt (Datum oder Jahr) setzen oder entfernen. Wem das Jahr auf der Seite der
- * Person erscheint, wählt nur die Person selbst; hier steht es nur zur Info.
- */
+/** Mitgliedsdetails (create_users): Eintritt (Datum oder Jahr) setzen oder entfernen. */
 export function MemberJoinYear({
   id,
   joinYear,
@@ -198,14 +142,6 @@ export function MemberJoinYear({
       <h3 className="section-title">{t('Eintritt')}</h3>
       <div className="card member-join-year-card">
         <p className="member-join-year-current">{joinYear ? joinedSentence(joinYear) : t('Nicht eingetragen.')}</p>
-        {joinYear?.profile && config?.features.directory && (
-          <p className="muted small">
-            {t('Auf der Seite unter „{directory}“: {choice} (wählt nur die Person selbst)', {
-              directory: sec.directory,
-              choice: PROFILE_OPTIONS[joinYear.profile],
-            })}
-          </p>
-        )}
         <DateField value={value} onChange={setValue} disabled={busy} />
         {formError && (
           <p className="form-error" role="alert">

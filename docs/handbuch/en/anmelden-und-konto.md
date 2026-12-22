@@ -1,7 +1,7 @@
 ---
 titel: My account
 ---
-Your account holds your name, your role, your email address, your mobile number and your address. Here you set up notifications and the appearance, change your password and log out. As a {rolle.member}, you also enter your birthday here and choose who sees your joining date.
+Your account holds your name, your role, your email address, your mobile number and your address. Here you set up notifications and the appearance, change your password and log out. As a {rolle.member}, you also enter your birthday here.
 
 ![My account with name, role and the collapsed sections](bild:anmelden-und-konto)
 
@@ -14,7 +14,6 @@ Your name and role are at the top. All sections below start collapsed, so you se
 - **Name and role**: your name and your role, e.g. {rolle.member}, and your photo if someone has uploaded one. Anyone allowed to create members can change the photo.
 - **Contact**: your email address, mobile number and address, as {kompanie.name} has them.
 - **Birthday** (only for {rolle.member} accounts, if {kompanie.name} uses {bereich.birthdays}): your birthday and who sees it.
-- **Joining date** (only for {rolle.member} accounts, if {kompanie.name} uses the {bereich.directory} list): when you joined and who sees this on your page in the list.
 - **Set up notifications**: what the app notifies you about on this device and, if {kompanie.name} has set up sending emails, by email, including board messages by email (see [Notifications](seite:benachrichtigungen)).
 - **Signature**: your sign-off for messages on the board, with text and pictures (for {rolle.member} accounts, candidates and everyone who writes on the board). More on the help page **Signature**.
 - **Appearance**: **Same as device**, **Light** or **Dark**.
@@ -40,13 +39,6 @@ The app puts everything into the right form itself: spaces in the email address 
 3. Tap **Save birthday**.
 
 Everything else about the switches is on the help page **{bereich.birthdays}**.
-
-### Choose who sees your joining date
-1. Expand the **Joining date** card. It shows when you joined.
-2. Under **On my page under “{bereich.directory}”**, choose who sees it on your page: **Don’t show**, **Show to members** or **Show publicly** (anyone with the app’s address, even without logging in).
-3. Tap **Save visibility**.
-
-You can’t change or remove the joining date itself. Only people who may create members can enter it. If it is wrong or missing, contact them. As long as none is entered, there is nothing to choose.
 
 ### Choose the appearance
 1. In the **Appearance** card, tap **Light** or **Dark**. The app then stays that way, even when your device switches (e.g. to dark mode in the evening).

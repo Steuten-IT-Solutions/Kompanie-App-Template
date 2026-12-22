@@ -145,7 +145,6 @@ import type {
   OwnAccount,
   PersonName,
   PersonalInfo,
-  ProfileVisibility,
 } from './api/mitglieder';
 import type { NewsInput, NewsItem } from './api/news';
 import type {
@@ -1037,8 +1036,6 @@ export const api = {
     request<{ birthday: Birthday | null }>('PUT', `/members/${id}/birthday`, data),
   deleteMemberBirthday: (id: number) => request<{ birthday: null }>('DELETE', `/members/${id}/birthday`),
   myJoinYear: () => request<{ join_year: JoinYear | null }>('GET', '/me/join-year'),
-  /** Nur die Anzeige; den Eintritt selbst ändert die Verwaltung (setMemberJoinYear). */
-  saveMyJoinYearProfile: (profile: ProfileVisibility) => request<{ join_year: JoinYear | null }>('PUT', '/me/join-year', { profile }),
   /** Eigene Anordnung der Kacheln einer Seite für eine Spaltenzahl (tiles.tsx) */
   saveTiles: (page: string, cols: number, tiles: TilePlace[]) =>
     request<{ page: string; layouts: TileLayouts }>('PUT', '/me/tiles', { page, cols, tiles }),

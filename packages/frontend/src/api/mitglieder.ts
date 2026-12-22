@@ -52,7 +52,7 @@ export interface MemberSummary {
   /** null: Punkte bzw. Strafen sieht nur, wer sie vergeben darf */
   points: number | null;
   open_cents: number | null;
-  /** Eintritt als JJJJ-MM-TT oder JJJJ (ohne view_accounts nur, soweit die Person ihn zeigt; leer ohne, fehlt bei älteren Servern) */
+  /** Eintritt als JJJJ-MM-TT oder JJJJ (leer ohne, fehlt bei älteren Servern) */
   joined_on?: string;
 }
 
@@ -77,7 +77,7 @@ export interface DirectoryEntry {
   companies?: CompanyRef[];
   /** Geburtstag, soweit die Person ihn dem Betrachter zeigt (fehlt ohne Bereich Geburtstage und bei Ehemaligen) */
   birthday?: DirectoryBirthday | null;
-  /** Eintrittsjahr, soweit die Person es dem Betrachter zeigt (fehlt bei Ehemaligen: Sie haben joined_year) */
+  /** Eintrittsjahr, null ohne Eintrag (fehlt bei Ehemaligen: Sie haben joined_year) */
   join_year?: number | null;
   /** Eintritt wie eingetragen (JJJJ-MM-TT oder JJJJ), soweit gezeigt; fehlt bei Ehemaligen und älteren Servern */
   join_date?: string | null;
@@ -95,13 +95,11 @@ export interface DirectoryBirthday {
 /** Wem eine Angabe auf der eigenen Seite in der Mitgliederliste erscheint: nicht, nur Mitgliedern, allen. */
 export type ProfileVisibility = 'none' | 'members' | 'public';
 
-/** Eintritt eines aktiven Mitglieds mit der Anzeige auf seiner Seite (dort steht er, wie er eingetragen ist). */
+/** Eintritt eines aktiven Mitglieds, wie er eingetragen ist. */
 export interface JoinYear {
   year: number;
   /** JJJJ-MM-TT oder nur das Jahr JJJJ; fehlt bei älteren Servern (nur year) */
   date?: string;
-  /** Wem die Person den Eintritt auf ihrer Seite zeigt; fehlt in den Mitgliedsdetails ohne view_accounts */
-  profile?: ProfileVisibility;
 }
 
 /** Ehemalige in der öffentlichen Mitgliederliste: wie DirectoryEntry, dazu nur Gründungsmitglied, Eintritt und Ausscheiden. */
@@ -127,7 +125,7 @@ export interface MemberDetail extends MemberSummary {
   birthday?: Birthday | null;
   /** E-Mail-Adresse, Handynummer und Adresse (nur mit view_personal) */
   personal?: PersonalInfo;
-  /** Eintritt: mit view_accounts samt Anzeige, sonst nur, soweit die Person ihn zeigt (null ohne sichtbaren Eintrag) */
+  /** Eintritt (null ohne Eintrag) */
   join_year?: JoinYear | null;
   /** Ausnahmen bei den Rechten; null für Admins, Gäste, sich selbst und wer sie nicht ändern darf */
   rights?: MemberRights | null;

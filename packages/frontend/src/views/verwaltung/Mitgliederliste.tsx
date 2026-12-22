@@ -24,8 +24,8 @@ import { localeTag, t } from '../../i18n';
 import { sec, seePoints } from './gemeinsam';
 
 /**
- * Sortierungen der Mitgliederliste: nach Punkten nur, wer sie sieht; nach Eintritt alle (ohne view_accounts zählt der
- * Eintritt, den die Person auf ihrer Seite zeigt, wie unter „Intern“); nach Austritt nur bei den Ehemaligen.
+ * Sortierungen der Mitgliederliste: nach Punkten nur, wer sie sieht; nach Eintritt alle; nach Austritt nur bei den
+ * Ehemaligen.
  */
 export const memberSorts = (): MemberSort[] =>
   (Object.keys(MEMBER_SORT_LABELS) as MemberSort[]).filter((s) => s !== 'left' && (s !== 'points' || seePoints()));

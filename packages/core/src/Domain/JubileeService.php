@@ -23,8 +23,7 @@ use KompanieApp\Core\Storage\JubileeRepository;
  * - „Geehrt“ nur abhaken mit Datum (Tabelle jubilee_honors, im Änderungsprotokoll); kein Titel.
  * - Am 1. Januar eine Übersicht an alle, die die Kachel sehen (Benachrichtigungsart jubilees, abschaltbar).
  *
- * Grundlage ist der Eintritt (JoinYearService), unabhängig davon, wem die Person ihn in der Mitgliederliste zeigt: Wer
- * Jubiläen sieht, sieht den Eintritt (wie in der Verwaltung). Ist nur das Jahr eingetragen, zählt der 1. Januar.
+ * Grundlage ist der Eintritt (JoinYearService). Ist nur das Jahr eingetragen, zählt der 1. Januar.
  * Rechte: view_jubilees (sehen), manage_jubilees (Stufen einstellen, abhaken).
  */
 final class JubileeService
@@ -250,7 +249,7 @@ final class JubileeService
         }
         $honors = $this->repository()->all();
         $out = [];
-        foreach ($this->app->joinYears()->repository()->all() as $userId => $joined) {
+        foreach ($this->app->joinYears()->repository()->all() as $userId => ['date' => $joined]) {
             $user = $members[$userId] ?? null;
             if ($user === null) {
                 continue;

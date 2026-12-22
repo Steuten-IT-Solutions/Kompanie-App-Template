@@ -39,7 +39,6 @@ foreach ($people as [$name, $birthday, $joined, $profile]) {
     }
     if ($joined !== null) {
         $app->joinYears()->saveFor($actor, $id, ['date' => $joined]);
-        $app->joinYears()->saveOwnProfile($user, ['profile' => $profile]);
     }
 }
 

@@ -384,7 +384,7 @@ paths:
   /me/join-year:
     get:
       tags: [Mitgliederliste]
-      summary: Eigenes Eintrittsjahr mit der Anzeige auf der eigenen Seite in der Mitgliederliste
+      summary: Eigener Eintritt (nur ansehen; ändern mit PUT /members/{id}/join-year)
       x-capability: member
       responses:
         '200':
@@ -394,35 +394,6 @@ paths:
               schema: { $ref: '#/components/schemas/JoinYearResponse' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
-    put:
-      tags: [Mitgliederliste]
-      summary: Wählen, wem der eigene Eintritt auf der eigenen Seite in der Mitgliederliste erscheint
-      description: |
-        Ändert nur die Anzeige (`profile`). Den Eintritt selbst trägt ein, wer Mitglieder anlegen darf
-        (`PUT /members/{id}/join-year`). Ältere Apps schicken `date` bzw. `year` mit: Weicht der Wert vom eingetragenen
-        Eintritt ab, kommt 403. Ohne eingetragenen Eintritt 404.
-      x-capability: member
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [profile]
-              properties:
-                profile: { $ref: '#/components/schemas/ProfileVisibility' }
-                date: { type: string, deprecated: true, description: 'Nur ältere Apps; muss dem eingetragenen Eintritt entsprechen' }
-                year: { type: integer, deprecated: true, description: 'Nur ältere Apps, ohne date; muss dem eingetragenen Eintritt entsprechen' }
-      responses:
-        '200':
-          description: Gespeichert
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/JoinYearResponse' }
-        '400': { $ref: '#/components/responses/Error' }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-        '404': { $ref: '#/components/responses/Error' }
 
   /me/signature:
     get:
@@ -6531,7 +6502,7 @@ paths:
         Für alle, auch Gäste und ohne Anmeldung (Issue #112). Enthält alle Mitglieder und Anwärter (auch Personen mit
         eigenen Rollen nur mit dem internen Kalender), keine Gast-Konten. Nur Namen und Foto, mit Bereich Dienstgrade auch
         den Dienstgrad, mit Bereich Titel die Titel; nie Rollen, Punkte, Strafen oder Kontodaten. Geburtstag (mit Bereich
-        Geburtstage) und Eintritt nur, soweit die Person sie dem Betrachter zeigt (`ProfileVisibility`), sonst null.
+        Geburtstage) nur, soweit die Person ihn dem Betrachter zeigt (`ProfileVisibility`), sonst null. Eintritt für alle.
         Sortiert nach Anzeigename. Bereich aus → 403 `feature_disabled`.
       security: []
       responses:
@@ -8060,9 +8031,8 @@ paths:
       summary: Eintritt eines Mitglieds eintragen oder ändern
       description: |
         `date` als TT.MM.JJJJ, JJJJ-MM-TT oder nur das Jahr JJJJ; ohne `date` gilt `year` (ältere Apps, nur das Jahr). Ab
-        1800, nicht in der Zukunft (Zeitzone der Kompanie), sonst 400. Die Anzeige (`profile`) entscheidet allein die
-        Person: Sie bleibt, wie sie ist (ein mitgeschickter Wert wird nicht übernommen); ein neuer Eintrag steht nur für
-        Mitglieder auf der Seite (`profile: members`).
+        1800, nicht in der Zukunft (Zeitzone der Kompanie), sonst 400. Den Eintritt sehen alle,
+        auch ohne Anmeldung; ein mitgeschicktes `profile` (ältere Apps) wird nicht übernommen.
       x-capability: create_users
       requestBody:
         required: true
@@ -13866,7 +13836,7 @@ components:
           type: array
           items: { $ref: '#/components/schemas/TitleRef' }
         joined_on:
-          description: Eintritt als JJJJ-MM-TT oder nur das Jahr JJJJ, leer ohne Eintrag; mit Recht view_accounts unabhängig von der Anzeige auf der eigenen Seite, sonst nur, soweit die Person ihn dem Betrachter dort zeigt (wie in GET /directory)
+          description: Eintritt als JJJJ-MM-TT oder nur das Jahr JJJJ, leer ohne Eintrag
           type: string
         no_access:
           description: 'Mitglied ohne Zugang (meldet sich noch nicht an, z. B. für Chroniken angelegt); nur mit Recht view_accounts, auch in GET /members/{id}'
@@ -13906,12 +13876,11 @@ components:
             - $ref: '#/components/schemas/DirectoryBirthday'
             - type: 'null'
         join_year:
-          description: Eintrittsjahr, soweit die Person es dem Betrachter zeigt, sonst null. Fehlt bei Ehemaligen (`joined_year`).
+          description: Eintrittsjahr, für alle sichtbar; null ohne Eintrag. Fehlt bei Ehemaligen (`joined_year`).
           type: [integer, 'null']
         join_date:
           description: |
-            Eintritt wie eingetragen (JJJJ-MM-TT oder nur das Jahr JJJJ), soweit die Person ihn dem Betrachter zeigt, sonst
-            null. Fehlt bei Ehemaligen (`joined_on`) und bei älteren Servern (dann nur `join_year`).
+            Eintritt wie eingetragen (JJJJ-MM-TT oder nur das Jahr JJJJ), für alle sichtbar; null ohne Eintrag. Fehlt bei Ehemaligen (`joined_on`) und bei älteren Servern (dann nur `join_year`).
           type: [string, 'null']
 
     DirectoryBirthday:
@@ -13936,10 +13905,6 @@ components:
       properties:
         year: { type: integer }
         date: { type: string, description: 'Eintritt als JJJJ-MM-TT oder nur das Jahr JJJJ' }
-        profile:
-          description: Wem die Person den Eintritt auf ihrer Seite zeigt; fehlt in GET /members/{id} ohne Recht view_accounts
-          allOf:
-            - $ref: '#/components/schemas/ProfileVisibility'
 
     JoinYearResponse:
       type: object
@@ -14000,7 +13965,7 @@ components:
               allOf:
                 - $ref: '#/components/schemas/PersonalInfo'
             join_year:
-              description: Eintritt; mit Recht view_accounts samt Anzeige (profile), sonst ohne profile und nur, soweit die Person ihn dem Betrachter auf ihrer Seite zeigt; ändern mit create_users; null ohne (sichtbaren) Eintrag
+              description: Eintritt; ändern mit create_users; null ohne Eintrag
               oneOf:
                 - $ref: '#/components/schemas/JoinYear'
                 - type: 'null'

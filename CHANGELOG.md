@@ -54,9 +54,10 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 - **Meins mit Tabs statt Aufklappmenü**: Oben unter **Meins** stehen jetzt alle eigenen Bereiche als Tabs mit Symbol und
   Name, z. B. Übersicht, Punkte und Konto. Man sieht sie auf einen Blick und wechselt mit einem Tipp, ohne erst ein Menü
   aufzuklappen. Auf dem Handy stehen sie bei vielen Bereichen in zwei Zeilen, am Computer in einer.
-- **Eigenen Eintritt nicht mehr selbst ändern**: Mitglieder sehen ihren Eintritt unter [Meins → Konto](app:meins/konto)
-  nur noch und können ihn nicht mehr eintragen, ändern oder entfernen. Wer ihn auf ihrer Seite sieht, wählen sie weiter
-  selbst. Den Eintritt pflegt, wer Mitglieder anlegen darf, unter
+- **Eintritt pflegt nur noch die Verwaltung**: Mitglieder können ihren Eintritt nicht mehr selbst eintragen, ändern oder
+  ausblenden; sie sehen ihn unter [Meins](app:meins). **Der Eintritt ist damit bei allen
+  öffentlich:** Er steht in der Mitgliederliste auf der Seite des Mitglieds, auch ohne Anmeldung und auch, wenn er bisher
+  ausgeblendet war. Eintragen und ändern kann ihn, wer Mitglieder anlegen darf, unter
   [Verwaltung → Mitglieder](app:verwaltung/mitglieder) beim jeweiligen Mitglied.
 
 ### Behoben

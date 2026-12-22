@@ -558,36 +558,6 @@ final class Api
         return array_values(array_map(static fn (array $r): array => $r + $admissions->describeRole((string) $r['key']), $this->app->roles()->describe()));
     }
 
-    /**
-     * Eintritt je Person für die Mitgliederliste der Verwaltung: mit view_accounts alle eingetragenen, sonst nur die, welche
-     * die Person dem Betrachter auf ihrer Seite zeigt (Mitgliedern bzw. öffentlich), wie in der Mitgliederliste unter „Intern“.
-     *
-     * @return array<int, string> Benutzer-ID => Eintritt (JJJJ-MM-TT oder JJJJ)
-     */
-    private function joinedShown(): array
-    {
-        $joinYears = $this->app->joinYears();
-        if ($this->user()->can(Cap::ViewAccounts)) {
-            return $joinYears->repository()->all();
-        }
-        return array_map(static fn (array $j): string => $j['date'], $joinYears->shownTo($this->user()));
-    }
-
-    /**
-     * Eintritt einer Person in ihren Details (Verwaltung): mit view_accounts samt Anzeige, sonst nur, soweit sie ihn dem
-     * Betrachter zeigt (ohne die Anzeige); null ohne (sichtbaren) Eintrag.
-     *
-     * @return array{year: int, date: string, profile?: string}|null
-     */
-    private function joinYearShown(int $id): ?array
-    {
-        $joinYears = $this->app->joinYears();
-        if ($this->user()->can(Cap::ViewAccounts)) {
-            return $joinYears->of($id);
-        }
-        return $joinYears->shownTo($this->user())[$id] ?? null;
-    }
-
     /** Höchstzahl Personen je GET /members/details. */
     public const MEMBER_DETAILS_MAX = 25;
 
@@ -612,9 +582,8 @@ final class Api
             // view_personal: Wer etwa nur Punkte verwaltet oder Konten anlegt, sieht kein Geburtsdatum, auch kein verborgenes
             + ($this->user()->can(Cap::ViewPersonal) ? ['personal' => $a->members()->personal($id)] : [])
             + ($a->features()->enabled('birthdays') && $this->user()->can(Cap::ViewPersonal) ? ['birthday' => $a->birthdays()->of($id)] : [])
-            // Eintritt: mit view_accounts jeder eingetragene samt Anzeige (ändern mit create_users, setzt view_accounts voraus),
-            // sonst nur, soweit die Person ihn auf ihrer Seite in der Mitgliederliste zeigt (ohne die Anzeige)
-            + ['join_year' => $this->joinYearShown($id)]
+            // Eintritt: öffentlich wie in der Mitgliederliste (ändern mit create_users)
+            + ['join_year' => $a->joinYears()->of($id)]
             // Aufnahme als Mitglied: Anwärter-Rolle, „Anwärter seit“ und Stand der Voraussetzung (null, wenn kein Anwärter)
             + ($this->user()->can(Cap::ViewAccounts) ? ['admission' => $a->admissions()->statusOf($id)] : [])
             // Anwesenheit (gespeicherte Einträge und Summen) mit Bereich und Recht view_attendance
@@ -649,8 +618,8 @@ final class Api
     /**
      * Mitgliederliste für alle (auch ohne Anmeldung): Namen und Fotos der Mitglieder und Anwärter, mit den Bereichen auch
      * Dienstgrad (mit Abzeichen) und Titel, bei Anwärtern der Name ihrer Rolle (candidate_role). Sonst keine Rollen,
-     * Punkte, Strafen oder Kontodaten. Geburtstag (mit dem Bereich Geburtstage) und Eintritt (join_year, join_date) nur,
-     * soweit die Person sie dem Betrachter zeigt (ProfileVisibility), sonst null. Mit $entries dieselben Angaben zu anderen Personen (Ehemalige, ohne Geburtstag und Eintritt: Sie haben
+     * Punkte, Strafen oder Kontodaten. Geburtstag (mit dem Bereich Geburtstage) nur, soweit die Person ihn dem
+     * Betrachter zeigt (ProfileVisibility), sonst null; Eintritt (join_year, join_date) für alle, null ohne Eintrag. Mit $entries dieselben Angaben zu anderen Personen (Ehemalige, ohne Geburtstag und Eintritt: Sie haben
      * ihre eigenen Daten).
      * Öffentlich, damit der Shortcode [kompanie_mitglieder] dieselbe Liste zeigt.
      *
@@ -667,7 +636,7 @@ final class Api
         // Kompanien (Issue #280): mit dem Bereich und dem Recht, sie zu sehen; zum Filtern in der Mitgliederliste
         $companies = $a->features()->enabled('companies') && ($viewer ?? $a->anonymous())->can(Cap::ViewCompanies) ? $a->companies()->byUser() : null;
         $birthdays = $entries === null && $a->features()->enabled('birthdays') ? $a->birthdays()->shownTo($viewer) : null;
-        $joined = $entries === null ? $a->joinYears()->shownTo($viewer) : null;
+        $joined = $entries === null ? $a->joinYears()->repository()->all() : null;
         return array_map(static fn (array $m): array => $m
             + ['photo_url' => $photos[$m['id']] ?? null]
             + ($ranks !== null ? ['rank_id' => $ranks[$m['id']]['id'] ?? null, 'rank_title' => $ranks[$m['id']]['title'] ?? null, 'rank_badge_url' => $ranks[$m['id']]['badge_url'] ?? null] : [])

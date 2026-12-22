@@ -30,7 +30,7 @@ Tiles and rows only appear if you use the section.
 1. Tap the **Birthday** row. The **Account** page opens.
 2. Change the detail there and save.
 
-Your joining date is entered by people who may create members; you can’t change it yourself. If you use the {bereich.directory}, the **Joining date** row also leads to **Account**, where you choose who sees it.
+Your joining date is entered by people who may create members; you can’t change it yourself. If it is wrong or missing, contact them.
 
 ## Good to know
 - Only members see this page. Without membership, **My area** only shows your account.

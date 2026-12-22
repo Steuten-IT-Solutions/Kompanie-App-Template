@@ -118,7 +118,6 @@ GET /admin/gallery/albums         | Dieselbe Liste wie GET /gallery/albums (list
 
 [offen]
 PUT /me/birthday
-PUT /me/join-year
 POST /reports
 POST /reports/review/{id}/close
 POST /reports/review/{id}/forward
