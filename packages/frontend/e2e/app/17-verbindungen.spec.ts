@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { askOk } from '../ask';
-import { test, ADMIN_PASSWORD, adminMenu, STANDALONE, login, shot, smallestStackGap } from './helpers';
+import { test, ADMIN_PASSWORD, adminMenu, STANDALONE, login, shot, smallestStackGap, appReady } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -162,7 +162,7 @@ test('Admin stellt den internen Kalender auf „In der App pflegen“ um, legt e
     await navigator.serviceWorker.ready;
   });
   await page.reload();
-  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await appReady(page);
   await expect(card).toBeVisible();
   await page.context().setOffline(true);
   try {
