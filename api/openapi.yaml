@@ -9734,7 +9734,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items, support, updates, statusReports, setupDone, errorLog]
+                required: [items, support, updates, statusReports, setupDone, errorLog, versions]
                 properties:
                   items:
                     type: array
@@ -9760,6 +9760,46 @@ paths:
                         }
                   setupDone: { type: boolean }
                   errorLog: { $ref: '#/components/schemas/ErrorLog' }
+                  versions:
+                    type: object
+                    description: >-
+                      Genaue Versionen für die Sicherheitsprüfung (Domain\SoftwareVersions). Nur hier, nicht in items und
+                      nicht in statusReports.payload. Was sich nicht ermitteln lässt, ist null.
+                    required: [app, variant, php, database, wordpress]
+                    properties:
+                      app: { type: string, description: 'Version der Installation, z. B. 0.16.0.4' }
+                      variant: { type: string, enum: [wordpress, standalone] }
+                      php: { type: string, description: 'z. B. 8.4.29' }
+                      database:
+                        type: object
+                        required: [product, version, server, comment]
+                        properties:
+                          product: { type: [string, 'null'], enum: [MySQL, MariaDB, SQLite, null] }
+                          version: { type: [string, 'null'], description: 'Versionsnummer, z. B. 10.11.6' }
+                          server: { type: [string, 'null'], description: 'Vollständige Angabe der Datenbank, z. B. 10.11.6-MariaDB-0+deb12u1-log' }
+                          comment: { type: [string, 'null'], description: '@@version_comment (nur MySQL/MariaDB)' }
+                      wordpress:
+                        type: [object, 'null']
+                        description: Nur in der WordPress-Variante, sonst null
+                        required: [version, theme, plugins, mustUsePlugins, dropins]
+                        properties:
+                          version: { type: [string, 'null'] }
+                          theme:
+                            type: [object, 'null']
+                            description: Aktives Theme; parent beim Child-Theme
+                            properties:
+                              slug: { type: string }
+                              name: { type: [string, 'null'] }
+                              version: { type: [string, 'null'] }
+                              parent:
+                                type: [object, 'null']
+                                properties:
+                                  slug: { type: string }
+                                  name: { type: [string, 'null'] }
+                                  version: { type: [string, 'null'] }
+                          plugins: { type: [array, 'null'], description: 'Alle installierten Plugins, auch inaktive', items: { $ref: '#/components/schemas/PlatformPlugin' } }
+                          mustUsePlugins: { type: [array, 'null'], description: 'Must-Use-Plugins (immer aktiv)', items: { $ref: '#/components/schemas/PlatformPlugin' } }
+                          dropins: { type: [array, 'null'], description: 'Ersatzdateien in wp-content (z. B. object-cache.php, db.php)', items: { $ref: '#/components/schemas/PlatformPlugin' } }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
 
@@ -12788,6 +12828,15 @@ components:
                 App-Aufgaben als kompanie_app_task:<Aufgabe>; der leere Name ist der Rest des Laufs (WordPress laden,
                 Plan lesen). count = Läufe, in denen die Aufgabe dran war.
               items: { $ref: '#/components/schemas/RequestLogRow' }
+    PlatformPlugin:
+      type: object
+      required: [slug, file, name, version, active]
+      properties:
+        slug: { type: string, description: 'Ordner des Plugins, bei einer einzelnen Datei ihr Name ohne .php' }
+        file: { type: string, description: 'z. B. akismet/akismet.php' }
+        name: { type: [string, 'null'] }
+        version: { type: [string, 'null'] }
+        active: { type: boolean, description: 'Laut Datenbank aktiv (auch im Netzwerk), auch wenn „App schneller laden“ es bei Aufrufen der App auslässt' }
     ErrorLog:
       type: array
       description: |

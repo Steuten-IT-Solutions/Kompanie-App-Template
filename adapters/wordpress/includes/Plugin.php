@@ -69,6 +69,7 @@ final class Plugin
                 updateTarget: new WpUpdateTarget(),
                 backup: new WpBackup($db, KOMPANIE_APP_VERSION, $config->name(), $files),
                 packageConfig: self::packageConfig(),
+                platformVersions: new WpPlatformVersions(),
             );
             self::$app->watchFatals();
         }

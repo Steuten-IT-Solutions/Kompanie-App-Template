@@ -28,6 +28,11 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 ## [Unveröffentlicht]
 
 ### Neu
+- **Genaue Versionen für KI-Assistenten**: Ein verbundener KI-Assistent eines Admins liest im Zustand der App jetzt
+  auch die genauen Versionen von PHP und Datenbank (MySQL, MariaDB oder SQLite) und bei WordPress von WordPress, dem
+  aktiven Theme und allen installierten Plugins, auch inaktiven. So kann er prüfen, ob etwas veraltet ist. Die Angaben
+  sehen nur Admins; sie gehen nicht mit den Statusmeldungen an die Betreuer der App. Siehe
+  [Einstellungen → KI-Assistenten](app:einstellungen/ki-zugang).
 - **Bilder und Videos aus dem Handy an die App teilen**: Auf Android lassen sich Bilder und Videos in der Galerie des
   Handys über **Teilen** direkt an die installierte App schicken. Die App öffnet dann
   [Galerie → Bilder und Videos einreichen](app:galerie/einreichen) mit den Dateien schon ausgewählt; Album wählen,
