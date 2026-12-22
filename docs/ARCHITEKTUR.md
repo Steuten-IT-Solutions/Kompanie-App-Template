@@ -867,6 +867,7 @@ Jede Kompanie kann in der App unter _Einstellungen → Zustand und Updates_ auf 
 ### Update-Liste und gestaffelte Verteilung
 
 - Die Server fragen **nicht die GitHub-API** (Limit von 60 Anfragen pro Stunde je IP-Adresse; auf Webspace teilen sich viele Seiten eine Adresse). Stattdessen liest jeder Server einmal täglich die **signierte Update-Liste** `updates.json` seiner Kompanie von GitHub Pages.
+- Gibt es dort eine neuere Version, lädt er auch das **signierte Changelog** `changelog.json` daneben. *Einstellungen → Was ist neu* zeigt damit Änderungen, die noch nicht installiert sind (im Kanal `stable` nur freigegebene Versionen). Fehlt es, bleibt es beim mitgelieferten Changelog; Updates hängen nicht davon ab.
 - **Erst die Demo, dann alle:** Jede Version mit neuem Programmcode läuft zuerst auf unserer Demo-Installation (Kanal `early`) und wird getestet (automatisch: Phase 6). Danach bekommen sie alle Kompanien (Kanal `stable`, Freigabe im Kern-Repo). Testkompanien gibt es nicht.
 - Eine **zurückgezogene Version** rollen die Server automatisch zurück, auf die zuletzt freigegebene derselben Hauptversion (gibt es keine, zeigt die Statusseite das rot an).
 

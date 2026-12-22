@@ -241,8 +241,9 @@ auf einen früheren Stand ist also ein neuer Stand), und ruft für jedes
 2. **publish** (Environment `veroeffentlichen`, ohne npm): Build-Ergebnis prüfen und übernehmen
    (`scripts/import-build.php`), dann `scripts/publish-release.sh`: nächste Versionsnummer, Pakete,
    `install.php` und signierte `release.json` (`scripts/package.php`), GitHub-Release `v<Version>` im
-   Kompanie-Repo mit genau diesen vier Dateien, signierte Update-Liste `updates.json` und Download-Seite auf
-   dessen Branch `gh-pages`.
+   Kompanie-Repo mit genau diesen vier Dateien, signierte Update-Liste `updates.json`, das ebenso signierte
+   Changelog `changelog.json` (für noch nicht installierte Versionen in *Einstellungen → Was ist neu*) und Download-Seite
+   auf dessen Branch `gh-pages`.
 
 Kanal: `stable`, wenn der Programmcode schon geprüft ist (`STABLE_CORE`) oder sich nur das Aussehen ändert
 (gleiche Kern-Version und gleicher `coreCode` wie die freigegebene Version); sonst `early`, als Vorab-Release.
