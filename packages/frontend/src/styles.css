@@ -9330,3 +9330,17 @@ fieldset.ai-consent-areas legend {
   gap: 8px;
   margin-bottom: 4px;
 }
+
+.icon-tabs { display: flex; gap: 4px; padding: 4px; margin-bottom: 18px; background: var(--card); border: 1px solid var(--line-strong); border-radius: 12px; overflow-x: auto; scrollbar-width: none; }
+.icon-tabs button { flex: 1 0 auto; min-width: 0; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 7px 9px; border: 0; border-radius: 8px; background: none; color: var(--ink-2); cursor: pointer; font-family: var(--font-head); font-weight: 500; font-size: 0.72rem; letter-spacing: 0.02em; white-space: nowrap; }
+.icon-tabs svg { width: 24px; height: 24px; flex: none; }
+.icon-tabs button.active { background: var(--primary); color: var(--accent-on-primary); box-shadow: inset 0 -2px 0 var(--accent); }
+.icon-tabs-a button { min-width: 76px; }
+@media (max-width: 699px) {
+  .icon-tabs-b { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .icon-tabs-b button { padding: 7px 2px; }
+  .icon-tabs-c { gap: 0; }
+  .icon-tabs-c button { flex: 1 1 0; padding: 7px 0; }
+  .icon-tabs-c button:not(.active) span { display: none; }
+  .icon-tabs-c button.active { flex: 0 0 auto; padding: 7px 8px; }
+}

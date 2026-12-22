@@ -241,6 +241,20 @@ export function MenuNav({
 
 /** Symbole der Verwaltung und von „Intern“ (24 × 24, Linien in Textfarbe). */
 const ADMIN_ICONS: Record<string, ReactNode> = {
+  uebersicht: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <circle cx="8.5" cy="10.5" r="2" />
+      <path d="M5.5 16c.3-1.7 1.4-2.6 3-2.6s2.7.9 3 2.6M14.5 10h4M14.5 14h4" />
+    </>
+  ),
+  konto: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="10" r="3" />
+      <path d="M6.3 18.8c.8-2.6 2.9-4 5.7-4s4.9 1.4 5.7 4" />
+    </>
+  ),
   // Termine, News und Galerie: als Knopf in einem Untermenü der Navigation (Einstellungen → Navigation, Issue #277)
   termine: (
     <>
