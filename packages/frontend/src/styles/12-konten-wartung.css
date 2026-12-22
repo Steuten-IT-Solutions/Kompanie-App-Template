@@ -1,0 +1,169 @@
+/* Konten (Issue #24): Zugangsdaten, mehrere anlegen, Druckzettel */
+.credentials-url {
+  overflow-wrap: anywhere;
+}
+.bulk-row {
+  /* Felder einer Person mit demselben Abstand wie im übrigen Formular (Issue #344) */
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.bulk-row > legend {
+  padding: 0 var(--space-2);
+  font-weight: 650;
+}
+.bulk-link {
+  margin-bottom: 14px;
+}
+.print-sheets {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.print-only {
+  display: none;
+}
+@media print {
+  .topbar,
+  .tabbar,
+  .segmented,
+  .install-hint,
+  .offline,
+  .back,
+  .no-print {
+    display: none !important;
+  }
+  body,
+  .app,
+  .content {
+    background: #fff !important;
+    color: #000 !important;
+    padding: 0 !important;
+  }
+  .print-only {
+    display: block;
+  }
+  .print-sheet {
+    break-inside: avoid;
+    box-shadow: none;
+    border: 1px dashed #000;
+    margin-bottom: 12mm;
+  }
+}
+
+.install-chrome {
+  margin: 12px 0;
+  text-decoration: none;
+}
+.install-chrome-get {
+  margin: 0;
+}
+.install-wait {
+  margin: 12px 0 0;
+}
+.credentials-text {
+  width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85rem;
+}
+.account-delete {
+  padding: 14px 16px;
+  margin-top: 10px;
+  border-color: var(--danger);
+}
+
+/* Wartungsmodus (Issue #42) */
+.maintenance-page {
+  max-width: 480px;
+  margin: 0 auto;
+  padding-top: 48px;
+  text-align: center;
+}
+.maintenance-logo {
+  width: 96px;
+  height: auto;
+}
+.maintenance-reason {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.maintenance-page .maintenance-reason {
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+}
+.maintenance-banner {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  background: var(--danger-surface);
+  color: var(--on-danger);
+  border-bottom: 3px solid color-mix(in srgb, var(--danger-surface) 68%, black);
+  font-size: 0.9rem;
+}
+.maintenance-banner > div {
+  flex: 1;
+  min-width: 0;
+}
+.maintenance-banner .btn {
+  flex-shrink: 0;
+  background: var(--on-danger);
+  border-color: var(--on-danger);
+  color: var(--danger-surface);
+}
+
+/* Vorschau „App als Rolle ansehen“ (Issue #63): auf jeder Seite oben, mit der Kopfzeile stehen bleibend */
+.preview-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 11;
+}
+.preview-sticky .topbar {
+  position: static;
+  padding-top: 12px;
+}
+.preview-banner {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(8px + env(safe-area-inset-top)) 16px 8px;
+  background: #2e2a6b;
+  color: #ffffff;
+  border-bottom: 3px solid #f2c94c;
+  font-size: 0.92rem;
+}
+.preview-banner .btn {
+  flex-shrink: 0;
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #2e2a6b;
+}
+.role-preview {
+  margin-top: 16px;
+}
+/* Text und Knöpfe teilen sich die Zeile nur, wenn genug Platz ist;
+   auf dem Handy rutschen die Knöpfe unter den Text. */
+.role-list .role-item.row {
+  flex-wrap: wrap;
+}
+.role-list .role-item .row-main {
+  flex: 1 1 14rem;
+}
+.role-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-left: auto;
+  /* Rutschen die Knöpfe unter den Text, nehmen sie die ganze Zeile und stehen nebeneinander statt untereinander */
+  flex: 1 0 auto;
+}

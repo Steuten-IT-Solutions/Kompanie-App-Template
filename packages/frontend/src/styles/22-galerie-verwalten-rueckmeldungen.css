@@ -1,0 +1,335 @@
+/* Galerie verwalten (manage_gallery): Alben, Bilder und Videos auswählen */
+.gallery-select-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.gallery-select-bar .button-row {
+  flex-wrap: wrap;
+}
+.album-card.selected,
+.photo.selected {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+.album-card:disabled,
+.photo-grid.selecting .photo:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.photo-grid.selecting .photo {
+  cursor: pointer;
+}
+.photo-check {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.photo.selected .photo-check {
+  background: var(--accent);
+}
+/* Zahl und Knöpfe der Großansicht: auf schmalen Handys umbrechen mit Abstand statt aneinander zu kleben */
+.lb-count {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px 12px;
+}
+/* Anzahl allein in der ersten Zeile, die Knöpfe darunter */
+.lb-count-text {
+  flex-basis: 100%;
+}
+.lb-count .lb-intern {
+  margin-left: 0;
+}
+/* Runde Knöpfe nur mit Symbol in der Galerie (Name als aria-label und Tooltip) */
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1.5px solid var(--line-strong);
+  background: transparent;
+  color: var(--accent-text);
+  cursor: pointer;
+}
+.icon-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent-text) 10%, transparent);
+}
+.icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.icon-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.icon-btn-danger {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+}
+.icon-btn-danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+/* Aufgeklappt (z. B. Verlauf einer Nachricht): Knopf bleibt hinterlegt */
+.icon-btn[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--accent-text) 14%, transparent);
+}
+/* Reihe von Symbol-Knöpfen (Bearbeiten, Löschen, …) außerhalb der Galerie */
+.icon-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+/* Steht die Reihe für sich (nicht in einer Listenzeile unter deren Text), mittig */
+.icon-row:not(.row-actions) {
+  justify-content: center;
+}
+/* Knopf mit Symbol vor kurzem Text (z. B. Herunterladen als PDF) */
+.btn-icon-text {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.btn-icon-text svg {
+  flex: none;
+}
+.lb-count .icon-btn-lb,
+.lb-count .icon-btn-lb-danger {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: rgb(255 255 255 / 14%);
+  color: #fff;
+}
+.lb-count .icon-btn-lb-danger {
+  background: rgb(190 40 40 / 75%);
+}
+/* Gewähltes Titelbild: Knopf hervorgehoben (nochmal tippen: wieder automatisch) */
+.lb-count .icon-btn-lb.lb-active {
+  background: var(--accent-light);
+  color: #000;
+}
+.gallery-actions,
+.gallery-select-bar .button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gallery-select-bar .button-row {
+  margin: 0;
+}
+/* Langes Drücken beginnt das Auswählen: dabei kein Markieren von Text und kein Menü „Bild sichern“ (iOS) */
+.gallery-manage .photo,
+.gallery-manage .album-card {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Umfrage verwalten: Bearbeiten und Löschen als Symbole, „Beenden“ als Text dahinter */
+.poll-manage-actions {
+  margin: 14px 0 0;
+}
+.poll-manage-actions .poll-close {
+  order: 1;
+}
+/* Umfrage ansehen: zurück zum Brett und zur Liste als Verweise */
+.poll-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin: 10px 0;
+}
+.board-item-actions {
+  margin: 14px 0;
+}
+.news-article-actions {
+  margin: 14px 0;
+}
+/* In Zeilen mit kleinen Text-Knöpfen (.btn-small) etwas kleiner, damit die Reihe nicht höher wird als nötig */
+.row-actions .icon-btn {
+  width: 38px;
+  height: 38px;
+}
+.row-actions {
+  align-items: center;
+}
+/* Liste bearbeiten: „Mitglieder aktualisieren“ über die ganze Breite, darunter „+ Zeile“ und „+ 5 Zeilen“ */
+.list-row-buttons > :first-child {
+  grid-column: 1 / -1;
+}
+/* Liste ausgeben: PDF und CSV mit Symbol und kurzem Text, Drucken nur als Symbol */
+.list-output-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0;
+}
+.list-output-buttons .btn {
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* Feld mit Knopf „Kopieren“ (Symbol) rechts daneben */
+.copy-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.copy-field input {
+  flex: 1;
+  min-width: 0;
+}
+/* Ämter verwalten: zuerst der Schalter „Amtszeiten gemeinsam“ in eigener Zeile, darunter die Symbole für Bearbeiten
+ * und Löschen nebeneinander */
+.row-actions .joint-toggle {
+  order: -1;
+  flex-basis: 100%;
+}
+/* Bei „Mitglieder aktualisieren“ über die ganze Breite stehen „+ Zeile“ und „+ 5 Zeilen“ darunter nebeneinander */
+.list-row-buttons > :last-child:nth-child(odd) {
+  grid-column: auto;
+}
+/* „Erneut versuchen“ in Fehlermeldungen mittig */
+.error > .btn {
+  display: block;
+  margin: 0 auto;
+}
+
+/* Zu- und Absagen bei Terminen des internen Kalenders (eventResponses.tsx): unter dem Kopf, eingerückt wie der Text */
+.event-responses {
+  padding: 0 14px 12px 82px;
+}
+.event-responses:empty {
+  display: none;
+}
+.event-response-row {
+  display: flex;
+  gap: 8px;
+}
+.event-response {
+  flex: 1 1 0;
+  min-width: 0;
+  background: var(--card);
+  color: var(--ink);
+  border: 1.5px solid var(--line-strong);
+}
+.event-response-yes.chosen {
+  background: #1f6b3a;
+  border-color: #1f6b3a;
+  color: #fff;
+}
+.event-response-no.chosen {
+  background: #a3301a;
+  border-color: #a3301a;
+  color: #fff;
+}
+.event-response-counts,
+.event-response-closed,
+.event-response-pending {
+  margin: 6px 0 0;
+}
+/* Offline vorgemerkte Antwort (responseOutbox.ts) */
+.event-response-pending {
+  color: var(--ink-2);
+  font-style: italic;
+}
+.event-response-closed {
+  margin-top: 0;
+  color: var(--ink-2);
+}
+/* „10 Zusagen ›“ öffnet die Rückmeldungen (für alle mit view_responses) */
+.event-counts-link {
+  padding: 0;
+  font-size: inherit;
+}
+/* Pfeil nur als Gestaltung (nicht im Text, den Screenreader vorlesen) */
+.event-counts-link::after {
+  content: ' ›';
+}
+/* Kasten „Deine Zusage“ im aufgeklappten Termin: Hinweis und Begleitung, leicht hinterlegt */
+.event-mine {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--muted) 10%, transparent);
+}
+.event-mine-title {
+  margin: 0 0 2px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.event-mine .inline-link {
+  padding: 4px 0;
+}
+.event-mine-note {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+/* Abstand nach oben setzt .stack; unten schließt der Kasten */
+.event-mine .button-row {
+  margin-bottom: 0;
+}
+.event-mine .stack + .event-guests-row {
+  margin-top: 12px;
+}
+.event-guests-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+}
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.stepper .icon-btn {
+  width: 40px;
+  height: 40px;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+.stepper-value {
+  min-width: 1.5em;
+  text-align: center;
+  font-weight: 700;
+}
+.event-response-sheet-title {
+  margin: 0 0 4px;
+}
+.event-response-group h4 {
+  margin: 10px 0 4px;
+  font-size: 0.92rem;
+}
+.event-response-group ul {
+  margin: 0;
+  padding-left: 18px;
+}

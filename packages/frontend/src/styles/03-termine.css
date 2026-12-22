@@ -1,0 +1,188 @@
+/* ------------------------------------------------------------------ */
+/* Termine                                                             */
+/* ------------------------------------------------------------------ */
+
+.event {
+  overflow: hidden;
+}
+.event-head {
+  display: flex;
+  gap: 14px;
+  width: 100%;
+  padding: 12px 14px;
+  background: none;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+/* Datum wie ein kleines Abzeichen: Kopf in der Akzentfarbe, Körper in der Hauptfarbe */
+.date-badge {
+  flex: none;
+  width: 54px;
+  border-radius: 9px;
+  overflow: hidden;
+  text-align: center;
+  background: var(--primary);
+  color: var(--on-primary);
+  border: 1.5px solid var(--accent);
+  display: flex;
+  flex-direction: column;
+}
+.date-badge .mon {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 2px 0;
+}
+.date-badge .day {
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 1.5rem;
+  line-height: 1;
+  padding: 6px 0 7px;
+  order: 2;
+}
+.event-main {
+  min-width: 0;
+  padding-top: 1px;
+}
+.event-title {
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: 1.1rem;
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+}
+.event-when {
+  font-size: 0.86rem;
+  color: var(--ink-2);
+}
+.event-where {
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+.event-where::before {
+  content: '';
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  margin-right: 4px;
+  vertical-align: -1px;
+  background: var(--accent-dark);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+.event.open {
+  border-color: var(--accent);
+}
+/* Aufgeklappt volle Breite unter einer Linie: Die Datumsspalte daneben bliebe sonst leer. */
+.event-body {
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--line);
+  animation: fade 0.15s ease-out;
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+.event-desc {
+  white-space: pre-line;
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+  color: var(--ink-2);
+}
+.event-desc + .event-attachments {
+  margin-top: -4px;
+}
+/* Aktionen (Kalender, Karte, Mehr Infos, Rückmeldungen): gleich breite Knöpfe in einer Reihe, Symbol über kurzem Wort */
+.event-actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 14px;
+}
+.event-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 60px;
+  min-width: 0;
+  padding: 8px 4px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  cursor: pointer;
+}
+.event-action:hover {
+  background: color-mix(in srgb, var(--accent-text) 10%, transparent);
+}
+.event-action:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* Einstellungen am Termin (nur wer Termine pflegt): eingeklappt am Ende, abgesetzt durch eine gestrichelte Linie */
+.event-settings {
+  margin-top: 14px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--line-strong);
+}
+.event-settings-toggle {
+  padding-left: 0;
+}
+.event-settings-summary {
+  margin: -6px 0 0 28px;
+}
+.event-places-form {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+/* Terminart am Termin (z. B. Versammlung) und ihre Auswahl für alle, die Termine pflegen */
+.event-kind {
+  background: var(--line);
+  color: var(--ink-2);
+  margin-left: 6px;
+  vertical-align: 2px;
+}
+.event-kind-picker {
+  margin: 0 0 12px;
+}
+.event-kind-picker .field {
+  margin-bottom: 4px;
+}
+/* Terminarten ankreuzen (am Termin und an der Anwesenheitsliste), mehrere möglich */
+.event-kind-checks {
+  border: 0;
+  padding: 0;
+  margin-left: 0;
+  margin-right: 0;
+}
+.event-kind-checks .toggle {
+  margin-bottom: 8px;
+}
+/* Am Termin eingeklappt: Knopf „Terminarten ›“, darunter nur die gewählten Arten */
+.event-kind-toggle {
+  padding-left: 0;
+}
+.event-kind-summary {
+  margin: 0 0 8px;
+}

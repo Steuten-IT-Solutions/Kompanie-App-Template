@@ -1,0 +1,870 @@
+/* Blöcke auf eigenen Seiten: Countdown und Bearbeiten */
+.page-article {
+  padding: 16px;
+}
+fieldset.block-source {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+fieldset.block-source legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.blocks {
+  display: grid;
+  gap: 16px;
+}
+.block-badge {
+  margin: 0 0 6px;
+}
+.block-countdown {
+  /* In der Spalte der Blöcke nie breiter als die Seite (vier Kästen, lange Datumsangaben) */
+  min-width: 0;
+  text-align: center;
+  padding: 16px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line));
+}
+.form.card .block-countdown-title,
+.block-countdown-title {
+  margin: 0 0 10px;
+  font-family: var(--font-head);
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--ink);
+}
+.block-countdown-parts {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.block-countdown-part {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 72px;
+}
+.block-countdown-value {
+  font-family: var(--font-head);
+  font-size: 2.6rem;
+  line-height: 1.1;
+  font-weight: 700;
+  color: var(--primary-text);
+}
+.block-countdown-unit {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.block-countdown-when {
+  margin: 10px 0 0;
+}
+.block-countdown-text {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+/* Countdown-Designs (Feld design): card ist das Aussehen oben; die anderen ändern nur, was sie brauchen. */
+.block-countdown-boxes,
+.block-countdown-sheet,
+.block-countdown-line {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.block-countdown-boxes .block-countdown-parts {
+  gap: var(--space-2);
+}
+/* Bis zu vier Kästen nebeneinander, auch auf schmalen Handys */
+.block-countdown-boxes .block-countdown-part {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 120px;
+  padding: 12px 4px 10px;
+  border-radius: var(--radius);
+  background: var(--primary);
+  box-shadow: inset 0 -4px 0 var(--accent);
+}
+.block-countdown-boxes .block-countdown-value {
+  font-size: clamp(1.6rem, 8vw, 2.6rem);
+  line-height: 1;
+  color: var(--on-primary);
+}
+.block-countdown-boxes .block-countdown-unit {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 4px;
+  font-size: clamp(0.6rem, 2.7vw, 0.75rem);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--on-primary-soft);
+}
+/* Kalenderblatt: Blatt links, Titel und Datum rechts; zwei Blätter darunter angedeutet */
+.block-countdown.block-countdown-sheet {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  text-align: left;
+}
+.block-countdown-leaf {
+  display: flex;
+  flex: 0 0 128px;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--card);
+  text-align: center;
+  box-shadow:
+    0 3px 0 -1px var(--card),
+    0 3px 0 0 var(--line-strong),
+    0 6px 0 -1px var(--card),
+    0 6px 0 0 var(--line-strong);
+}
+.block-countdown-sheet-head {
+  align-self: stretch;
+  padding: 10px 0 6px;
+  border-bottom: 3px solid var(--accent);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.block-countdown-leaf .block-countdown-value {
+  margin-top: 6px;
+  font-size: 2.9rem;
+}
+.block-countdown-leaf .block-countdown-unit {
+  color: var(--ink-2);
+}
+.block-countdown-sheet-more {
+  padding: 2px 6px 10px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.block-countdown-side {
+  min-width: 0;
+}
+.block-countdown-side .block-countdown-title {
+  margin: 0;
+}
+.block-countdown-side .block-countdown-when {
+  margin-top: 6px;
+}
+/* Eine Zeile: Satz mit Akzentstrich links, für News und Schwarzes Brett */
+.block-countdown.block-countdown-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 12px 14px;
+  border-left: 4px solid var(--accent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--card));
+  text-align: left;
+}
+.block-countdown-icon {
+  flex: none;
+  color: var(--accent-text);
+}
+.block-countdown-sentence {
+  margin: 0;
+  line-height: 1.45;
+}
+.block-countdown-sentence b {
+  color: var(--primary-text);
+}
+.block-countdown-line .block-countdown-when {
+  margin: 2px 0 0;
+}
+.block-countdown-line .block-countdown-text {
+  font-size: 1rem;
+}
+/* Klappzahlen: jede Ziffer auf einem dunklen Fallblatt mit Trennlinie in der Mitte */
+.block-countdown-flip {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.block-countdown-flip .block-countdown-parts {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.block-countdown-flip .block-countdown-part {
+  min-width: 0;
+}
+.block-countdown-digits {
+  display: flex;
+  gap: 3px;
+  perspective: 300px;
+}
+.block-countdown-digit {
+  position: relative;
+  display: inline-block;
+  width: 1.45em;
+  height: 2.2em;
+  border-radius: 5px;
+  background: linear-gradient(#2b2e33 50%, #202326 50%);
+  box-shadow: 0 2px 3px rgb(0 0 0 / 30%);
+  color: #f4f4f2;
+  font-family: var(--font-head);
+  /* Neun Ziffern (Tage bis Sekunden) passen auch auf ein schmales Handy */
+  font-size: clamp(1rem, 4.6vw, 1.6rem);
+  font-weight: 700;
+  line-height: 2.2em;
+  text-align: center;
+  transform-origin: 50% 50%;
+}
+.block-countdown-digit::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: rgb(0 0 0 / 55%);
+}
+.block-countdown-flip .block-countdown-unit {
+  margin-top: 5px;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+/* Kreise: je Angabe ein Ring, der sich bis zum Ziel leert (oder einer für alles) */
+.block-countdown-rings {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.block-countdown-rings .block-countdown-parts {
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.block-countdown-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  /* Bis zu vier Kreise nebeneinander, auch auf schmalen Handys */
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 108px;
+  aspect-ratio: 1;
+}
+.block-countdown-ring-one {
+  width: 180px;
+  max-width: none;
+  margin: 0 auto;
+}
+.block-countdown-ring-one .block-countdown-ring-center {
+  align-items: flex-start;
+}
+.block-countdown-ring-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.block-countdown-ring-track {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 7;
+}
+.block-countdown-ring-fill {
+  fill: none;
+  stroke: var(--primary-text);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+.block-countdown-ring-center {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.block-countdown-rings .block-countdown-value {
+  font-size: clamp(1.2rem, 5.5vw, 1.9rem);
+  line-height: 1;
+  color: var(--ink);
+}
+.block-countdown-ring-one .block-countdown-value {
+  font-size: 1.5rem;
+}
+.block-countdown-ring-line {
+  white-space: nowrap;
+}
+.block-countdown-rings .block-countdown-unit {
+  font-size: clamp(0.6rem, 2.6vw, 0.78rem);
+}
+/* Banner: Foto (oder ohne Foto die Hauptfarbe) mit dunklem Schleier, alles darauf in Weiß */
+.block-countdown.block-countdown-banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 28px 16px 20px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.block-countdown-banner.has-photo {
+  color: #fff;
+}
+.block-countdown-photo {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.block-countdown-banner.has-photo::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(rgb(0 0 0 / 25%), rgb(0 0 0 / 60%));
+}
+.form.card .block-countdown-banner .block-countdown-title,
+.block-countdown-banner .block-countdown-title,
+.block-countdown-banner .block-countdown-value,
+.block-countdown-banner .block-countdown-text {
+  color: inherit;
+}
+.block-countdown-banner .block-countdown-unit,
+.block-countdown-banner .block-countdown-when {
+  color: var(--on-primary-soft);
+}
+.block-countdown-banner.has-photo :is(.block-countdown-title, .block-countdown-value, .block-countdown-text) {
+  text-shadow: 0 1px 3px rgb(0 0 0 / 40%);
+}
+.block-countdown-banner.has-photo :is(.block-countdown-unit, .block-countdown-when) {
+  color: rgb(255 255 255 / 85%);
+}
+/* Bis zu vier Angaben nebeneinander, auch auf schmalen Handys */
+.block-countdown-banner .block-countdown-parts {
+  gap: var(--space-2);
+}
+.block-countdown-banner .block-countdown-part {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 120px;
+}
+.block-countdown-banner .block-countdown-value {
+  font-size: clamp(1.8rem, 9vw, 2.6rem);
+}
+.block-countdown-banner .block-countdown-unit {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: clamp(0.7rem, 3vw, 0.9rem);
+}
+/* Auswahl des Fotos aus der Galerie */
+/* Radios nebeneinander, Album, Fotos und Hinweis darunter je in voller Breite */
+fieldset.countdown-banner-photo > :not(legend, .toggle) {
+  flex-basis: 100%;
+}
+.countdown-banner-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: var(--space-2);
+  max-height: 280px;
+  overflow-y: auto;
+}
+.countdown-banner-choice {
+  position: relative;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--line);
+  aspect-ratio: 1;
+  cursor: pointer;
+}
+.countdown-banner-choice img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.countdown-banner-choice.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.countdown-banner-intern {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  background: rgb(0 0 0 / 60%);
+  color: #fff;
+}
+/* Bewegung beim Umspringen: Die Zahl kommt neu (key mit Wert) und läuft herein; nicht bei „Bewegung reduzieren“ */
+@media (prefers-reduced-motion: no-preference) {
+  .block-countdown .block-countdown-value,
+  .block-countdown-sentence b {
+    animation: countdown-roll 0.35s ease-out;
+  }
+  .block-countdown-digit {
+    animation: countdown-flip 0.45s ease-out;
+  }
+  .block-countdown-ring-fill {
+    transition: stroke-dashoffset 0.6s ease-out;
+  }
+}
+@keyframes countdown-roll {
+  from {
+    opacity: 0.2;
+    transform: translateY(-30%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes countdown-flip {
+  from {
+    transform: rotateX(-90deg);
+  }
+  to {
+    transform: none;
+  }
+}
+/* Auswahl des Designs im Editor: Kacheln mit kleiner echter Vorschau */
+.countdown-designs,
+.countdown-units {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.countdown-designs legend,
+.countdown-units legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.countdown-design-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+@media (min-width: 900px) {
+  .countdown-design-options {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.countdown-design-option {
+  position: relative;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  cursor: pointer;
+}
+.countdown-design-option.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.countdown-design-option:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.countdown-design-sample {
+  display: block;
+  overflow: hidden;
+  height: 92px;
+  pointer-events: none;
+}
+.countdown-design-sample .block-countdown {
+  zoom: 0.5;
+}
+.countdown-design-name {
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: center;
+}
+.countdown-unit-checks {
+  display: grid;
+  gap: var(--space-1);
+  padding-left: 28px;
+}
+.countdown-unit-checks .toggle {
+  margin-bottom: 4px;
+}
+.blocks-editor {
+  display: grid;
+  gap: 12px;
+}
+.block-edit {
+  display: grid;
+  gap: 10px;
+}
+.block-edit-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.block-edit-head select {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.block-edit-actions {
+  display: flex;
+  gap: 6px;
+}
+.block-insert-btn {
+  width: 100%;
+}
+/* Fenster „Block einfügen“: Blockarten in Gruppen mit Überschrift, je Art eine Kachel mit Symbol, Name und Erklärung;
+   ab 560 px zwei Spalten */
+.block-kind-groups {
+  display: grid;
+  gap: var(--space-4);
+}
+.block-kind-group {
+  display: grid;
+  gap: var(--space-2);
+}
+.block-kind-group-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.block-kinds {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.block-kind {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  height: 100%;
+  padding: var(--space-3);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.block-kind:hover,
+.block-kind:focus-visible {
+  border-color: var(--accent);
+}
+.block-kind:active {
+  background: color-mix(in srgb, var(--accent) 10%, var(--card));
+}
+.block-kind-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 16%, var(--card));
+  color: var(--accent-text);
+}
+.block-kind-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+@media (min-width: 560px) {
+  .block-kinds {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.block-preview {
+  display: grid;
+  gap: 4px;
+}
+
+/* Blöcke „Knopf mit Link“ und „Nächste Termine“ */
+.block-button {
+  margin: 12px 0;
+}
+.block-events h3 {
+  margin: 0 0 8px;
+}
+.block-events-list {
+  list-style: none;
+  margin: 0 0 4px;
+  padding: 0;
+}
+.block-events-list li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.block-events-list li:last-child {
+  border-bottom: 0;
+}
+.block-events-when {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+/* Blöcke „Ansprechpartner“, „Hinweis-Kasten“ und „Trennlinie“ */
+.block-contacts h3 {
+  margin: 0 0 8px;
+}
+.block-contacts-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+.block-contact {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.block-contact-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.block-notice {
+  margin: 12px 0;
+  padding: 12px 16px;
+  border-radius: 10px;
+  border-left: 4px solid var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, var(--card));
+}
+.block-notice p {
+  margin: 0;
+  white-space: pre-line;
+}
+.block-notice-title {
+  display: block;
+  margin-bottom: 4px;
+}
+.block-notice-warning {
+  border-left-color: var(--warn-deep);
+  background: color-mix(in srgb, var(--warn-surface) 30%, var(--card));
+}
+.block-notice-success {
+  border-left-color: #2e7d32;
+  background: color-mix(in srgb, #2e7d32 12%, var(--card));
+}
+.block-divider {
+  border: 0;
+  border-top: 1px solid var(--line-strong);
+  margin: 20px 0;
+}
+.block-space {
+  height: 24px;
+}
+.block-offices {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Blöcke „Ablauf“ und „Zahlen und Fakten“ */
+.block-schedule h3,
+.block-facts h3 {
+  margin: 0 0 8px;
+}
+.block-schedule-list {
+  margin: 0;
+}
+.block-schedule-item {
+  display: grid;
+  grid-template-columns: minmax(4.5em, max-content) 1fr;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.block-schedule-item:last-child {
+  border-bottom: 0;
+}
+.block-schedule-item dt {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.block-schedule-item dd {
+  margin: 0;
+}
+.block-facts-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px;
+  text-align: center;
+}
+.block-facts-value {
+  display: block;
+  font-family: var(--font-head);
+  font-size: 2rem;
+  line-height: 1.1;
+  color: var(--primary-text);
+}
+.block-facts-label {
+  color: var(--muted);
+}
+/* Blöcke „Umfrage“ und „Album“ */
+.block-poll {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+.block-poll-title {
+  font-size: 1.1rem;
+}
+.block-album h3 {
+  margin: 0 0 8px;
+}
+.block-album-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 6px;
+}
+.block-album-grid img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--radius-sm, 6px);
+  display: block;
+}
+/* Blöcke „Dokument“ und „Sponsoren“ */
+.block-document {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.block-sponsors h3 {
+  margin: 0 0 8px;
+}
+.block-sponsors-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+}
+.block-sponsors-list .sponsor-logo {
+  display: block;
+  max-height: 64px;
+  max-width: 160px;
+  width: auto;
+  height: auto;
+}
+/* Block „Karte zur Anfahrt“ */
+.block-map {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+.block-map h3,
+.block-map-place {
+  margin: 0;
+}
+.block-map-place {
+  white-space: pre-line;
+}
+.block-image {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.block-image img,
+.block-image-preview {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+.block-image-small img {
+  max-width: min(100%, 240px);
+}
+.block-image-medium img {
+  max-width: min(100%, 480px);
+}
+.block-image figcaption {
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-align: center;
+}
+.block-image-preview {
+  max-height: 240px;
+  width: auto;
+}
+.block-image-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.block-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+.block-row {
+  width: 100%;
+  align-items: flex-end;
+}
+.block-row-short {
+  flex: 0 0 7em;
+}
+
+/*
+ * Bausteine untereinander: Bereiche, die ihre Teile im normalen Fluss stapeln (kein Flex oder Grid mit gap), halten
+ * zwischen zwei Bausteinen den Abstand zwischen Elementen (--space-3). Sonst klebt z. B. ein Knopf, eine Zwischenzeile
+ * oder ein Feld an der Karte darüber, weil .card-list, .small, .btn und .toggle keinen eigenen Rand oben haben.
+ * Steht am Ende der Datei und wiegt so viel wie eine Klasse (:where): Es gewinnt gegen die allgemeinen „margin: 0“ der
+ * Bausteine, Regeln für ein bestimmtes Paar (z. B. .card-list + .form.card) gehen weiter vor. Ränder fallen im Fluss
+ * zusammen, ein größerer Rand unten am Baustein darüber bleibt. Überschriften behalten ihren eigenen Abstand.
+ * Gilt für alle Einstellungen ohne Formular-Raster, für Untermenüs der Navigation und für Bereiche mit .stack.
+ */
+:where(section.settings-section:not(.form), .nav-menu, .stack) > :not(:first-child, h1, h2, h3, h4, h5, h6) {
+  margin-top: var(--space-3);
+}
+/* Zwischenüberschrift einer Liste (z. B. „Einrichtungen“ in der Navigation): etwas weiter weg von der Liste darüber als
+   von der eigenen, damit sie sichtbar zur Liste darunter gehört. */
+.settings-section > p.nav-order-title {
+  margin-top: var(--space-4);
+}

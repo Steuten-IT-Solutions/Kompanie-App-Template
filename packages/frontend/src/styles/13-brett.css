@@ -1,0 +1,222 @@
+/* ------------------------------------------------------------------ */
+/* Schwarzes Brett (Issue #5)                                          */
+/* ------------------------------------------------------------------ */
+
+.board-banner {
+  /* Kompakt (Issue #347): je Eintrag eine Zeile mit Titel und ×, darunter nur bei mehreren „+N weitere“ */
+  padding: 2px 8px 2px 16px;
+  background: var(--warn-surface);
+  color: var(--on-warn);
+  border-bottom: 1px solid var(--warn-deep);
+  font-size: 0.92rem;
+}
+.board-entry {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 40px;
+}
+.board-entry + .board-entry {
+  border-top: 1px solid color-mix(in srgb, var(--on-warn) 30%, transparent);
+}
+.board-entry-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.board-entry-body > .board-banner-title,
+.board-entry-body > .board-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+.board-poll-open {
+  flex: none;
+}
+.board-banner .board-meta {
+  font-size: 0.8rem;
+  opacity: 0.9;
+}
+.board-text {
+  margin: 2px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.board-banner .btn-link {
+  color: var(--on-warn);
+}
+.board-dismiss {
+  flex: none;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  font-size: 1.4rem;
+  line-height: 1;
+}
+.board-banner-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  padding-right: var(--space-2);
+}
+/* Mit nur einem Eintrag bleibt das Banner eine Zeile: Der Titel führt schon zum Brett. */
+.board-banner:not(:has(.board-more)) .board-banner-foot {
+  display: none;
+}
+.board-banner-foot .btn-link,
+.board-banner-collapsed .btn-link {
+  padding: 6px 0;
+  font-size: 0.85rem;
+  text-decoration: underline;
+}
+.board-banner-collapsed {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0 12px;
+  padding: 2px 16px;
+  font-size: 0.85rem;
+}
+.board-page-title {
+  margin: 18px 0 10px;
+  font-size: 1rem;
+}
+/* Karten am Brett und Umfragen mit Innenrand (Issue #344/#347) */
+.board-card {
+  padding: var(--space-4);
+}
+.board-card > :first-child {
+  margin-top: 0;
+}
+.board-card > :last-child {
+  margin-bottom: 0;
+}
+/* Abschnitt innerhalb eines Formulars, z. B. „Sichtbarkeit und Versand“ am Brett */
+.form-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+.form-section > h4 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.form-section .toggle + .toggle {
+  margin-top: calc(-1 * var(--space-2));
+}
+/* Titel der Nachricht als große, klare Eingabe */
+.board-title-input {
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+.board-card .board-meta {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.board-card .board-text {
+  margin: 6px 0;
+}
+.board-banner-title {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.board-title {
+  margin: 6px 0 2px;
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+.board-card .rich-text {
+  white-space: normal;
+}
+/* Lesebestätigung (Issue #576): Namen unter „Gelesen von … von …“ */
+.board-readers {
+  margin-top: 4px;
+}
+.board-readers h4 {
+  margin: 0 0 4px;
+  font-size: 0.9rem;
+}
+.board-readers ul {
+  margin: 0;
+  padding-left: 1.2em;
+}
+.board-history {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.board-revisions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.board-revision {
+  padding: 6px 0;
+}
+.board-revision + .board-revision {
+  border-top: 1px dashed var(--line);
+}
+.board-diff {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 4px;
+}
+.board-diff > div {
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--surface-2, color-mix(in srgb, var(--muted) 8%, transparent));
+  overflow-wrap: anywhere;
+}
+.board-diff .muted {
+  display: block;
+}
+@media (max-width: 520px) {
+  .board-diff {
+    grid-template-columns: 1fr;
+  }
+}
+.board-mail-failed {
+  color: var(--danger, #b00020);
+}
+.board-ended {
+  margin-top: 12px;
+}
+/* Sichtbar für: Kompanien bzw. Personen auswählen */
+fieldset.board-targets {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+fieldset.board-targets legend {
+  padding: 0;
+  margin-bottom: 4px;
+}
+.board-targets-search {
+  margin-bottom: 6px;
+}
+.board-targets-list {
+  max-height: 240px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
