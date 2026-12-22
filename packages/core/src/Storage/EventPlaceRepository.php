@@ -52,6 +52,25 @@ final class EventPlaceRepository
         });
     }
 
+    /**
+     * $fn ausführen, während kein anderer Aufruf die Plätze dieses Termins vergibt. MySQL sperrt die Zeile des Termins,
+     * als erste Abfrage der Transaktion: Erst danach entsteht ihr Lesestand, $fn sieht also, was der vorige Aufruf
+     * gespeichert hat. Bei SQLite sperrt schon der Beginn der Transaktion (PdoConnection).
+     *
+     * @template T
+     * @param callable(): T $fn
+     * @return T
+     */
+    public function locked(string $key, callable $fn): mixed
+    {
+        return $this->db->transaction(function () use ($key, $fn): mixed {
+            if ($this->db->driver() === 'mysql') {
+                $this->db->select('SELECT id FROM {event_places} WHERE event_key = ? FOR UPDATE', [$key]);
+            }
+            return $fn();
+        });
+    }
+
     public function delete(string $key): void
     {
         $this->db->execute('DELETE FROM {event_places} WHERE event_key = ?', [$key]);

@@ -206,9 +206,11 @@ final class EventResponseService
             throw ApiError::invalid(I18n::t('Der Hinweis ist zu lang (höchstens {max} Zeichen).', ['max' => self::NOTE_MAX]));
         }
         [$event, $late] = $this->openOrDecidedInTime($id, $decidedAt);
-        $existing = $this->repository()->find(self::key($event), $user->id);
-        $count = $this->validGuests($guests, $status, $existing, $this->placesOf(self::key($event)));
-        $promoted = $this->apply($event, $user->id, $status, $note, $count, $user->id, $late, $existing);
+        $promoted = $this->exclusive($event, function () use ($event, $user, $status, $note, $guests, $late): array {
+            $existing = $this->repository()->find(self::key($event), $user->id);
+            $count = $this->validGuests($guests, $status, $existing, $this->placesOf(self::key($event)));
+            return $this->apply($event, $user->id, $status, $note, $count, $user->id, $late, $existing);
+        });
         $this->notifyPromoted($event, $promoted, $user->id);
         return $this->annotate($user, [$event])[0];
     }
@@ -222,8 +224,11 @@ final class EventResponseService
     {
         $this->assertEnabled();
         [$event, $late] = $this->openOrDecidedInTime($id, $decidedAt);
-        $this->repository()->delete(self::key($event), $user->id);
-        $this->notifyPromoted($event, $this->fill($event, $late !== null), $user->id);
+        $promoted = $this->exclusive($event, function () use ($event, $user, $late): array {
+            $this->repository()->delete(self::key($event), $user->id);
+            return $this->fill($event, $late !== null);
+        });
+        $this->notifyPromoted($event, $promoted, $user->id);
         return $this->annotate($user, [$event])[0];
     }
 
@@ -281,14 +286,19 @@ final class EventResponseService
         $event = $this->openEvent($id);
         $key = self::key($event);
         if ($status === null) {
-            $this->repository()->delete($key, $userId);
-            $this->notifyPromoted($event, $this->fill($event), $actor->id);
+            $promoted = $this->exclusive($event, function () use ($event, $key, $userId): array {
+                $this->repository()->delete($key, $userId);
+                return $this->fill($event);
+            });
+            $this->notifyPromoted($event, $promoted, $actor->id);
             return ['user_id' => $userId, 'status' => null, 'note' => ''];
         }
-        $existing = $this->repository()->find($key, $userId);
-        $note = $existing['note'] ?? '';
-        $guests = $status === self::NO || $existing === null || $existing['status'] === self::NO ? 0 : $existing['guests'];
-        $promoted = $this->apply($event, $userId, $status, $note, $guests, $actor->id, null, $existing);
+        [$promoted, $note] = $this->exclusive($event, function () use ($event, $key, $userId, $status, $actor): array {
+            $existing = $this->repository()->find($key, $userId);
+            $note = $existing['note'] ?? '';
+            $guests = $status === self::NO || $existing === null || $existing['status'] === self::NO ? 0 : $existing['guests'];
+            return [$this->apply($event, $userId, $status, $note, $guests, $actor->id, null, $existing), $note];
+        });
         $this->notifyPromoted($event, $promoted, $actor->id);
         $now = $this->repository()->find($key, $userId);
         return ['user_id' => $userId, 'status' => $now['status'] ?? $status, 'note' => $note];
@@ -499,7 +509,7 @@ final class EventResponseService
             // Bestehende Abos bekommen die Art „von der Warteliste nachgerückt“ einmalig dazu.
             $this->app->push()->offerTypeToExisting(PushService::TYPE_WAITLIST);
         }
-        $this->notifyPromoted($event, $this->fill($event), $actor->id);
+        $this->notifyPromoted($event, $this->exclusive($event, fn (): array => $this->fill($event)), $actor->id);
         return $this->annotate($actor, [$event])[0];
     }
 
@@ -541,6 +551,22 @@ final class EventResponseService
             throw ApiError::invalid(I18n::t('Bei diesem Termin ist keine Begleitung vorgesehen.'));
         }
         return $n;
+    }
+
+    /**
+     * Bei begrenzten Plätzen immer nur eine Antwort je Termin zugleich bearbeiten: Freie Plätze lesen und vergeben gehört
+     * zusammen, sonst bekämen zwei gleichzeitige Zusagen denselben Platz. Ohne Grenze ist keine Sperre nötig.
+     * Benachrichtigungen gehören nicht in $fn, damit die Sperre kurz bleibt.
+     *
+     * @template T
+     * @param array<string, mixed> $event
+     * @param callable(): T $fn
+     * @return T
+     */
+    private function exclusive(array $event, callable $fn): mixed
+    {
+        $key = self::key($event);
+        return $this->placesOf($key)['capacity'] === null ? $fn() : $this->placeRepository()->locked($key, $fn);
     }
 
     /**

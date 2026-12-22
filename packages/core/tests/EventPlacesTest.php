@@ -12,8 +12,10 @@ use KompanieApp\Core\Http\Response;
 use KompanieApp\Core\Push\PushService;
 use KompanieApp\Core\Push\WebPushCrypto;
 use KompanieApp\Core\Storage\Backup;
+use KompanieApp\Core\Storage\Sql\PdoConnection;
 use KompanieApp\Core\Tests\Support\FakeUsers;
 use KompanieApp\Core\Tests\Support\FixedClock;
+use KompanieApp\Core\Tests\Support\MemorySettings;
 use KompanieApp\Core\Tests\Support\TestApp;
 use PHPUnit\Framework\TestCase;
 
@@ -221,5 +223,71 @@ final class EventPlacesTest extends TestCase
         $this->respond($id, $this->anna, 'no');
         $queue = $this->app->db->select('SELECT s.endpoint FROM {push_queue} q JOIN {push_subscriptions} s ON s.id = q.subscription_id');
         $this->assertSame(['https://fcm.googleapis.com/fcm/send/ben'], array_column($queue, 'endpoint'));
+    }
+
+    /** @return array<string, array{0: string}> */
+    public static function drivers(): array
+    {
+        return ['SQLite' => ['sqlite'], 'MySQL/MariaDB' => ['mysql']];
+    }
+
+    /**
+     * Mehrere sagen im selben Augenblick zu: Nie mehr Zusagen als Plätze. Jede Zusage läuft in einem eigenen Prozess mit
+     * eigener Verbindung, wie auf dem Server.
+     *
+     * @dataProvider drivers
+     */
+    public function testSimultaneousAnswersNeverOverbook(string $driver): void
+    {
+        if (!function_exists('pcntl_fork') || !function_exists('posix_kill')) {
+            $this->markTestSkipped('ohne pcntl/posix');
+        }
+        if ($driver === 'mysql' && !getenv('KOMPANIE_TEST_MYSQL')) {
+            $this->markTestSkipped('KOMPANIE_TEST_MYSQL nicht gesetzt');
+        }
+        $file = (string) tempnam(sys_get_temp_dir(), 'kompanie-plaetze-');
+        $prefix = 'kt' . bin2hex(random_bytes(3)) . '_';
+        $connect = static function () use ($driver, $file, $prefix): PdoConnection {
+            if ($driver === 'sqlite') {
+                return PdoConnection::sqlite($file, $prefix);
+            }
+            [$host, $name, $user, $pass] = explode(';', (string) getenv('KOMPANIE_TEST_MYSQL')) + ['', '', '', ''];
+            return PdoConnection::mysql($host, $name, $user, $pass, $prefix);
+        };
+        $settings = new MemorySettings();
+        $this->app = TestApp::create($connect(), $this->users, settings: $settings, clock: $this->clock);
+        $settings->set(EventResponseService::ENABLED_SETTING, true);
+        $people = [$this->anna, $this->ben, $this->carl, $this->admin];
+        $ids = [];
+        for ($i = 0; $i < 10; $i++) {
+            $ids[] = $id = $this->appEvent();
+            $this->ok('PUT', "/calendar/$id/places", ['guests' => '0', 'capacity' => 1]);
+        }
+        $start = microtime(true) + 0.3;
+        $children = [];
+        foreach ($people as $person) {
+            $pid = pcntl_fork();
+            if ($pid === 0) {
+                try {
+                    $app = TestApp::create($connect(), $this->users, settings: $settings, clock: $this->clock, features: false);
+                    $this->users->current = $person;
+                    foreach ($ids as $n => $id) {
+                        // Alle zugleich, Termin für Termin
+                        usleep(max(0, (int) (($start + $n * 0.05 - microtime(true)) * 1e6)));
+                        $app->api()->handle(new Request('PUT', "/calendar/$id/response", [], ['status' => 'yes']));
+                    }
+                } finally {
+                    // Ohne Aufräumen beenden: Verbindung und PHPUnit gehören dem Elternprozess
+                    posix_kill((int) getmypid(), SIGKILL);
+                }
+            }
+            $children[] = $pid;
+        }
+        foreach ($children as $pid) {
+            pcntl_waitpid($pid, $status);
+        }
+        $rows = $connect()->select("SELECT event_key, SUM(CASE WHEN status = 'yes' THEN 1 ELSE 0 END) AS yes, COUNT(*) AS n FROM {event_responses} GROUP BY event_key");
+        @unlink($file);
+        $this->assertSame(array_fill(0, 10, [1, 4]), array_map(static fn (array $r): array => [(int) $r['yes'], (int) $r['n']], $rows));
     }
 }
