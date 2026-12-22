@@ -1253,7 +1253,9 @@ final class ApiScenario
         $own = $byViewer($m);
         $c->ok(array_key_exists('birthday', $own) && $own['birthday'] === null, 'Nicht zeigen: auch Mitglieder sehen den Geburtstag dort nicht');
         $this->d->actAs($m);
-        $c->ok($this->req('DELETE', '/me/join-year')[0] === 405, 'Eigenes Eintrittsjahr nicht selbst entfernen');
+        // Die Route gibt es nicht: WordPress antwortet mit 404, die eigenständige Version mit 405.
+        $c->ok(in_array($this->req('DELETE', '/me/join-year')[0], [404, 405], true), 'Eigenes Eintrittsjahr nicht selbst entfernen');
+        $c->ok(($this->req('GET', '/me/join-year')[1]['join_year']['date'] ?? null) === '2004-03-12', 'Eintritt danach unverändert');
         $this->req('DELETE', '/me/birthday');
         $this->d->actAs($admin);
         $c->ok($this->req('PUT', "/members/$m/join-year", ['year' => 2004])[0] === 200 && $this->req('DELETE', "/members/$m/join-year")[0] === 200, 'Verwaltung trägt Eintrittsjahr ein und entfernt es');
