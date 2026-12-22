@@ -158,8 +158,8 @@ test('Geburtstage: Mitglied trägt seinen ein, ein anderes sieht ihn unter „An
   await member.close();
 });
 
-test('Seite in der Mitgliederliste: Geburtstag und Eintrittsjahr nur, wem das Mitglied sie zeigt', async ({ page, browser }) => {
-  // Die Verwaltung trägt den Eintritt mit Datum ein; die Anzeige wählt nur die Person, auf der Seite steht nur das Jahr.
+test('Seite in der Mitgliederliste: Geburtstag nur, wem das Mitglied ihn zeigt, Eintritt für alle', async ({ page, browser }) => {
+  // Die Verwaltung trägt den Eintritt mit Datum ein; alle sehen ihn, das Mitglied kann ihn nicht ändern oder ausblenden.
   await login(page, 'admin', ADMIN_PASSWORD);
   await adminMenu(page, 'Mitglieder');
   await page.locator('.row', { hasText: 'Mitglied2' }).click();
@@ -175,16 +175,13 @@ test('Seite in der Mitgliederliste: Geburtstag und Eintrittsjahr nur, wem das Mi
   // Neben der Beschriftung „Eintritt“ nur das Datum, ohne „am“ (Issue #174)
   await expect(page.locator('.member-dates .member-date', { hasText: 'Eintritt' }).locator('.member-date-value')).toHaveText('01.04.2005');
   await expect(adminCard.getByLabel('Datum oder Jahr')).toHaveValue('01.04.2005');
-  await expect(adminCard).toContainText('Mitgliedern anzeigen (wählt nur die Person selbst)');
-  await expect(adminCard.getByLabel('Auf meiner Seite', { exact: false })).toHaveCount(0);
 
-  // Mitglied2 zeigt den Geburtstag allen (mit Alter) und das Eintrittsjahr nur Mitgliedern.
+  // Mitglied2 zeigt den Geburtstag allen (mit Alter).
   const member = await quietPage(browser);
   autoAsk(member);
   await login(member, 'mitglied2');
   await openKonto(member);
   await kontoBereich(member, 'Geburtstag');
-  await kontoBereich(member, 'Eintritt');
   const birthday = member.locator('.birthday-card');
   await birthday.getByLabel('Tag').selectOption('12');
   await birthday.getByLabel('Monat').selectOption('3');
@@ -195,20 +192,15 @@ test('Seite in der Mitgliederliste: Geburtstag und Eintrittsjahr nur, wem das Mi
   await expect(birthday).toContainText('Dort steht das ganze Datum mit deinem Alter.');
   await birthday.getByRole('button', { name: 'Geburtstag speichern' }).click();
   await expect(member.locator('.toast')).toHaveText('Geburtstag gespeichert');
-  const joined = member.locator('.join-year-card');
-  await expect(joined.getByLabel('Datum oder Jahr')).toHaveValue('01.04.2005');
-  await joined.getByLabel(/Auf meiner Seite/).selectOption('members');
-  await joined.getByRole('button', { name: 'Eintritt speichern' }).click();
-  await expect(member.locator('.toast')).toHaveText('Eintritt gespeichert');
-  await joined.scrollIntoViewIfNeeded();
-  await shot(member, '36b-eintritt-konto');
+  // Den eigenen Eintritt sieht es nur unter „Meins“, ohne ihn antippen zu können; unter „Konto“ gibt es ihn nicht.
+  await expect(member.locator('.account-card', { hasText: 'Eintritt' })).toHaveCount(0);
   await member.locator('.tabbar').getByRole('button', { name: 'Meins' }).click();
   await expect(member.locator('.member-dates .member-date', { hasText: 'Eintritt' }).locator('.member-date-value')).toHaveText(
     '01.04.2005',
   );
+  await expect(member.locator('.member-dates').getByRole('button', { name: /^Eintritt/ })).toHaveCount(0);
   await openKonto(member);
   await kontoBereich(member, 'Geburtstag');
-  await kontoBereich(member, 'Eintritt');
 
   // Ein anderes Mitglied sieht beides auf der Seite.
   const today = new Date();
@@ -222,30 +214,38 @@ test('Seite in der Mitgliederliste: Geburtstag und Eintrittsjahr nur, wem das Mi
   );
   await shot(page, '1d-mitglied-seite');
 
-  // Ohne Anmeldung nur der Geburtstag.
+  // Ohne Anmeldung ebenso.
   await page.context().clearCookies();
   await page.reload();
-  await expect(facts).toHaveText(/^Geburtstag 12\.03\.1988 \(\d+ Jahre\)$/);
+  await expect(facts).toHaveText(/^Geburtstag 12\.03\.1988 \(\d+ Jahre\) · Eintritt 01\.04\.2005$/);
 
-  // Ohne „Alter anzeigen“ nur Tag und Monat; „Nicht anzeigen“ blendet ihn aus.
+  // Ohne „Alter anzeigen“ nur Tag und Monat; „Nicht anzeigen“ blendet den Geburtstag aus, der Eintritt bleibt.
   await birthday.getByLabel(/Alter anzeigen/).uncheck();
   await birthday.getByRole('button', { name: 'Geburtstag speichern' }).click();
   await expect(member.locator('.toast')).toHaveText('Geburtstag gespeichert');
   await page.reload();
-  await expect(facts).toHaveText('Geburtstag 12.03.');
+  await expect(facts).toHaveText('Geburtstag 12.03. · Eintritt 01.04.2005');
   await birthday.getByLabel(/Auf meiner Seite/).selectOption('none');
   await birthday.getByRole('button', { name: 'Geburtstag speichern' }).click();
   await expect(member.locator('.toast')).toHaveText('Geburtstag gespeichert');
   await page.reload();
   await expect(page.locator('.member-page').getByRole('heading', { name: 'Mitglied2' })).toBeVisible();
-  await expect(facts).toHaveCount(0);
+  await expect(facts).toHaveText('Eintritt 01.04.2005');
 
   // Aufräumen (WordPress behält die Daten zwischen den Läufen)
   await birthday.getByRole('button', { name: 'Entfernen' }).click();
   await expect(member.locator('.toast')).toHaveText('Geburtstag entfernt');
-  await joined.getByRole('button', { name: 'Entfernen' }).click();
-  await expect(member.locator('.toast')).toHaveText('Eintritt entfernt');
   await member.close();
+  autoAsk(page);
+  await login(page, 'admin', ADMIN_PASSWORD);
+  await adminMenu(page, 'Mitglieder');
+  await page.locator('.row', { hasText: 'Mitglied2' }).click();
+  await page
+    .locator('.member-dates')
+    .getByRole('button', { name: /^Eintritt/ })
+    .click();
+  await adminCard.getByRole('button', { name: 'Entfernen' }).click();
+  await expect(page.locator('.toast')).toHaveText('Eintritt entfernt');
 });
 
 test('Inventar: anlegen, umlagern, Menge mit Grund ändern, Verlauf zeigt alle Schritte mit Namen', async ({ page }) => {

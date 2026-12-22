@@ -18,7 +18,7 @@ Tap **Internal** in the bar at the bottom and then **{bereich.directory}**; **�
 
 ## Step by step
 ### Open a person’s page
-1. Tap the name. Their page opens: photo, name, {bereich.titles} and {begriff.rank}, birthday and joining date (as far as the person shows them), their {bereich.companies} and below that their {bereich.offices} as a timeline. If the person shows their joining date, it appears there as a separate point in its year.
+1. Tap the name. Their page opens: photo, name, {bereich.titles} and {begriff.rank}, birthday (as far as the person shows it) and joining date, their {bereich.companies} and below that their {bereich.offices} as a timeline. If a joining date is entered, it appears there as a separate point in its year.
 2. **‹ Back** takes you back to the list.
 
 ### Go to the next person
@@ -40,8 +40,9 @@ Tap **Internal** in the bar at the bottom and then **{bereich.directory}**; **�
 
 ## Good to know
 - Guests are not in the list. The list doesn’t show roles (except the candidates’ role), {bereich.points}, {bereich.penalties}, email addresses or usernames. For former members, no reason for leaving is shown.
-- Birthday and joining date only appear if the person has chosen this themselves under **My area → Account**: **Don’t show**, **Show to members** (only logged-in {rolle.member} accounts see it) or **Show publicly** (everyone). The year and age for the birthday only if they have switched on **Show age** and entered a year.
-- When sorted by **Joining date**, the joining date the person shows on their page counts; anyone who shows none comes last. The app remembers the sorting on this device.
+- The birthday only appears if the person has chosen this themselves under **My area → Account**: **Don’t show**, **Show to members** (only logged-in {rolle.member} accounts see it) or **Show publicly** (everyone). The year and age for the birthday only if they have switched on **Show age** and entered a year.
+- Everyone sees the joining date, even without logging in. It can’t be hidden. People who may create members enter and change it.
+- When sorted by **Joining date**, anyone without a joining date comes last. The app remembers the sorting on this device.
 - The photos are uploaded by the people responsible in Admin. If you would like a different photo or none, talk to them.
 - As long as the company uses the list, the names, photos, {bereich.titles} and {begriff.rank} of {rolle.member} accounts, candidates and former members are visible to anyone who knows the app’s address, as is who is a candidate.
 

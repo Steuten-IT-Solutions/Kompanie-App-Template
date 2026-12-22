@@ -326,7 +326,7 @@ export function MemberDetailView({
   const birthdayOn = m.birthday !== undefined && (m.member || m.birthday !== null || canSetBirthdays());
   // Der Geburtstag steht bei den persönlichen Angaben, soweit es sie gibt (view_personal), sonst bei Eintritt und Austritt.
   const birthdayPersonal = birthdayOn && !!m.personal;
-  // Eintritt aktiver Mitglieder (ohne view_accounts nur, soweit die Person ihn zeigt; ändern mit create_users); Ehemalige haben ihren Eintritt bei den Angaben zum Ausscheiden, Gäste keinen.
+  // Eintritt aktiver Mitglieder (ändern mit create_users); Ehemalige haben ihren Eintritt bei den Angaben zum Ausscheiden, Gäste keinen.
   const joinOn = m.join_year !== undefined && !m.former && m.level !== 'guest';
   // Als ehemalig eintragen bzw. die Angaben ändern; m.former fehlt bei älteren Servern (dann nicht).
   const formerEditable = can('manage_former') && !self && m.former !== undefined && (m.former !== null || m.level !== 'guest');
@@ -486,7 +486,7 @@ export function MemberDetailView({
                 userId={m.id}
                 empty={t('Keine {offices} eingetragen.', { offices: sec.offices })}
                 to={(other) => `verwaltung/mitglied/${other}`}
-                // Eintritt wie in den Angaben oben: ohne view_accounts nur, soweit die Person ihn zeigt (prüft der Server)
+                // Eintritt wie in den Angaben oben
                 joined={m.former ? m.former.joined_on : joinOn && m.join_year ? (m.join_year.date ?? String(m.join_year.year)) : null}
               />
             </section>

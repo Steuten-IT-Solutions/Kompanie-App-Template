@@ -228,8 +228,6 @@ final class Subjects
             'POST /me/password' => $ownPassword,
             'PUT /me/birthday' => $self,
             'DELETE /me/birthday' => $self,
-            'PUT /me/join-year' => $self,
-            'DELETE /me/join-year' => $self,
             'PUT /me/mail' => $self,
             'PUT /me/mail/notifications' => $self,
             'PUT /me/signature' => $self,

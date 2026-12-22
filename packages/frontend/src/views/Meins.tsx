@@ -14,7 +14,7 @@ import { IconTabs } from '../adminNav';
 import { ZoomableAvatar } from '../memberPhoto';
 import { RankBadge, rankName } from '../RankBadge';
 import { formatBirthday, ownBirthday } from '../birthdays';
-import { joinText, profileChoice } from '../joinYear';
+import { joinText } from '../joinYear';
 import { PersonOffices } from './Aemter';
 import { MyEquipment } from './Ausruestung';
 import { sources, usePrefetchMenu } from '../viewData';
@@ -129,7 +129,7 @@ function Uebersicht({ me }: { me: Me }) {
   const birthdayOn = ownBirthday();
   const birthday = useAsync(() => (birthdayOn ? sources.myBirthday.load() : Promise.resolve(null)), [], sources.myBirthday.key);
   const joinYear = useAsync(() => (member ? sources.myJoinYear.load() : Promise.resolve(null)), [], sources.myJoinYear.key);
-  // Ändern lassen sich beide unter „Konto“; den Eintritt gibt es dort nur mit der Mitgliederliste.
+  // Den Geburtstag ändert man unter „Konto“; den Eintritt trägt nur die Verwaltung ein.
   const toAccount = () => navigate('meins/konto');
   const rank = f?.ranks ? me.rank : null;
   const offices = !!f?.offices && !!config?.user;
@@ -191,9 +191,7 @@ function Uebersicht({ me }: { me: Me }) {
                 </DateRow>
               )}
               {joinYear.data && (
-                <DateRow label={t('Eintritt')} onOpen={profileChoice() ? toAccount : undefined}>
-                  {joinYear.data.join_year ? joinText(joinYear.data.join_year) : null}
-                </DateRow>
+                <DateRow label={t('Eintritt')}>{joinYear.data.join_year ? joinText(joinYear.data.join_year) : null}</DateRow>
               )}
             </ul>
           )}

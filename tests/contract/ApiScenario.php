@@ -1195,38 +1195,43 @@ final class ApiScenario
         $c->ok(array_intersect(['level', 'extra_roles', 'member', 'points', 'open_cents', 'email', 'login'], array_keys($entry)) === [], 'Keine Rollen, Punkte, Strafen oder Kontodaten');
         $byId = array_column((array) $d, null, 'id');
         $c->ok(array_key_exists('candidate_role', $entry) && $entry['candidate_role'] === null && is_string($byId[$cand]['candidate_role'] ?? null), 'Rollenname nur bei Anwärtern');
-        $c->ok(array_key_exists('birthday', $entry) && $entry['birthday'] === null && array_key_exists('join_year', $entry) && $entry['join_year'] === null, 'Geburtstag und Eintrittsjahr: ohne Freigabe null');
+        $c->ok(array_key_exists('birthday', $entry) && $entry['birthday'] === null && array_key_exists('join_year', $entry) && $entry['join_year'] === null, 'Geburtstag und Eintrittsjahr: ohne Eintrag null');
 
-        // Geburtstag und Eintrittsjahr auf der Seite der Person: wählt nur sie selbst
+        // Geburtstag auf der Seite der Person: wählt nur sie selbst; den Eintritt trägt die Verwaltung ein, alle sehen ihn
         $this->d->actAs($m);
         $c->ok($this->req('PUT', '/me/birthday', ['month' => 3, 'day' => 12, 'profile' => 'alle'])[0] === 400, 'Ungültige Anzeige → 400');
         [$s, $d] = $this->req('PUT', '/me/birthday', ['month' => 3, 'day' => 12, 'year' => 1988, 'show_age' => true, 'profile' => 'public']);
         $c->ok($s === 200 && ($d['birthday']['profile'] ?? null) === 'public', 'Geburtstag allen zeigen');
-        $c->ok($this->req('PUT', '/me/join-year', ['year' => (int) gmdate('Y') + 1])[0] === 400, 'Eintrittsjahr in der Zukunft → 400');
-        $c->ok($this->req('PUT', '/me/join-year', ['year' => 1799])[0] === 400, 'Eintrittsjahr vor 1800 → 400');
-        [$s, $d] = $this->req('PUT', '/me/join-year', ['year' => 2005]);
-        $c->ok($s === 200 && ($d['join_year'] ?? null) === ['year' => 2005, 'date' => '2005', 'profile' => 'members'], 'Eigenes Eintrittsjahr, Standard: nur Mitgliedern zeigen');
-        [$s, $d] = $this->req('PUT', '/me/join-year', ['year' => 2005, 'profile' => 'members']);
-        $c->ok($s === 200 && ($d['join_year']['profile'] ?? null) === 'members', 'Eintrittsjahr nur Mitgliedern zeigen');
+        $this->d->actAs($admin);
+        $c->ok($this->req('PUT', "/members/$m/join-year", ['year' => (int) gmdate('Y') + 1])[0] === 400, 'Eintrittsjahr in der Zukunft → 400');
+        $c->ok($this->req('PUT', "/members/$m/join-year", ['year' => 1799])[0] === 400, 'Eintrittsjahr vor 1800 → 400');
+        [$s, $d] = $this->req('PUT', "/members/$m/join-year", ['year' => 2005]);
+        $c->ok($s === 200 && ($d['join_year'] ?? null) === ['year' => 2005, 'date' => '2005'], 'Eintrittsjahr eintragen');
+        $this->d->actAs($m);
+        // Den eigenen Eintritt nur ansehen. Die Routen zum Ändern gibt es nicht: WordPress antwortet mit 404, die
+        // eigenständige Version mit 405.
+        foreach (['PUT', 'DELETE'] as $method) {
+            $c->ok(in_array($this->req($method, '/me/join-year', ['year' => 2006])[0], [404, 405], true), "Eigenen Eintritt nicht selbst ändern oder entfernen ({$method})");
+        }
+        $c->ok(($this->req('GET', '/me/join-year')[1]['join_year'] ?? null) === ['year' => 2005, 'date' => '2005'], 'Eigener Eintritt unverändert');
         $this->d->actAs($admin);
         [$s, $d] = $this->req('PUT', "/members/$m/join-year", ['year' => 2004, 'profile' => 'public']);
-        $c->ok($s === 200 && ($d['join_year'] ?? null) === ['year' => 2004, 'date' => '2004', 'profile' => 'members'], 'Verwaltung ändert das Jahr, die Anzeige bleibt');
+        $c->ok($s === 200 && ($d['join_year'] ?? null) === ['year' => 2004, 'date' => '2004'], 'Verwaltung ändert das Jahr, profile älterer Apps zählt nicht');
         [$s, $d] = $this->req('GET', "/members/$m");
-        $c->ok($s === 200 && ($d['join_year'] ?? null) === ['year' => 2004, 'date' => '2004', 'profile' => 'members'], 'Mitgliedsdetails mit Eintrittsjahr');
+        $c->ok($s === 200 && ($d['join_year'] ?? null) === ['year' => 2004, 'date' => '2004'], 'Mitgliedsdetails mit Eintrittsjahr');
         [$s, $d] = $this->req('PUT', "/members/$m/join-year", ['date' => '12.03.2004']);
-        $c->ok($s === 200 && ($d['join_year'] ?? null) === ['year' => 2004, 'date' => '2004-03-12', 'profile' => 'members'], 'Eintritt mit Tag und Monat');
+        $c->ok($s === 200 && ($d['join_year'] ?? null) === ['year' => 2004, 'date' => '2004-03-12'], 'Eintritt mit Tag und Monat');
         $c->ok($this->req('PUT', "/members/$m/join-year", ['date' => '30.02.2004'])[0] === 400, 'Eintritt an einem Tag, den es nicht gibt → 400');
         $listed = static fn (mixed $d): array => array_values(array_filter((array) $d, static fn (mixed $e): bool => is_array($e) && ($e['id'] ?? 0) === $m))[0] ?? [];
         [$s, $d] = $this->req('GET', '/members');
-        $c->ok($s === 200 && ($listed($d)['joined_on'] ?? null) === '2004-03-12', 'Mitgliederliste der Verwaltung mit Eintritt (unabhängig von der Anzeige)');
+        $c->ok($s === 200 && ($listed($d)['joined_on'] ?? null) === '2004-03-12', 'Mitgliederliste der Verwaltung mit Eintritt');
         $this->d->actAs($this->user('kptest_liste_punkte', 'points'));
         [$s, $d] = $this->req('GET', '/members');
-        $c->ok($s === 200 && ($listed($d)['joined_on'] ?? null) === '2004-03-12', 'Ohne view_accounts der Eintritt, den die Person Mitgliedern zeigt');
+        $c->ok($s === 200 && ($listed($d)['joined_on'] ?? null) === '2004-03-12', 'Eintritt auch ohne view_accounts');
         [$s, $d] = $this->req('GET', "/members/$m");
-        $c->ok($s === 200 && ($d['join_year'] ?? null) === ['year' => 2004, 'date' => '2004-03-12'], 'Ohne view_accounts Eintritt in den Details ohne die Anzeige');
+        $c->ok($s === 200 && ($d['join_year'] ?? null) === ['year' => 2004, 'date' => '2004-03-12'], 'Ohne view_accounts Eintritt in den Details');
         $this->d->actAs($cand);
         $c->ok($this->req('PUT', "/members/$m/join-year", ['year' => 2000])[0] === 403, 'Ohne create_users kein fremdes Eintrittsjahr → 403');
-        $c->ok($this->req('PUT', '/me/join-year', ['year' => 2000])[0] === 403, 'Anwärter: kein eigenes Eintrittsjahr → 403');
         $byViewer = function (?int $viewer) use ($m): array {
             $this->d->actAs($viewer);
             [, $d] = $this->req('GET', '/directory');
@@ -1235,9 +1240,8 @@ final class ApiScenario
         $public = $byViewer(null);
         $age = (int) gmdate('Y') - 1988 - (gmdate('m-d') < '03-12' ? 1 : 0);
         $c->ok(($public['birthday']['month'] ?? null) === 3 && ($public['birthday']['day'] ?? null) === 12 && ($public['birthday']['year'] ?? null) === 1988 && in_array($public['birthday']['age'] ?? null, [$age - 1, $age, $age + 1], true), 'Ohne Anmeldung: Geburtstag mit Jahr und Alter');
-        $c->ok(array_key_exists('join_year', $public) && $public['join_year'] === null, 'Ohne Anmeldung: Eintrittsjahr nur für Mitglieder nicht zu sehen');
-        $candEntry = $byViewer($cand);
-        $c->ok(array_key_exists('join_year', $candEntry) && $candEntry['join_year'] === null, 'Anwärter sieht das Eintrittsjahr für Mitglieder nicht');
+        $c->ok(($public['join_year'] ?? null) === 2004 && ($public['join_date'] ?? null) === '2004-03-12', 'Ohne Anmeldung: Eintritt zu sehen');
+        $c->ok(($byViewer($cand)['join_year'] ?? null) === 2004, 'Anwärter sieht das Eintrittsjahr');
         $c->ok(($byViewer($m)['join_year'] ?? null) === 2004, 'Mitglied sieht das Eintrittsjahr');
         $this->d->actAs($m);
         $this->req('PUT', '/me/birthday', ['month' => 3, 'day' => 12, 'show_age' => false]);
@@ -1248,8 +1252,6 @@ final class ApiScenario
         $own = $byViewer($m);
         $c->ok(array_key_exists('birthday', $own) && $own['birthday'] === null, 'Nicht zeigen: auch Mitglieder sehen den Geburtstag dort nicht');
         $this->d->actAs($m);
-        [$s, $d] = $this->req('DELETE', '/me/join-year');
-        $c->ok($s === 200 && array_key_exists('join_year', (array) $d) && $d['join_year'] === null, 'Eigenes Eintrittsjahr entfernen');
         $this->req('DELETE', '/me/birthday');
         $this->d->actAs($admin);
         $c->ok($this->req('PUT', "/members/$m/join-year", ['year' => 2004])[0] === 200 && $this->req('DELETE', "/members/$m/join-year")[0] === 200, 'Verwaltung trägt Eintrittsjahr ein und entfernt es');

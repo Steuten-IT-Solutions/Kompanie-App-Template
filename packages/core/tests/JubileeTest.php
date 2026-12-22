@@ -43,10 +43,10 @@ final class JubileeTest extends TestCase
         $this->ben = $this->users->add('ben', Roles::MEMBER);
         $this->guest = $this->users->add('gast', Roles::GUEST);
         $this->users->current = $this->admin;
-        $this->app->joinYears()->repository()->save($this->anna, 2001, '2001-04-15', null, $this->admin, '2026-01-01 00:00:00');
-        $this->app->joinYears()->repository()->save($this->ben, 1986, '', null, $this->admin, '2026-01-01 00:00:00');
+        $this->app->joinYears()->repository()->save($this->anna, 2001, '2001-04-15', $this->admin, '2026-01-01 00:00:00');
+        $this->app->joinYears()->repository()->save($this->ben, 1986, '', $this->admin, '2026-01-01 00:00:00');
         // Gäste sind keine aktiven Mitglieder, auch mit Eintritt
-        $this->app->joinYears()->repository()->save($this->guest, 2001, '', null, $this->admin, '2026-01-01 00:00:00');
+        $this->app->joinYears()->repository()->save($this->guest, 2001, '', $this->admin, '2026-01-01 00:00:00');
     }
 
     private function call(string $method, string $path, array $body = [], ?int $as = -1, array $query = []): Response

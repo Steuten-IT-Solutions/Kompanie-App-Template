@@ -15,7 +15,7 @@ Tap **My area** at the bottom. The overview is the first page. If another tab is
 - **{bereich.points} tile**: your total of {bereich.points}.
 - **Open tile**: how much is still open for {bereich.penalties}.
 - **{bereich.titles} tile**: your honorary titles and offices, otherwise “None”.
-- **Birthday** and **Joining date**: what you entered, otherwise “Not entered”.
+- **Birthday** and **Joining date**: what is entered, otherwise “Not entered”.
 - **{bereich.offices}**: your offices as a timeline, plus your joining date as a separate point in its year, otherwise “You have no {bereich.offices} entered.”
 
 Tiles and rows only appear if you use the section.
@@ -26,11 +26,11 @@ Tiles and rows only appear if you use the section.
 2. Tap the badge to see your {begriff.rank} with its history.
 3. Tap your photo to enlarge it.
 
-### Change birthday or joining date
-1. Tap the **Birthday** (or **Joining date**) row. The **Account** page opens.
+### Change your birthday
+1. Tap the **Birthday** row. The **Account** page opens.
 2. Change the detail there and save.
 
-You can only change the joining date if you use the {bereich.directory}; otherwise the row leads nowhere.
+Your joining date is entered by people who may create members; you can’t change it yourself. If it is wrong or missing, contact them.
 
 ## Good to know
 - Only members see this page. Without membership, **My area** only shows your account.

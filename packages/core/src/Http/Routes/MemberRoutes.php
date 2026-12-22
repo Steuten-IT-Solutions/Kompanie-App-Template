@@ -32,7 +32,7 @@ trait MemberRoutes
 
         return [
             // Mitgliederliste (Bereich directory, Issue #112; mit view_directory, auch ohne Anmeldung, wenn Gast es hat): nur Namen, Fotos, Dienstgrade und
-            // Titel, dazu Geburtstag und Eintritt, soweit die Person sie dem Betrachter zeigt
+            // Titel, dazu Geburtstag, soweit die Person ihn dem Betrachter zeigt, und Eintritt
             new Route('GET', '/directory', Cap::ViewDirectory, fn () => $this->directory(), 'directory', $denyView),
             new Route('GET', '/directory/counts', Cap::ViewDirectory, fn () => $a->members()->directoryCounts($a->attendance()->groupMap()), 'directory', $denyView),
             // Ehemalige (Tab neben den Ämtern): wie die Liste, dazu nur Gründungsmitglied, Eintritt und Ausscheiden, kein Grund
@@ -66,10 +66,9 @@ trait MemberRoutes
                     $titles = $a->titles()->byUser();
                     $list = array_map(static fn (array $m): array => $m + ['titles' => $titles[$m['id']] ?? []], $list);
                 }
-                // Eintritt (zum Sortieren), wie in den Mitgliedsdetails: mit view_accounts jeder eingetragene, sonst der, den die
-                // Person auf ihrer Seite in der Mitgliederliste zeigt (wie unter „Intern“), damit alle mit Zugang zur Liste ihn sehen
-                $joined = $this->joinedShown();
-                return array_map(static fn (array $m): array => $m + ['joined_on' => $joined[$m['id']] ?? ''], $list);
+                // Eintritt (zum Sortieren), für alle wie in der Mitgliederliste
+                $joined = $a->joinYears()->repository()->all();
+                return array_map(static fn (array $m): array => $m + ['joined_on' => $joined[$m['id']]['date'] ?? ''], $list);
             }, null, $denyManage),
             new Route('GET', '/members/{id}', $manage, fn (Request $r) => $this->memberDetail($r->id()), null, $denyManage),
             // Mehrere Personen auf einmal (Vorladen beim Blättern in der App): eine Anfrage statt einer je Person. Ids als

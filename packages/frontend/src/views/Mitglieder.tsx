@@ -67,7 +67,7 @@ export const joinedText = (m: { join_year?: number | null; join_date?: string | 
   m.join_date ? formatYearOrDate(m.join_date) : m.join_year ? String(m.join_year) : '';
 
 /**
- * Geburtstag und Eintritt auf der Seite einer Person, soweit sie sie zeigt: „Geburtstag 12.03.1988 (38 Jahre) ·
+ * Geburtstag (soweit sie ihn zeigt) und Eintritt auf der Seite einer Person: „Geburtstag 12.03.1988 (38 Jahre) ·
  * Eintritt 01.04.2005“ (bzw. „Eintritt 2005“ mit nur dem Jahr); ohne „Alter anzeigen“ nur Tag und Monat („12.03.“). Leer ohne Angaben.
  */
 export function personFacts(m: { birthday?: DirectoryBirthday | null; join_year?: number | null; join_date?: string | null }): string {
@@ -402,7 +402,7 @@ function MemberPage({
                 <PersonOffices
                   userId={userId}
                   empty={t('Keine {offices} eingetragen.', { offices: sec.offices })}
-                  // Eintritt, soweit die Person ihn zeigt (die Liste enthält ihn nur dann); Ehemalige wie eingetragen
+                  // Eintritt, soweit eingetragen; Ehemalige wie eingetragen
                   joined={f ? f.joined_on || f.joined_year : m?.join_date || (m?.join_year ? String(m.join_year) : null)}
                 />
               </section>
@@ -538,7 +538,7 @@ function MemberList({ former = false }: { former?: boolean }) {
         {list.map((m) => (
           <MemberRow key={m.id} m={m} name={listName(m, order.sort)} onOpen={() => open(m.id)}>
             {former && formerYears(m) && <div className="row-sub">{formerYears(m)}</div>}
-            {/* Nach Eintritt sortiert: das Jahr, soweit die Person es zeigt (Ehemalige haben ihre Jahre oben). */}
+            {/* Nach Eintritt sortiert: das Jahr, soweit eingetragen (Ehemalige haben ihre Jahre oben). */}
             {!former && order.sort === 'joined' && joinedText(m) && (
               <div className="row-sub">{t('Eintritt {date}', { date: joinedText(m) })}</div>
             )}

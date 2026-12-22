@@ -316,7 +316,7 @@ final class AdmissionService
         $joinYears = $this->app->joinYears()->repository();
         if ($joinYears->find($id) === null) {
             $joined = $this->app->time()->today()->format('Y-m-d');
-            $joinYears->save($id, (int) substr($joined, 0, 4), $joined, null, $actor->id, $this->app->time()->nowUtc());
+            $joinYears->save($id, (int) substr($joined, 0, 4), $joined, $actor->id, $this->app->time()->nowUtc());
         }
         $this->repository()->deleteFor($id);
         $after = $this->app->users->find($id);

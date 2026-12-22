@@ -3,7 +3,7 @@ titel: Mein Konto
 reihenfolge: 20
 rechte: []
 ---
-In deinem Konto stehen dein Name, deine Rolle, deine E-Mail-Adresse, deine Handynummer und deine Adresse. Hier stellst du die Benachrichtigungen und die Darstellung ein, änderst dein Passwort und meldest dich ab. Als {rolle.member} trägst du hier auch deinen Geburtstag und deinen Eintritt ein.
+In deinem Konto stehen dein Name, deine Rolle, deine E-Mail-Adresse, deine Handynummer und deine Adresse. Hier stellst du die Benachrichtigungen und die Darstellung ein, änderst dein Passwort und meldest dich ab. Als {rolle.member} trägst du hier auch deinen Geburtstag ein.
 
 ![Mein Konto mit Name, Rolle und den eingeklappten Bereichen](bild:anmelden-und-konto)
 
@@ -16,7 +16,6 @@ Oben stehen dein Name und deine Rolle. Alle Bereiche darunter sind zunächst ein
 - **Name und Rolle**: dein Name und deine Rolle, z. B. {rolle.member}, und dein Foto, wenn jemand eines hochgeladen hat. Ändern kann das Foto, wer Mitglieder anlegen darf.
 - **Kontakt**: deine E-Mail-Adresse, Handynummer und Adresse, wie die {kompanie.name} sie hat.
 - **Geburtstag** (nur für {rolle.member}, wenn die {kompanie.name} {bereich.birthdays} nutzt): dein Geburtstag und wer ihn sieht.
-- **Eintritt** (nur für {rolle.member}, wenn die {kompanie.name} die Liste {bereich.directory} nutzt): wann du eingetreten bist und wer das auf deiner Seite in der Liste sieht.
 - **Benachrichtigungen einstellen**: worüber dich die App auf diesem Gerät und, wenn die {kompanie.name} den Mailversand eingerichtet hat, per E-Mail benachrichtigt, auch die Nachrichten vom Brett per E-Mail (siehe [Benachrichtigungen](seite:benachrichtigungen)).
 - **Signatur**: dein Gruß für Nachrichten am Brett, mit Text und Bildern (für {rolle.member}, Anwärter und alle, die am Brett schreiben). Mehr dazu steht auf der Hilfeseite **Signatur**.
 - **Darstellung**: **Wie Gerät**, **Hell** oder **Dunkel**.
@@ -42,13 +41,6 @@ Die App bringt alles selbst in die richtige Form: Leerzeichen in der E-Mail-Adre
 3. Tippe auf **Geburtstag speichern**.
 
 Alles Weitere zu den Schaltern steht auf der Hilfeseite **{bereich.birthdays}**.
-
-### Deinen Eintritt eintragen
-1. Trage in der Karte **Eintritt** unter **Datum oder Jahr** das Datum ein (z. B. 12.03.2005) oder nur das Jahr (z. B. 2005).
-2. Wähle unter **Auf meiner Seite unter „{bereich.directory}“**, wer es auf deiner Seite sieht: **Nicht anzeigen**, **Mitgliedern anzeigen** oder **Öffentlich anzeigen** (jeder mit der Adresse der App, auch ohne Anmeldung).
-3. Tippe auf **Eintritt speichern**.
-
-Mit **Entfernen** löschst du den Eintritt wieder. Der Eintritt darf nicht in der Zukunft liegen.
 
 ### Die Darstellung festlegen
 1. Tippe in der Karte **Darstellung** auf **Hell** oder **Dunkel**. Die App bleibt dann so, auch wenn dein Gerät umschaltet (z. B. abends in den Dunkelmodus).
