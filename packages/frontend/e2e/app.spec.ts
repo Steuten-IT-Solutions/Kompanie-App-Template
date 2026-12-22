@@ -9456,6 +9456,12 @@ test('Kacheln anordnen: ziehen, Breite, Tastatur, je Konto gespeichert, Zurück-
         return `${(e as HTMLElement).dataset.tile}@${s.gridColumn.replace(' / span ', '+')}/${s.gridRow}`;
       }),
     );
+  // Kurz nach dem Öffnen lädt die App bei einer neueren Seite einmal selbst neu (pageUpdate.ts): Ein Ablesen mitten darin
+  // bricht mit einem Fehler ab. toPass versucht es dann erneut, expect.poll nicht.
+  const expectLayout = (want: string[]) =>
+    expect(async () => {
+      expect(await layout()).toEqual(want);
+    }).toPass({ timeout: 15_000 });
   const id = (entry: string | undefined) => entry?.split('@')[0] ?? '';
   const put = () => page.waitForResponse((r) => r.url().includes('/me/tiles') && r.request().method() === 'PUT');
 
@@ -9513,7 +9519,7 @@ test('Kacheln anordnen: ziehen, Breite, Tastatur, je Konto gespeichert, Zurück-
 
   // Bleibt nach dem Neuladen; gilt nur für dieses Konto
   await page.reload();
-  await expect.poll(layout).toEqual(arranged);
+  await expectLayout(arranged);
   await login(page, 'admin', ADMIN_PASSWORD);
   await page.locator('.tabbar').getByRole('button', { name: MANAGER }).click();
   await expect.poll(async () => (await layout())[0]?.split('@')[1]).toBe('1+1/1');
@@ -9521,16 +9527,16 @@ test('Kacheln anordnen: ziehen, Breite, Tastatur, je Konto gespeichert, Zurück-
   // Zurücksetzen: wieder die Vorgabe
   await login(page, 'verwalter');
   await page.locator('.tabbar').getByRole('button', { name: MANAGER }).click();
-  await expect.poll(layout).toEqual(arranged);
+  await expectLayout(arranged);
   await page.getByRole('button', { name: 'Kacheln anordnen' }).click();
   const removed = page.waitForResponse((r) => r.url().includes('/me/tiles') && r.request().method() === 'DELETE');
   await page.locator('.tile-arrange').getByRole('button', { name: 'Zurücksetzen' }).click();
   await askOk(page);
   expect((await removed).status()).toBeLessThan(300);
-  await expect.poll(layout).toEqual(before);
+  await expectLayout(before);
   await page.getByRole('button', { name: 'Fertig' }).click();
   await page.reload();
-  await expect.poll(layout).toEqual(before);
+  await expectLayout(before);
 });
 
 test('Kacheln: Admin legt ein Raster als Vorgabe für alle fest, gilt ohne eigene Anordnung, Vorgabe löschen', async ({ page }) => {
