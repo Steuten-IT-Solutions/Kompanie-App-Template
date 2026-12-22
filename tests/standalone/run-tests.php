@@ -320,6 +320,8 @@ try {
     $c->ok(($man['start_url'] ?? '') === $base && str_starts_with($man['icons'][0]['src'] ?? '', $base . 'app/icons/icon-192.png'), 'Manifest mit Start-Adresse und Icons');
     // Drehbar (Querformat), nicht auf hochkant festgelegt
     $c->ok(($man['orientation'] ?? '') === 'any', 'Manifest: Ausrichtung frei');
+    // Teilen an die App (Bilder, Videos): POST an die Adresse der App, im Bereich des Service Workers
+    $c->ok(($man['share_target']['action'] ?? '') === $base . '?kompanie-teilen=1' && ($man['share_target']['method'] ?? '') === 'POST', 'Manifest: Ziel beim Teilen');
     // Immer neu prüfen, damit Chrome Änderungen in installierte Apps übernimmt; mit ETag meist 304 ohne Inhalt.
     $manRes = $d->send('GET', $base . 'index.php?r=/manifest.webmanifest', [], null);
     $manEtag = (string) ($manRes[2]['etag'] ?? '');

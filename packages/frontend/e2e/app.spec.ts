@@ -111,6 +111,13 @@ async function openKonto(page: Page) {
   await expect(logout).toBeVisible();
 }
 
+/** Auf der Konto-Seite einen Bereich aufklappen (alle beginnen eingeklappt); bleibt offen, wenn er es schon ist. */
+async function kontoBereich(page: Page, name: string) {
+  const toggle = page.locator('.account-fold > h3').getByRole('button', { name, exact: true });
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+}
+
 /** Auf der Seite eines Mitglieds in der Verwaltung „Konto und Rolle“ aufklappen (ganz unten). */
 async function memberAccount(page: Page) {
   const toggle = page.locator('.member-account .fold-toggle');
@@ -2712,6 +2719,142 @@ test('Galerie: Bilder einreichen, prüfen, freigeben und ablehnen (Issue #286)',
   expect(status).toBe(200);
 });
 
+test('Galerie: Bilder und Videos über das Teilen-Menü an die App schicken (share_target)', async ({ page }) => {
+  test.setTimeout(150_000);
+  const n = Date.now() % 1000000;
+  const title = `Geteilt ${n}`;
+  await login(page, 'admin', ADMIN_PASSWORD);
+  const albumId = await page.evaluate(async (title) => {
+    const cfg = window.KOMPANIE_CONFIG!;
+    const headers = { 'Content-Type': 'application/json', [cfg.csrf.header]: cfg.csrf.token };
+    await fetch(cfg.apiBase + 'admin/settings', {
+      method: 'PATCH',
+      credentials: 'same-origin',
+      headers,
+      body: JSON.stringify({ gallery_submissions: '1' }),
+    });
+    const res = await fetch(cfg.apiBase + 'admin/gallery/albums', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers,
+      body: JSON.stringify({ title, year: 2026 }),
+    });
+    return ((await res.json()) as { id: number }).id;
+  }, title);
+  expect(albumId).toBeGreaterThan(0);
+
+  // Das Manifest meldet die App als Ziel für Bilder und Videos; die Adresse liegt im Bereich des Service Workers.
+  const share = await page.evaluate(async () => {
+    const href = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')!.href;
+    return (
+      (await (await fetch(href)).json()) as {
+        share_target: { action: string; method: string; enctype: string; params: { files: { name: string; accept: string[] }[] } };
+      }
+    ).share_target;
+  });
+  expect(share.method).toBe('POST');
+  expect(share.enctype).toBe('multipart/form-data');
+  expect(share.params.files[0].accept).toEqual(expect.arrayContaining(['image/jpeg', 'video/mp4', '.webm']));
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
+  expect(share.action.startsWith(scope)).toBe(true);
+
+  // Teilen nachstellen, wie es Android tut: Formular per POST an die Adresse aus dem Manifest.
+  const shareFiles = (files: { name: string; type: string; b64: string }[]) =>
+    page.evaluate(
+      ({ action, field, files }) => {
+        const list = new DataTransfer();
+        for (const f of files) list.items.add(new File([Uint8Array.from(atob(f.b64), (c) => c.charCodeAt(0))], f.name, { type: f.type }));
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.enctype = 'multipart/form-data';
+        form.action = action;
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.name = field;
+        input.multiple = true;
+        input.files = list.files;
+        form.append(input);
+        document.body.append(form);
+        form.submit();
+      },
+      { action: share.action, field: share.params.files[0].name, files },
+    );
+  const png = { name: 'bild', type: 'image/png', b64: PNG.buffer.toString('base64') };
+
+  // Ein Bild ohne Endung (bekommt sie vom Typ), ein Video und eine Datei, die die Galerie nicht annimmt. Wer die Galerie
+  // verwaltet, landet beim direkten Hochladen und kann von dort zum Einreichen wechseln.
+  await shareFiles([
+    png,
+    { name: 'clip.webm', type: 'video/webm', b64: WEBM.buffer.toString('base64') },
+    { name: 'notiz.txt', type: 'text/plain', b64: Buffer.from('text').toString('base64') },
+  ]);
+  await expect(page).toHaveURL(/#\/galerie\/geteilt$/);
+  expect(page.url()).not.toContain('kompanie-teilen');
+  const direct = page.locator('form', { hasText: 'Geteilte Bilder und Videos hochladen' });
+  await expect(direct.getByRole('status')).toHaveText(
+    '1 Bild und 1 Video aus dem Teilen. Sie kommen ohne Prüfung direkt ins Album. 1 geteilte Datei hat ein Format, das die Galerie nicht annimmt.',
+  );
+  await direct.getByRole('button', { name: 'Stattdessen zur Prüfung einreichen' }).click();
+  await expect(page).toHaveURL(/#\/galerie\/einreichen$/);
+  expect(page.url()).not.toContain('kompanie-teilen');
+  const form = page.locator('form', { hasText: 'Bilder und Videos einreichen' });
+  await expect(form.getByRole('status')).toHaveText(
+    '1 Bild und 1 Video aus dem Teilen übernommen. Wähle das Album und reiche sie ein. 1 geteilte Datei hat ein Format, das die Galerie nicht annimmt.',
+  );
+  await expect(form.locator('.file-input-name')).toHaveText('2 Dateien ausgewählt');
+  await form.getByLabel('Album').selectOption({ label: `2026 · ${title}` });
+  await form.getByLabel('Ich habe die Rechte an den Bildern und Videos, und die erkennbaren Personen sind einverstanden.').check();
+  await form.getByRole('button', { name: 'Einreichen' }).click();
+  await expect(page.locator('.toast')).toHaveText('1 Bild und 1 Video eingereicht');
+  const mine = page.locator('.gallery-upload', { hasText: title });
+  await expect(mine).toHaveCount(2);
+  await expect(mine.filter({ hasText: 'bild.jpg' })).toHaveCount(1); // als JPG gespeichert
+  await expect(form.getByRole('status')).toHaveCount(0);
+  // Eingereicht: Beim nächsten Öffnen ist nichts mehr vorausgewählt.
+  await page.reload();
+  await expect(form.locator('.file-input-name')).toHaveText('Keine Dateien ausgewählt');
+  expect(await page.evaluate(() => caches.has('kompanie-geteilt-v1'))).toBe(false);
+
+  // Direkt ins Album hochladen (ohne Prüfung), danach öffnet sich das Album
+  await shareFiles([png]);
+  await expect(page).toHaveURL(/#\/galerie\/geteilt$/);
+  await expect(direct.getByRole('status')).toHaveText('1 Bild aus dem Teilen. Sie kommen ohne Prüfung direkt ins Album.');
+  await expect(direct.getByRole('button', { name: 'Hochladen' })).toBeDisabled();
+  await direct.getByLabel('Album').selectOption({ label: `2026 · ${title}` });
+  await direct.getByRole('button', { name: 'Hochladen' }).click();
+  // Der Service Worker steuert die Seite: Mit Background Fetch lädt Chromium selbst hoch, die App geht zur Übersicht.
+  // Die Meldung „hochgeladen“ kommt vom Service Worker; Chromium schickt ihm das Ende hier erst nach etwa 30 Sekunden.
+  await expect(page.locator('.toast')).toHaveText(/^Lädt im Hintergrund hoch/);
+  await expect(page).toHaveURL(/#\/galerie$/);
+  await expect(page.locator('.toast')).toHaveText('1 Bild hochgeladen', { timeout: 60000 });
+  expect(await page.evaluate(() => caches.has('kompanie-geteilt-v1'))).toBe(false);
+  const uploads = await page.evaluate(async (id) => {
+    const cfg = window.KOMPANIE_CONFIG!;
+    const res = await fetch(cfg.apiBase + `admin/gallery/albums/${id}`, {
+      credentials: 'same-origin',
+      headers: { [cfg.csrf.header]: cfg.csrf.token },
+    });
+    return ((await res.json()) as { uploads: { name: string; intern: boolean }[] }).uploads;
+  }, albumId);
+  expect(uploads.map((u) => [u.name, u.intern])).toEqual([['bild.jpg', false]]);
+
+  const status = await page.evaluate(async (id) => {
+    const cfg = window.KOMPANIE_CONFIG!;
+    const headers = { 'Content-Type': 'application/json', [cfg.csrf.header]: cfg.csrf.token };
+    await fetch(cfg.apiBase + 'admin/settings', {
+      method: 'PATCH',
+      credentials: 'same-origin',
+      headers,
+      body: JSON.stringify({ gallery_submissions: '0' }),
+    });
+    return (await fetch(cfg.apiBase + `admin/gallery/albums/${id}`, { method: 'DELETE', credentials: 'same-origin', headers })).status;
+  }, albumId);
+  expect(status).toBe(200);
+});
+
 test('Ehemalig eintragen: Vorschau der endenden Ämter, danach enden sie mit dem Austrittsjahr (Issue #181)', async ({ page }) => {
   const id = Date.now() % 1000000;
   const flag = `Fahne ${id}`;
@@ -3368,15 +3511,16 @@ test('Mitglied ändert sein Passwort und bleibt angemeldet', async ({ page }) =>
   const NEW = 'Neues-Testpasswort-1';
   await login(page, 'mitglied2');
   await openKonto(page);
+  await kontoBereich(page, 'Passwort ändern');
 
   await page.getByLabel('Aktuelles Passwort').fill('falsch');
   await page.getByLabel(/^Neues Passwort \(/).fill(NEW);
   await page.getByLabel('Neues Passwort wiederholen').fill(NEW);
-  await page.getByRole('button', { name: 'Passwort ändern' }).click();
+  await page.locator('form').getByRole('button', { name: 'Passwort ändern' }).click();
   await expect(page.locator('.form-error')).toHaveText('Das aktuelle Passwort ist falsch.');
 
   await page.getByLabel('Aktuelles Passwort').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Passwort ändern' }).click();
+  await page.locator('form').getByRole('button', { name: 'Passwort ändern' }).click();
   await expect(page.locator('.toast')).toContainText('Passwort geändert');
   await shot(page, '9-konto');
 
@@ -3386,10 +3530,11 @@ test('Mitglied ändert sein Passwort und bleibt angemeldet', async ({ page }) =>
 
   await login(page, 'mitglied2', NEW);
   await openKonto(page);
+  await kontoBereich(page, 'Passwort ändern');
   await page.getByLabel('Aktuelles Passwort').fill(NEW);
   await page.getByLabel(/^Neues Passwort \(/).fill(PASSWORD);
   await page.getByLabel('Neues Passwort wiederholen').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Passwort ändern' }).click();
+  await page.locator('form').getByRole('button', { name: 'Passwort ändern' }).click();
   await expect(page.locator('.toast')).toContainText('Passwort geändert');
 });
 
@@ -3398,6 +3543,7 @@ test('Mitglied wählt die Darstellung hell oder dunkel unabhängig vom Gerät', 
   await page.emulateMedia({ colorScheme: 'light' });
   await login(page, 'mitglied2');
   await openKonto(page);
+  await kontoBereich(page, 'Darstellung');
   const choice = page.getByRole('navigation', { name: 'Darstellung' });
   await expect(choice.getByRole('button', { name: 'Wie Gerät' })).toHaveAttribute('aria-pressed', 'true');
   const light = await bg();
@@ -3417,6 +3563,8 @@ test('Mitglied wählt die Darstellung hell oder dunkel unabhängig vom Gerät', 
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   expect(await bg()).toBe(light);
+  // Nach dem Neuladen ist der Bereich wieder eingeklappt.
+  await kontoBereich(page, 'Darstellung');
   await expect(page.getByRole('navigation', { name: 'Darstellung' }).getByRole('button', { name: 'Hell' })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -3451,6 +3599,7 @@ test('Knopf in der Kopfzeile wechselt hell und dunkel, auch ohne Anmeldung', asy
   await login(page, 'mitglied2');
   await expect(page.locator('.topbar').getByRole('button', { name: 'Konto' })).toHaveCount(0);
   await openKonto(page);
+  await kontoBereich(page, 'Darstellung');
   const choice = page.getByRole('navigation', { name: 'Darstellung' });
   await page.locator('.topbar').getByRole('button', { name: 'Helle Darstellung' }).click();
   await expect(choice.getByRole('button', { name: 'Hell' })).toHaveAttribute('aria-pressed', 'true');
@@ -3684,6 +3833,7 @@ test.describe('Android', () => {
     await expect(page.locator('.tabbar').getByRole('button', { name: 'Meins' })).toBeVisible();
     await expect(once).toHaveCount(0);
     await openKonto(page);
+    await kontoBereich(page, 'Benachrichtigungen');
     await page.getByRole('button', { name: 'Benachrichtigungen einstellen' }).click();
     await expect(page.getByLabel('Punkte: neue Einträge')).toBeChecked();
     await expect(page.getByLabel('Kasse: neue Einträge')).toBeChecked();
@@ -3763,6 +3913,7 @@ test.describe('Android', () => {
     await expect(page.getByText('Benachrichtigungen sind an')).toBeVisible();
     await expect(hint).toHaveCount(0);
     await openKonto(page);
+    await kontoBereich(page, 'Benachrichtigungen');
     await page.getByRole('button', { name: 'Benachrichtigungen einstellen' }).click();
     for (const label of [
       'Punkte: neue Einträge',
@@ -4280,10 +4431,11 @@ test('Vorschau: Admin sieht die App als Mitglied und ohne Anmeldung, nur zum Ans
 
   // Nur ansehen: Der Server lehnt Änderungen ab, die App zeigt die Meldung.
   await openKonto(page);
+  await kontoBereich(page, 'Passwort ändern');
   await page.getByLabel('Aktuelles Passwort').fill(ADMIN_PASSWORD);
   await page.getByLabel(/^Neues Passwort \(/).fill('Vorschau-Passwort-1');
   await page.getByLabel('Neues Passwort wiederholen').fill('Vorschau-Passwort-1');
-  await page.getByRole('button', { name: 'Passwort ändern' }).click();
+  await page.locator('form').getByRole('button', { name: 'Passwort ändern' }).click();
   await expect(page.locator('.form-error')).toHaveText('In der Vorschau kannst du nichts ändern.');
   await expect(banner).toBeVisible();
 
@@ -4614,6 +4766,7 @@ test('iPhone: Banner führt zur bebilderten Installationsanleitung', async ({ pa
 
   await login(page, 'mitglied1');
   await openKonto(page);
+  await kontoBereich(page, 'App aufs Handy holen');
   await page.getByRole('button', { name: 'App installieren' }).click();
   await expect(page.locator('.topbar-title')).toHaveText('App installieren');
 });
@@ -4939,6 +5092,7 @@ test('Sprachen: Admin schaltet Englisch ein, Flagge oben, Wahl gilt am Konto, zu
     await menu.locator('.admin-menu-toggle').click();
     await menu.locator('.admin-menu-list').getByRole('button', { name: 'Account', exact: true }).click();
   }
+  await kontoBereich(page, 'Language');
   const card = page.locator('.account-card', { hasText: 'Language' });
   await expect(card.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true');
   await card.getByRole('button', { name: 'Deutsch' }).click();
@@ -8221,6 +8375,7 @@ test('Schwarzes Brett: Signatur einrichten (Sprung ins Konto, Entwurf bleibt), e
   await login(page, 'admin', ADMIN_PASSWORD);
   // Ausgangslage: keine Signatur
   await openKonto(page);
+  await kontoBereich(page, 'Signatur');
   const signatureCard = page.locator('.signature-card');
   // Erst wenn die Signatur geladen ist, steht fest, ob es eine gibt (sonst bliebe eine aus einem früheren Lauf stehen).
   await expect(
@@ -8270,6 +8425,7 @@ test('Schwarzes Brett: Signatur einrichten (Sprung ins Konto, Entwurf bleibt), e
 
   // Signatur ändern: die Nachricht bleibt, wie sie ist.
   await openKonto(page);
+  await kontoBereich(page, 'Signatur');
   await page.locator('.signature-card').getByRole('button', { name: 'Ändern' }).click();
   await page.locator('.signature-card').getByLabel('Signatur').fill('Ganz andere Signatur');
   await page.locator('.signature-card').getByRole('button', { name: 'Speichern' }).click();
@@ -8632,6 +8788,7 @@ test('Geburtstage: Mitglied trägt seinen ein, ein anderes sieht ihn unter „An
   autoAsk(member);
   await login(member, 'mitglied1');
   await openKonto(member);
+  await kontoBereich(member, 'Geburtstag');
   const card = member.locator('.birthday-card');
   await card.getByLabel('Tag').selectOption(String(in3.getDate()));
   await card.getByLabel('Monat').selectOption(String(in3.getMonth() + 1));
@@ -8716,6 +8873,8 @@ test('Seite in der Mitgliederliste: Geburtstag und Eintrittsjahr nur, wem das Mi
   autoAsk(member);
   await login(member, 'mitglied2');
   await openKonto(member);
+  await kontoBereich(member, 'Geburtstag');
+  await kontoBereich(member, 'Eintritt');
   const birthday = member.locator('.birthday-card');
   await birthday.getByLabel('Tag').selectOption('12');
   await birthday.getByLabel('Monat').selectOption('3');
@@ -8738,6 +8897,8 @@ test('Seite in der Mitgliederliste: Geburtstag und Eintrittsjahr nur, wem das Mi
     '01.04.2005',
   );
   await openKonto(member);
+  await kontoBereich(member, 'Geburtstag');
+  await kontoBereich(member, 'Eintritt');
 
   // Ein anderes Mitglied sieht beides auf der Seite.
   const today = new Date();
@@ -9295,6 +9456,12 @@ test('Kacheln anordnen: ziehen, Breite, Tastatur, je Konto gespeichert, Zurück-
         return `${(e as HTMLElement).dataset.tile}@${s.gridColumn.replace(' / span ', '+')}/${s.gridRow}`;
       }),
     );
+  // Kurz nach dem Öffnen lädt die App bei einer neueren Seite einmal selbst neu (pageUpdate.ts): Ein Ablesen mitten darin
+  // bricht mit einem Fehler ab. toPass versucht es dann erneut, expect.poll nicht.
+  const expectLayout = (want: string[]) =>
+    expect(async () => {
+      expect(await layout()).toEqual(want);
+    }).toPass({ timeout: 15_000 });
   const id = (entry: string | undefined) => entry?.split('@')[0] ?? '';
   const put = () => page.waitForResponse((r) => r.url().includes('/me/tiles') && r.request().method() === 'PUT');
 
@@ -9352,7 +9519,7 @@ test('Kacheln anordnen: ziehen, Breite, Tastatur, je Konto gespeichert, Zurück-
 
   // Bleibt nach dem Neuladen; gilt nur für dieses Konto
   await page.reload();
-  await expect.poll(layout).toEqual(arranged);
+  await expectLayout(arranged);
   await login(page, 'admin', ADMIN_PASSWORD);
   await page.locator('.tabbar').getByRole('button', { name: MANAGER }).click();
   await expect.poll(async () => (await layout())[0]?.split('@')[1]).toBe('1+1/1');
@@ -9360,16 +9527,16 @@ test('Kacheln anordnen: ziehen, Breite, Tastatur, je Konto gespeichert, Zurück-
   // Zurücksetzen: wieder die Vorgabe
   await login(page, 'verwalter');
   await page.locator('.tabbar').getByRole('button', { name: MANAGER }).click();
-  await expect.poll(layout).toEqual(arranged);
+  await expectLayout(arranged);
   await page.getByRole('button', { name: 'Kacheln anordnen' }).click();
   const removed = page.waitForResponse((r) => r.url().includes('/me/tiles') && r.request().method() === 'DELETE');
   await page.locator('.tile-arrange').getByRole('button', { name: 'Zurücksetzen' }).click();
   await askOk(page);
   expect((await removed).status()).toBeLessThan(300);
-  await expect.poll(layout).toEqual(before);
+  await expectLayout(before);
   await page.getByRole('button', { name: 'Fertig' }).click();
   await page.reload();
-  await expect.poll(layout).toEqual(before);
+  await expectLayout(before);
 });
 
 test('Kacheln: Admin legt ein Raster als Vorgabe für alle fest, gilt ohne eigene Anordnung, Vorgabe löschen', async ({ page }) => {

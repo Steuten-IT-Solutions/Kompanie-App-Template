@@ -61,6 +61,15 @@
  *   liefert weniger, als ein 4K-Handyvideo braucht. Der Service Worker beantwortet die Anfrage des Players (Range ab einer
  *   Stelle) mit vielen Ausschnitten am Stück, von denen VIDEO_PARALLEL gleichzeitig unterwegs sind. Nichts
  *   wird gespeichert. Nur für den Player (destination video); fetch() der App (Herunterladen) geht direkt.
+ * - Teilen an die App (share_target im Manifest, Http\ShareTarget): Teilt jemand Bilder oder Videos an die installierte
+ *   App, kommen sie per POST an die Adresse der App mit ?kompanie-teilen=1. Der Service Worker legt sie im Speicher
+ *   SHARE_CACHE ab (die vorigen fallen weg) und öffnet #/galerie/geteilt: Wer die Galerie verwaltet, lädt sie dort direkt
+ *   in ein Album hoch, alle anderen reichen sie ein (sharedFiles.ts). Zum Server geht dabei nichts.
+ * - Hochladen im Hintergrund (Background Fetch, src/uploadQueue.ts): Ist der Browser mit einem Auftrag fertig (oder
+ *   gescheitert), schließt der Service Worker die Videos ab, vermerkt im Auftrag (Speicher UPLOAD_CACHE), was angekommen
+ *   ist, und meldet es in der Benachrichtigung und den Fenstern der App ({type: 'kompanie-upload', title}). Was fehlt,
+ *   lädt die App beim nächsten Öffnen selbst nach. Antippen der Benachrichtigung öffnet die App beim Album bzw. beim
+ *   Einreichen.
  * Wo API und Programmdateien liegen, steht in den Parametern ?api=…&assets=…
  * Beim Abmelden löscht die App alle Speicher.
  */
@@ -83,6 +92,15 @@ const PHOTOS_MAX = 600;
 const PHOTOS_LARGE_MAX = 80;
 const IMAGES_CACHE = 'kompanie-bilder-v1';
 const IMAGES_MAX = 500;
+/** An die App geteilte Bilder und Videos, bis sie eingereicht sind (gleich in src/sharedFiles.ts). */
+const SHARE_CACHE = 'kompanie-geteilt-v1';
+const SHARE_PARAM = 'kompanie-teilen';
+const SHARE_FIELD = 'media';
+/** Aufträge zum Hochladen in die Galerie und ihre Dateien (gleich in src/uploadQueue.ts). */
+const UPLOAD_CACHE = 'kompanie-hochladen-v1';
+// Nummer der Datei und Anfang des Stücks in der Adresse jeder Anfrage (eigene Kopfzeilen fehlen in den Ergebnissen)
+const UPLOAD_PART_PARAM = 'kompanie-teil';
+const UPLOAD_OFFSET_PARAM = 'kompanie-ab';
 // Gerüste der Seiten, von der App selbst gespeichert (src/skeleton.tsx); bleiben bei einem Update.
 const VIEWS_CACHE = 'kompanie-ansicht-';
 const params = new URL(self.location.href).searchParams;
@@ -180,6 +198,8 @@ self.addEventListener('activate', (event) => {
                   HELP_IMAGES_CACHE,
                   PHOTOS_CACHE,
                   IMAGES_CACHE,
+                  SHARE_CACHE,
+                  UPLOAD_CACHE,
                 ].includes(k) && !k.startsWith(VIEWS_CACHE),
             )
             .map((k) => caches.delete(k)),
@@ -893,9 +913,45 @@ async function announce(key, ok) {
   for (const w of windows) w.postMessage({ type: 'kompanie-data', url: key });
 }
 
+/**
+ * Geteilte Bilder und Videos entgegennehmen: im Speicher ablegen (je Datei eine Antwort mit Name und Änderungszeit in
+ * Kopfzeilen, Schlüssel in Reihenfolge) und mit 303 zu #/galerie/geteilt weiterleiten. Die Adresse der App
+ * bleibt dabei dieselbe (ohne den Parameter), damit sie als App-Seite gilt.
+ */
+async function receiveShare(request, url) {
+  const target = new URL(url.href);
+  target.searchParams.delete(SHARE_PARAM);
+  target.hash = '#/galerie/geteilt';
+  try {
+    const form = await request.formData();
+    const files = form.getAll(SHARE_FIELD).filter((f) => typeof f !== 'string');
+    await caches.delete(SHARE_CACHE);
+    const cache = await caches.open(SHARE_CACHE);
+    const stamp = Date.now();
+    for (const [i, file] of files.entries()) {
+      const headers = new Headers({
+        'Content-Type': file.type || 'application/octet-stream',
+        'X-Kompanie-Name': encodeURIComponent(file.name || ''),
+        'X-Kompanie-Modified': String(file.lastModified || stamp),
+      });
+      await cache.put(
+        self.registration.scope + '?kompanie-geteilt=' + stamp + '-' + String(i).padStart(4, '0'),
+        new Response(file, { headers }),
+      );
+    }
+  } catch {
+    // Nicht lesbar oder kein Platz: Die App öffnet das Formular trotzdem, dort lassen sich Dateien von Hand wählen.
+  }
+  return Response.redirect(target.href, 303);
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
+  if (request.method === 'POST' && url.origin === self.location.origin && url.searchParams.has(SHARE_PARAM)) {
+    event.respondWith(receiveShare(request, url));
+    return;
+  }
   if (request.method !== 'GET') {
     // Eigene Änderung: Nichts gilt mehr als eben frisch geholt.
     // Ausnahme wie in der App (api.ts): die Abfrage des Push-Status beim Start ändert nichts an den Daten.
@@ -953,6 +1009,179 @@ self.addEventListener('fetch', (event) => {
         : networkFirst(request, undefined, 0, event),
     );
   }
+});
+
+/** Auftrag zum Hochladen mit dieser Kennung: { cache, key, job } oder null (gehört nicht der App). */
+async function uploadJob(id) {
+  const cache = await caches.open(UPLOAD_CACHE);
+  for (const key of await cache.keys()) {
+    const url = new URL(key.url);
+    if (url.searchParams.get('kompanie-hochladen') === id && !url.searchParams.has('datei')) {
+      const res = await cache.match(key);
+      const job = res ? await res.json().catch(() => null) : null;
+      return job ? { cache, key, job } : null;
+    }
+  }
+  return null;
+}
+
+/** POST an die API mit den Angaben aus dem Auftrag; abgelaufenes CSRF-Token: einmal ein neues holen. */
+async function uploadApi(job, path, body) {
+  const send = (token) =>
+    fetch(job.api.apiBase.replace(/\/$/, '') + path, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'X-Kompanie-Lang': job.api.locale,
+        [job.api.csrfHeader]: token,
+      },
+      body: JSON.stringify(body),
+    });
+  let res = await send(job.api.csrfToken);
+  if (res.status === 403) {
+    const data = await res
+      .clone()
+      .json()
+      .catch(() => null);
+    if (data && ['csrf_invalid', 'rest_cookie_invalid_nonce'].includes(data.code)) {
+      const fresh = await fetch(job.api.refreshUrl, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+        .then((r) => r.json())
+        .catch(() => null);
+      if (fresh && typeof fresh.token === 'string' && fresh.token !== '') {
+        job.api.csrfToken = fresh.token;
+        res = await send(fresh.token);
+      }
+    }
+  }
+  return res;
+}
+
+/**
+ * Browser ist mit einem Auftrag fertig, gescheitert oder er wurde abgebrochen: festhalten, was angekommen ist, Videos
+ * abschließen, Auftrag löschen (alles da) oder für die App liegen lassen, Bescheid geben.
+ */
+async function finishUploads(event) {
+  const reg = event.registration;
+  const found = await uploadJob(reg.id);
+  if (!found) return;
+  const { cache, key, job } = found;
+  // Wie eine eigene Änderung: Gespeicherte Daten (Einreichungen, Album) kommen danach zuerst wieder aus dem Netz.
+  announced.clear();
+  changedAt = Date.now();
+  await (await caches.open(DATA_CACHE)).put(CHANGED_KEY, new Response(String(changedAt)));
+  const deleteFiles = () => Promise.all([cache.delete(key), ...job.files.map((_, i) => cache.delete(key.url + '&datei=' + i))]);
+  if (event.type === 'backgroundfetchabort') {
+    // Abgebrochen (in der Benachrichtigung): nichts mehr nachladen, begonnene Videos verwerfen
+    await Promise.all(
+      job.files
+        .filter((f) => f.video && f.upload && f.state === 'open')
+        .map((f) => uploadApi(job, '/gallery/video-uploads/cancel', { upload: f.upload }).catch(() => undefined)),
+    );
+    await deleteFiles();
+    return;
+  }
+  const parts = new Map();
+  for (const record of await reg.matchAll()) {
+    const sent = new URL(record.request.url);
+    const part = Number(sent.searchParams.get(UPLOAD_PART_PARAM));
+    const at = sent.searchParams.get(UPLOAD_OFFSET_PARAM);
+    let ok = false;
+    let message = '';
+    try {
+      const res = await record.responseReady;
+      ok = res.ok;
+      if (!ok) message = ((await res.json().catch(() => null)) || {}).message || 'HTTP ' + res.status;
+    } catch {
+      // kam nicht an: bleibt offen
+    }
+    const p = parts.get(part) || { ok: 0, bad: 0, message: '' };
+    if (ok) p.ok++;
+    else p.bad++;
+    if (message) p.message = message;
+    parts.set(part, p);
+    const f = job.files[part];
+    if (ok && f && f.video && at !== null) f.sent = [...new Set([...(f.sent || []), Number(at)])];
+  }
+  // Erfolg heißt: Jede Anfrage bekam eine Antwort mit Status 2xx. Dann gilt alles als angekommen, auch falls die
+  // Zuordnung über die Adresse einmal fehlt (sonst lüde die App alles noch einmal hoch).
+  const success = event.type === 'backgroundfetchsuccess';
+  for (const [i, f] of job.files.entries()) {
+    if (f.state !== 'open') continue;
+    if (success && !f.video) {
+      f.state = 'done';
+      continue;
+    }
+    if (success && f.video) {
+      f.sent = [];
+      for (let at = 0; at < f.size; at += f.chunkSize) f.sent.push(at);
+    }
+    const p = parts.get(i) || { ok: 0, bad: 0, message: '' };
+    if (!success && !parts.has(i)) continue;
+    if (!f.video) {
+      // Abgelehnt (z. B. Format): bleibt abgelehnt; nicht angekommen: lädt die App nach
+      if (p.ok > 0) f.state = 'done';
+      else if (p.message) Object.assign(f, { state: 'failed', error: p.message });
+      continue;
+    }
+    let complete = true;
+    for (let at = 0; at < f.size; at += f.chunkSize) if (!(f.sent || []).includes(at)) complete = false;
+    if (!complete) continue;
+    try {
+      const res = await uploadApi(job, '/gallery/video-uploads/finish', {
+        upload: f.upload,
+        poster: f.poster ?? null,
+        width: f.width || 0,
+        height: f.height || 0,
+        duration: f.duration || 0,
+        intern: job.intern,
+        consent: job.purpose === 'submission',
+      });
+      if (res.ok) f.state = 'done';
+      else if (res.status < 500) {
+        Object.assign(f, { state: 'failed', error: ((await res.json().catch(() => null)) || {}).message || 'HTTP ' + res.status });
+      }
+    } catch {
+      // kein Netz: Die App schließt das Video beim nächsten Öffnen ab
+    }
+  }
+  job.background = false;
+  const done = job.files.filter((f) => f.state === 'done').length;
+  const title = done === job.files.length ? job.done : job.partly.replace('{done}', String(done));
+  if (job.files.some((f) => f.state === 'open')) {
+    await cache.put(key, new Response(JSON.stringify(job), { headers: { 'Content-Type': 'application/json' } }));
+  } else {
+    await deleteFiles();
+  }
+  // Erst die offenen Fenster, dann die Benachrichtigung: updateUI kann dauern (ohne Anzeige wartet Chromium bis zu einer
+  // halben Minute).
+  const windows = await self.clients.matchAll({ type: 'window' });
+  windows.forEach((c) => c.postMessage({ type: 'kompanie-upload', title, id: reg.id }));
+  if (typeof event.updateUI === 'function') await event.updateUI({ title }).catch(() => undefined);
+}
+
+self.addEventListener('backgroundfetchsuccess', (event) => event.waitUntil(finishUploads(event)));
+self.addEventListener('backgroundfetchfail', (event) => event.waitUntil(finishUploads(event)));
+self.addEventListener('backgroundfetchabort', (event) => event.waitUntil(finishUploads(event)));
+
+/** Benachrichtigung des Hochladens angetippt: App beim Album bzw. beim Einreichen öffnen. */
+self.addEventListener('backgroundfetchclick', (event) => {
+  event.waitUntil(
+    (async () => {
+      const found = await uploadJob(event.registration.id);
+      const route = found ? found.job.route : 'galerie';
+      const target = self.registration.scope + '#/' + route;
+      const windows = await self.clients.matchAll({ type: 'window' });
+      const open = windows.find((c) => c.url.startsWith(self.registration.scope));
+      if (open) {
+        await open.focus();
+        if ('navigate' in open) await open.navigate(target).catch(() => undefined);
+      } else {
+        await self.clients.openWindow(target);
+      }
+    })(),
+  );
 });
 
 /* Benachrichtigungen (Web Push, Issue #19). Der Server schickt verschlüsselt {title, body, route, tag, image?};

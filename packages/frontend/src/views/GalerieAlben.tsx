@@ -3,7 +3,8 @@ import { albumEditable, api, type GalleryAdminAlbum } from '../api';
 import { ErrorBox, Loading, useAsync } from '../ui';
 import { confirmAsk } from '../ask';
 import { InternToggle } from '../galleryIntern';
-import { VIDEO_ACCEPT, countFiles, isVideoFile, uploadAlbumVideo } from '../videoUpload';
+import { VIDEO_ACCEPT } from '../videoUpload';
+import { queueUpload, uploadResultText } from '../uploadQueue';
 import { t } from '../i18n';
 import { TranslationsHint } from '../language';
 
@@ -113,7 +114,7 @@ function AlbumUploads({
   onChanged: () => void;
   onDeleted: () => void;
 }) {
-  const { data, error, loading, reload, setData } = useAsync(() => api.galleryAdminAlbum(album.id), [album.id]);
+  const { data, error, loading, reload } = useAsync(() => api.galleryAdminAlbum(album.id), [album.id]);
   const [intern, setIntern] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -124,31 +125,26 @@ function AlbumUploads({
   async function upload(files: File[]) {
     setBusy(true);
     setActionError(null);
-    let done = 0;
+    setProgress(t('Lädt …'));
     try {
-      for (const f of files) {
-        const label = files.length > 1 ? t('Lädt {current} von {total} …', { current: done + 1, total: files.length }) : t('Lädt …');
-        setProgress(label);
-        if (isVideoFile(f)) {
-          setData(
-            await uploadAlbumVideo(f, {
-              albumId: album.id,
-              intern,
-              onProgress: (share) => setProgress(`${label} ${Math.floor(share * 100)} %`),
-            }),
-          );
-        } else {
-          setData(await api.uploadGalleryPhoto(album.id, f, intern));
-        }
-        done++;
-      }
-      onToast(t('{files} hochgeladen', { files: countFiles(files) }));
+      // Erst auf dem Gerät ablegen, dann im Hintergrund oder durch die App hochladen (uploadQueue.ts); unterbrochen geht
+      // es beim nächsten Öffnen weiter. Die Meldung „… hochgeladen“ kommt, wenn alles angekommen ist.
+      const r = await queueUpload({
+        files,
+        albumId: album.id,
+        purpose: 'album',
+        intern,
+        onPrepare: (share) => setProgress(t('Bereitet vor … {percent} %', { percent: Math.floor(share * 100) })),
+      });
+      const note = uploadResultText(r);
+      if (note && r.failed.length > 0) setActionError(note);
+      else if (note) onToast(note);
     } catch (e) {
-      const message = (e as Error).message;
-      setActionError(done > 0 ? t('{count} hochgeladen, dann: {message}', { count: done, message }) : message);
+      setActionError((e as Error).message);
     } finally {
       setProgress(null);
       setBusy(false);
+      reload();
       onChanged();
     }
   }

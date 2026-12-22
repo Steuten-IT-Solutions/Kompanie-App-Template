@@ -1,5 +1,7 @@
-# Pull Requests nach main kommen nur aus develop (Release, siehe docs/RELEASE.md). Alles andere geht zuerst
-# nach develop; ein PR von einem anderen Branch nach main wird hier rot. Außerdem muss CHANGELOG.md einen Abschnitt
+# Pull Requests nach main kommen nur aus develop (Release) oder aus einem Branch hotfix/… dieses Repos (dringende
+# Korrektur, siehe docs/RELEASE.md, Abschnitt „Hotfix“). Alles andere geht zuerst nach develop; ein PR von einem anderen
+# Branch nach main wird hier rot. Der Name des Checks bleibt „Quelle ist develop“, weil er im Ruleset von main als
+# Pflicht-Check steht. Außerdem muss CHANGELOG.md einen Abschnitt
 # für die Kern-Version aus VERSION haben, und „Unveröffentlicht“ muss leer sein.
 # Damit sie den Merge auch sperren: in den Einstellungen von main die Checks „Quelle ist develop“ und
 # „Changelog zur Version“ als Pflicht eintragen.
@@ -27,7 +29,11 @@ jobs:
             echo "OK: Release aus develop."
             exit 0
           fi
-          echo "::error::Pull Requests nach main nur aus develop (hier: $HEAD_REPO:$HEAD_REF). Bitte den Ziel-Branch auf develop ändern."
+          if [ "$HEAD_REPO" = "$REPO" ] && [[ "$HEAD_REF" == hotfix/?* ]]; then
+            echo "OK: Hotfix ($HEAD_REF). Danach main zurück nach develop mergen."
+            exit 0
+          fi
+          echo "::error::Pull Requests nach main nur aus develop oder hotfix/… (hier: $HEAD_REPO:$HEAD_REF). Bitte den Ziel-Branch auf develop ändern."
           exit 1
 
   changelog:

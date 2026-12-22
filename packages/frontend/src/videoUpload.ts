@@ -1,5 +1,3 @@
-import { api, ApiError, type GalleryAdminAlbumDetail, type GallerySubmission } from './api';
-import { readBase64 } from './backupFile';
 import { formatNumber } from './format';
 import { t, tn } from './i18n';
 
@@ -9,8 +7,6 @@ import { t, tn } from './i18n';
  */
 export const VIDEO_ACCEPT = '.mp4,.webm';
 export const MAX_VIDEO_BYTES = 1024 * 1024 * 1024;
-/** Versuche je Stück bei Netzfehlern oder Fehlern des Servers (5xx). */
-const ATTEMPTS = 3;
 /** Längste Kante des Standbilds */
 const POSTER_EDGE = 1600;
 
@@ -97,88 +93,9 @@ function sizeLabel(bytes: number): string {
     : `${formatNumber(Math.round(bytes / 1024 / 1024), { useGrouping: false })} MB`;
 }
 
-const wait = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
-
-interface Options {
-  albumId: number;
-  intern?: boolean;
-  /** Anteil 0 bis 1 */
-  onProgress?: (share: number) => void;
+/** Meldung, wenn ein Video größer ist als erlaubt (MAX_VIDEO_BYTES); sonst null. */
+export function tooBigMessage(file: { name: string; size: number }): string | null {
+  return file.size > MAX_VIDEO_BYTES
+    ? t('„{name}“ ist {size} groß, erlaubt sind höchstens 1 GB.', { name: file.name, size: sizeLabel(file.size) })
+    : null;
 }
-
-async function upload<T extends GalleryAdminAlbumDetail | GallerySubmission>(
-  file: File,
-  purpose: 'album' | 'submission',
-  { albumId, intern, onProgress }: Options,
-): Promise<T> {
-  if (file.size > MAX_VIDEO_BYTES) {
-    throw new Error(t('„{name}“ ist {size} groß, erlaubt sind höchstens 1 GB.', { name: file.name, size: sizeLabel(file.size) }));
-  }
-  const meta = await videoMeta(file);
-  const session = await api.startVideoUpload({ album_id: albumId, name: file.name, size: file.size, purpose });
-  try {
-    onProgress?.(0);
-    // Ein Stück schicken, bei Netzproblemen oder überlastetem Server noch einmal (der Server nimmt es nur einmal).
-    const send = async (offset: number, data: string) => {
-      for (let attempt = 1; ; attempt++) {
-        try {
-          return (await api.videoUploadChunk(session.id, offset, data)).received;
-        } catch (e) {
-          const retry = e instanceof ApiError && (e.status === 0 || e.status >= 500);
-          if (!retry || attempt >= ATTEMPTS) throw e;
-          await wait(1000 * attempt);
-        }
-      }
-    };
-    if (session.parallel && session.parallel > 1) {
-      // Mehrere Stücke zugleich: Jede Anfrage kostet auf langsamem Webspace rund eine Sekunde, bevor PHP überhaupt
-      // läuft; nacheinander wartet das Hochladen die meiste Zeit darauf. Jedes Stück beginnt an einer Grenze von
-      // chunk_size, der Server setzt sie an der richtigen Stelle zusammen.
-      const offsets: number[] = [];
-      for (let at = 0; at < file.size; at += session.chunk_size) offsets.push(at);
-      let next = 0;
-      let sent = 0;
-      let failed = false;
-      const worker = async () => {
-        while (next < offsets.length && !failed) {
-          const at = offsets[next++];
-          const piece = file.slice(at, at + session.chunk_size);
-          try {
-            await send(at, await readBase64(piece));
-          } catch (e) {
-            failed = true; // die anderen schicken nichts Neues mehr los
-            throw e;
-          }
-          sent += piece.size;
-          onProgress?.(sent / file.size);
-        }
-      };
-      await Promise.all(Array.from({ length: Math.min(session.parallel, offsets.length) }, worker));
-    } else {
-      // Ältere Server: nur in Reihenfolge
-      let offset = 0;
-      while (offset < file.size) {
-        offset = await send(offset, await readBase64(file.slice(offset, offset + session.chunk_size)));
-        onProgress?.(offset / file.size);
-      }
-    }
-    return await api.finishVideoUpload<T>({
-      upload: session.id,
-      poster: meta.poster,
-      width: meta.width,
-      height: meta.height,
-      duration: meta.duration,
-      intern,
-      consent: purpose === 'submission',
-    });
-  } catch (e) {
-    void api.cancelVideoUpload(session.id).catch(() => undefined);
-    throw e;
-  }
-}
-
-/** Video direkt in ein Album (manage_settings); Antwort wie beim Hochladen von Bildern */
-export const uploadAlbumVideo = (file: File, options: Options) => upload<GalleryAdminAlbumDetail>(file, 'album', options);
-
-/** Video einreichen (submit_gallery); das Einverständnis ist im Formular bestätigt */
-export const submitVideo = (file: File, options: Options) => upload<GallerySubmission>(file, 'submission', options);

@@ -10,6 +10,7 @@ use KompanieApp\Core\Domain\LoginProblemLog;
 use KompanieApp\Core\Http\DeviceReset;
 use KompanieApp\Core\Http\FileCache;
 use KompanieApp\Core\Http\ManifestIcons;
+use KompanieApp\Core\Http\ShareTarget;
 use KompanieApp\Core\I18n\I18n;
 
 /**
@@ -205,6 +206,7 @@ final class AppPage
             'background_color' => '#ffffff',
             'theme_color' => $c->primaryColor(),
             'icons' => ManifestIcons::entries($icons, self::distDir() . 'icons'),
+            'share_target' => ShareTarget::entry($app->env->appUrl()),
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         if (self::notModified(FileCache::contentEtag($body))) {
             return;

@@ -25,6 +25,7 @@ import { t } from './i18n';
 import { initTileLayouts } from './tileStore';
 import { afterLoad } from './afterLoad';
 import { onServiceWorkerMessage } from './earlyMessages';
+import { backgroundUploadFinished } from './uploadQueue';
 import { checkLoginOnStart } from './loginCheck';
 // Gewählte Schrift aus kompanie.json, lokal gebündelt (kein Abruf bei Google).
 import './generated/fonts';
@@ -100,6 +101,9 @@ if ('serviceWorker' in navigator && cfg) {
     if (e.data?.type === 'kompanie-data') dataUpdated();
     // Aktuelle App-Seite aus dem Hintergrund (Seite kam sofort aus dem Speicher)
     else if (e.data?.type === 'kompanie-page') handlePageMessage(e.data);
+    // Hochladen im Hintergrund fertig (uploadQueue.ts)
+    else if (e.data?.type === 'kompanie-upload' && typeof e.data.title === 'string')
+      backgroundUploadFinished(e.data.title, String(e.data.id ?? ''));
   });
   afterLoad(() => {
     // Der Service Worker erfährt so, wo API und Programmdateien liegen.

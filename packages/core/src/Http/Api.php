@@ -2027,6 +2027,9 @@ final class Api
                 'setupDone' => (bool) $a->settings->get(self::SETUP_SETTING, false),
                 // Fehlerprotokoll: bleibt auf dem Server, auch ohne Zustimmung zu den Statusmeldungen
                 'errorLog' => $a->telemetry()->log(),
+                // Genaue Versionen (PHP, Datenbank, WordPress mit Theme und Plugins) für die Sicherheitsprüfung; nur hier,
+                // nicht in items und nicht in statusReports.payload (SoftwareVersions)
+                'versions' => $a->softwareVersions()->report(),
             ], null, $denySettings),
             // Anfragen-Protokoll: welche PHP-Anfragen beim Webspace ankommen (RequestLogService)
             new Route('GET', '/admin/request-log', Cap::ManageSettings, fn () => $a->requestLog()->summary(), null, $denySettings),

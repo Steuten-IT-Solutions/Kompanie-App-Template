@@ -1447,6 +1447,33 @@ if (is_array($optionBefore)) {
     update_option(FastLoad::OPTION, $optionBefore, true);
 }
 
+$c->section('Versionen von WordPress, Theme und Plugins');
+// Ein inaktives Plugin als einzelne Datei: steht mit Slug, Name und Version in der Liste.
+$inactivePlugin = WP_PLUGIN_DIR . '/kpwp-versionen.php';
+file_put_contents($inactivePlugin, "<?php\n/**\n * Plugin Name: KP Versionen Test\n * Version: 2.3.4\n */\n");
+wp_clean_plugins_cache(false);
+// Wie bei „App schneller laden“: Die Option active_plugins ist bei Aufrufen der App gefiltert.
+$hideActive = static fn (): array => [];
+add_filter('option_active_plugins', $hideActive, 1);
+$wpVersions = (new KompanieApp\WordPress\WpPlatformVersions())->wordpress();
+remove_filter('option_active_plugins', $hideActive, 1);
+$byFile = array_column((array) $wpVersions['plugins'], null, 'file');
+$self = plugin_basename(KOMPANIE_APP_FILE);
+$c->ok($wpVersions['version'] === get_bloginfo('version'), 'WordPress-Version');
+$c->ok(($byFile[$self]['active'] ?? null) === true && ($byFile[$self]['version'] ?? null) === KOMPANIE_APP_VERSION && ($byFile[$self]['slug'] ?? '') === dirname($self), 'Eigenes Plugin aktiv mit Version, auch wenn active_plugins gefiltert ist');
+$c->ok(($byFile['kpwp-versionen.php'] ?? null) === ['slug' => 'kpwp-versionen', 'file' => 'kpwp-versionen.php', 'name' => 'KP Versionen Test', 'version' => '2.3.4', 'active' => false], 'Inaktives Plugin mit Slug, Name und Version');
+$c->ok(is_array($wpVersions['theme']) && $wpVersions['theme']['slug'] === get_stylesheet() && $wpVersions['theme']['version'] === (wp_get_theme()->get('Version') ?: null), 'Aktives Theme mit Version');
+$c->ok(is_array($wpVersions['mustUsePlugins']) && is_array($wpVersions['dropins']), 'Must-Use-Plugins und Ersatzdateien als Listen');
+$d->actAs($admin);
+[$s, $status] = $d->request('GET', '/admin/status');
+$c->ok($s === 200 && ($status['versions']['wordpress']['version'] ?? null) === get_bloginfo('version') && in_array('kpwp-versionen', array_column((array) ($status['versions']['wordpress']['plugins'] ?? []), 'slug'), true), 'In GET /admin/status unter versions.wordpress');
+$c->ok(!str_contains((string) wp_json_encode($status['statusReports']['payload'] ?? null), 'kpwp-versionen'), 'Nicht im Lebenszeichen an die Betreuer');
+$d->actAs($member);
+$c->ok($d->request('GET', '/admin/status')[0] === 403, 'Mitglied: 403');
+$d->actAs(null);
+unlink($inactivePlugin);
+wp_clean_plugins_cache(false);
+
 foreach ([$member, $organizer, $manager, $admin] as $id) {
     $d->deleteUser($id);
 }

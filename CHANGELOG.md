@@ -27,6 +27,33 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ## [Unveröffentlicht]
 
+## [0.17.0] – 2026-12-22
+
+### Neu
+- **Genaue Versionen für KI-Assistenten**: Ein verbundener KI-Assistent eines Admins liest im Zustand der App jetzt
+  auch die genauen Versionen von PHP und Datenbank (MySQL, MariaDB oder SQLite) und bei WordPress von WordPress, dem
+  aktiven Theme und allen installierten Plugins, auch inaktiven. So kann er prüfen, ob etwas veraltet ist. Die Angaben
+  sehen nur Admins; sie gehen nicht mit den Statusmeldungen an die Betreuer der App. Siehe
+  [Einstellungen → KI-Assistenten](app:einstellungen/ki-zugang).
+- **Bilder und Videos aus dem Handy an die App teilen**: Auf Android lassen sich Bilder und Videos in der Galerie des
+  Handys über **Teilen** direkt an die installierte App schicken. Die App öffnet dann
+  [Galerie → Bilder und Videos einreichen](app:galerie/einreichen) mit den Dateien schon ausgewählt; Album wählen,
+  Haken setzen, einreichen. Wer die Galerie verwalten darf, lädt sie dort ohne Prüfung direkt in ein Album hoch (auf
+  Wunsch intern). Das geht mit Chrome und Samsung Internet, nicht auf dem iPhone. Schon installierte Apps
+  bekommen das, sobald Android ihre Angaben neu abholt (kann ein paar Tage dauern), sofort nach einer Neuinstallation.
+- **Hochladen in die Galerie läuft weiter, auch nach dem Schließen**: Beim Einreichen, beim Hochladen in ein Album unter
+  [Einstellungen → Galerie](app:einstellungen/galerie) und beim Teilen legt die App die Dateien zuerst auf dem Gerät ab.
+  Mit Chrome und Samsung Internet lädt der Browser dann selbst im Hintergrund hoch, auch bei geschlossener App, mit
+  Fortschritt in einer Benachrichtigung. Auf dem iPhone, in Safari und Firefox geht das nicht; dort macht die App beim
+  nächsten Öffnen oder nach einem Funkloch dort weiter, wo sie stand, ohne Angekommenes doppelt zu schicken. Ein Hinweis
+  oben in der App zeigt, wie weit es ist.
+
+### Geändert
+- **Konto-Seite mit eingeklappten Bereichen**: Unter [Meins → Konto](app:meins/konto) sind alle Bereiche (Kontakt,
+  Geburtstag, Benachrichtigungen, Signatur, Darstellung, Kalender abonnieren, KI-Assistenten, Passwort ändern usw.)
+  zunächst eingeklappt; nur Name und Rolle stehen offen da. Ein Tipp auf die Überschrift klappt einen Bereich auf.
+  Wer von **Signatur einrichten** am Brett oder bei einer E-Mail kommt, findet die Signatur schon aufgeklappt.
+
 ## [0.16.0] – 2026-12-21
 
 ### Neu

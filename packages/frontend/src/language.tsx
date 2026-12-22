@@ -7,6 +7,7 @@
  */
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { api, can, config } from './api';
+import { AccountCard } from './accountCard';
 import { useBackClose } from './backClose';
 import { baseLocale, isLocale, locale, saveDeviceLocale, t, type Locale } from './i18n';
 
@@ -173,8 +174,7 @@ export function LanguageCard() {
   if (!hasLanguageChoice()) return null;
   const current = locale();
   return (
-    <div className="card account-card">
-      <h3>{t('Sprache')}</h3>
+    <AccountCard title={t('Sprache')}>
       <p className="muted small">{t('Gilt für die App, für Mails und für Benachrichtigungen an dich.')}</p>
       <nav className="segmented lang-choice" aria-label={t('Sprache')}>
         {enabledLocales().map((l) => (
@@ -190,7 +190,7 @@ export function LanguageCard() {
           </button>
         ))}
       </nav>
-    </div>
+    </AccountCard>
   );
 }
 

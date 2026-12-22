@@ -61,6 +61,7 @@ use KompanieApp\Core\Domain\ServerBackupService;
 use KompanieApp\Core\Domain\TileLayoutService;
 use KompanieApp\Core\Domain\TitleService;
 use KompanieApp\Core\Domain\StatusService;
+use KompanieApp\Core\Domain\SoftwareVersions;
 use KompanieApp\Core\Domain\Time;
 use KompanieApp\Core\Domain\TranslationService;
 use KompanieApp\Core\Domain\MaintenanceService;
@@ -90,6 +91,7 @@ use KompanieApp\Core\Http\ApiError;
 use KompanieApp\Core\Port\AuthContext;
 use KompanieApp\Core\Port\BackupProvider;
 use KompanieApp\Core\Port\HealthChecks;
+use KompanieApp\Core\Port\PlatformVersions;
 use KompanieApp\Core\Port\UpdateTarget;
 use KompanieApp\Core\Port\Authenticator;
 use KompanieApp\Core\Port\Cache;
@@ -206,6 +208,8 @@ final class App
         private readonly ?Mailer $customMailer = null,
         /** Where the website is served (Issue #273); null where there is none (WordPress manages its own pages). */
         public readonly ?\KompanieApp\Core\Port\WebsiteHost $websiteHost = null,
+        /** Versionen der Plattform (WordPress, Theme, Plugins) für Admins; null ohne Plattform (eigenständige Version). */
+        public readonly ?PlatformVersions $platformVersions = null,
     ) {
         // Vorschau „App als Rolle ansehen“ (Issue #63): Wer die Anfrage stellt und die Adressen geschützter Dateien gehen
         // über die Vorschau – so gilt sie überall gleich, ohne dass Dienste oder Adapter sie kennen müssen.
@@ -1106,6 +1110,12 @@ final class App
     public function status(): StatusService
     {
         return $this->service(StatusService::class, fn () => new StatusService($this));
+    }
+
+    /** Genaue Versionen von PHP, Datenbank und Plattform, nur für Admins (GET /admin/status) */
+    public function softwareVersions(): SoftwareVersions
+    {
+        return $this->service(SoftwareVersions::class, fn () => new SoftwareVersions($this));
     }
 
     /** Fehlermeldungen an die Betreuer der App (Issue #64) */

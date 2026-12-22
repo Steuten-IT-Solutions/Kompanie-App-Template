@@ -7,6 +7,7 @@ import { PROFILE_OPTIONS, profileChoice, profileHint, ProfileSelect } from './jo
 import brand from './generated/brand';
 import { ErrorBox, useAsync } from './ui';
 import { confirmAsk } from './ask';
+import { AccountCard } from './accountCard';
 import { t } from './i18n';
 
 export { birthdaysVisible } from './upcomingBirthdays';
@@ -196,49 +197,50 @@ export function OwnBirthdayCard({ onToast }: { onToast: (msg: string) => void })
   }
 
   return (
-    <form className="form card account-card birthday-card" onSubmit={save}>
-      <h3>{t('Geburtstag')}</h3>
-      <p className="muted small">
-        {t('Für die {birthdays} bei den {events} und eine Benachrichtigung der anderen am Tag selbst. Das Jahr ist freiwillig.', {
-          birthdays: sec.birthdays,
-          events: sec.events,
-        })}
-      </p>
-      <BirthdayFields value={v} onChange={setValue} disabled={busy || pending} />
-      <label className="toggle">
-        <input type="checkbox" checked={vis} disabled={pending} onChange={(e) => setVisible(e.target.checked)} />
-        {t('Anderen Mitgliedern zeigen')}
-      </label>
-      <label className="toggle">
-        <input type="checkbox" checked={age} disabled={pending} onChange={(e) => setShowAge(e.target.checked)} />
-        {v.year.trim() ? t('Alter anzeigen') : t('Alter anzeigen (nur mit Jahr)')}
-      </label>
-      {withProfile && (
-        <>
-          <ProfileSelect value={prof} onChange={setProfile} disabled={pending} />
-          {prof !== 'none' && (
-            <p className="muted small">
-              {profileHint(prof)}{' '}
-              {age && v.year.trim() ? t('Dort steht das ganze Datum mit deinem Alter.') : t('Dort stehen nur Tag und Monat.')}
-            </p>
-          )}
-        </>
-      )}
-      {formError && (
-        <p className="form-error" role="alert">
-          {formError}
+    <AccountCard title={t('Geburtstag')} className="birthday-card">
+      <form className="form" onSubmit={save}>
+        <p className="muted small">
+          {t('Für die {birthdays} bei den {events} und eine Benachrichtigung der anderen am Tag selbst. Das Jahr ist freiwillig.', {
+            birthdays: sec.birthdays,
+            events: sec.events,
+          })}
         </p>
-      )}
-      <button className="btn btn-block" type="submit" disabled={busy || pending}>
-        {busy ? t('Speichert …') : t('Geburtstag speichern')}
-      </button>
-      {current && (
-        <button type="button" className="btn btn-secondary btn-block birthday-remove" disabled={busy} onClick={remove}>
-          {t('Entfernen')}
+        <BirthdayFields value={v} onChange={setValue} disabled={busy || pending} />
+        <label className="toggle">
+          <input type="checkbox" checked={vis} disabled={pending} onChange={(e) => setVisible(e.target.checked)} />
+          {t('Anderen Mitgliedern zeigen')}
+        </label>
+        <label className="toggle">
+          <input type="checkbox" checked={age} disabled={pending} onChange={(e) => setShowAge(e.target.checked)} />
+          {v.year.trim() ? t('Alter anzeigen') : t('Alter anzeigen (nur mit Jahr)')}
+        </label>
+        {withProfile && (
+          <>
+            <ProfileSelect value={prof} onChange={setProfile} disabled={pending} />
+            {prof !== 'none' && (
+              <p className="muted small">
+                {profileHint(prof)}{' '}
+                {age && v.year.trim() ? t('Dort steht das ganze Datum mit deinem Alter.') : t('Dort stehen nur Tag und Monat.')}
+              </p>
+            )}
+          </>
+        )}
+        {formError && (
+          <p className="form-error" role="alert">
+            {formError}
+          </p>
+        )}
+        <button className="btn btn-block" type="submit" disabled={busy || pending}>
+          {busy ? t('Speichert …') : t('Geburtstag speichern')}
         </button>
-      )}
-      {!vis && current && <p className="muted small">{t('Andere sehen deinen Geburtstag nicht und werden nicht benachrichtigt.')}</p>}
-    </form>
+        {current && (
+          <button type="button" className="btn btn-secondary btn-block birthday-remove" disabled={busy} onClick={remove}>
+            {t('Entfernen')}
+          </button>
+        )}
+        {!vis && current && <p className="muted small">{t('Andere sehen deinen Geburtstag nicht und werden nicht benachrichtigt.')}</p>}
+      </form>
+    </AccountCard>
   );
 }
 

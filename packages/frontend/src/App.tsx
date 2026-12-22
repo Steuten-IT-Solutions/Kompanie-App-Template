@@ -11,6 +11,8 @@ import { caps } from './sharpS';
 import PushHint from './PushHint';
 import UpdateBanner from './UpdateBanner';
 import OfflineRejectedBanner from './OfflineRejectedBanner';
+import UploadBanner from './UploadBanner';
+import { onUploadDone, startUploadQueue } from './uploadQueue';
 import { boardReadable, canManagePolls, canPostBoard, pollsVisible } from './board';
 import { ErrorBoundary, lazyView, Loading } from './ui';
 import { forgetPushOnLogout } from './push';
@@ -56,6 +58,7 @@ const Registrieren = lazyView(() => import('./views/Registrieren'));
 const KiZugang = lazyView(() => import('./views/KiZugang'));
 const Galerie = lazyView(() => import('./views/Galerie'));
 const GalerieEinreichungen = lazyView(() => import('./views/GalerieEinreichungen'));
+const GalerieGeteilt = lazyView(() => import('./views/GalerieGeteilt'));
 const GalleryAlbums = lazyView(() => import('./views/GalerieAlben'));
 const Kompanien = lazyView(() => import('./views/Kompanien'));
 const Sponsoren = lazyView(() => import('./views/Sponsoren'));
@@ -600,6 +603,15 @@ export default function App({ notice = null }: { notice?: string | null }) {
     return () => clearTimeout(t);
   }, [toast]);
 
+  // Bilder und Videos für die Galerie, deren Hochladen unterbrochen wurde, weiter hochladen; Meldung, wenn eins fertig
+  // ist (auch aus dem Hintergrund), uploadQueue.ts.
+  const signedIn = !!user;
+  useEffect(() => {
+    if (!signedIn) return;
+    startUploadQueue();
+    return onUploadDone(showToast);
+  }, [signedIn, showToast]);
+
   // Offline gespeicherte Änderungen übertragen: beim Start und sobald wieder Netz da ist (offlineSync.ts).
   useEffect(() => {
     const sync = () =>
@@ -732,6 +744,7 @@ export default function App({ notice = null }: { notice?: string | null }) {
       )}
       <UpdateBanner />
       {user && <OfflineRejectedBanner />}
+      {user && <UploadBanner />}
       {boardReadable() && tab !== 'brett' && <BoardBanner />}
       {!online && <div className="offline">{t('Offline – angezeigt werden die zuletzt geladenen Daten.')}</div>}
       {online && stale && (
@@ -799,7 +812,10 @@ export default function App({ notice = null }: { notice?: string | null }) {
               ))}
             {tab === 'news' && <News id={newsId} onToast={showToast} />}
             {tab === 'galerie' &&
-              (path[1] === 'einreichen' && can('submit_gallery') ? (
+              // Über das Teilen-Menü des Handys geschickt (sharedFiles.ts): Verwalter laden direkt hoch, sonst einreichen
+              (path[1] === 'geteilt' && canManageGallery() ? (
+                <GalerieGeteilt onToast={showToast} />
+              ) : (path[1] === 'einreichen' || path[1] === 'geteilt') && can('submit_gallery') ? (
                 <GalerieEinreichungen
                   mode="einreichen"
                   albumId={/^\d+$/.test(path[2] ?? '') ? Number(path[2]) : undefined}

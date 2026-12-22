@@ -23,6 +23,7 @@ import { sources } from '../viewData';
 import { confirmAsk } from '../ask';
 import { AiTokenList, McpUrl } from '../aiAccess';
 import { CalendarFeedCard } from '../calendarFeed';
+import { AccountCard } from '../accountCard';
 
 const MIN_LENGTH = 8;
 
@@ -119,8 +120,7 @@ function SignatureCard({ onToast }: { onToast: (msg: string) => void }) {
   }
 
   return (
-    <section className="card account-card signature-card" id="signatur" ref={ref}>
-      <h3>{t('Signatur')}</h3>
+    <AccountCard title={t('Signatur')} className="signature-card" id="signatur" sectionRef={ref} forceOpen={focus || !!back}>
       {saved === undefined && !error ? (
         <Loading shape="text" />
       ) : draft !== null ? (
@@ -161,7 +161,7 @@ function SignatureCard({ onToast }: { onToast: (msg: string) => void }) {
           {RETURN_LABELS[back]}
         </button>
       )}
-    </section>
+    </AccountCard>
   );
 }
 
@@ -215,21 +215,19 @@ export default function Konto({ onToast, onLogout }: { onToast: (msg: string) =>
       {ownBirthday() && <OwnBirthdayCard onToast={onToast} />}
       {profileChoice() && <OwnJoinYearCard onToast={onToast} />}
 
-      <div className="card account-card">
-        <h3>{t('Benachrichtigungen')}</h3>
+      <AccountCard title={t('Benachrichtigungen')}>
         <p className="muted small">{t('Auf diesem Gerät oder per E-Mail benachrichtigt werden, wenn es Neues für dich gibt.')}</p>
         <button className="btn btn-secondary btn-block push-konto" onClick={() => navigate('benachrichtigungen')}>
           {t('Benachrichtigungen einstellen')}
         </button>
-      </div>
+      </AccountCard>
 
       {signatureAllowed() && <SignatureCard onToast={onToast} />}
 
       {/* In der Vorschau gibt es keinen Export (der Server lehnt ihn ab) */}
       {!previewRole() && <MyDataCard />}
 
-      <div className="card account-card">
-        <h3>{t('Darstellung')}</h3>
+      <AccountCard title={t('Darstellung')}>
         <nav className="segmented theme-choice" aria-label={t('Darstellung')}>
           {(Object.keys(THEME_LABELS) as ThemeChoice[]).map((choice) => (
             <button
@@ -242,7 +240,7 @@ export default function Konto({ onToast, onLogout }: { onToast: (msg: string) =>
             </button>
           ))}
         </nav>
-      </div>
+      </AccountCard>
 
       <LanguageCard />
 
@@ -251,48 +249,50 @@ export default function Konto({ onToast, onLogout }: { onToast: (msg: string) =>
       {!previewRole() && <AiAccessCard onToast={onToast} />}
 
       {!isStandalone() && (
-        <div className="card account-card">
-          <h3>{t('App aufs Handy holen')}</h3>
+        <AccountCard title={t('App aufs Handy holen')}>
           <p className="muted small">{t('Mit unserem Logo auf dem Startbildschirm – Schritt für Schritt erklärt.')}</p>
           <button className="btn btn-secondary btn-block install-konto" onClick={() => navigate('installieren')}>
             {t('App installieren')}
           </button>
-        </div>
+        </AccountCard>
       )}
 
-      <form className="form card account-card" onSubmit={submit}>
-        <h3>{t('Passwort ändern')}</h3>
-        {/* Verstecktes Benutzerfeld, damit Passwort-Manager (z. B. iCloud-Schlüsselbund) das Konto zuordnen. */}
-        <input type="text" name="username" autoComplete="username" value={config?.user?.login ?? ''} readOnly hidden />
-        <label className="field">
-          <span>{t('Aktuelles Passwort')}</span>
-          <input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
-        </label>
-        <label className="field">
-          <span>{t('Neues Passwort (mind. {min} Zeichen)', { min: MIN_LENGTH })}</span>
-          <input
-            type="password"
-            autoComplete="new-password"
-            minLength={MIN_LENGTH}
-            value={next}
-            onChange={(e) => setNext(e.target.value)}
-            required
-          />
-        </label>
-        <label className="field">
-          <span>{t('Neues Passwort wiederholen')}</span>
-          <input type="password" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} required />
-        </label>
-        {formError && (
-          <p className="form-error" role="alert">
-            {formError}
+      <AccountCard title={t('Passwort ändern')}>
+        <form className="form" onSubmit={submit}>
+          {/* Verstecktes Benutzerfeld, damit Passwort-Manager (z. B. iCloud-Schlüsselbund) das Konto zuordnen. */}
+          <input type="text" name="username" autoComplete="username" value={config?.user?.login ?? ''} readOnly hidden />
+          <label className="field">
+            <span>{t('Aktuelles Passwort')}</span>
+            <input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
+          </label>
+          <label className="field">
+            <span>{t('Neues Passwort (mind. {min} Zeichen)', { min: MIN_LENGTH })}</span>
+            <input
+              type="password"
+              autoComplete="new-password"
+              minLength={MIN_LENGTH}
+              value={next}
+              onChange={(e) => setNext(e.target.value)}
+              required
+            />
+          </label>
+          <label className="field">
+            <span>{t('Neues Passwort wiederholen')}</span>
+            <input type="password" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} required />
+          </label>
+          {formError && (
+            <p className="form-error" role="alert">
+              {formError}
+            </p>
+          )}
+          <button className="btn btn-block" type="submit" disabled={busy}>
+            {busy ? t('Speichert …') : t('Passwort ändern')}
+          </button>
+          <p className="muted small">
+            {t('Nach der Änderung bleibst du hier angemeldet; auf anderen Geräten musst du dich neu anmelden.')}
           </p>
-        )}
-        <button className="btn btn-block" type="submit" disabled={busy}>
-          {busy ? t('Speichert …') : t('Passwort ändern')}
-        </button>
-        <p className="muted small">{t('Nach der Änderung bleibst du hier angemeldet; auf anderen Geräten musst du dich neu anmelden.')}</p>
-      </form>
+        </form>
+      </AccountCard>
 
       <button className="btn btn-danger btn-block logout" onClick={onLogout}>
         {t('Abmelden')}
@@ -310,8 +310,7 @@ function AiAccessCard({ onToast }: { onToast: (msg: string) => void }) {
   const { data, setData } = useAsync(() => api.myAiAccess(), [], 'me/ai-access');
   if (!data || (!data.enabled && data.tokens.length === 0)) return null;
   return (
-    <section className="card account-card ai-access-card stack">
-      <h3>{t('KI-Assistenten')}</h3>
+    <AccountCard title={t('KI-Assistenten')} className="ai-access-card" bodyClassName="stack">
       <p className="muted small">
         {data.enabled
           ? t('Verbinde z. B. Claude mit der App. Der KI-Assistent handelt dann mit deinen Rechten.')
@@ -326,7 +325,7 @@ function AiAccessCard({ onToast }: { onToast: (msg: string) => void }) {
           setData({ ...data, tokens: data.tokens.filter((x) => x.id !== id) });
         }}
       />
-    </section>
+    </AccountCard>
   );
 }
 
@@ -335,8 +334,7 @@ function MyDataCard() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
-    <div className="card account-card">
-      <h3>{t('Meine Daten')}</h3>
+    <AccountCard title={t('Meine Daten')}>
       <button
         className="btn btn-secondary btn-block"
         disabled={busy}
@@ -355,7 +353,7 @@ function MyDataCard() {
           {error}
         </p>
       )}
-    </div>
+    </AccountCard>
   );
 }
 
@@ -406,64 +404,66 @@ function ContactCard({ onToast }: { onToast: (msg: string) => void }) {
     setFormError(null);
   }
 
-  return editing ? (
-    <form className="form card account-card" onSubmit={save}>
-      <h3>{t('Kontakt')}</h3>
-      <EmailField
-        label={t('E-Mail-Adresse')}
-        autoComplete="email"
-        value={editing.email}
-        onChange={(email) => setEditing({ ...editing, email })}
-      />
-      <PhoneField
-        label={t('Handynummer')}
-        autoComplete="tel"
-        value={editing.phone}
-        onChange={(phone) => setEditing({ ...editing, phone })}
-      />
-      <AddressFields
-        label={t('Adresse')}
-        own
-        value={editing.address ?? EMPTY_ADDRESS}
-        onChange={(address) => setEditing({ ...editing, address })}
-      />
-      {emailChanged && (
-        <label className="field">
-          <span>{t('Aktuelles Passwort (zur Bestätigung der neuen E-Mail-Adresse)')}</span>
-          <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        </label>
+  return (
+    <AccountCard title={t('Kontakt')}>
+      {editing ? (
+        <form className="form" onSubmit={save}>
+          <EmailField
+            label={t('E-Mail-Adresse')}
+            autoComplete="email"
+            value={editing.email}
+            onChange={(email) => setEditing({ ...editing, email })}
+          />
+          <PhoneField
+            label={t('Handynummer')}
+            autoComplete="tel"
+            value={editing.phone}
+            onChange={(phone) => setEditing({ ...editing, phone })}
+          />
+          <AddressFields
+            label={t('Adresse')}
+            own
+            value={editing.address ?? EMPTY_ADDRESS}
+            onChange={(address) => setEditing({ ...editing, address })}
+          />
+          {emailChanged && (
+            <label className="field">
+              <span>{t('Aktuelles Passwort (zur Bestätigung der neuen E-Mail-Adresse)')}</span>
+              <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            </label>
+          )}
+          {formError && (
+            <p className="form-error" role="alert">
+              {formError}
+            </p>
+          )}
+          <div className="button-row">
+            <button className="btn" type="submit" disabled={busy}>
+              {busy ? t('Speichert …') : t('Speichern')}
+            </button>
+            <button className="btn btn-secondary" type="button" onClick={cancel} disabled={busy}>
+              {t('Abbrechen')}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <>
+          <dl className="contact-list">
+            <dt>{t('E-Mail-Adresse')}</dt>
+            <dd>{account.email || <span className="muted">{t('nicht hinterlegt')}</span>}</dd>
+            <dt>{t('Handynummer')}</dt>
+            <dd>{account.phone || <span className="muted">{t('nicht hinterlegt')}</span>}</dd>
+            <dt>{t('Adresse')}</dt>
+            <dd className="address-lines">
+              {formatAddress(account.address).join('\n') || <span className="muted">{t('nicht hinterlegt')}</span>}
+            </dd>
+          </dl>
+          <p className="muted small">{t('Sehen können das nur du und wer in der Verwaltung persönliche Angaben sehen darf.')}</p>
+          <button className="btn btn-secondary btn-block" onClick={() => setEditing(account)}>
+            {t('Ändern')}
+          </button>
+        </>
       )}
-      {formError && (
-        <p className="form-error" role="alert">
-          {formError}
-        </p>
-      )}
-      <div className="button-row">
-        <button className="btn" type="submit" disabled={busy}>
-          {busy ? t('Speichert …') : t('Speichern')}
-        </button>
-        <button className="btn btn-secondary" type="button" onClick={cancel} disabled={busy}>
-          {t('Abbrechen')}
-        </button>
-      </div>
-    </form>
-  ) : (
-    <div className="card account-card">
-      <h3>{t('Kontakt')}</h3>
-      <dl className="contact-list">
-        <dt>{t('E-Mail-Adresse')}</dt>
-        <dd>{account.email || <span className="muted">{t('nicht hinterlegt')}</span>}</dd>
-        <dt>{t('Handynummer')}</dt>
-        <dd>{account.phone || <span className="muted">{t('nicht hinterlegt')}</span>}</dd>
-        <dt>{t('Adresse')}</dt>
-        <dd className="address-lines">
-          {formatAddress(account.address).join('\n') || <span className="muted">{t('nicht hinterlegt')}</span>}
-        </dd>
-      </dl>
-      <p className="muted small">{t('Sehen können das nur du und wer in der Verwaltung persönliche Angaben sehen darf.')}</p>
-      <button className="btn btn-secondary btn-block" onClick={() => setEditing(account)}>
-        {t('Ändern')}
-      </button>
-    </div>
+    </AccountCard>
   );
 }

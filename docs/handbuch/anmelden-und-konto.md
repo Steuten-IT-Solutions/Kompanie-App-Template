@@ -5,7 +5,7 @@ rechte: []
 ---
 In deinem Konto stehen dein Name, deine Rolle, deine E-Mail-Adresse, deine Handynummer und deine Adresse. Hier stellst du die Benachrichtigungen und die Darstellung ein, änderst dein Passwort und meldest dich ab. Als {rolle.member} trägst du hier auch deinen Geburtstag und deinen Eintritt ein.
 
-![Mein Konto mit Name, Rolle und der Karte Geburtstag](bild:anmelden-und-konto)
+![Mein Konto mit Name, Rolle und den eingeklappten Bereichen](bild:anmelden-und-konto)
 
 ## So öffnest du die Seite
 Tippe unten auf **Meins** und wähle oben im Menü **Konto**. Gibt es unter **Meins** für dich sonst nichts (z. B. als Anwärter), öffnet sich das Konto direkt, ohne Menü.
@@ -13,6 +13,8 @@ Tippe unten auf **Meins** und wähle oben im Menü **Konto**. Gibt es unter **Me
 ![Aufgeklapptes Menü unter Meins mit dem Eintrag Konto](bild:anmelden-und-konto-menue)
 
 ## Was du hier siehst
+Oben stehen dein Name und deine Rolle. Alle Bereiche darunter sind zunächst eingeklappt, damit du alle auf einen Blick siehst. Tippe auf die Überschrift eines Bereichs, um ihn aufzuklappen, und noch einmal, um ihn wieder einzuklappen. Kommst du von **Signatur einrichten** am Brett oder bei einer E-Mail, ist der Bereich **Signatur** schon aufgeklappt.
+
 - **Name und Rolle**: dein Name und deine Rolle, z. B. {rolle.member}, und dein Foto, wenn jemand eines hochgeladen hat. Ändern kann das Foto, wer Mitglieder anlegen darf.
 - **Kontakt**: deine E-Mail-Adresse, Handynummer und Adresse, wie die {kompanie.name} sie hat.
 - **Geburtstag** (nur für {rolle.member}, wenn die {kompanie.name} {bereich.birthdays} nutzt): dein Geburtstag und wer ihn sieht.

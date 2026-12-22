@@ -2646,11 +2646,8 @@
   "Logo-Datei": "Logo file",
   "Luxemburg": "Luxembourg",
   "Lädt hoch …": "Uploading …",
-  "Lädt {current} von {total} …": "Uploading {current} of {total} …",
-  "Lädt {current} von {total} … {percent} %": "Uploading {current} of {total} … {percent}%",
   "Lädt „{name}“ …": "Uploading “{name}” …",
   "Lädt …": "Loading …",
-  "Lädt … {percent} %": "Uploading … {percent}%",
   "Ländervorwahl": "Country code",
   "läuft": "open",
   "Läuft bis {time}": "Open until {time}",
@@ -4241,7 +4238,6 @@
     "one": "{count} former member",
     "other": "{count} former members"
   },
-  "{count} eingereicht, dann: {error}": "{count} submitted, then: {error}",
   "{count} Einträge": {
     "one": "{count} entry",
     "other": "{count} entries"
@@ -4277,7 +4273,6 @@
     "other": "{count} guests"
   },
   "{count} hochgeladen": "{count} uploaded",
-  "{count} hochgeladen, dann: {message}": "{count} uploaded, then: {message}",
   "{count} intern": "{count} internal",
   "{count} Jahre": {
     "one": "{count} year",
@@ -5514,5 +5509,27 @@
   },
   "Achtung: Eingeschränkte {documents} sieht am Termin jeder mit dem internen Kalender.": "Note: restricted {documents} can be seen at the event by anyone with the internal calendar.",
   "Wird öffentlich:": "Becomes public:",
-  "Ein Dokument an einem öffentlichen Termin kann jeder öffnen, der den Termin sieht, auch ohne Anmeldung. Das gilt auch für Dokumente, die im Bereich {documents} nur intern oder eingeschränkt sind.": "Anyone who can see a public event can open its documents, also without logging in. This also applies to documents that are only internal or restricted in the {documents} section."
+  "Ein Dokument an einem öffentlichen Termin kann jeder öffnen, der den Termin sieht, auch ohne Anmeldung. Das gilt auch für Dokumente, die im Bereich {documents} nur intern oder eingeschränkt sind.": "Anyone who can see a public event can open its documents, also without logging in. This also applies to documents that are only internal or restricted in the {documents} section.",
+  "{files} aus dem Teilen übernommen. Wähle das Album und reiche sie ein.": "{files} taken over from sharing. Choose the album and submit them.",
+  "{count} geteilte Dateien haben ein Format, das die Galerie nicht annimmt.": {
+    "one": "{count} shared file has a format the gallery does not accept.",
+    "other": "{count} shared files have a format the gallery does not accept."
+  },
+  "Geteilte Bilder und Videos hochladen": "Upload shared photos and videos",
+  "{files} aus dem Teilen. Sie kommen ohne Prüfung direkt ins Album.": "{files} from sharing. They go straight into the album without review.",
+  "Keine geteilten Bilder oder Videos (mehr) da.": "No shared photos or videos (left).",
+  "Stattdessen zur Prüfung einreichen": "Submit for review instead",
+  "Hochladen unterbrochen: {done} von {total} Dateien. Geht weiter, sobald die App wieder Netz hat.": "Upload interrupted: {done} of {total} files. It continues as soon as the app has a connection again.",
+  "Hochladen unvollständig: {done} von {total} angekommen": "Upload incomplete: {done} of {total} arrived",
+  "Jetzt weiter": "Continue now",
+  "Keine Verbindung: Das Hochladen geht weiter, sobald die App wieder Netz hat, auch nach dem Schließen und erneuten Öffnen.": "No connection: the upload continues as soon as the app has a connection again, also after closing and reopening it.",
+  "Lädt hoch: {done} von {total} Dateien": "Uploading: {done} of {total} files",
+  "Lädt hoch: {done} von {total} Dateien, aktuelle {percent} %": "Uploading: {done} of {total} files, current one {percent}%",
+  "Lädt im Hintergrund hoch. Du kannst die App schließen; den Fortschritt zeigt die Benachrichtigung.": "Uploading in the background. You can close the app; the notification shows the progress.",
+  "Lädt im Hintergrund hoch: {done} von {total} Dateien. Du kannst die App schließen.": "Uploading in the background: {done} of {total} files. You can close the app.",
+  "Auf dem Gerät ist nicht genug Platz für die Dateien.": "There is not enough space on the device for the files.",
+  "Bereitet vor … {percent} %": "Preparing … {percent}%",
+  "Die Datei ist auf dem Gerät nicht mehr da.": "The file is no longer on the device.",
+  "Galerie: {files} einreichen": "Gallery: submit {files}",
+  "Galerie: {files} hochladen": "Gallery: upload {files}"
 }
