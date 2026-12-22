@@ -1,7 +1,7 @@
 import { config, takeTokens, type AppConfig } from './api';
 import { previewRole } from './preview';
 import { offerRestart } from './appUpdate';
-import { recentReloads, shouldReload } from './pageReload';
+import { recentReloads, reloadForSure, shouldReload } from './pageReload';
 
 /**
  * Aktuelle App-Seite aus dem Hintergrund (public/sw.js, appPage): Der Service Worker zeigt beim Start sofort die
@@ -46,5 +46,5 @@ export function handlePageMessage(data: unknown): void {
     offerRestart();
     return;
   }
-  window.location.reload();
+  reloadForSure(() => window.location.reload());
 }

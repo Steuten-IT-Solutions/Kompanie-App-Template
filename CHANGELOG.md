@@ -56,6 +56,9 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   aufzuklappen. Auf dem Handy stehen sie bei vielen Bereichen in zwei Zeilen, am Computer in einer.
 
 ### Behoben
+- **Abgemeldete Ansicht nach der Anmeldung**: Sehr selten blieb direkt nach der Anmeldung oder nach geänderten Rechten
+  beim nächsten Öffnen die alte Ansicht stehen, bis man die App selbst neu lud. Die App versucht es jetzt von selbst noch
+  einmal.
 - **Keine Überbuchung bei begrenzten Plätzen**: Sagten bei einem Termin mit begrenzten Plätzen mehrere Personen im selben
   Augenblick zu, konnten mehr Zusagen entstehen als Plätze da waren. Jetzt bekommt jeden Platz nur eine Person, die
   anderen kommen auf die Warteliste.

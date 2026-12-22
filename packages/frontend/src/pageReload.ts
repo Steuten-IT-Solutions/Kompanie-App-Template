@@ -19,3 +19,15 @@ export function shouldReload(msg: { reload: boolean }, sinceStart: number, times
   if (!msg.reload || preview || sinceStart > RELOAD_WINDOW_MS) return false;
   return recentReloads(times, now).length < RELOAD_MAX;
 }
+
+/** Läuft die Seite so lange nach dem Neuladen noch, blieb es im Browser hängen: ein zweites Mal versuchen. */
+export const RELOAD_RETRY_MS = 3000;
+
+/**
+ * Neu laden und nachfassen: Selten bleibt das Neuladen im Browser stecken, und die alte Seite läuft weiter (gesehen direkt
+ * nach der Anmeldung: Die Person stand vor der abgemeldeten Ansicht). Klappt es, verschwindet der Zeitgeber mit der Seite.
+ */
+export function reloadForSure(reload: () => void, later: (fn: () => void, ms: number) => unknown = setTimeout): void {
+  reload();
+  later(reload, RELOAD_RETRY_MS);
+}
