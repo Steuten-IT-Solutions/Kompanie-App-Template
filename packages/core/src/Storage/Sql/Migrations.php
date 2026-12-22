@@ -2889,7 +2889,7 @@ WHERE title IS NULL",
                     'CREATE INDEX IF NOT EXISTS {password_resets}_token_hash ON {password_resets} (token_hash)',
                 ],
             ],
-            // Zweiter Faktor für Admins (Domain\SecondFactorService, nicht in Sicherungen): Schlüssel der Authenticator-App,
+            // Zweiter Faktor (Domain\SecondFactorService, nicht in Sicherungen): Schlüssel der Authenticator-App,
             // zuletzt benutzter Zeitschritt, Hashes der Ersatzcodes (JSON); enabled_at NULL: angefangen, noch nicht bestätigt.
             95 => [
                 'mysql' => [

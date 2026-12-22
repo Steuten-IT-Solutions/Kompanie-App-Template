@@ -55,7 +55,7 @@ export default function Anmelden() {
         </button>
         <p className="muted small">
           {t(
-            'Handy nicht zur Hand? Gib einen deiner Ersatzcodes ein. Hast du keinen mehr, kann ein anderer Admin den zweiten Faktor zurücksetzen.',
+            'Handy nicht zur Hand? Gib einen deiner Ersatzcodes ein. Hast du keinen mehr, kann ein Admin den zweiten Faktor zurücksetzen.',
           )}
         </p>
         <button

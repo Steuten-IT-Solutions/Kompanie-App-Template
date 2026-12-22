@@ -1488,7 +1488,7 @@ export const api = {
   myDevices: () => request<{ devices: Device[] }>('GET', '/me/devices'),
   endDevice: (id: number) => request<{ deleted: boolean }>('DELETE', `/me/devices/${id}`),
   endOtherDevices: () => request<{ ended: number }>('DELETE', '/me/devices'),
-  /** Zweiter Faktor (Admins, config.auth.secondFactor) */
+  /** Zweiter Faktor (config.auth.secondFactor) */
   secondFactor: () => request<{ enabled: boolean; recovery_left: number }>('GET', '/me/second-factor'),
   beginSecondFactor: (current_password: string) => request<SecondFactorSetup>('POST', '/me/second-factor', { current_password }),
   confirmSecondFactor: (code: string) => request<{ recovery_codes: string[] }>('POST', '/me/second-factor/confirm', { code }),

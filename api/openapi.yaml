@@ -768,7 +768,7 @@ paths:
     get:
       tags: [Eigene Daten]
       summary: Eigener zweiter Faktor
-      description: Nur für Admins (403) der eigenständigen Version (sonst 404), siehe `auth.secondFactor` in `/config`.
+      description: Nur in der eigenständigen Version (sonst 404), für alle angemeldeten Konten, siehe `auth.secondFactor` in `/config`.
       responses:
         '200':
           description: OK
@@ -13447,7 +13447,7 @@ components:
               description: 'Nur bei `redirect`; leitet nach der Anmeldung zurück zur App mit `?anmeldung=1`'
             logoutUrl: { type: [string, 'null'], description: Nur bei `redirect` und Anmeldung }
             devices: { type: boolean, description: Angemeldete Geräte unter `/me/devices` verfügbar }
-            secondFactor: { type: boolean, description: Zweiter Faktor unter `/me/second-factor` verfügbar (Admins) }
+            secondFactor: { type: boolean, description: Zweiter Faktor unter `/me/second-factor` verfügbar (angemeldet, eigenständige Version) }
         roles:
           type: array
           description: Rollen der Installation in der Reihenfolge der Anzeige (Bezeichnungen, Punktefaktor).

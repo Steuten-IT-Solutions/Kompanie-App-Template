@@ -1034,7 +1034,7 @@ final class App
         return $this->service(PasswordResetService::class, fn () => new PasswordResetService($this));
     }
 
-    /** Zweiter Faktor für Admins (nur mit dem Anmeldeformular der App) */
+    /** Zweiter Faktor (nur mit dem Anmeldeformular der App) */
     public function secondFactor(): SecondFactorService
     {
         return $this->service(SecondFactorService::class, fn () => new SecondFactorService($this));

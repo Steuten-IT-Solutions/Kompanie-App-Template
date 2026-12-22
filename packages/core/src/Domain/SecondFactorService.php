@@ -10,13 +10,13 @@ use KompanieApp\Core\Http\ApiError;
 use KompanieApp\Core\I18n\I18n;
 
 /**
- * Zweiter Faktor für Admins (eigenständige Version): Nach dem Passwort fragt die Anmeldung einen Einmalcode aus einer
- * Authenticator-App ab (Totp). Freiwillig je Konto; einrichten können ihn nur Admins, weil ihr Konto alles darf.
+ * Zweiter Faktor (eigenständige Version): Nach dem Passwort fragt die Anmeldung einen Einmalcode aus einer
+ * Authenticator-App ab (Totp). Freiwillig je Konto, für alle Rollen.
  *
  * - Einrichten: Passwort eingeben, Schlüssel in die Authenticator-App übernehmen, mit einem Code bestätigen. Erst dann gilt
  *   er; alle anderen Geräte werden abgemeldet. Dazu gibt es RECOVERY_COUNT Ersatzcodes, je ein Mal gültig, falls das Handy fehlt.
  * - Jeder Code gilt ein Mal (last_step), auch wenn er noch angezeigt wird.
- * - Verloren: ein anderer Admin setzt ihn zurück (DELETE /members/{id}/second-factor) oder die Kommandozeile
+ * - Verloren: ein Admin (nicht man selbst) setzt ihn zurück (DELETE /members/{id}/second-factor) oder die Kommandozeile
  *   (bin/kompanie.php second-factor-off). „Passwort vergessen“ schaltet ihn nicht ab.
  * - Tabelle second_factors, nicht in Sicherungen und nicht in der Auskunft (der Schlüssel ist ein Geheimnis).
  */
@@ -35,16 +35,16 @@ final class SecondFactorService
         return $this->app->authenticator->mode() === 'form';
     }
 
-    /** Muss dieses Konto beim Anmelden einen Code eingeben? Nur, solange es Admin ist (abschalten könnte es ihn sonst nicht). */
+    /** Muss dieses Konto beim Anmelden einen Code eingeben? */
     public function required(int $userId): bool
     {
-        return ($this->app->users->find($userId)?->isAdmin() ?? false) && $this->row($userId, true) !== null;
+        return $this->row($userId, true) !== null;
     }
 
     /** @return array{enabled: bool, recovery_left: int} */
     public function status(User $user): array
     {
-        $this->requireAllowed($user);
+        $this->requireAvailable();
         $row = $this->row($user->id, true);
         return ['enabled' => $row !== null, 'recovery_left' => $row !== null ? count(self::hashes($row)) : 0];
     }
@@ -56,7 +56,7 @@ final class SecondFactorService
      */
     public function begin(User $user, mixed $password): array
     {
-        $this->requireAllowed($user);
+        $this->requireAvailable();
         $this->app->members()->checkPassword($user, $password);
         if ($this->required($user->id)) {
             throw ApiError::invalid(I18n::t('Der zweite Faktor ist schon eingerichtet.'));
@@ -81,7 +81,7 @@ final class SecondFactorService
      */
     public function confirm(User $user, mixed $code): array
     {
-        $this->requireAllowed($user);
+        $this->requireAvailable();
         $this->countAttempt($user->id);
         $row = $this->row($user->id, false);
         $step = $row !== null ? Totp::match((string) $row['secret'], self::normalize($code), $this->app->time()->timestamp()) : null;
@@ -108,7 +108,7 @@ final class SecondFactorService
     /** Selbst ausschalten: Passwort und ein gültiger Code (oder Ersatzcode). */
     public function disable(User $user, mixed $password, mixed $code): void
     {
-        $this->requireAllowed($user);
+        $this->requireAvailable();
         $this->app->members()->checkPassword($user, $password);
         $this->countAttempt($user->id);
         if (!$this->verify($user->id, $code)) {
@@ -159,13 +159,10 @@ final class SecondFactorService
             && $this->app->db->execute('UPDATE {second_factors} SET recovery = ? WHERE user_id = ? AND recovery = ?', [json_encode($rest), $userId, (string) $row['recovery']]) === 1;
     }
 
-    private function requireAllowed(User $user): void
+    private function requireAvailable(): void
     {
         if (!$this->available() || $this->app->preview()->active()) {
             throw ApiError::notFound(I18n::t('Einen zweiten Faktor gibt es in dieser App nicht.'));
-        }
-        if (!$user->isAdmin()) {
-            throw ApiError::forbidden(I18n::t('Einen zweiten Faktor können nur Admins einrichten.'));
         }
     }
 
