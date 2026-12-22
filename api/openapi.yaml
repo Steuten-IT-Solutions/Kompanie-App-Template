@@ -396,11 +396,11 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
     put:
       tags: [Mitgliederliste]
-      summary: Eigenen Eintritt eintragen oder ändern
+      summary: Wählen, wem der eigene Eintritt auf der eigenen Seite in der Mitgliederliste erscheint
       description: |
-        `date` als TT.MM.JJJJ, JJJJ-MM-TT oder nur das Jahr JJJJ; ohne `date` gilt `year` (ältere Apps, nur das Jahr). Ab
-        1800, nicht in der Zukunft (Zeitzone der Kompanie), sonst 400. Ohne `profile` bleibt die Anzeige; ein neuer
-        Eintrag steht nur für Mitglieder auf der Seite (`profile: members`). Auf der Seite steht der Eintritt, wie er eingetragen ist.
+        Ändert nur die Anzeige (`profile`). Den Eintritt selbst trägt ein, wer Mitglieder anlegen darf
+        (`PUT /members/{id}/join-year`). Ältere Apps schicken `date` bzw. `year` mit: Weicht der Wert vom eingetragenen
+        Eintritt ab, kommt 403. Ohne eingetragenen Eintritt 404.
       x-capability: member
       requestBody:
         required: true
@@ -408,10 +408,11 @@ paths:
           application/json:
             schema:
               type: object
+              required: [profile]
               properties:
-                date: { type: string, examples: ['12.03.2005', '2005'] }
-                year: { type: integer, minimum: 1800, description: 'Nur ohne date' }
                 profile: { $ref: '#/components/schemas/ProfileVisibility' }
+                date: { type: string, deprecated: true, description: 'Nur ältere Apps; muss dem eingetragenen Eintritt entsprechen' }
+                year: { type: integer, deprecated: true, description: 'Nur ältere Apps, ohne date; muss dem eingetragenen Eintritt entsprechen' }
       responses:
         '200':
           description: Gespeichert
@@ -421,18 +422,7 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
-    delete:
-      tags: [Mitgliederliste]
-      summary: Eigenes Eintrittsjahr entfernen
-      x-capability: member
-      responses:
-        '200':
-          description: Entfernt (`join_year` ist null)
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/JoinYearResponse' }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
 
   /me/signature:
     get:
@@ -8069,9 +8059,10 @@ paths:
       tags: [Mitgliederliste]
       summary: Eintritt eines Mitglieds eintragen oder ändern
       description: |
-        Nur der Eintritt (`date` bzw. `year`, Prüfung wie bei `PUT /me/join-year`). Die Anzeige (`profile`) entscheidet
-        allein die Person: Sie bleibt, wie sie ist (ein mitgeschickter Wert wird nicht übernommen); ein neuer Eintrag
-        steht nicht auf der Seite.
+        `date` als TT.MM.JJJJ, JJJJ-MM-TT oder nur das Jahr JJJJ; ohne `date` gilt `year` (ältere Apps, nur das Jahr). Ab
+        1800, nicht in der Zukunft (Zeitzone der Kompanie), sonst 400. Die Anzeige (`profile`) entscheidet allein die
+        Person: Sie bleibt, wie sie ist (ein mitgeschickter Wert wird nicht übernommen); ein neuer Eintrag steht nur für
+        Mitglieder auf der Seite (`profile: members`).
       x-capability: create_users
       requestBody:
         required: true

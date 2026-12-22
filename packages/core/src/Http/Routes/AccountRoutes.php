@@ -86,13 +86,10 @@ trait AccountRoutes
             // Sprache am Konto (Plan „Mehrsprachigkeit“): gilt auf allen Geräten, für Mails und Push; null löscht die Wahl
             new Route('PUT', '/me/locale', $L, fn (Request $r) => ['locale' => $a->languages()->saveForUser($this->user(), $r->input('locale'))]),
             new Route('PATCH', '/me/account', $L, fn (Request $r) => $a->members()->updateOwnAccount($this->user(), $r->body)),
-            // Eintrittsjahr mit der Anzeige auf der eigenen Seite in der Mitgliederliste
+            // Eigener Eintritt: ansehen und wählen, wem er auf der eigenen Seite in der Mitgliederliste erscheint; ändern nur
+            // über /members/{id}/join-year (create_users)
             new Route('GET', '/me/join-year', Cap::Member, fn () => ['join_year' => $a->joinYears()->of($this->user()->id)], null, $denyMember),
-            new Route('PUT', '/me/join-year', Cap::Member, fn (Request $r) => ['join_year' => $a->joinYears()->saveOwn($this->user(), $r->body)], null, $denyMember),
-            new Route('DELETE', '/me/join-year', Cap::Member, function () use ($a) {
-                $a->joinYears()->remove($this->user()->id);
-                return ['join_year' => null];
-            }, null, $denyMember),
+            new Route('PUT', '/me/join-year', Cap::Member, fn (Request $r) => ['join_year' => $a->joinYears()->saveOwnProfile($this->user(), $r->body)], null, $denyMember),
             // Persönliche Anordnung der Kacheln (Verwaltung, Einrichtungen, Untermenüs, Einstellungen): je Seite und Spaltenzahl;
             // die App bekommt alle mit /config (tile_layouts). Zurücksetzen löscht alle Spaltenzahlen der Seite.
             new Route('PUT', '/me/tiles', $L, fn (Request $r) => ['page' => $r->input('page'), 'layouts' => self::jsonObject($a->tileLayouts()->save($this->user()->id, $r->body))]),

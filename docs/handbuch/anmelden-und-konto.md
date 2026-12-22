@@ -3,7 +3,7 @@ titel: Mein Konto
 reihenfolge: 20
 rechte: []
 ---
-In deinem Konto stehen dein Name, deine Rolle, deine E-Mail-Adresse, deine Handynummer und deine Adresse. Hier stellst du die Benachrichtigungen und die Darstellung ein, änderst dein Passwort und meldest dich ab. Als {rolle.member} trägst du hier auch deinen Geburtstag und deinen Eintritt ein.
+In deinem Konto stehen dein Name, deine Rolle, deine E-Mail-Adresse, deine Handynummer und deine Adresse. Hier stellst du die Benachrichtigungen und die Darstellung ein, änderst dein Passwort und meldest dich ab. Als {rolle.member} trägst du hier auch deinen Geburtstag ein und wählst, wer deinen Eintritt sieht.
 
 ![Mein Konto mit Name, Rolle und den eingeklappten Bereichen](bild:anmelden-und-konto)
 
@@ -43,12 +43,12 @@ Die App bringt alles selbst in die richtige Form: Leerzeichen in der E-Mail-Adre
 
 Alles Weitere zu den Schaltern steht auf der Hilfeseite **{bereich.birthdays}**.
 
-### Deinen Eintritt eintragen
-1. Trage in der Karte **Eintritt** unter **Datum oder Jahr** das Datum ein (z. B. 12.03.2005) oder nur das Jahr (z. B. 2005).
+### Festlegen, wer deinen Eintritt sieht
+1. Klappe die Karte **Eintritt** auf. Dort steht, wann du eingetreten bist.
 2. Wähle unter **Auf meiner Seite unter „{bereich.directory}“**, wer es auf deiner Seite sieht: **Nicht anzeigen**, **Mitgliedern anzeigen** oder **Öffentlich anzeigen** (jeder mit der Adresse der App, auch ohne Anmeldung).
-3. Tippe auf **Eintritt speichern**.
+3. Tippe auf **Anzeige speichern**.
 
-Mit **Entfernen** löschst du den Eintritt wieder. Der Eintritt darf nicht in der Zukunft liegen.
+Den Eintritt selbst kannst du nicht ändern oder entfernen. Eintragen kann ihn nur, wer Mitglieder anlegen darf. Stimmt er nicht oder fehlt er, melde dich dort. Solange keiner eingetragen ist, gibt es nichts auszuwählen.
 
 ### Die Darstellung festlegen
 1. Tippe in der Karte **Darstellung** auf **Hell** oder **Dunkel**. Die App bleibt dann so, auch wenn dein Gerät umschaltet (z. B. abends in den Dunkelmodus).

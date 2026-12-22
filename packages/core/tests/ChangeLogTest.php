@@ -259,7 +259,7 @@ final class ChangeLogTest extends TestCase
 
         // Was die Person selbst geändert hat, bleibt mit ihrem Namen
         $this->users->current = $id;
-        $this->assertSame(200, $this->call('PUT', '/me/join-year', ['year' => 2001])->status);
+        $this->assertSame(200, $this->call('PUT', '/me/birthday', ['month' => 3, 'day' => 12])->status);
         $this->users->current = $this->admin;
         $this->assertSame(200, $this->call('DELETE', "/members/{$id}")->status);
         $entries = $this->entries();
@@ -273,7 +273,8 @@ final class ChangeLogTest extends TestCase
         }
         // Ihre eigene Änderung bleibt mit ihrem Namen; sie betraf ihr eigenes Konto, also auch ohne Werte.
         $this->assertSame(['Max Muster', $id, 'update'], [$entries[1]['actor_name'], $entries[1]['actor_id'], $entries[1]['action']]);
-        $this->assertSame([['field' => 'Eintritt']], $entries[1]['changes']);
+        $this->assertSame(['Geburtsdatum'], array_column($entries[1]['changes'], 'field'));
+        $this->assertArrayNotHasKey('new', $entries[1]['changes'][0]);
     }
 
     public function testRolesAreLogged(): void
@@ -463,7 +464,7 @@ final class ChangeLogTest extends TestCase
     {
         $this->assertSame(200, $this->call('PUT', "/members/{$this->member}/personal", ['phone' => '+49 171 1234567'])->status);
         $this->users->current = $this->member;
-        $this->assertSame(200, $this->call('PUT', '/me/join-year', ['year' => 2001])->status);
+        $this->assertSame(200, $this->call('PUT', '/me/birthday', ['month' => 3, 'day' => 12])->status);
         $data = $this->app->personalData()->export($this->users->find($this->member), $this->member)['data'];
         $this->assertCount(2, $data['change_log']['about']);
         $this->assertSame('+49 171 1234567', self::fields($data['change_log']['about'][0])['Handynummer']['new']);

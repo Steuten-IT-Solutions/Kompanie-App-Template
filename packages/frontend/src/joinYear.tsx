@@ -1,6 +1,6 @@
 // Seite einer Person in der Mitgliederliste: wem Geburtstag und Eintrittsjahr dort erscheinen (wählt nur die Person
-// selbst), dazu der Eintritt (Datum oder nur das Jahr) unter „Mein Konto“ und in den Mitgliedsdetails (wer Mitglieder
-// anlegen darf). Auf der Seite steht er, wie er eingetragen ist (Datum oder nur das Jahr).
+// selbst), dazu der Eintritt (Datum oder nur das Jahr) unter „Mein Konto“ (nur ansehen) und in den Mitgliedsdetails (ändern,
+// wer Mitglieder anlegen darf). Auf der Seite steht er, wie er eingetragen ist (Datum oder nur das Jahr).
 
 import { useState, type FormEvent } from 'react';
 import { api, can, config, type JoinYear, type ProfileVisibility } from './api';
@@ -101,10 +101,9 @@ function DateField({ value, onChange, disabled }: { value: string; onChange: (v:
   );
 }
 
-/** „Mein Konto“: eigener Eintritt und wem das Jahr auf der eigenen Seite erscheint. */
+/** „Mein Konto“: eigener Eintritt (nur ansehen, eintragen kann ihn die Verwaltung) und wem er auf der eigenen Seite erscheint. */
 export function OwnJoinYearCard({ onToast }: { onToast: (msg: string) => void }) {
   const { data, error, loading, reload, setData } = useAsync(() => api.myJoinYear(), [], 'me/join-year');
-  const [value, setValue] = useState<string | null>(null);
   const [profile, setProfile] = useState<ProfileVisibility | null>(null);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -112,38 +111,17 @@ export function OwnJoinYearCard({ onToast }: { onToast: (msg: string) => void })
   const pending = loading && !data;
   if (error) return <ErrorBox message={error} onRetry={reload} />;
   const current = data?.join_year ?? null;
-  const v = value ?? editValue(current);
   const p = profile ?? current?.profile ?? 'members';
-
-  const done = (joinYear: JoinYear | null, msg: string) => {
-    setData({ join_year: joinYear });
-    setValue(null);
-    setProfile(null);
-    onToast(msg);
-  };
 
   async function save(e: FormEvent) {
     e.preventDefault();
     setFormError(null);
-    const input = readDate(v);
-    if (typeof input === 'string') return setFormError(input);
     setBusy(true);
     try {
-      const res = await api.saveMyJoinYear({ date: input.date, profile: p });
-      done(res.join_year, t('Eintritt gespeichert'));
-    } catch (err) {
-      setFormError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function remove() {
-    if (!(await confirmAsk(t('Deinen Eintritt entfernen?')))) return;
-    setBusy(true);
-    try {
-      await api.deleteMyJoinYear();
-      done(null, t('Eintritt entfernt'));
+      const res = await api.saveMyJoinYearProfile(p);
+      setData({ join_year: res.join_year });
+      setProfile(null);
+      onToast(t('Anzeige gespeichert'));
     } catch (err) {
       setFormError((err as Error).message);
     } finally {
@@ -154,22 +132,21 @@ export function OwnJoinYearCard({ onToast }: { onToast: (msg: string) => void })
   return (
     <AccountCard title={t('Eintritt')} className="join-year-card">
       <form className="form" onSubmit={save}>
-        <p className="muted small">{t('Wann du eingetreten bist: das Datum oder nur das Jahr. So steht es auch auf deiner Seite.')}</p>
-        <DateField value={v} onChange={setValue} disabled={busy || pending} />
-        <ProfileSelect value={p} onChange={setProfile} disabled={busy || pending} />
-        <p className="muted small">{profileHint(p)}</p>
-        {formError && (
-          <p className="form-error" role="alert">
-            {formError}
-          </p>
-        )}
-        <button className="btn btn-block" type="submit" disabled={busy || pending}>
-          {busy ? t('Speichert …') : t('Eintritt speichern')}
-        </button>
+        {!pending && <p className="join-year-current">{current ? joinedSentence(current) : t('Nicht eingetragen.')}</p>}
+        <p className="muted small">{t('Den Eintritt trägt ein, wer Mitglieder anlegen darf. Stimmt er nicht, melde dich dort.')}</p>
         {current && (
-          <button type="button" className="btn btn-secondary btn-block join-year-remove" disabled={busy} onClick={remove}>
-            {t('Entfernen')}
-          </button>
+          <>
+            <ProfileSelect value={p} onChange={setProfile} disabled={busy} />
+            <p className="muted small">{profileHint(p)}</p>
+            {formError && (
+              <p className="form-error" role="alert">
+                {formError}
+              </p>
+            )}
+            <button className="btn btn-block" type="submit" disabled={busy}>
+              {busy ? t('Speichert …') : t('Anzeige speichern')}
+            </button>
+          </>
         )}
       </form>
     </AccountCard>

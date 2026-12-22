@@ -80,6 +80,12 @@ final class JoinYearRepository
         }
     }
 
+    /** Nur die Anzeige; der Eintritt bleibt, auch wenn ihn die Verwaltung gleichzeitig ändert. */
+    public function setProfile(int $userId, string $profile, int $by, string $now): void
+    {
+        $this->db->update('join_years', ['profile' => $profile, 'updated_by' => $by, 'updated_at' => $now], ['user_id' => $userId]);
+    }
+
     public function delete(int $userId): bool
     {
         return $this->db->execute('DELETE FROM {join_years} WHERE user_id = ?', [$userId]) > 0;

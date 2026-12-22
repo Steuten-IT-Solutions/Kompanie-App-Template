@@ -54,6 +54,10 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 - **Meins mit Tabs statt Aufklappmenü**: Oben unter **Meins** stehen jetzt alle eigenen Bereiche als Tabs mit Symbol und
   Name, z. B. Übersicht, Punkte und Konto. Man sieht sie auf einen Blick und wechselt mit einem Tipp, ohne erst ein Menü
   aufzuklappen. Auf dem Handy stehen sie bei vielen Bereichen in zwei Zeilen, am Computer in einer.
+- **Eigenen Eintritt nicht mehr selbst ändern**: Mitglieder sehen ihren Eintritt unter [Meins → Konto](app:meins/konto)
+  nur noch und können ihn nicht mehr eintragen, ändern oder entfernen. Wer ihn auf ihrer Seite sieht, wählen sie weiter
+  selbst. Den Eintritt pflegt, wer Mitglieder anlegen darf, unter
+  [Verwaltung → Mitglieder](app:verwaltung/mitglieder) beim jeweiligen Mitglied.
 
 ### Behoben
 - **Abgemeldete Ansicht nach der Anmeldung**: Sehr selten blieb direkt nach der Anmeldung oder nach geänderten Rechten

@@ -165,7 +165,7 @@ final class DirectoryTest extends TestCase
         };
         $this->users->current = $this->m;
         $this->assertSame(200, $this->call('PUT', '/me/birthday', ['month' => 3, 'day' => 12, 'year' => 1988, 'show_age' => true])->status);
-        $this->assertSame(200, $this->call('PUT', '/me/join-year', ['year' => 2005])->status);
+        $this->join($this->m, ['year' => 2005]);
         $this->assertSame(2005, $entry($this->m)['join_year'], 'Standard: nur Mitgliedern');
         $this->assertSame([3, 12], [$entry($this->m)['birthday']['month'], $entry($this->m)['birthday']['day']], 'Standard: nur Mitgliedern');
         $this->assertNull($entry(null)['birthday'], 'Standard: nicht öffentlich');
@@ -174,7 +174,7 @@ final class DirectoryTest extends TestCase
         // Nicht anzeigen: niemand sieht es auf der Seite.
         $this->users->current = $this->m;
         $this->call('PUT', '/me/birthday', ['month' => 3, 'day' => 12, 'profile' => 'none']);
-        $this->call('PUT', '/me/join-year', ['year' => 2005, 'profile' => 'none']);
+        $this->assertSame(200, $this->call('PUT', '/me/join-year', ['profile' => 'none'])->status);
         foreach ([$this->m, null] as $viewer) {
             $this->assertNull($entry($viewer)['birthday']);
             $this->assertNull($entry($viewer)['join_year']);
@@ -183,7 +183,7 @@ final class DirectoryTest extends TestCase
         // Nur Mitgliedern: angemeldete Mitglieder (Recht member) sehen es, Anwärter, Gäste und Besucher nicht.
         $this->users->current = $this->m;
         $this->call('PUT', '/me/birthday', ['month' => 3, 'day' => 12, 'profile' => 'members']);
-        $this->call('PUT', '/me/join-year', ['year' => 2005, 'profile' => 'members']);
+        $this->assertSame(200, $this->call('PUT', '/me/join-year', ['profile' => 'members'])->status);
         foreach ([$this->m, $this->admin] as $viewer) {
             $e = $entry($viewer);
             $this->assertSame(2005, $e['join_year']);
@@ -197,7 +197,7 @@ final class DirectoryTest extends TestCase
         // Allen: auch ohne Anmeldung; mit „Alter anzeigen“ und Jahr das ganze Datum mit Alter, sonst nur Tag und Monat.
         $this->users->current = $this->m;
         $this->call('PUT', '/me/birthday', ['month' => 3, 'day' => 12, 'year' => 1988, 'profile' => 'public']);
-        $this->call('PUT', '/me/join-year', ['year' => 2005, 'profile' => 'public']);
+        $this->assertSame(200, $this->call('PUT', '/me/join-year', ['profile' => 'public'])->status);
         $today = $this->app->time()->today();
         $this->assertSame(['month' => 3, 'day' => 12, 'year' => 1988, 'age' => BirthdayService::ageOn(3, 12, 1988, $today)], $entry(null)['birthday']);
         $this->assertSame(2005, $entry(null)['join_year']);
@@ -236,9 +236,8 @@ final class DirectoryTest extends TestCase
         $role = $this->app->roles()->create(['label' => 'Punktewart', 'capabilities' => TestApp::caps(['member', 'view_points'])]);
         $viewer = $this->users->add('punktewart', $role['key']);
         $this->users->current = $this->m;
-        $this->call('PUT', '/me/join-year', ['date' => '12.03.2005', 'profile' => 'members']);
-        $this->users->current = $this->admin;
-        $this->call('PUT', '/me/join-year', ['date' => '2001', 'profile' => 'none']);
+        $this->join($this->m, ['date' => '12.03.2005'], 'members');
+        $this->join($this->admin, ['date' => '2001'], 'none');
 
         $this->users->current = $viewer;
         $list = array_column($this->call('GET', '/members')->data, 'joined_on', 'id');
@@ -254,37 +253,76 @@ final class DirectoryTest extends TestCase
         $this->assertSame('none', $this->call('GET', "/members/{$this->admin}")->data['join_year']['profile']);
     }
 
-    public function testJoinYearInput(): void
+    /**
+     * Eintritt eintragen wie die Verwaltung, dazu die Anzeige, wie die Person sie wählt; danach ist $id angemeldet.
+     *
+     * @param array<string, mixed> $in
+     * @return array{year: int, date: string, profile: string}|null
+     */
+    private function join(int $id, array $in, ?string $profile = null): ?array
+    {
+        $this->users->current = $this->admin;
+        $res = $this->call('PUT', "/members/{$id}/join-year", $in);
+        $this->assertSame(200, $res->status);
+        $this->users->current = $id;
+        if ($profile !== null) {
+            $res = $this->call('PUT', '/me/join-year', ['profile' => $profile]);
+            $this->assertSame(200, $res->status);
+        }
+        return $res->data['join_year'];
+    }
+
+    public function testOwnJoinDateIsReadOnly(): void
     {
         $this->users->current = $this->m;
-        foreach ([null, '', 'abc', 1799, (int) $this->app->time()->today()->format('Y') + 1] as $year) {
-            $this->assertSame(400, $this->call('PUT', '/me/join-year', ['year' => $year])->status, (string) json_encode($year));
+        $this->assertSame(403, $this->call('PUT', '/me/join-year', ['date' => '12.03.2005', 'profile' => 'members'])->status, 'nicht selbst eintragen');
+        $this->assertSame(404, $this->call('PUT', '/me/join-year', ['profile' => 'members'])->status, 'ohne Eintritt keine Anzeige');
+        $this->assertNull($this->call('GET', '/me/join-year')->data['join_year']);
+
+        $this->join($this->m, ['date' => '12.03.2005']);
+        $this->assertSame(['year' => 2005, 'date' => '2005-03-12', 'profile' => 'members'], $this->call('GET', '/me/join-year')->data['join_year']);
+        foreach ([['date' => '13.03.2005'], ['date' => '2005'], ['year' => 2005], ['year' => 2004]] as $in) {
+            $this->assertSame(403, $this->call('PUT', '/me/join-year', $in + ['profile' => 'public'])->status, (string) json_encode($in));
         }
-        $this->assertSame(400, $this->call('PUT', '/me/join-year', ['year' => 2000, 'profile' => 'alle'])->status);
-        $this->assertSame(['year' => 1800, 'date' => '1800', 'profile' => 'members'], $this->call('PUT', '/me/join-year', ['year' => '1800'])->data['join_year']);
+        $this->assertSame(405, $this->call('DELETE', '/me/join-year')->status, 'nicht selbst entfernen');
+        $this->assertSame(403, $this->call('PUT', "/members/{$this->m}/join-year", ['date' => '2004'])->status, 'auch nicht über die Verwaltung');
+        $this->assertSame(403, $this->call('DELETE', "/members/{$this->m}/join-year")->status);
+        $this->assertSame(['year' => 2005, 'date' => '2005-03-12', 'profile' => 'members'], $this->app->joinYears()->of($this->m), 'unverändert');
+
+        // Die Anzeige wählt die Person weiter selbst; ältere Apps schicken den unveränderten Eintritt mit.
+        $this->assertSame(['year' => 2005, 'date' => '2005-03-12', 'profile' => 'none'], $this->call('PUT', '/me/join-year', ['profile' => 'none'])->data['join_year']);
+        $this->assertSame(['year' => 2005, 'date' => '2005-03-12', 'profile' => 'public'], $this->call('PUT', '/me/join-year', ['date' => '12.03.2005', 'profile' => 'public'])->data['join_year']);
+        foreach ([[], ['profile' => 'alle']] as $in) {
+            $this->assertSame(400, $this->call('PUT', '/me/join-year', $in)->status);
+        }
+    }
+
+    public function testJoinYearInput(): void
+    {
+        $this->users->current = $this->admin;
+        foreach ([null, '', 'abc', 1799, (int) $this->app->time()->today()->format('Y') + 1] as $year) {
+            $this->assertSame(400, $this->call('PUT', "/members/{$this->m}/join-year", ['year' => $year])->status, (string) json_encode($year));
+        }
+        $this->assertSame(['year' => 1800, 'date' => '1800', 'profile' => 'members'], $this->join($this->m, ['year' => '1800']));
         $this->assertSame(403, $this->call('PUT', "/members/{$this->admin}/join-year", ['year' => 2000])->status, 'fremdes nur mit create_users');
         $this->users->current = $this->candidate;
-        $this->assertSame(403, $this->call('PUT', '/me/join-year', ['year' => 2000])->status, 'nur Mitglieder');
+        $this->assertSame(403, $this->call('PUT', '/me/join-year', ['profile' => 'members'])->status, 'nur Mitglieder');
         $this->users->current = $this->admin;
         $this->assertSame(404, $this->call('PUT', '/members/9999/join-year', ['year' => 2000])->status);
     }
 
     public function testJoinDateWithDayAndMonth(): void
     {
-        $this->users->current = $this->m;
-        $put = fn (array $body): Response => $this->call('PUT', '/me/join-year', $body);
-        $this->assertSame(['year' => 2005, 'date' => '2005-03-12', 'profile' => 'public'], $put(['date' => '12.3.2005', 'profile' => 'public'])->data['join_year']);
-        $this->assertSame('2005-03-12', $put(['date' => '2005-03-12'])->data['join_year']['date'], 'auch JJJJ-MM-TT');
+        $this->assertSame(['year' => 2005, 'date' => '2005-03-12', 'profile' => 'public'], $this->join($this->m, ['date' => '12.3.2005'], 'public'));
+        $this->assertSame('2005-03-12', $this->join($this->m, ['date' => '2005-03-12'])['date'] ?? null, 'auch JJJJ-MM-TT');
         // Auf der Seite in der Mitgliederliste das ganze Datum, wie eingetragen (dazu das Jahr für ältere Apps)
         $public = array_column($this->as(null)->data, null, 'id')[$this->m];
         $this->assertSame([2005, '2005-03-12'], [$public['join_year'], $public['join_date']]);
-        $this->users->current = $this->m;
-        $put(['date' => '2005', 'profile' => 'members']);
+        $this->join($this->m, ['date' => '2005'], 'members');
         $own = array_column($this->as($this->m)->data, null, 'id')[$this->m];
         $this->assertSame([2005, '2005'], [$own['join_year'], $own['join_date']], 'nur das Jahr eingetragen: nur das Jahr');
         $this->assertSame([null, null], [array_column($this->as(null)->data, null, 'id')[$this->m]['join_year'], array_column($this->as(null)->data, null, 'id')[$this->m]['join_date']], 'nicht freigegeben: weder Jahr noch Datum');
-        $this->users->current = $this->m;
-        $put(['date' => '2005-03-12', 'profile' => 'public']);
+        $this->join($this->m, ['date' => '2005-03-12'], 'public');
         // Verwaltung: ganzes Datum in Liste und Details
         $this->users->current = $this->admin;
         $this->assertSame('2005-03-12', array_column($this->call('GET', '/members')->data, null, 'id')[$this->m]['joined_on']);

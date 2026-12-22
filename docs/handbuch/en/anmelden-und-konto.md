@@ -1,7 +1,7 @@
 ---
 titel: My account
 ---
-Your account holds your name, your role, your email address, your mobile number and your address. Here you set up notifications and the appearance, change your password and log out. As a {rolle.member}, you also enter your birthday and your joining date here.
+Your account holds your name, your role, your email address, your mobile number and your address. Here you set up notifications and the appearance, change your password and log out. As a {rolle.member}, you also enter your birthday here and choose who sees your joining date.
 
 ![My account with name, role and the collapsed sections](bild:anmelden-und-konto)
 
@@ -41,12 +41,12 @@ The app puts everything into the right form itself: spaces in the email address 
 
 Everything else about the switches is on the help page **{bereich.birthdays}**.
 
-### Enter your joining date
-1. In the **Joining date** card, enter the date under **Date or year** (e.g. 12.03.2005) or just the year (e.g. 2005).
+### Choose who sees your joining date
+1. Expand the **Joining date** card. It shows when you joined.
 2. Under **On my page under “{bereich.directory}”**, choose who sees it on your page: **Don’t show**, **Show to members** or **Show publicly** (anyone with the app’s address, even without logging in).
-3. Tap **Save joining date**.
+3. Tap **Save visibility**.
 
-**Remove** deletes the joining date again. The joining date can’t be in the future.
+You can’t change or remove the joining date itself. Only people who may create members can enter it. If it is wrong or missing, contact them. As long as none is entered, there is nothing to choose.
 
 ### Choose the appearance
 1. In the **Appearance** card, tap **Light** or **Dark**. The app then stays that way, even when your device switches (e.g. to dark mode in the evening).

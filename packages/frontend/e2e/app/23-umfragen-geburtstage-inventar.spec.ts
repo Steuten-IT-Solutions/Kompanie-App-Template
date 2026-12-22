@@ -196,10 +196,13 @@ test('Seite in der Mitgliederliste: Geburtstag und Eintrittsjahr nur, wem das Mi
   await birthday.getByRole('button', { name: 'Geburtstag speichern' }).click();
   await expect(member.locator('.toast')).toHaveText('Geburtstag gespeichert');
   const joined = member.locator('.join-year-card');
-  await expect(joined.getByLabel('Datum oder Jahr')).toHaveValue('01.04.2005');
+  // Den eigenen Eintritt sieht das Mitglied nur; wählen kann es, wem er erscheint.
+  await expect(joined).toContainText('Eingetreten am 01.04.2005');
+  await expect(joined.getByLabel('Datum oder Jahr')).toHaveCount(0);
+  await expect(joined.getByRole('button', { name: 'Entfernen' })).toHaveCount(0);
   await joined.getByLabel(/Auf meiner Seite/).selectOption('members');
-  await joined.getByRole('button', { name: 'Eintritt speichern' }).click();
-  await expect(member.locator('.toast')).toHaveText('Eintritt gespeichert');
+  await joined.getByRole('button', { name: 'Anzeige speichern' }).click();
+  await expect(member.locator('.toast')).toHaveText('Anzeige gespeichert');
   await joined.scrollIntoViewIfNeeded();
   await shot(member, '36b-eintritt-konto');
   await member.locator('.tabbar').getByRole('button', { name: 'Meins' }).click();
@@ -243,9 +246,17 @@ test('Seite in der Mitgliederliste: Geburtstag und Eintrittsjahr nur, wem das Mi
   // Aufräumen (WordPress behält die Daten zwischen den Läufen)
   await birthday.getByRole('button', { name: 'Entfernen' }).click();
   await expect(member.locator('.toast')).toHaveText('Geburtstag entfernt');
-  await joined.getByRole('button', { name: 'Entfernen' }).click();
-  await expect(member.locator('.toast')).toHaveText('Eintritt entfernt');
   await member.close();
+  autoAsk(page);
+  await login(page, 'admin', ADMIN_PASSWORD);
+  await adminMenu(page, 'Mitglieder');
+  await page.locator('.row', { hasText: 'Mitglied2' }).click();
+  await page
+    .locator('.member-dates')
+    .getByRole('button', { name: /^Eintritt/ })
+    .click();
+  await adminCard.getByRole('button', { name: 'Entfernen' }).click();
+  await expect(page.locator('.toast')).toHaveText('Eintritt entfernt');
 });
 
 test('Inventar: anlegen, umlagern, Menge mit Grund ändern, Verlauf zeigt alle Schritte mit Namen', async ({ page }) => {

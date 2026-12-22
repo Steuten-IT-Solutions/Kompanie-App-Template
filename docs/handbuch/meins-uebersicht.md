@@ -17,7 +17,7 @@ Tippe unten auf **Meins**. Die Übersicht ist die erste Seite. Ist oben ein ande
 - **Kachel {bereich.points}**: deine Summe der {bereich.points}.
 - **Kachel Offen**: wie viel bei den {bereich.penalties} noch offen ist.
 - **Kachel {bereich.titles}**: deine Ehrentitel und Ämter, sonst „Keine“.
-- **Geburtstag** und **Eintritt**: was du eingetragen hast, sonst „Nicht eingetragen“.
+- **Geburtstag** und **Eintritt**: was eingetragen ist, sonst „Nicht eingetragen“.
 - **{bereich.offices}**: deine Ämter als Zeitstrahl, dazu dein Eintritt als eigener Punkt an seinem Jahr, sonst „Du hast keine {bereich.offices} eingetragen.“
 
 Kacheln und Zeilen erscheinen nur, wenn es den Bereich bei euch gibt.
@@ -28,11 +28,11 @@ Kacheln und Zeilen erscheinen nur, wenn es den Bereich bei euch gibt.
 2. Tippe auf das Abzeichen, um deinen {begriff.rank} mit Verlauf zu sehen.
 3. Tippe auf dein Foto, um es zu vergrößern.
 
-### Geburtstag oder Eintritt ändern
-1. Tippe auf die Zeile **Geburtstag** (bzw. **Eintritt**). Die Seite **Konto** öffnet sich.
+### Geburtstag ändern
+1. Tippe auf die Zeile **Geburtstag**. Die Seite **Konto** öffnet sich.
 2. Ändere die Angabe dort und speichere.
 
-Den Eintritt kannst du nur ändern, wenn es bei euch die {bereich.directory} gibt; sonst führt die Zeile nirgends hin.
+Deinen Eintritt trägt ein, wer Mitglieder anlegen darf; du kannst ihn nicht selbst ändern. Gibt es bei euch die {bereich.directory}, führt die Zeile **Eintritt** ebenfalls zum **Konto**. Dort wählst du, wer ihn sieht.
 
 ## Gut zu wissen
 - Diese Seite sehen nur Mitglieder. Ohne Mitgliedschaft zeigt **Meins** nur dein Konto.

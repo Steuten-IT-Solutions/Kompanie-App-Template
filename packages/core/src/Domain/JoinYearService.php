@@ -13,11 +13,11 @@ use KompanieApp\Core\Storage\JoinYearRepository;
 /**
  * Eintritt aktiver Mitglieder: das Jahr oder das ganze Datum.
  *
- * - Jedes Mitglied trägt seinen Eintritt selbst ein und wählt, wem er auf seiner Seite in der Mitgliederliste erscheint
- *   (profile: none, members, public; Standard members). Dort steht der Eintritt, wie er eingetragen ist (das ganze
- *   Datum oder nur das Jahr), wie bei den Ehemaligen.
- * - Wer Mitglieder anlegen darf (create_users), trägt den Eintritt anderer ein oder entfernt ihn; die Anzeige bleibt
- *   dabei, wie die Person sie gewählt hat.
+ * - Jedes Mitglied sieht seinen Eintritt und wählt, wem er auf seiner Seite in der Mitgliederliste erscheint (profile:
+ *   none, members, public; Standard members). Dort steht der Eintritt, wie er eingetragen ist (das ganze Datum oder nur
+ *   das Jahr), wie bei den Ehemaligen. Selbst eintragen, ändern oder entfernen kann es ihn nicht.
+ * - Nur wer Mitglieder anlegen darf (create_users), trägt den Eintritt ein oder entfernt ihn; die Anzeige bleibt dabei,
+ *   wie die Person sie gewählt hat.
  * - Eingabe date als TT.MM.JJJJ, JJJJ-MM-TT oder JJJJ (wie bei den Ehemaligen, FormerMemberService::date); ältere Apps
  *   schicken nur year. Ab 1800, nicht in der Zukunft (Zeitzone der Kompanie). Beim Eintragen als ehemalig schlägt die
  *   App den Eintritt vor; die Ehemaligen haben ihren eigenen Eintrag (former_members.joined_on).
@@ -79,16 +79,26 @@ final class JoinYearService
     }
 
     /**
-     * Eigener Eintritt mit Anzeige (PUT /me/join-year); ohne profile bleibt die Anzeige (neu: nicht zeigen).
+     * Anzeige des eigenen Eintritts (PUT /me/join-year). Den Eintritt selbst ändert die Person nicht: Ältere Apps schicken
+     * ihn mit; unverändert ist das in Ordnung, ein anderer wird abgelehnt.
      *
-     * @param array<string, mixed> $in date (oder year), profile
+     * @param array<string, mixed> $in profile (ältere Apps dazu date oder year)
      * @return array{year: int, date: string, profile: string}|null
      */
-    public function saveOwn(User $user, array $in): ?array
+    public function saveOwnProfile(User $user, array $in): ?array
     {
-        [$year, $date] = $this->parse($in);
-        $profile = isset($in['profile']) ? ProfileVisibility::parse($in['profile']) : null;
-        $this->repository()->save($user->id, $year, $date, $profile, $user->id, $this->app->time()->nowUtc());
+        $current = $this->of($user->id);
+        if (array_key_exists('date', $in) || array_key_exists('year', $in)) {
+            [$year, $date] = $this->parse($in);
+            if ($current === null || $current['date'] !== ($date !== '' ? $date : (string) $year)) {
+                throw ApiError::forbidden(I18n::t('Deinen Eintritt kannst du nicht selbst ändern. Das macht, wer Mitglieder anlegen darf.'));
+            }
+        }
+        $profile = ProfileVisibility::parse($in['profile'] ?? null);
+        if ($current === null) {
+            throw ApiError::notFound(I18n::t('Für dich ist noch kein Eintritt eingetragen.'));
+        }
+        $this->repository()->setProfile($user->id, $profile, $user->id, $this->app->time()->nowUtc());
         return $this->of($user->id);
     }
 
