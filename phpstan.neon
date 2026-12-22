@@ -1,0 +1,29 @@
+# Statische Prüfung des PHP-Codes: vendor/bin/phpstan analyse --memory-limit=2G (CI: Job php). Stufe 5 prüft Aufrufe,
+# Typen der Argumente und Rückgaben und toten Code. Neue Funde beheben; eine Ausnahme hier nur mit Grund.
+includes:
+    - vendor/szepeviktor/phpstan-wordpress/extension.neon
+parameters:
+    level: 5
+    treatPhpDocTypesAsCertain: false
+    rememberPossiblyImpureFunctionValues: false
+    bootstrapFiles:
+        - scripts/phpstan-bootstrap.php
+    paths:
+        - packages/core/src
+        - adapters/standalone/src
+        - adapters/wordpress/includes
+    tmpDir: .phpstan
+    ignoreErrors:
+        # „$a?->b ?? c“ sagt beim Lesen, dass $a null sein kann; ohne „?“ wäre es gleichwertig, aber missverständlich.
+        - identifier: nullsafe.neverNull
+        # Umsetzungen einer Schnittstelle (z. B. Blocks/, Port/) dürfen deren Rückgabetyp „…|null“ übernehmen.
+        - identifier: return.unusedType
+        # FastLoad entscheidet als Must-Use-Plugin sehr früh und fragt die Konstanten deshalb direkt ab.
+        - identifier: phpstanWP.wpConstant.fetch
+          path: adapters/wordpress/includes/FastLoad.php
+        # Polylang ist nicht immer installiert; vor dem Aufruf steht function_exists.
+        - message: '#^Function pll_\w+ not found\.$#'
+          path: adapters/wordpress/includes/WpNewsSource.php
+        # Für HTTP-Clients ohne parallele Anfragen (tests/, siehe Port/ExtendedHttpClient.php).
+        - identifier: trait.unused
+          path: packages/core/src/Infra/SequentialHttp.php

@@ -28,6 +28,7 @@ use KompanieApp\Core\Domain\Text;
 use KompanieApp\Core\I18n\I18n;
 use KompanieApp\Core\Mcp\Areas as McpAreas;
 use KompanieApp\Core\Mcp\Tools as McpTools;
+use KompanieApp\Core\Port\DeviceSessions;
 use KompanieApp\Core\Push\PushService;
 use KompanieApp\Core\Storage\BackupCrypto;
 use KompanieApp\Core\Storage\Sql\DatabaseException;
@@ -60,7 +61,7 @@ final class Api
      * Formular zum Fehlermelden) oder ist Technik des Geräts (Push-Abo an- und abmelden, auch beim Abmelden vom Konto). Die
      * Anmeldung erfasst ihre Route selbst (Aktion login), die Abmeldung gar nicht.
      */
-    private const NOT_TRACKED = ['/config', '/auth/csrf', '/auth/login', '/auth/logout', '/push/status', '/me/push/status', '/push', '/me/push', '/reports/form', '/registration/form', self::MCP_PATH, '/oauth/protected-resource', '/.well-known/oauth-protected-resource', '/.well-known/oauth-authorization-server', '/.well-known/openid-configuration', '/oauth/authorize', '/oauth/token', '/oauth/register', '/oauth/requests/{key}'];
+    private const NOT_TRACKED = ['/config', '/auth/csrf', '/auth/login', '/auth/logout', '/auth/password-reset', '/auth/password-reset/confirm', '/push/status', '/me/push/status', '/push', '/me/push', '/reports/form', '/registration/form', self::MCP_PATH, '/oauth/protected-resource', '/.well-known/oauth-protected-resource', '/.well-known/oauth-authorization-server', '/.well-known/openid-configuration', '/oauth/authorize', '/oauth/token', '/oauth/register', '/oauth/requests/{key}'];
 
     /** @var Route[]|null */
     private ?array $routes = null;
@@ -70,6 +71,13 @@ final class Api
 
     public function __construct(private readonly App $app)
     {
+    }
+
+    /** Angemeldete Geräte; nicht in der Vorschau einer anderen Person und nur mit eigener Sitzungsverwaltung. */
+    private function devices(): DeviceSessions
+    {
+        $devices = $this->app->preview()->active() ? null : $this->app->authenticator->devices();
+        return $devices ?? throw ApiError::notFound(I18n::t('Angemeldete Geräte lassen sich hier nicht anzeigen.'));
     }
 
     /** @return Route[] */
@@ -573,10 +581,13 @@ final class Api
     private function memberDetail(int $id): array
     {
         $a = $this->app;
-        return $a->members()->detail($id, $this->user())
+        $detail = $a->members()->detail($id, $this->user());
+        return $detail
             // Foto: sehen alle hier; ändern nur, wer das Konto verwalten darf
             + ['photo_url' => $a->memberPhotos()->url($id), 'photo_editable' => $a->memberPhotos()->canEdit($this->user(), $id)]
             + $this->memberRank($id)
+            // Zweiter Faktor eingerichtet: nur für Admins, die ihn zurücksetzen dürfen
+            + ($this->user()->isAdmin() && $a->secondFactor()->available() ? ['second_factor' => $detail['level'] === Roles::ADMIN && $a->secondFactor()->required($id)] : [])
             + ($this->showTitles() ? ['titles' => $a->titles()->of($id)] : [])
             + ($this->showCompanies() ? ['companies' => $a->companies()->of($id)] : [])
             // Persönliche Angaben (E-Mail, Handynummer, Adresse) und Geburtstag mit Jahr und Schaltern (Issue #1) nur mit
@@ -874,6 +885,10 @@ final class Api
                 'mode' => $a->authenticator->mode(),
                 'loginUrl' => $a->authenticator->loginUrl(),
                 'logoutUrl' => $a->authenticator->logoutUrl(),
+                // Angemeldete Geräte unter Meins → Konto
+                'devices' => !$a->preview()->active() && $a->authenticator->devices() !== null,
+                // Zweiter Faktor unter Meins → Konto
+                'secondFactor' => $user !== null && $user->isAdmin() && !$a->preview()->active() && $a->secondFactor()->available(),
             ],
             'features' => $features,
             // Fehlermeldungen (Issue #64): gehen zuerst an die Admins, darum immer möglich (Knopf „Fehler melden“);
@@ -883,6 +898,8 @@ final class Api
             // Zugang beantragen (Issue #314): Link „Zugang beantragen“ für Gäste; pendingRegistrations: offene Anfragen
             // für alle, die freigeben (Zähler in der Verwaltung), sonst null
             'registration' => $a->registrations()->enabled(),
+            // „Passwort vergessen“ per E-Mail möglich: Link im Anmeldeformular
+            'passwordReset' => $a->passwordResets()->enabled(),
             'pendingRegistrations' => $user !== null && $this->can(Cap::ViewAccounts) ? $a->registrations()->countPending() : null,
             // Einreichen von Bildern und Videos erlaubt (Einstellungen → Galerie): sonst kein Knopf „einreichen“
             'gallerySubmissions' => ($features['gallery'] ?? false) && $a->gallerySubmissions()->enabled(),
@@ -1064,7 +1081,7 @@ final class Api
                 $username = is_string($r->input('username')) ? trim($r->input('username')) : '';
                 $password = is_string($r->input('password')) ? $r->input('password') : '';
                 try {
-                    $user = $a->authenticator->login($username, $password, $r->input('remember') === null ? true : Input::bool($r->input('remember')));
+                    $user = $a->authenticator->login($username, $password, $r->input('remember') === null ? true : Input::bool($r->input('remember')), is_string($r->input('code')) ? $r->input('code') : '');
                 } catch (ApiError $e) {
                     // Selbstregistrierung (Issue #314): Wer noch auf die Freigabe wartet, erfährt das hier (nur mit dem
                     // Passwort aus der Anfrage).
@@ -1076,6 +1093,9 @@ final class Api
                 $a->activity()->record($user, 'login', 'login');
                 return $this->config();
             }),
+            // „Passwort vergessen“ per E-Mail (eigenständige Version mit eingerichtetem Mailversand)
+            new Route('POST', '/auth/password-reset', $P, fn (Request $r) => $a->passwordResets()->request($r->input('username'), $r->client)),
+            new Route('POST', '/auth/password-reset/confirm', $P, fn (Request $r) => $a->passwordResets()->confirm($r->input('token'), $r->input('password'))),
             new Route('POST', '/auth/logout', $L, function () use ($a) {
                 $a->authenticator->logout();
                 return ['logged_out' => true];
@@ -1135,11 +1155,29 @@ final class Api
                 // Kalender-Abos.
                 $a->accessTokens()->revokeAllFor($this->user()->id);
                 $a->calendarFeed()->revokeAll($this->user()->id);
+                $a->passwordResets()->forget($this->user()->id);
                 return ['changed' => true];
             }),
             // Kalender-Abo (Issue #571): eigene Adresse ansehen und durch eine neue ersetzen (die alte gilt danach nicht mehr)
             new Route('GET', '/me/calendar-feed', $L, fn () => $a->calendarFeed()->mine($this->user())),
             new Route('POST', '/me/calendar-feed', $L, fn () => $a->calendarFeed()->renew($this->user())),
+            // Angemeldete Geräte (eigenständige Version): eigene ansehen, eines oder alle anderen abmelden
+            new Route('GET', '/me/devices', $L, fn () => ['devices' => $this->devices()->of($this->user()->id)]),
+            new Route('DELETE', '/me/devices', $L, fn () => ['ended' => $this->devices()->endOthers($this->user()->id)]),
+            new Route('DELETE', '/me/devices/{id}', $L, function (Request $r) {
+                if (!$this->devices()->end($this->user()->id, $r->id())) {
+                    throw ApiError::notFound(I18n::t('Dieses Gerät ist nicht mehr angemeldet.'));
+                }
+                return ['deleted' => true];
+            }),
+            // Zweiter Faktor (Admins, eigenständige Version): Stand, einrichten, mit dem ersten Code einschalten, ausschalten
+            new Route('GET', '/me/second-factor', $L, fn () => $a->secondFactor()->status($this->user())),
+            new Route('POST', '/me/second-factor', $L, fn (Request $r) => $a->secondFactor()->begin($this->user(), $r->input('current_password'))),
+            new Route('POST', '/me/second-factor/confirm', $L, fn (Request $r) => $a->secondFactor()->confirm($this->user(), $r->input('code'))),
+            new Route('POST', '/me/second-factor/disable', $L, function (Request $r) use ($a) {
+                $a->secondFactor()->disable($this->user(), $r->input('current_password'), $r->input('code'));
+                return ['enabled' => false];
+            }),
             // Zugänge für KI-Assistenten (Plan „MCP-Server“): eigene ansehen und widerrufen
             new Route('GET', '/me/ai-access', $L, fn () => $this->aiAccess($this->user()->id)),
             new Route('DELETE', '/me/ai-access/{id}', $L, function (Request $r) use ($a) {
@@ -1875,11 +1913,17 @@ final class Api
             // Fotos: wer Mitglieder anlegt; bei Ehemaligen auch, wer sie verwaltet (MemberPhotoService::guard)
             new Route('PUT', '/members/{id}/photo', [Cap::CreateUsers, Cap::ManageFormer], fn (Request $r) => $a->memberPhotos()->upload($this->user(), $r->id(), $r->input('file')), null, $denyUsers),
             new Route('DELETE', '/members/{id}/photo', [Cap::CreateUsers, Cap::ManageFormer], fn (Request $r) => $a->memberPhotos()->remove($this->user(), $r->id()), null, $denyUsers),
+            // Zweiten Faktor einer anderen Person zurücksetzen, z. B. nach dem Verlust des Handys (nur Admins, SecondFactorService)
+            new Route('DELETE', '/members/{id}/second-factor', Cap::CreateUsers, function (Request $r) use ($a) {
+                $a->secondFactor()->reset($this->user(), $r->id());
+                return ['deleted' => true];
+            }, null, $denyUsers),
             new Route('POST', '/members/{id}/password', Cap::CreateUsers, function (Request $r) use ($a) {
                 $result = $a->members()->resetPassword($this->user(), $r->id());
                 // Startpasswort: Zugänge für KI-Assistenten der Person enden wie ihre Sitzungen, ebenso die Adresse ihres Kalender-Abos.
                 $a->accessTokens()->revokeAllFor($r->id());
                 $a->calendarFeed()->revokeAll($r->id());
+                $a->passwordResets()->forget($r->id());
                 return $result;
             }, null, $denyUsers),
             new Route('POST', '/users', Cap::CreateUsers, function (Request $r) use ($a) {

@@ -122,8 +122,7 @@ export type Feature =
   | 'companies'
   | 'pages'
   | 'website'
-  | 'passive'
-  | 'work_duties';
+  | 'passive';
 
 export interface AppUser {
   id: number;
@@ -160,7 +159,7 @@ export interface AppConfig {
   csrf: { header: string; token: string; expiresAt?: number | null; refreshUrl: string };
   /** Daten der App auf dem Gerät zurücksetzen, wenn die Anmeldung dort nicht ankommt (loginRepair.ts); fehlt bei älteren Servern */
   resetUrl?: string;
-  auth: { mode: 'form' | 'redirect'; loginUrl: string | null; logoutUrl: string | null };
+  auth: { mode: 'form' | 'redirect'; loginUrl: string | null; logoutUrl: string | null; devices?: boolean; secondFactor?: boolean };
   features: Record<Feature, boolean>;
   /** Handbuch auf der Webseite der Kompanie (GitHub Pages); null ohne Update-Adresse */
   handbookUrl?: string | null;
@@ -172,6 +171,8 @@ export interface AppConfig {
   openReports?: number | null;
   /** Zugang beantragen (Issue #314) eingeschaltet: Link „Zugang beantragen“ für Gäste; fehlt bei älteren Servern */
   registration?: boolean;
+  /** „Passwort vergessen“ per E-Mail möglich (eigenständige Version mit eingerichtetem Mailversand) */
+  passwordReset?: boolean;
   /** Offene Anfragen auf einen Zugang; nur für Angemeldete mit create_users, sonst null */
   pendingRegistrations?: number | null;
   /**
@@ -1525,6 +1526,8 @@ export interface MemberSummary {
   member: boolean;
   /** Mitglied ohne Zugang (meldet sich noch nicht an); nur für wer Mitglieder anlegt, fehlt sonst */
   no_access?: boolean;
+  /** Zweiter Faktor eingerichtet; nur für Admins und nur beim einzelnen Mitglied */
+  second_factor?: boolean;
   /** Gruppe im Zähler wie in der Anwesenheit (Einstellungen → Rollen); null bei Gästen, fehlt bei älteren Servern */
   group?: Level | null;
   /** Dienstgrad (nur mit Bereich Dienstgrade) */
@@ -3490,6 +3493,23 @@ export interface CalendarFeed {
   google: string;
 }
 
+/** Ein Gerät, auf dem die Person angemeldet ist; browser und system leer, solange unbekannt; Zeiten in Unix-Sekunden */
+export interface Device {
+  id: number;
+  current: boolean;
+  browser: string;
+  system: string;
+  remember: boolean;
+  created_at: number;
+  last_seen_at: number;
+}
+
+/** Schlüssel für die Authenticator-App; uri als QR-Code */
+export interface SecondFactorSetup {
+  secret: string;
+  uri: string;
+}
+
 export interface AiAccess {
   enabled: boolean;
   /** Adresse des MCP-Endpunkts zum Eintragen im KI-Assistenten (ältere Server: fehlt) */
@@ -3543,8 +3563,9 @@ export const api = {
       { status },
     ),
 
-  login: (username: string, password: string, remember: boolean) =>
-    request<AppConfig>('POST', '/auth/login', { username, password, remember }),
+  /** code: Einmalcode, wenn der Server mit second_factor_required antwortet */
+  login: (username: string, password: string, remember: boolean, code?: string) =>
+    request<AppConfig>('POST', '/auth/login', { username, password, remember, ...(code ? { code } : {}) }),
   // Mit leerem JSON-Inhalt: Die eigenständige Version verlangt ihn bei Anfragen ohne Sitzung.
   logout: () => request<{ logged_out: boolean }>('POST', '/auth/logout', {}),
 
@@ -4244,6 +4265,17 @@ export const api = {
   unhonorJubilee: (id: number) => request<{ deleted: boolean }>('DELETE', `/jubilees/honors/${id}`),
   myCalendarFeed: () => request<CalendarFeed>('GET', '/me/calendar-feed'),
   renewCalendarFeed: () => request<CalendarFeed>('POST', '/me/calendar-feed'),
+  /** Angemeldete Geräte (eigenständige Version, config.auth.devices) */
+  myDevices: () => request<{ devices: Device[] }>('GET', '/me/devices'),
+  endDevice: (id: number) => request<{ deleted: boolean }>('DELETE', `/me/devices/${id}`),
+  endOtherDevices: () => request<{ ended: number }>('DELETE', '/me/devices'),
+  /** Zweiter Faktor (Admins, config.auth.secondFactor) */
+  secondFactor: () => request<{ enabled: boolean; recovery_left: number }>('GET', '/me/second-factor'),
+  beginSecondFactor: (current_password: string) => request<SecondFactorSetup>('POST', '/me/second-factor', { current_password }),
+  confirmSecondFactor: (code: string) => request<{ recovery_codes: string[] }>('POST', '/me/second-factor/confirm', { code }),
+  disableSecondFactor: (current_password: string, code: string) =>
+    request<{ enabled: false }>('POST', '/me/second-factor/disable', { current_password, code }),
+  resetSecondFactor: (id: number) => request<{ deleted: boolean }>('DELETE', `/members/${id}/second-factor`),
   myAiAccess: () => request<AiAccess>('GET', '/me/ai-access'),
   revokeMyAiAccess: (id: number) => request<{ deleted: boolean }>('DELETE', `/me/ai-access/${id}`),
   /** Alle Zugänge und der Schalter (manage_settings) */
@@ -4254,6 +4286,10 @@ export const api = {
   oauthRequest: (key: string) => request<OAuthRequest>('GET', `/oauth/requests/${encodeURIComponent(key)}`),
   decideOAuthRequest: (key: string, approve: boolean, scope?: 'read' | 'write', areas?: string[]) =>
     request<{ redirect: string }>('POST', `/oauth/requests/${encodeURIComponent(key)}`, approve ? { approve, scope, areas } : { approve }),
+  /** „Passwort vergessen“: Link per Mail anfordern (Antwort immer gleich) und damit ein neues Passwort festlegen */
+  requestPasswordReset: (username: string) => request<{ requested: true }>('POST', '/auth/password-reset', { username }),
+  confirmPasswordReset: (token: string, password: string) =>
+    request<{ changed: true }>('POST', '/auth/password-reset/confirm', { token, password }),
   registrationForm: () => request<RegistrationForm>('GET', '/registration/form'),
   register: (data: RegistrationInput) => request<{ status: 'confirm_email' | 'pending' }>('POST', '/registration', data),
   confirmRegistration: (token: string) => request<{ status: 'pending' }>('POST', '/registration/confirm', { token }),

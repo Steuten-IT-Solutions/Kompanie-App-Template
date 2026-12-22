@@ -126,6 +126,7 @@ final class CurlHttpClient implements ExtendedHttpClient, StreamingHttpClient
         if (!function_exists('curl_init')) {
             return BufferedStream::emit($this->phpStream('GET', $url, self::lines($headers), null, $timeoutSeconds), $onHead, $onData);
         }
+        /** @var object{head: bool|null, stopped: bool, headers: array<string, string>, size: int}&\stdClass $state */
         $state = new \stdClass();
         $state->head = null; // Ergebnis von $onHead, sobald gefragt
         $state->stopped = false; // abgebrochen (von $onHead oder $onData)
@@ -176,12 +177,14 @@ final class CurlHttpClient implements ExtendedHttpClient, StreamingHttpClient
         curl_setopt_array($ch, $options);
         $ok = curl_exec($ch);
         try {
-            if ($state->head === null) {
+            // $onHead lief während curl_exec, wenn Inhalt kam (siehe $head)
+            if (!is_bool($state->head)) {
                 if ($ok === false) {
                     throw new \RuntimeException(curl_error($ch) ?: I18n::t('Keine Verbindung.'));
                 }
                 return $head($ch); // Antwort ohne Inhalt
             }
+            // @phpstan-ignore booleanNot.alwaysTrue (setzen die Funktionen oben während curl_exec)
             return $ok !== false && !$state->stopped && $state->head;
         } finally {
             curl_close($ch);
@@ -306,7 +309,7 @@ final class CurlHttpClient implements ExtendedHttpClient, StreamingHttpClient
         }
         $status = 0;
         $headers = [];
-        foreach ($http_response_header ?? [] as $line) {
+        foreach ($http_response_header as $line) {
             if (preg_match('#^HTTP/\S+\s+(\d{3})#', $line, $m)) {
                 $status = (int) $m[1];
                 $headers = [];

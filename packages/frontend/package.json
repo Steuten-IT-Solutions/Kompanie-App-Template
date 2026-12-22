@@ -8,7 +8,7 @@
     "brand": "node ../branding/brand.mjs --out src/generated --public public",
     "dev": "npm run brand && npm run handbuch && npm run changelog && vite",
     "build": "npm run brand && npm run handbuch && npm run changelog && tsc --noEmit && vite build",
-    "typecheck": "npm run brand && npm run handbuch && npm run changelog && tsc --noEmit",
+    "typecheck": "npm run brand && npm run handbuch && npm run changelog && tsc --noEmit && tsc --noEmit -p e2e",
     "test": "node --import ./test/resolve-ts.mjs --test test/*.test.mjs test/*.test.ts",
     "handbuch": "php ../../scripts/handbuch.php --app=src/generated/handbuch.json",
     "changelog": "php ../../scripts/changelog.php --app=src/generated/changelog.json"
@@ -33,7 +33,8 @@
     "pdfjs-dist": "^6.4.299",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "source-sans": "^3.52.0"
+    "source-sans": "^3.52.0",
+    "uqr": "^0.1.3"
   },
   "devDependencies": {
     "@kompanie-app/branding": "*",

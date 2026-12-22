@@ -38,6 +38,17 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   automatische Sicherung nicht klappt. Bisher stand das nur unter
   [Einstellungen → Zustand und Updates](app:einstellungen/zustand).
 
+- **Passwort vergessen per E-Mail**: In der eigenständigen Version können Mitglieder ihr Passwort jetzt selbst neu
+  festlegen. Im Anmeldeformular steht dafür **Passwort vergessen?**, der Link kommt per Mail und gilt 60 Minuten. Nötig
+  sind ein eingerichteter [Mailversand](app:einstellungen/email) und eine E-Mail-Adresse beim Konto. Ein neues
+  Startpasswort durch Admins geht weiterhin.
+- **Angemeldete Geräte sehen und abmelden**: In der eigenständigen Version zeigt [Meins → Konto](app:meins/konto) unter
+  **Angemeldete Geräte**, auf welchen Geräten man angemeldet ist und wann sie zuletzt benutzt wurden. Einzelne oder alle
+  anderen lassen sich dort abmelden, z. B. nach dem Verlust eines Handys.
+- **Zweiter Faktor für Admins**: In der eigenständigen Version können Admins ihre Anmeldung unter
+  [Meins → Konto](app:meins/konto) zusätzlich mit einem Code aus einer Authenticator-App schützen. Dazu gibt es zehn
+  Ersatzcodes für den Fall, dass das Handy fehlt. Andere Admins können ihn zurücksetzen. Er ist freiwillig.
+
 ### Geändert
 - **Meins mit Tabs statt Aufklappmenü**: Oben unter **Meins** stehen jetzt alle eigenen Bereiche als Tabs mit Symbol und
   Name, z. B. Übersicht, Punkte und Konto. Man sieht sie auf einen Blick und wechselt mit einem Tipp, ohne erst ein Menü

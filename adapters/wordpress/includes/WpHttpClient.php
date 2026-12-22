@@ -169,7 +169,7 @@ final class WpHttpClient implements ExtendedHttpClient, StreamingHttpClient
                 $out[$k] = new \RuntimeException($res instanceof \Throwable ? $res->getMessage() : I18n::t('Keine Verbindung.'));
                 continue;
             }
-            $array = (new \WP_HTTP_Requests_Response($res, null))->to_array();
+            $array = (new \WP_HTTP_Requests_Response($res))->to_array();
             $array = apply_filters('http_response', $array, $parallel[$k], $request['url']);
             $out[$k] = self::result($array);
         }

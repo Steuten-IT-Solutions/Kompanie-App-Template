@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { devices, expect, test as base, type Browser, type Locator, type Page, type Request } from '@playwright/test';
 import { strToU8, zipSync } from 'fflate';
@@ -207,6 +208,17 @@ async function insertBlock(scope: Locator, label: string, type: string) {
   const dialog = scope.page().getByRole('dialog', { name: 'Block einfügen' });
   await dialog.locator(`.block-kind[data-kind="${type}"]`).click();
   await expect(dialog).toHaveCount(0);
+}
+
+/** Einmalcode wie aus einer Authenticator-App (TOTP, RFC 6238) zu einem Base32-Schlüssel. */
+function totp(secret: string): string {
+  const bits = [...secret].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('');
+  const key = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)));
+  const step = Buffer.alloc(8);
+  step.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+  const hash = createHmac('sha1', key).update(step).digest();
+  const number = hash.readUInt32BE(hash[19] & 0x0f) & 0x7fffffff;
+  return String(number % 1_000_000).padStart(6, '0');
 }
 
 async function shot(page: Page, name: string) {
@@ -5880,6 +5892,7 @@ test('Neue Version: Hinweis „Neu starten“, neu geladen erst auf Knopfdruck u
   // Neuer Build auf dem Server: Den Abruf von sw.js selbst kann Playwright nicht abfangen. Stattdessen hängt die Seite
   // eine Build-Nummer an die Adresse des Service Workers; eine neue Adresse installiert ihn neu wie ein neuer Build.
   await page.addInitScript(() => {
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- unten mit call() aufgerufen
     const register = ServiceWorkerContainer.prototype.register;
     ServiceWorkerContainer.prototype.register = function (url, options) {
       const u = new URL(String(url), location.href);
@@ -7887,6 +7900,7 @@ test('PDF: Seiten erst zeichnen, wenn sie ins Bild scrollen, als JPEG', async ({
   await page.addInitScript(() => {
     const types: string[] = [];
     (window as unknown as { pdfImageTypes: string[] }).pdfImageTypes = types;
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- unten mit call() aufgerufen
     const toBlob = HTMLCanvasElement.prototype.toBlob;
     HTMLCanvasElement.prototype.toBlob = function (callback, type, quality) {
       types.push(String(type));
@@ -8468,7 +8482,56 @@ test('Schwarzes Brett: Signatur einrichten (Sprung ins Konto, Entwurf bleibt), e
   await expect(page.locator('.toast')).toHaveText('Nachricht gelöscht');
 });
 
-test('Einstellungen → E-Mail: Kompanieadresse und Mailserver speichern, Passwort nie angezeigt', async ({ page }) => {
+test('Konto: angemeldete Geräte, zweiter Faktor einrichten, damit anmelden, ausschalten', async ({ page, browser }) => {
+  test.skip(!STANDALONE, 'Sitzungen und Anmeldung verwaltet sonst WordPress');
+  await login(page, 'admin', ADMIN_PASSWORD);
+  const other = await quietPage(browser);
+  await login(other, 'admin', ADMIN_PASSWORD);
+
+  await openKonto(page);
+  const devices = page.locator('.devices-card');
+  await devices.getByRole('button', { name: 'Angemeldete Geräte' }).click();
+  await expect(devices.locator('li').first()).toContainText('Dieses Gerät');
+  await expect(devices.getByRole('button', { name: 'Alle anderen Geräte abmelden' })).toBeVisible();
+  await shot(page, '33f-konto-geraete');
+
+  const factor = page.locator('.second-factor-card');
+  await factor.getByRole('button', { name: 'Zweiter Faktor bei der Anmeldung' }).click();
+  await factor.getByLabel('Aktuelles Passwort').fill(ADMIN_PASSWORD);
+  await factor.getByRole('button', { name: 'Zweiten Faktor einrichten' }).click();
+  await expect(factor.getByRole('img', { name: 'QR-Code für die Authenticator-App' })).toBeVisible();
+  const secret = (await factor.getByTestId('second-factor-secret').innerText()).replace(/\s/g, '');
+  await shot(page, '33g-konto-zweiter-faktor');
+  await factor.getByLabel('2. Code aus der Authenticator-App').fill(totp(secret));
+  await factor.getByRole('button', { name: 'Einschalten' }).click();
+  const codes = await factor.getByTestId('recovery-codes').locator('li').allInnerTexts();
+  expect(codes).toHaveLength(10);
+  await factor.getByRole('button', { name: 'Ich habe sie gespeichert' }).click();
+  await expect(factor).toContainText('Du hast noch 10 Ersatzcodes.');
+
+  // Das andere Gerät ist abgemeldet; dort reicht das Passwort nicht mehr
+  await other.goto('/app/#/anmelden');
+  await other.reload();
+  await other.getByLabel('Benutzername').fill('admin');
+  await other.getByLabel('Passwort', { exact: true }).fill(ADMIN_PASSWORD);
+  await other.getByRole('button', { name: 'Anmelden', exact: true }).click();
+  await expect(other.getByText('Dein Passwort stimmt.')).toBeVisible();
+  await other.getByLabel('Code').fill('000000');
+  await other.getByRole('button', { name: 'Anmelden', exact: true }).click();
+  await expect(other.getByRole('alert')).toContainText('Der Code ist falsch');
+  await shot(other, '33h-anmelden-code');
+  await other.getByLabel('Code').fill(codes[0]);
+  await other.getByRole('button', { name: 'Anmelden', exact: true }).click();
+  await expect(other.locator('.topbar-sub')).toContainText('Admin');
+  await other.close();
+
+  await factor.getByLabel('Aktuelles Passwort').fill(ADMIN_PASSWORD);
+  await factor.getByLabel('Code aus der Authenticator-App oder Ersatzcode').fill(codes[1]);
+  await factor.getByRole('button', { name: 'Zweiten Faktor ausschalten' }).click();
+  await expect(factor.getByRole('button', { name: 'Zweiten Faktor einrichten' })).toBeVisible();
+});
+
+test('Einstellungen → E-Mail: Kompanieadresse und Mailserver speichern, Passwort nie angezeigt', async ({ page, browser }) => {
   await login(page, 'admin', ADMIN_PASSWORD);
   await page.goto('/app/#/einstellungen');
   await page.getByRole('button', { name: /^E-Mail/ }).click();
@@ -8484,6 +8547,24 @@ test('Einstellungen → E-Mail: Kompanieadresse und Mailserver speichern, Passwo
   await expect(section.getByRole('button', { name: 'Verbindung prüfen' })).toBeVisible();
   await expect(page.locator('body')).not.toContainText('geheimes-smtp-passwort');
   await shot(page, '33d-einstellungen-email');
+  if (STANDALONE) {
+    // Mit Mailversand: „Passwort vergessen?“ im Anmeldeformular; die Antwort verrät nicht, ob es das Konto gibt
+    const guest = await quietPage(browser);
+    await guest.goto('/app/#/anmelden');
+    await guest.getByRole('button', { name: 'Passwort vergessen?' }).click();
+    await guest.getByLabel('Benutzername oder E-Mail-Adresse').fill('gibt-es-nicht');
+    await guest.getByRole('button', { name: 'Link anfordern' }).click();
+    await expect(guest.getByRole('heading', { name: 'Schau in dein Postfach' })).toBeVisible();
+    await shot(guest, '33e-passwort-vergessen');
+    await guest.goto(`/app/#/passwort/${'0'.repeat(64)}`);
+    await guest.getByLabel(/^Neues Passwort \(/).fill('ein-neues-passwort');
+    await guest.getByLabel('Neues Passwort wiederholen').fill('ein-neues-passwort');
+    await guest.getByRole('button', { name: 'Passwort speichern' }).click();
+    await expect(guest.getByRole('alert')).toContainText('Der Link ist ungültig oder abgelaufen');
+    await guest.getByRole('button', { name: 'Neuen Link anfordern' }).click();
+    await expect(guest.getByRole('button', { name: 'Link anfordern' })).toBeVisible();
+    await guest.close();
+  }
   // Aufräumen: Mailversand wieder aus (andere Tests erwarten den Haken „E-Mail senden“ deaktiviert)
   await section.getByLabel('Mailserver (SMTP)').fill('');
   await section.getByRole('button', { name: 'Speichern' }).click();
@@ -8492,6 +8573,7 @@ test('Einstellungen → E-Mail: Kompanieadresse und Mailserver speichern, Passwo
 
 test('E-Mails: an Rolle, Mitglied und freie Adressen (An, Cc, Bcc) mit dem Editor des Bretts schreiben, Bestätigung, Verlauf', async ({
   page,
+  browser,
 }) => {
   const id = Date.now().toString(36);
   const dialogs: string[] = [];
@@ -8606,6 +8688,24 @@ test('E-Mails: an Rolle, Mitglied und freie Adressen (An, Cc, Bcc) mit dem Edito
   await expect(groups.locator('.mail-group-item')).toHaveCount(2);
   await page.evaluate(() => localStorage.removeItem('kompanie-mail-draft'));
 
+  if (STANDALONE) {
+    // Mit Mailversand: „Passwort vergessen?“ im Anmeldeformular; die Antwort verrät nicht, ob es das Konto gibt
+    const guest = await quietPage(browser);
+    await guest.goto('/app/#/anmelden');
+    await guest.getByRole('button', { name: 'Passwort vergessen?' }).click();
+    await guest.getByLabel('Benutzername oder E-Mail-Adresse').fill('gibt-es-nicht');
+    await guest.getByRole('button', { name: 'Link anfordern' }).click();
+    await expect(guest.getByRole('heading', { name: 'Schau in dein Postfach' })).toBeVisible();
+    await shot(guest, '33e-passwort-vergessen');
+    await guest.goto(`/app/#/passwort/${'0'.repeat(64)}`);
+    await guest.getByLabel(/^Neues Passwort \(/).fill('ein-neues-passwort');
+    await guest.getByLabel('Neues Passwort wiederholen').fill('ein-neues-passwort');
+    await guest.getByRole('button', { name: 'Passwort speichern' }).click();
+    await expect(guest.getByRole('alert')).toContainText('Der Link ist ungültig oder abgelaufen');
+    await guest.getByRole('button', { name: 'Neuen Link anfordern' }).click();
+    await expect(guest.getByRole('button', { name: 'Link anfordern' })).toBeVisible();
+    await guest.close();
+  }
   // Aufräumen: Mailversand wieder aus (andere Tests erwarten den Haken „E-Mail senden“ deaktiviert)
   await page.goto('/app/#/einstellungen/email');
   await section.getByLabel('Mailserver (SMTP)').fill('');
@@ -9403,6 +9503,8 @@ test('Anfragen auf einen Zugang: Liste nur mit Namen, Karte je Anfrage zum Blät
     email_confirmed: false,
     expires_at: '2026-12-10 08:00:00',
     matches: [],
+    companies: [] as { id: number; name: string }[],
+    company_choice: '',
     ...extra,
   });
   let requests = [request(9101, 'Zora', 'Zander'), request(9102, 'Anna', 'Ahrens', { message: 'Ich bin neu dabei.' })];

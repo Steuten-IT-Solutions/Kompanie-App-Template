@@ -54,7 +54,7 @@ final class UpdateService
     private const MAX_BACKUPS = 5;
 
     /**
-     * @param array{updatesUrl?: string, trustedKeys?: array<string, string>} $config aus update.json des Pakets
+     * @param array{kompanie?: string, updatesUrl?: string, trustedKeys?: array<string, string>} $config aus update.json des Pakets
      */
     public function __construct(
         private readonly Settings $settings,

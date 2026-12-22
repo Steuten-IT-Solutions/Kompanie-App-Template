@@ -33,7 +33,9 @@ final class Subjects
      */
     public const NOT_RECORDED = [
         // Anmelden, Abmelden; Anfragen und Meldungen ohne Konto oder an die Admins (die Bearbeitung wird erfasst)
-        'POST /auth/login', 'POST /auth/logout', 'POST /registration', 'POST /registration/confirm', 'POST /registration/status', 'POST /reports',
+        'POST /auth/login', 'POST /auth/logout', 'POST /auth/password-reset', 'POST /registration', 'POST /registration/confirm', 'POST /registration/status', 'POST /reports',
+        // Neues Passwort mit dem Link aus der Mail: hält PasswordResetService selbst fest (ohne Anmeldung gibt es keine Person)
+        'POST /auth/password-reset/confirm',
         // Benachrichtigungen auf einem Gerät: Einschalten, Ändern und Entfernen hält PushService selbst fest (mit altem und neuem
         // Wert, ohne Gäste); zählen auch nicht als Nutzung
         'POST /me/push/status', 'POST /push/status', 'POST /me/push', 'POST /push', 'PUT /me/push', 'PUT /push', 'DELETE /me/push', 'DELETE /push',
@@ -42,6 +44,10 @@ final class Subjects
         'PUT /me/tiles', 'DELETE /me/tiles', 'PUT /me/locale',
         // Eigenen Zugang für KI-Assistenten widerrufen (wie ein Gerät abmelden); das Widerrufen durch Admins wird erfasst
         'DELETE /me/ai-access/{id}',
+        // Zweiter Faktor: hält SecondFactorService selbst fest (ohne Schlüssel und Codes)
+        'POST /me/second-factor', 'POST /me/second-factor/confirm', 'POST /me/second-factor/disable', 'DELETE /members/{id}/second-factor',
+        // Eigene Geräte abmelden (wie sich dort abzumelden)
+        'DELETE /me/devices', 'DELETE /me/devices/{id}',
         // Neue Adresse für das eigene Kalender-Abo (wie ein Gerät abmelden; der Inhalt der Adresse ist geheim)
         'POST /me/calendar-feed',
         // MCP-Endpunkt: erfasst wird die Route, die ein Werkzeug aufruft (mit via = Programm des Zugangs)
@@ -441,9 +447,7 @@ final class Subjects
             [$albums, 'POST /admin/gallery/albums', 'PATCH /admin/gallery/albums/{id}', 'DELETE /admin/gallery/albums/{id}'],
             [$mailings, 'POST /mails', null, null],
         ] as [$spec, $create, $update, $delete]) {
-            if ($create !== null) {
-                $map[$create] = $this->table($spec, static fn (): array => [], true);
-            }
+            $map[$create] = $this->table($spec, static fn (): array => [], true);
             foreach ([$update, $delete] as $key) {
                 if ($key !== null) {
                     $map[$key] = $this->table($spec);
@@ -1143,7 +1147,7 @@ final class Subjects
         $out = [];
         foreach ($data as $k => $v) {
             $key = $prefix . $k;
-            if (is_array($v) && !array_is_list($v) && $v !== []) {
+            if (is_array($v) && !array_is_list($v)) {
                 $out += self::flatten($v, $key . '.');
             } else {
                 $out[$key] = $v;

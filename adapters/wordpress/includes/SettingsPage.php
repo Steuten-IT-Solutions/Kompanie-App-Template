@@ -48,9 +48,13 @@ final class SettingsPage
         add_action('admin_post', static fn () => self::googleCallback(Plugin::app()));
         add_action('admin_post_nopriv', static fn () => self::googleCallback(Plugin::app()));
         // Beim Öffnen der Einstellungsseite die Planung prüfen (falls WP-Cron-Einträge verloren gingen).
-        add_action('load-settings_page_' . self::PAGE, static fn () => Plugin::app()->scheduleTasks());
+        add_action('load-settings_page_' . self::PAGE, static function (): void {
+            Plugin::app()->scheduleTasks();
+        });
         // Ebenso die Datei für „App schneller laden“ (z. B. nach einem Umzug oder wenn sie jemand gelöscht hat).
-        add_action('load-settings_page_' . self::PAGE, [FastLoad::class, 'install']);
+        add_action('load-settings_page_' . self::PAGE, static function (): void {
+            FastLoad::install();
+        });
     }
 
     /** Ohne „schöne“ Permalinks läuft die App unter ?kompanie_app=…; /app/ ist einprägsamer. */

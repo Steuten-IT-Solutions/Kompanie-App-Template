@@ -596,7 +596,7 @@ final class BugReportService
             }
         }
         $info = $type !== null ? @getimagesizefromstring($bytes) : false;
-        if ($type === null || $info === false || ($info['mime'] ?? '') !== $type) {
+        if ($type === null || $info === false || $info['mime'] !== $type) {
             throw ApiError::invalid(I18n::t('Als Bildschirmfoto gehen nur PNG-, JPEG- oder WebP-Bilder.'));
         }
         if ($info[0] < 1 || $info[1] < 1 || $info[0] > self::MAX_EDGE || $info[1] > self::MAX_EDGE || $info[0] * $info[1] > self::MAX_PIXELS) {

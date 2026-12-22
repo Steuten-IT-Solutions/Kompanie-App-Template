@@ -2858,6 +2858,62 @@ WHERE title IS NULL",
                 'mysql' => ["ALTER TABLE {push_subscriptions} MODIFY types varchar(1000) NOT NULL DEFAULT '', MODIFY offered varchar(1000) DEFAULT NULL"],
                 'sqlite' => [],
             ],
+            // „Passwort vergessen“ per E-Mail (Domain\PasswordResetService, nicht in Sicherungen): user_id 0 = angefragt mit lookup
+            // (Benutzername oder E-Mail-Adresse), die Aufgabe macht daraus je Konto einen Link; gespeichert ist nur sein Hash.
+            94 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {password_resets} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  lookup varchar(190) NOT NULL DEFAULT \'\',
+  user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  email varchar(191) NOT NULL DEFAULT \'\',
+  token_hash varchar(64) DEFAULT NULL,
+  created_at datetime NOT NULL,
+  expires_at datetime NOT NULL,
+  PRIMARY KEY (id),
+  KEY user_id (user_id),
+  KEY token_hash (token_hash)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {password_resets} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  lookup TEXT NOT NULL DEFAULT \'\',
+  user_id INTEGER NOT NULL DEFAULT 0,
+  email TEXT NOT NULL DEFAULT \'\',
+  token_hash TEXT DEFAULT NULL,
+  created_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL
+)',
+                    'CREATE INDEX IF NOT EXISTS {password_resets}_user_id ON {password_resets} (user_id)',
+                    'CREATE INDEX IF NOT EXISTS {password_resets}_token_hash ON {password_resets} (token_hash)',
+                ],
+            ],
+            // Zweiter Faktor für Admins (Domain\SecondFactorService, nicht in Sicherungen): Schlüssel der Authenticator-App,
+            // zuletzt benutzter Zeitschritt, Hashes der Ersatzcodes (JSON); enabled_at NULL: angefangen, noch nicht bestätigt.
+            95 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {second_factors} (
+  user_id bigint(20) unsigned NOT NULL,
+  secret varchar(64) NOT NULL,
+  last_step bigint(20) NOT NULL DEFAULT 0,
+  recovery text NOT NULL,
+  created_at datetime NOT NULL,
+  enabled_at datetime DEFAULT NULL,
+  PRIMARY KEY (user_id)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {second_factors} (
+  user_id INTEGER PRIMARY KEY,
+  secret TEXT NOT NULL,
+  last_step INTEGER NOT NULL DEFAULT 0,
+  recovery TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  enabled_at TEXT DEFAULT NULL
+)',
+                ],
+            ],
         ];
     }
 

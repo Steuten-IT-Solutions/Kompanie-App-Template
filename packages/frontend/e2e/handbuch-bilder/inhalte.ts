@@ -13,7 +13,7 @@ const gruppe: Gruppe = async (f) => {
   const ausschnitt = async (name: string, teil: Locator) => {
     const style = await page.addStyleTag({ content: '.topbar, .tabbar { visibility: hidden !important; }' });
     await f.foto(name, teil);
-    await style.evaluate((el) => el.remove());
+    await style.evaluate((el) => (el as Element).remove());
   };
 
   // Dokumente lesen (Mitglied)

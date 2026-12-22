@@ -287,6 +287,12 @@ Unabhängig vom Adapter kann der Admin als Quelle „In der App schreiben“ wä
 - **Schutz:** `Domain\FormTrap` (Honeypot und signierte Zeitmarke, mit den Fehlermeldungen geteilt), Begrenzung je IP-Hash und je Tag, höchstens 50 offene Anfragen. Aufgabe `registrations` (stündlich) räumt Abgelaufenes ab. Die Tabelle ist keine Kerntabelle der Sicherung.
 - **WordPress:** Der Hash wird direkt in `user_pass` geschrieben; WordPress prüft ihn mit `password_verify` (ab 6.8) bzw. über phpass mit `crypt()`.
 
+### Passwort vergessen (eigenständige Version)
+
+- **Ablauf:** `#/passwort` → `POST /auth/password-reset` legt nur eine Zeile in `password_resets` an (Benutzername oder E-Mail-Adresse) und antwortet immer gleich; das Konto sucht erst die Aufgabe `password_resets` (gleich nach der Antwort). So verraten weder Text noch Dauer der Antwort, ob es ein Konto gibt. Mail mit `#/passwort/<Token>` (60 Minuten, einmal, gespeichert nur sha256 und die Adresse, an die er ging) → `POST /auth/password-reset/confirm`.
+- **Danach** sind alle Sitzungen, Zugänge für KI-Assistenten und die Adresse des Kalender-Abos ungültig; angemeldet wird niemand (`Authenticator::afterPasswordReset` hebt nur die Sperre nach Fehlversuchen auf). Jedes andere neue Passwort macht offene Links ungültig.
+- **Nur** bei `auth.mode = form` und eingerichtetem Mailversand (`/config` → `passwordReset`); WordPress hat sein eigenes Verfahren. Höchstens 5 Anfragen je IP-Hash und 3 Mails je Konto und Stunde. Keine Kerntabelle der Sicherung.
+
 ### Fehlermeldungen (Issue #64)
 
 - **Weg:** App → Eingang der Admins (Tabelle `report_inbox`, Migration 54, `#/verwaltung/meldungen`, Recht `review_reports`) → nach „Weiterleiten“ Warteschlange `bug_reports` → Cockpit (signiert wie die Statusmeldungen) → Issue in einem privaten Repository für Meldungen. Geschlossen wird mit Begründung (Pflicht), die die meldende Person unter „Deine Meldungen“ (`GET /reports/mine`) sieht. Eine ältere Version sendet nach dem Zurückrollen nur, was schon weitergeleitet ist (eigene Tabelle statt Status-Spalte in `bug_reports`). Die Installationen haben keinen GitHub-Zugang; nur das Cockpit legt Issues an. Wire-Format, Antworten und Spamschutz: [FEHLERMELDUNGEN.md](FEHLERMELDUNGEN.md).

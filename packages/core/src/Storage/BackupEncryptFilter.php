@@ -25,7 +25,7 @@ final class BackupEncryptFilter extends \php_user_filter
                 stream_bucket_append($out, stream_bucket_new($this->stream, $data));
             };
             while ($bucket = stream_bucket_make_writeable($in)) {
-                $consumed += $bucket->datalen;
+                $consumed += (int) $bucket->datalen;
                 $enc->update($bucket->data, $emit);
             }
             if ($closing) {

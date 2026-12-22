@@ -354,7 +354,7 @@ final class PassiveImportService
             [$y, $mo, $d] = [(int) $m[1], (int) $m[2], (int) $m[3]];
         } elseif (preg_match('/^(\d{1,2})\.(\d{1,2})\.(\d{4})?(?!\d)/', $v, $m) === 1) {
             [$d, $mo] = [(int) $m[1], (int) $m[2]];
-            $y = isset($m[3]) && $m[3] !== '' ? (int) $m[3] : $year;
+            $y = isset($m[3]) ? (int) $m[3] : $year;
             if ($y === null) {
                 return null;
             }

@@ -769,6 +769,7 @@ export function MailAdmin({ path, onToast }: { path: string[]; onToast: (msg: st
   };
   useEffect(() => {
     if (detail === null && !groups) load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load hängt nur an send, das sich nicht ändert
   }, [detail, groups]);
 
   if (detail !== null) return <Detail id={detail} />;

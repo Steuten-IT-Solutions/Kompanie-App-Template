@@ -87,8 +87,6 @@ final class PushService
     /** Uhrzeit der Erinnerung (Stunde 0–23, Zeitzone der Kompanie); Einstellung der Admins. */
     public const REMINDER_HOUR_SETTING = 'push_reminder_hour';
     public const REMINDER_HOUR_DEFAULT = 18;
-    /** Bis zu dieser Zahl von Stunden nach der Uhrzeit wird die Erinnerung noch verschickt (später nicht mehr). */
-    private const REMINDER_WINDOW = 4;
 
     public const TYPE_PENALTIES = 'penalties';
     public const TYPE_POINTS = 'points';
@@ -163,10 +161,6 @@ final class PushService
      * Gilt für das Schwarze Brett, dessen Nachrichten beliebig lange sichtbar sein können.
      */
     public const MAX_TTL = 2419200;
-    /** Ab so vielen neuen Kalenderterminen auf einmal eine Sammelnachricht */
-    private const SUMMARY_FROM = 4;
-    /** Neue Termine weiter in der Zukunft lösen nichts aus (z. B. ein ganzer Jahreskalender). */
-    private const NEW_EVENT_HORIZON = 300 * 86400;
 
     private ?PushRepository $repo = null;
 
@@ -1172,7 +1166,7 @@ final class PushService
     }
 
     /**
-     * @param QueueItem $row
+     * @param array{payload: string, urgency: string, ttl: int, endpoint: ?string, p256dh: ?string, auth: ?string, ...} $row
      * @param array{public: string, private: string} $keys
      * @param array<string, string> $tokens VAPID-Token je Push-Dienst (Ursprung des Endpoints), für den ganzen Lauf: Das
      *        Token gilt 12 Stunden und hängt nur vom Dienst ab; eine Signatur je Dienst statt je Nachricht.

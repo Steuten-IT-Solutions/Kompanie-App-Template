@@ -80,7 +80,7 @@ final class GallerySubmissionService
             return;
         }
         $features = $this->app->features();
-        $this->app->roles()->featureChanged('gallery', true, $features->roleLabel('gallery'), Features::DEFINITIONS['gallery']['role'] ?? []);
+        $this->app->roles()->featureChanged('gallery', true, $features->roleLabel('gallery'), Features::DEFINITIONS['gallery']['role']);
         foreach ([PushService::TYPE_GALLERY_REVIEW, PushService::TYPE_GALLERY_SUBMISSIONS] as $type) {
             try {
                 $this->app->push()->offerTypeToExisting($type);

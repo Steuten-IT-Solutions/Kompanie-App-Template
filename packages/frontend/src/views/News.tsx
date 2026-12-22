@@ -53,7 +53,7 @@ function NewsList({ onToast }: { onToast: Toast }) {
     // Zurückgekommen: Die Seite steht schon in der Liste (useEntryState) und wird nur aufgefrischt.
     const ids = new Set(data.items.map((n) => n.id));
     setItems((prev) => (page === 1 ? data.items : [...prev.filter((n) => !ids.has(n.id)), ...data.items]));
-  }, [data, page]);
+  }, [data, page, setItems]);
 
   if (loading && items.length === 0) return <Loading shape="news" />;
   if (error && items.length === 0) return <ErrorBox message={error} onRetry={reload} />;

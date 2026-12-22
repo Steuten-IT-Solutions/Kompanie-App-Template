@@ -13,6 +13,7 @@ Tap **Login** at the top right. If the app runs through the website of {kompanie
 - **Password**: your password.
 - **Stay logged in**: ticked by default. You then stay logged in on this device, even when you close the browser.
 - **Log in**: logs you in.
+- **Forgotten your password?**: only in the standalone version and only if the app can send emails. You receive a link to set a new password.
 - **Request access**: only if {kompanie.name} has switched this on. See [Request access](seite:zugang-beantragen).
 
 ## Step by step
@@ -23,6 +24,15 @@ Tap **Login** at the top right. If the app runs through the website of {kompanie
 4. Tap **Log in**.
 
 The app then reopens, a greeting with your name appears at the top, and **My area** appears at the bottom.
+
+### Set a new password
+1. Below the **Log in** button, tap **Forgotten your password?**.
+2. Enter your username or email address and tap **Request link**.
+3. Open the email and tap the link. It is valid for 60 minutes and only once.
+4. Enter the new password twice and tap **Save password**.
+5. Log in with the new password. All devices you were logged in on are then logged out.
+
+This only works if your account has an email address. For security reasons, the app does not say whether there is an account for what you entered.
 
 ### Open a shared link
 If someone has sent you a link to a screen that is only for logged-in users, it says “This page is only visible after signing in. It will then open straight away.”
@@ -35,7 +45,7 @@ If someone has sent you a link to a screen that is only for logged-in users, it 
 ## Good to know
 - With **Stay logged in** you stay logged in on this device for about a year (400 days); if you use the app in the meantime, this extends by itself. Without the tick, the login ends when you close the browser, after two days at the latest. This applies to logging in in the app; with the website’s login page, the website’s rules apply.
 - After several wrong attempts the app blocks logging in for a while. It then says “Too many failed attempts. Please try again in 15 minutes.”
-- Forgotten your password? An {rolle.admin} of {kompanie.name} (or anyone allowed to create members) can give you a new starting password.
+- If the login form does not show **Forgotten your password?** or no email arrives: an {rolle.admin} of {kompanie.name} (or anyone allowed to create members) can give you a new starting password. If the app runs on the website (WordPress), use the forgotten password link on its login page.
 - If you have requested access and it hasn’t been approved yet, the app tells you when you try to log in, e.g. “Your request for access is still waiting for approval. After that, you can log in with these details.”
 - If your account is no longer active, the app says “This account is no longer active. Please contact the company.”
 - You can log out and change your password under [My account](seite:anmelden-und-konto).

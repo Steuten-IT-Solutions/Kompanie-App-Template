@@ -15,7 +15,7 @@ const gruppe: Gruppe = async (f) => {
   const ausschnitt = async (name: string, teil: Locator) => {
     const stil = await p.addStyleTag({ content: '.topbar, .tabbar { visibility: hidden !important; }' });
     await f.foto(name, teil);
-    await stil.evaluate((el) => el.remove());
+    await stil.evaluate((el) => (el as Element).remove());
   };
 
   // Gast: Startseite, öffentliche Termine, News, Anmelden, App installieren

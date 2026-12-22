@@ -65,6 +65,22 @@ Die Wahl gilt nur auf diesem Gerät und bleibt auch nach dem Abmelden erhalten. 
 
 Das neue Passwort muss mindestens 8 Zeichen lang sein, sich vom bisherigen unterscheiden und darf nicht mit einem Leerzeichen beginnen oder enden. Du bleibst auf diesem Gerät angemeldet; auf allen anderen Geräten musst du dich neu anmelden.
 
+### Zweiten Faktor einrichten (nur Admins)
+Nur in der eigenständigen Version. Damit reicht das Passwort allein nicht mehr zum Anmelden; die App fragt zusätzlich nach einem Code aus einer Authenticator-App.
+1. Öffne die Karte **Zweiter Faktor bei der Anmeldung**, gib dein aktuelles Passwort ein und tippe auf **Zweiten Faktor einrichten**.
+2. Scanne den QR-Code mit einer Authenticator-App auf deinem Handy, oder gib den Schlüssel dort von Hand ein.
+3. Trage den angezeigten Code ein und tippe auf **Einschalten**. Alle anderen Geräte werden dabei abgemeldet.
+4. Speichere die zehn Ersatzcodes an einem sicheren Ort, z. B. in einem Passwort-Manager. Jeder gilt ein Mal, falls du dein Handy nicht hast.
+
+Handy und Ersatzcodes verloren? Ein anderer Admin öffnet unter **Verwaltung** → **Mitglieder** deine Seite und tippt unter **Konto und Rolle** auf **Handy verloren? Zweiten Faktor zurücksetzen**. Gibt es keinen anderen Admin, geht es auf dem Server mit `php bin/kompanie.php second-factor-off --login=…`. **Passwort vergessen?** schaltet den zweiten Faktor nicht ab. In Sicherungen ist er nicht enthalten: Nach einem Umzug auf einen neuen Server richtest du ihn neu ein.
+
+### Angemeldete Geräte ansehen und abmelden
+Nur in der eigenständigen Version.
+1. Öffne die Karte **Angemeldete Geräte**. Du siehst je Gerät Browser und Betriebssystem, z. B. „Chrome auf Android“, wann es zuletzt benutzt wurde und seit wann es angemeldet ist.
+2. Tippe neben einem Gerät auf das Symbol zum Abmelden, z. B. wenn du ein Handy verloren hast, oder auf **Alle anderen Geräte abmelden**.
+
+Kennst du ein Gerät nicht, melde es ab und ändere danach dein Passwort. IP-Adressen speichert die App dafür nicht.
+
 ### Deine Daten herunterladen
 1. Tippe in der Karte **Meine Daten** auf **Meine Daten herunterladen**.
 2. Der Browser speichert eine Datei `meine-daten-<Datum>.json` mit allem, was die App über dich gespeichert hat: Konto, Rollen, Geburtstag, Foto und deine Einträge (z. B. {bereich.points}, Anwesenheit, Antworten in Umfragen). Das ist deine Auskunft nach der DSGVO (Art. 15).
@@ -76,7 +92,7 @@ Das neue Passwort muss mindestens 8 Zeichen lang sein, sich vom bisherigen unter
 ## Gut zu wissen
 - Abmelden braucht eine Internetverbindung. Ohne Netz bleibt alles, wie es ist.
 - Nach dem Abmelden bekommt dein Konto auf diesem Gerät keine Benachrichtigungen mehr.
-- Passwort vergessen? Ein {rolle.admin} der {kompanie.name} (oder wer Mitglieder anlegen darf) kann dir ein neues Startpasswort geben.
+- Passwort vergessen? Siehe [Anmelden](seite:anmelden). Ein {rolle.admin} der {kompanie.name} (oder wer Mitglieder anlegen darf) kann dir auch ein neues Startpasswort geben.
 - Die Einstellungen der App findest du als {rolle.admin} nicht hier, sondern unter **Verwaltung**.
 
 ## Siehe auch

@@ -81,6 +81,8 @@ export function useReached(): NewlyDue[] {
 export function usePromotionsDue(): PromotionCounts {
   const allowed = promotionsAllowed();
   const [n, setN] = useState<PromotionCounts>(allowed ? counts() : { due: null, soon: null });
+  // Nach jedem Zeichnen, damit eigene Änderungen gleich neu laden; setN mit demselben Wert zeichnet nicht neu.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- ohne Liste gewollt
   useEffect(() => {
     if (!allowed) return;
     listeners.add(setN);

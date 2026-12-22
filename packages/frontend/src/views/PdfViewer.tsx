@@ -202,7 +202,7 @@ export default function PdfViewer({ url, title, find }: { url: string; title: st
     const requested = new Set<number>();
     let busy = false;
     // Worker in den Cache holen, damit geöffnete PDFs auch offline angezeigt werden.
-    prefetchWorker();
+    void prefetchWorker();
 
     const fail = (e: Error) => {
       if (!cancelled) {
@@ -291,7 +291,7 @@ export default function PdfViewer({ url, title, find }: { url: string; title: st
     return () => {
       cancelled = true;
       request.current = null;
-      task?.destroy();
+      void task?.destroy();
       created.forEach((src) => URL.revokeObjectURL(src));
       setPages([]);
       setError(null);

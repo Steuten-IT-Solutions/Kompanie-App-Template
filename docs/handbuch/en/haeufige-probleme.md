@@ -25,6 +25,7 @@ More on this under [Status and updates](seite:admin-zustand). Where each setting
 Permissions only work in sections that are switched on. Besides, each role only sees what it has a permission for: a role with the internal calendar but without **{bereich.documents}** (e.g. candidates) sees the calendar but no {bereich.documents}. What each role sees is shown by **Who sees what** under *Settings → Roles*. More on this under [Roles](seite:admin-rollen-und-mitglieder).
 
 ## Someone has forgotten their password
+In the standalone version, the person can solve this themselves: tap **Forgotten your password?** in the login form (see [Log in](seite:anmelden)). This requires sending email to be set up under **Settings** and an email address on the account. Otherwise you can help like this:
 1. Under **Admin** → **Members**, open the person.
 2. Expand **Account and role** and create a new initial password.
 3. Pass it on to the person; they then change it under **My area** → **Account**.

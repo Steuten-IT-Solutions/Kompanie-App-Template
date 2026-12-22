@@ -63,6 +63,22 @@ The choice only applies on this device and is kept after you log out. You can al
 
 The new password must be at least 8 characters long, differ from the old one and must not begin or end with a space. You stay logged in on this device; on all other devices you have to log in again.
 
+### Set up a second factor (admins only)
+Only in the standalone version. The password alone is then no longer enough to log in; the app also asks for a code from an authenticator app.
+1. Open the card **Second factor at login**, enter your current password and tap **Set up second factor**.
+2. Scan the QR code with an authenticator app on your phone, or enter the key there by hand.
+3. Enter the code shown and tap **Switch on**. All other devices are logged out.
+4. Save the ten recovery codes in a safe place, for example in a password manager. Each works once, in case you do not have your phone.
+
+Lost your phone and the recovery codes? Another admin opens your page in the member administration and taps **Phone lost? Reset second factor**. If there is no other admin, it can be done on the server with `php bin/kompanie.php second-factor-off --login=…`. **Forgotten your password?** does not switch off the second factor. It is not included in backups: after moving to a new server, set it up again.
+
+### View and log out your devices
+Only in the standalone version.
+1. Open the card **Logged-in devices**. For each device you see the browser and operating system, e.g. “Chrome on Android”, when it was last used and since when it has been logged in.
+2. Tap the log-out symbol next to a device, for example if you have lost a phone, or tap **Log out all other devices**.
+
+If you do not recognise a device, log it out and then change your password. The app does not store IP addresses for this.
+
 ### Download your data
 1. In the **My details** card, tap **Download my data**.
 2. The browser saves a file `meine-daten-<date>.json` with everything the app has stored about you: account, roles, birthday, photo and your entries (e.g. {bereich.points}, attendance, answers in polls). This is your right of access under the GDPR (Art. 15).
@@ -74,7 +90,7 @@ The new password must be at least 8 characters long, differ from the old one and
 ## Good to know
 - Logging out needs an internet connection. Without a network, everything stays as it is.
 - After logging out, your account no longer gets notifications on this device.
-- Forgotten your password? An {rolle.admin} of {kompanie.name} (or anyone allowed to create members) can give you a new starting password.
+- Forgotten your password? See [Log in](seite:anmelden). An {rolle.admin} of {kompanie.name} (or anyone allowed to create members) can also give you a new starting password.
 - As an {rolle.admin}, you won’t find the app’s settings here but under **Admin**.
 
 ## See also

@@ -8,6 +8,7 @@ use KompanieApp\Core\Auth\User;
 use KompanieApp\Core\Http\ApiError;
 use KompanieApp\Core\I18n\I18n;
 use KompanieApp\Core\Port\Authenticator;
+use KompanieApp\Core\Port\DeviceSessions;
 
 /**
  * Anmeldung über WordPress. Standard ist die Weiterleitung zu wp-login.php, damit
@@ -83,7 +84,7 @@ final class WpAuthenticator implements Authenticator
      * würde Login-Schutz- und Zwei-Faktor-Plugins umgehen und wäre ohne Nonce von
      * fremden Seiten auslösbar (Login-CSRF).
      */
-    public function login(string $username, string $password, bool $remember): User
+    public function login(string $username, string $password, bool $remember, string $code = ''): User
     {
         throw new ApiError(400, 'use_login_page', I18n::t('Bitte über die Anmeldeseite der Webseite anmelden.'));
     }
@@ -99,5 +100,16 @@ final class WpAuthenticator implements Authenticator
         if (!headers_sent()) {
             Session::withCookieSync(static fn () => wp_set_auth_cookie($userId, true, is_ssl()));
         }
+    }
+
+    /** „Passwort vergessen“ gehört hier zur Anmeldeseite von WordPress. */
+    public function afterPasswordReset(int $userId): void
+    {
+    }
+
+    /** Sitzungen verwaltet WordPress (Benutzer → Profil → Überall sonst abmelden). */
+    public function devices(): ?DeviceSessions
+    {
+        return null;
     }
 }

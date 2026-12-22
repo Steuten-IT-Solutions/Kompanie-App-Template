@@ -139,7 +139,7 @@ function InventoryList({ onToast }: { onToast: (msg: string) => void }) {
   const [open, setOpen] = useEntryState<Set<string>>('inventory-open', () => new Set());
   const editable = can('manage_inventory');
 
-  const items = list.data ?? [];
+  const items = useMemo(() => list.data ?? [], [list.data]);
   const groups = useMemo(() => groupInventory(items, issues.data ?? [], materials.data ?? []), [items, issues.data, materials.data]);
   const reserved = useMemo(() => openByMaterial(reservations.data), [reservations.data]);
   const shown = useMemo(() => {

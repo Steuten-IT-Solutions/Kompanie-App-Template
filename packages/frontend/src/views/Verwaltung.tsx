@@ -1250,6 +1250,7 @@ function MemberDetailView({
               </button>
             )}
             {!m.former && <ResetPassword id={m.id} name={m.name} level={m.level} noAccess={!!m.no_access} onToast={onToast} />}
+            {m.second_factor && m.id !== config?.user?.id && <ResetSecondFactor id={m.id} name={m.name} onToast={onToast} />}
             {/* Gäste gehören nicht zur Kompanie. */}
             {formerEditable && formerPanel(false)}
             {/* Das eigene Konto ohne Löschen; E-Mail auch unter Meins → Konto. */}
@@ -1639,6 +1640,30 @@ function ResetPassword({
   return (
     <button className="btn btn-link small reset-password" disabled={busy} onClick={reset}>
       {t('Passwort vergessen? Neues Startpasswort erzeugen')}
+    </button>
+  );
+}
+
+/** Zweiten Faktor einer anderen Person zurücksetzen, z. B. nach dem Verlust des Handys (nur Admins). */
+function ResetSecondFactor({ id, name, onToast }: { id: number; name: string; onToast: (msg: string) => void }) {
+  const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle');
+  if (state === 'done') return null;
+  async function reset() {
+    const question = t('Zweiten Faktor von {name} zurücksetzen? Danach reicht zum Anmelden wieder das Passwort.', { name });
+    if (!(await confirmAsk(question, { okLabel: t('Zurücksetzen') }))) return;
+    setState('busy');
+    try {
+      await api.resetSecondFactor(id);
+      setState('done');
+      onToast(t('Zweiter Faktor zurückgesetzt'));
+    } catch (e) {
+      setState('idle');
+      onToast((e as Error).message);
+    }
+  }
+  return (
+    <button className="btn btn-link small" disabled={state === 'busy'} onClick={reset}>
+      {t('Handy verloren? Zweiten Faktor zurücksetzen')}
     </button>
   );
 }
@@ -2402,7 +2427,7 @@ function Catalog({ onToast }: { onToast: (msg: string) => void }) {
                     if (next === null) return;
                     const n = Number(next);
                     if (!Number.isInteger(n)) return onToast(t('Bitte eine ganze Zahl angeben.'));
-                    run(() => api.updateCatalogItem(c.id, { points: n }), t('Gespeichert'));
+                    void run(() => api.updateCatalogItem(c.id, { points: n }), t('Gespeichert'));
                   }}
                 >
                   {t('Wert ändern')}
