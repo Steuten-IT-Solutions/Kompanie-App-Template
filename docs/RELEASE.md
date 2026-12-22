@@ -158,7 +158,8 @@ kompanie-beispieldorf      unbefristet
   Push auf `main` startet „Kernversion freigeben“: Die getestete early-Version mit genau diesem Programmcode wird
   bei allen Kompanien `stable`, der Code kommt in `STABLE_CORE`, und Kompanien ohne Version mit diesem Code
   bekommen sie direkt als `stable` gebaut.
-- Pull Requests nach `main` von einem anderen Branch als `develop` macht der Check **Quelle ist develop** rot
+- Pull Requests nach `main` von einem anderen Branch als `develop` oder `hotfix/…` (siehe
+  [Hotfix](#hotfix-dringende-korrektur-ohne-develop)) macht der Check **Quelle ist develop** rot
   ([`main-nur-aus-develop.yml`](../.github/workflows/main-nur-aus-develop.yml)). Damit er den Merge sperrt, muss er
   im Branch-Schutz von `main` als Pflicht-Check eingetragen sein (Settings → Rules → Rulesets → Ruleset für den
   Default-Branch → Require status checks to pass). „Kernversion freigeben“ pusht `STABLE_CORE` direkt auf `main`,
@@ -201,6 +202,30 @@ Eintrag, statt einen neuen anzulegen; in der App sind ältere Versionen eingekla
    Branch-Schutz das Eintragen von `STABLE_CORE` nicht zu, meldet die Action es als Warnung; dann per Pull Request.
    Einzelne Kompanie oder bestimmte Version: *Actions → Versionen steuern* (`promote`, `withdraw`,
    `promote-checked` mit der Datei `STABLE_CORE`).
+
+## Hotfix: dringende Korrektur ohne develop
+
+Für einen Fehler in der freigegebenen Version, der nicht auf das nächste Release warten kann. Alles andere geht über
+`develop`. Ein Hotfix enthält nur die Korrektur, keine neuen Funktionen.
+
+1. Branch `hotfix/<kurzer-name>` von `main` anlegen (nicht von `develop`) und den Fehler beheben, mit Test.
+2. Im selben Branch `VERSION` in der letzten Stelle erhöhen (z. B. `0.16.0` → `0.16.1`) und in `CHANGELOG.md` unter dem
+   leeren `[Unveröffentlicht]` den Abschnitt `## [0.16.1] – JJJJ-MM-TT` ergänzen.
+3. Pull Request `hotfix/… → main`. Ist die CI grün, als Merge-Commit zusammenführen. „Kernversion freigeben“ trägt den
+   Code in `STABLE_CORE` ein, und „Kompanien abgleichen“ baut ihn für alle Kompanien mit laufender Wartung direkt als
+   `stable`.
+4. Gleich danach `main` zurück nach `develop` mergen (als Merge-Commit). Bei Konflikten in `CHANGELOG.md` bleiben die
+   Einträge unter `[Unveröffentlicht]` oben, der Abschnitt des Hotfixes steht darunter.
+
+Zu beachten:
+
+- **Kein Test über `early`:** Der Hotfix geht direkt an alle. Vorher lokal testen; ist er fehlerhaft, die Version
+  [zurückziehen](#zurückziehen).
+- **Vorabversionen:** Installationen im Kanal `early` bekommen den Hotfix auch, weil er die höchste Nummer hat. Ihnen
+  fehlen die neuen Funktionen aus `develop`, bis Schritt 4 eine neue early-Version ergibt.
+- **Nur, solange `develop` keine höhere Kern-Version veröffentlicht hat:** Gibt es z. B. schon `0.17.0.1` in `early`,
+  lehnt `updates.php` die `0.16.1` als zu alt ab. Dann die Korrektur über `develop` mit dem Release ausliefern. `VERSION`
+  auf `develop` deshalb erst unmittelbar vor einem Release erhöhen.
 
 ## Was beim Veröffentlichen passiert
 
