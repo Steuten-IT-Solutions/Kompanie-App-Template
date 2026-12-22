@@ -44,6 +44,8 @@ final class Subjects
         'PUT /me/tiles', 'DELETE /me/tiles', 'PUT /me/locale',
         // Eigenen Zugang für KI-Assistenten widerrufen (wie ein Gerät abmelden); das Widerrufen durch Admins wird erfasst
         'DELETE /me/ai-access/{id}',
+        // Zweiter Faktor: hält SecondFactorService selbst fest (ohne Schlüssel und Codes)
+        'POST /me/second-factor', 'POST /me/second-factor/confirm', 'POST /me/second-factor/disable', 'DELETE /members/{id}/second-factor',
         // Eigene Geräte abmelden (wie sich dort abzumelden)
         'DELETE /me/devices', 'DELETE /me/devices/{id}',
         // Neue Adresse für das eigene Kalender-Abo (wie ein Gerät abmelden; der Inhalt der Adresse ist geheim)

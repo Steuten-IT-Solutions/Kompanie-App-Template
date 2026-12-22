@@ -47,9 +47,11 @@ interface Authenticator
     /**
      * Meldet an und setzt die Sitzung.
      *
-     * @throws \KompanieApp\Core\Http\ApiError bei falschen Daten oder zu vielen Versuchen
+     * @param string $code Einmalcode oder Ersatzcode (SecondFactorService); leer, wenn noch keiner eingegeben ist
+     * @throws \KompanieApp\Core\Http\ApiError bei falschen Daten oder zu vielen Versuchen; 403 second_factor_required, wenn
+     *                                          das Passwort stimmt und noch der Code fehlt
      */
-    public function login(string $username, string $password, bool $remember): User;
+    public function login(string $username, string $password, bool $remember, string $code = ''): User;
 
     public function logout(): void;
 

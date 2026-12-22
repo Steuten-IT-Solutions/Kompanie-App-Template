@@ -160,7 +160,7 @@ export interface AppConfig {
   csrf: { header: string; token: string; expiresAt?: number | null; refreshUrl: string };
   /** Daten der App auf dem Gerät zurücksetzen, wenn die Anmeldung dort nicht ankommt (loginRepair.ts); fehlt bei älteren Servern */
   resetUrl?: string;
-  auth: { mode: 'form' | 'redirect'; loginUrl: string | null; logoutUrl: string | null; devices?: boolean };
+  auth: { mode: 'form' | 'redirect'; loginUrl: string | null; logoutUrl: string | null; devices?: boolean; secondFactor?: boolean };
   features: Record<Feature, boolean>;
   /** Handbuch auf der Webseite der Kompanie (GitHub Pages); null ohne Update-Adresse */
   handbookUrl?: string | null;
@@ -1527,6 +1527,8 @@ export interface MemberSummary {
   member: boolean;
   /** Mitglied ohne Zugang (meldet sich noch nicht an); nur für wer Mitglieder anlegt, fehlt sonst */
   no_access?: boolean;
+  /** Zweiter Faktor eingerichtet; nur für Admins und nur beim einzelnen Mitglied */
+  second_factor?: boolean;
   /** Gruppe im Zähler wie in der Anwesenheit (Einstellungen → Rollen); null bei Gästen, fehlt bei älteren Servern */
   group?: Level | null;
   /** Dienstgrad (nur mit Bereich Dienstgrade) */
@@ -3503,6 +3505,12 @@ export interface Device {
   last_seen_at: number;
 }
 
+/** Schlüssel für die Authenticator-App; uri als QR-Code */
+export interface SecondFactorSetup {
+  secret: string;
+  uri: string;
+}
+
 export interface AiAccess {
   enabled: boolean;
   /** Adresse des MCP-Endpunkts zum Eintragen im KI-Assistenten (ältere Server: fehlt) */
@@ -3556,8 +3564,9 @@ export const api = {
       { status },
     ),
 
-  login: (username: string, password: string, remember: boolean) =>
-    request<AppConfig>('POST', '/auth/login', { username, password, remember }),
+  /** code: Einmalcode, wenn der Server mit second_factor_required antwortet */
+  login: (username: string, password: string, remember: boolean, code?: string) =>
+    request<AppConfig>('POST', '/auth/login', { username, password, remember, ...(code ? { code } : {}) }),
   // Mit leerem JSON-Inhalt: Die eigenständige Version verlangt ihn bei Anfragen ohne Sitzung.
   logout: () => request<{ logged_out: boolean }>('POST', '/auth/logout', {}),
 
@@ -4261,6 +4270,13 @@ export const api = {
   myDevices: () => request<{ devices: Device[] }>('GET', '/me/devices'),
   endDevice: (id: number) => request<{ deleted: boolean }>('DELETE', `/me/devices/${id}`),
   endOtherDevices: () => request<{ ended: number }>('DELETE', '/me/devices'),
+  /** Zweiter Faktor (Admins, config.auth.secondFactor) */
+  secondFactor: () => request<{ enabled: boolean; recovery_left: number }>('GET', '/me/second-factor'),
+  beginSecondFactor: (current_password: string) => request<SecondFactorSetup>('POST', '/me/second-factor', { current_password }),
+  confirmSecondFactor: (code: string) => request<{ recovery_codes: string[] }>('POST', '/me/second-factor/confirm', { code }),
+  disableSecondFactor: (current_password: string, code: string) =>
+    request<{ enabled: false }>('POST', '/me/second-factor/disable', { current_password, code }),
+  resetSecondFactor: (id: number) => request<{ deleted: boolean }>('DELETE', `/members/${id}/second-factor`),
   myAiAccess: () => request<AiAccess>('GET', '/me/ai-access'),
   revokeMyAiAccess: (id: number) => request<{ deleted: boolean }>('DELETE', `/me/ai-access/${id}`),
   /** Alle Zugänge und der Schalter (manage_settings) */

@@ -34,7 +34,7 @@ function RequestLink() {
 
   if (sent) {
     return (
-      <div className="card stack" role="status">
+      <div className="form card" role="status">
         <h2 className="section-title">{t('Schau in dein Postfach')}</h2>
         <p>
           {t(
@@ -103,7 +103,7 @@ function NewPassword({ token }: { token: string }) {
 
   if (done) {
     return (
-      <div className="card stack" role="status">
+      <div className="form card" role="status">
         <h2 className="section-title">{t('Dein neues Passwort gilt')}</h2>
         <p>{t('Alle Geräte sind abgemeldet. Melde dich jetzt mit dem neuen Passwort an.')}</p>
         <button type="button" className="btn btn-block" onClick={toLogin}>

@@ -7,6 +7,7 @@ namespace KompanieApp\Standalone;
 use KompanieApp\Core\App;
 use KompanieApp\Core\Auth\Preview;
 use KompanieApp\Core\Config\KompanieConfig;
+use KompanieApp\Core\Domain\SecondFactorService;
 use KompanieApp\Core\Domain\LoginProblemLog;
 use KompanieApp\Core\Http\Api;
 use KompanieApp\Core\Http\ApiError;
@@ -231,6 +232,7 @@ final class Kernel
             $this->env,
             $config->secret(),
             $settings,
+            fn (): SecondFactorService => $this->app()->secondFactor(),
         );
         $data = $this->dataDir();
         $this->app = new App(

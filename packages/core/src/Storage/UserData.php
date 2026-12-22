@@ -178,6 +178,12 @@ final class UserData
             // Tabelle fehlt (ältere Version auf einer anderen Seite des Netzwerks): dort gibt es auch keine Zugänge
         }
         try {
+            // Zweiter Faktor (SecondFactorService): Schlüssel und Ersatzcodes, deshalb nicht in der Auskunft
+            $db->execute('DELETE FROM {second_factors} WHERE user_id = ?', [$userId]);
+        } catch (\RuntimeException) {
+            // Tabelle fehlt (ältere Version auf einer anderen Seite des Netzwerks)
+        }
+        try {
             // Links zu „Passwort vergessen“: nur Hashes, gelten höchstens eine Stunde, nicht in der Auskunft
             $db->execute('DELETE FROM {password_resets} WHERE user_id = ?', [$userId]);
         } catch (\RuntimeException) {

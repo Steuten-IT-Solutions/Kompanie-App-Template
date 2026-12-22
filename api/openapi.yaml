@@ -131,6 +131,8 @@ paths:
                 password: { type: string }
                 remember:
                   { type: boolean, default: true, description: '„Angemeldet bleiben“: 400 Tage, verlängert sich beim Öffnen der App' }
+                code:
+                  { type: string, description: 'Einmalcode oder Ersatzcode, wenn das Konto einen zweiten Faktor hat. Fehlt er: 403 `second_factor_required` (nur nach dem richtigen Passwort); falsch oder schon benutzt: 400 `second_factor_wrong`' }
       responses:
         '200':
           description: Angemeldet; setzt das Sitzungs-Cookie.
@@ -138,7 +140,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AppConfig' }
         '400': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/PreviewReadonly' }
+        '403': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
 
   /auth/logout:
@@ -761,6 +763,115 @@ paths:
         '200': { $ref: '#/components/responses/Deleted' }
         '401': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+
+  /me/second-factor:
+    get:
+      tags: [Eigene Daten]
+      summary: Eigener zweiter Faktor
+      description: Nur für Admins (403) der eigenständigen Version (sonst 404), siehe `auth.secondFactor` in `/config`.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, recovery_left]
+                properties:
+                  enabled: { type: boolean }
+                  recovery_left: { type: integer, description: Noch gültige Ersatzcodes }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Eigene Daten]
+      summary: Zweiten Faktor einrichten (Schritt 1)
+      description: Erzeugt einen neuen Schlüssel für eine Authenticator-App (TOTP, RFC 6238). Gilt erst nach `/me/second-factor/confirm`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password]
+              properties:
+                current_password: { type: string }
+      responses:
+        '200':
+          description: Schlüssel
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [secret, uri]
+                properties:
+                  secret: { type: string, description: Base32 }
+                  uri: { type: string, description: 'otpauth-Adresse für den QR-Code' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+  /me/second-factor/confirm:
+    post:
+      tags: [Eigene Daten]
+      summary: Zweiten Faktor mit dem ersten Code einschalten (Schritt 2)
+      description: Meldet alle anderen Geräte ab. Die Ersatzcodes stehen nur in dieser Antwort.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string }
+      responses:
+        '200':
+          description: Eingeschaltet
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [recovery_codes]
+                properties:
+                  recovery_codes: { type: array, items: { type: string } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+  /me/second-factor/disable:
+    post:
+      tags: [Eigene Daten]
+      summary: Eigenen zweiten Faktor ausschalten
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, code]
+              properties:
+                current_password: { type: string }
+                code: { type: string, description: Einmalcode oder Ersatzcode }
+      responses:
+        '200':
+          description: Ausgeschaltet
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled]
+                properties:
+                  enabled: { type: boolean, enum: [false] }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
 
   /me/ai-access:
     get:
@@ -7884,6 +7995,20 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
 
+  /members/{id}/second-factor:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    delete:
+      tags: [Verwaltung]
+      summary: Zweiten Faktor einer anderen Person zurücksetzen
+      description: Nur Admins (403), z. B. nach dem Verlust des Handys; den eigenen schaltet man unter `/me/second-factor/disable` aus (400).
+      x-capability: create_users
+      responses:
+        '200': { $ref: '#/components/responses/Deleted' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
   /members/{id}/photo:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -13322,6 +13447,7 @@ components:
               description: 'Nur bei `redirect`; leitet nach der Anmeldung zurück zur App mit `?anmeldung=1`'
             logoutUrl: { type: [string, 'null'], description: Nur bei `redirect` und Anmeldung }
             devices: { type: boolean, description: Angemeldete Geräte unter `/me/devices` verfügbar }
+            secondFactor: { type: boolean, description: Zweiter Faktor unter `/me/second-factor` verfügbar (Admins) }
         roles:
           type: array
           description: Rollen der Installation in der Reihenfolge der Anzeige (Bezeichnungen, Punktefaktor).
@@ -13754,6 +13880,7 @@ components:
         no_access:
           description: 'Mitglied ohne Zugang (meldet sich noch nicht an, z. B. für Chroniken angelegt); nur mit Recht view_accounts, auch in GET /members/{id}'
           type: boolean
+        second_factor: { type: boolean, description: 'Zweiter Faktor eingerichtet; nur in GET /members/{id} für Admins (eigenständige Version)' }
 
     DirectoryEntry:
       type: object

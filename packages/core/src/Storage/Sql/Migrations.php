@@ -2889,6 +2889,31 @@ WHERE title IS NULL",
                     'CREATE INDEX IF NOT EXISTS {password_resets}_token_hash ON {password_resets} (token_hash)',
                 ],
             ],
+            // Zweiter Faktor für Admins (Domain\SecondFactorService, nicht in Sicherungen): Schlüssel der Authenticator-App,
+            // zuletzt benutzter Zeitschritt, Hashes der Ersatzcodes (JSON); enabled_at NULL: angefangen, noch nicht bestätigt.
+            95 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {second_factors} (
+  user_id bigint(20) unsigned NOT NULL,
+  secret varchar(64) NOT NULL,
+  last_step bigint(20) NOT NULL DEFAULT 0,
+  recovery text NOT NULL,
+  created_at datetime NOT NULL,
+  enabled_at datetime DEFAULT NULL,
+  PRIMARY KEY (user_id)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {second_factors} (
+  user_id INTEGER PRIMARY KEY,
+  secret TEXT NOT NULL,
+  last_step INTEGER NOT NULL DEFAULT 0,
+  recovery TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  enabled_at TEXT DEFAULT NULL
+)',
+                ],
+            ],
         ];
     }
 

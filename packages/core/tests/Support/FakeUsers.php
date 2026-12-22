@@ -237,7 +237,7 @@ final class FakeUsers implements UserDirectory, AuthContext, Authenticator
         return 'https://example.org/api/v1/auth/csrf';
     }
 
-    public function login(string $username, string $password, bool $remember): User
+    public function login(string $username, string $password, bool $remember, string $code = ''): User
     {
         foreach ($this->users as $id => $u) {
             if ($u['login'] === $username && $this->verifyPassword($id, $password) && empty($u['disabled'])) {

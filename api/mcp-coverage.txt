@@ -36,6 +36,8 @@ PATCH /members/{id}/role          | Rollen und Rechte bleiben der App vorbehalte
 # Konten und Passwörter (Entscheidung MCP-Plan)
 PATCH /me/account                 | Konten ändern bleibt der App vorbehalten
 PATCH /members/{id}/account       | Konten ändern bleibt der App vorbehalten
+* /me/second-factor               | Zweiter Faktor der Anmeldung bleibt der App vorbehalten
+* /me/second-factor/*             | Zweiter Faktor der Anmeldung bleibt der App vorbehalten
 POST /me/password                 | Passwörter bleiben der App vorbehalten
 POST /members/{id}/password       | Passwörter bleiben der App vorbehalten
 POST /users*                      | Konten anlegen bleibt der App vorbehalten

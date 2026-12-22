@@ -56,7 +56,7 @@ function RegistrationForm() {
 
   if (config?.user) {
     return (
-      <div className="card">
+      <div className="form card">
         <p>{t('Du bist schon angemeldet. Fehlt dir etwas in der App, wende dich bitte an die Admins.')}</p>
       </div>
     );
@@ -82,7 +82,7 @@ function RegistrationForm() {
       .split('{username}')
       .concat('');
     return (
-      <div className="card registration-done" role="status">
+      <div className="form card registration-done" role="status">
         {done === 'confirm_email' ? (
           <>
             <h2 className="section-title">{t('Bitte bestätige deine E-Mail-Adresse')}</h2>
@@ -317,7 +317,7 @@ function Confirm({ token }: { token: string }) {
   if (state === 'busy') return <Loading />;
   if (state !== 'done') {
     return (
-      <div className="card">
+      <div className="form card">
         <p className="form-error" role="alert">
           {state}
         </p>
@@ -330,7 +330,7 @@ function Confirm({ token }: { token: string }) {
     );
   }
   return (
-    <div className="card registration-done" role="status">
+    <div className="form card registration-done" role="status">
       <h2 className="section-title">{t('Danke, deine E-Mail-Adresse ist bestätigt')}</h2>
       <p>{t('Deine Anfrage wartet jetzt auf Freigabe durch die Admins. Über das Ergebnis bekommst du eine Mail.')}</p>
     </div>

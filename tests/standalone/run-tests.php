@@ -668,6 +668,37 @@ try {
     $users->removeAccount($dora);
     $d->forgetSessions();
 
+    $c->section('Zweiter Faktor');
+    $kernel->db()->execute('DELETE FROM {login_attempts}');
+    $emil = $users->add('Emil Admin', 'emil', 'emil@example.org', 'emil-passwort', Roles::ADMIN);
+    $e1 = (string) $cookieOf($login('emil', 'emil-passwort'));
+    $e2 = (string) $cookieOf($login('emil', 'emil-passwort'));
+    $setup = $as($e1, 'POST', 'me/second-factor', ['current_password' => 'emil-passwort'], $csrfOf($e1))[1];
+    $codeAt = static fn (int $offset): string => \KompanieApp\Core\Domain\Totp::code((string) $setup['secret'], intdiv(time(), 30) + $offset);
+    $c->ok($cookieOf($login('emil', 'emil-passwort')) !== null, 'Vor dem ersten Code reicht das Passwort');
+    [$s, $done] = $as($e1, 'POST', 'me/second-factor/confirm', ['code' => $codeAt(0)], $csrfOf($e1));
+    $kernel->db()->execute('UPDATE {second_factors} SET last_step = 0'); // sonst müsste der Test 30 Sekunden auf den nächsten Code warten
+    $c->ok($s === 200 && count($done['recovery_codes'] ?? []) === 10 && $as($e2, 'GET', 'me')[0] === 401 && $as($e1, 'GET', 'me')[0] === 200, 'Eingeschaltet: andere Geräte abgemeldet, dieses bleibt');
+    $code = static fn (string $password, string $code) => $d->send('POST', $base . 'index.php?r=/api/v1/auth/login', $json, (string) json_encode(['username' => 'emil', 'password' => $password, 'code' => $code]));
+    $r = $login('emil', 'emil-passwort');
+    $c->ok($r[0] === 403 && $r[1]['code'] === 'second_factor_required' && $cookieOf($r) === null, 'Nur mit Passwort: Code verlangt, keine Sitzung');
+    $c->ok($code('falsch', $codeAt(0))[1]['code'] === 'login_failed', 'Falsches Passwort verrät nichts vom zweiten Faktor');
+    $good = $codeAt(0);
+    $c->ok($cookieOf($code('emil-passwort', $good)) !== null, 'Mit Code angemeldet');
+    $c->ok($code('emil-passwort', $good)[1]['code'] === 'second_factor_wrong', 'Derselbe Code gilt kein zweites Mal');
+    for ($i = 0; $i < 4; $i++) {
+        $code('emil-passwort', '000000');
+        $login('emil', 'emil-passwort');
+    }
+    $c->ok($code('emil-passwort', $done['recovery_codes'][0])[0] === 429, 'Falsche Codes sind begrenzt, das richtige Passwort setzt den Zähler nicht zurück');
+    $kernel->db()->execute('DELETE FROM {login_attempts}');
+    $c->ok($cookieOf($code('emil-passwort', $done['recovery_codes'][0])) !== null && $code('emil-passwort', $done['recovery_codes'][0])[0] === 400, 'Ersatzcode gilt genau ein Mal');
+    exec(PHP_BINARY . ' ' . escapeshellarg($app . '/bin/kompanie.php') . ' second-factor-off --login=emil 2>&1', $cliOut, $cliCode);
+    $c->ok($cliCode === 0 && $cookieOf($login('emil', 'emil-passwort')) !== null, 'Kommandozeile schaltet ihn aus: ' . implode(' ', $cliOut));
+    $users->removeAccount($emil);
+    $kernel->db()->execute('DELETE FROM {login_attempts}');
+    $d->forgetSessions();
+
     $c->section('Dokumente: Fassung in der Adresse, Prüfung per ETag');
     [$s, $upDoc] = $d->request('POST', '/documents', ['title' => 'Kpsa Satzung', 'date' => '2026-10-01', 'file' => ['name' => 'satzung.pdf', 'data' => base64_encode("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n")]]);
     $docUrl = (string) ($upDoc['url'] ?? '');

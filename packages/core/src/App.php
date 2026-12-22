@@ -55,6 +55,7 @@ use KompanieApp\Core\Domain\PollService;
 use KompanieApp\Core\Domain\RankService;
 use KompanieApp\Core\Domain\PasswordResetService;
 use KompanieApp\Core\Domain\RegistrationService;
+use KompanieApp\Core\Domain\SecondFactorService;
 use KompanieApp\Core\Domain\RequestLogService;
 use KompanieApp\Core\Domain\RoleService;
 use KompanieApp\Core\Domain\ScoreService;
@@ -1031,6 +1032,12 @@ final class App
     public function passwordResets(): PasswordResetService
     {
         return $this->service(PasswordResetService::class, fn () => new PasswordResetService($this));
+    }
+
+    /** Zweiter Faktor für Admins (nur mit dem Anmeldeformular der App) */
+    public function secondFactor(): SecondFactorService
+    {
+        return $this->service(SecondFactorService::class, fn () => new SecondFactorService($this));
     }
 
     public function formerMembers(): FormerMemberService

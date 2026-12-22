@@ -84,7 +84,7 @@ final class WpAuthenticator implements Authenticator
      * würde Login-Schutz- und Zwei-Faktor-Plugins umgehen und wäre ohne Nonce von
      * fremden Seiten auslösbar (Login-CSRF).
      */
-    public function login(string $username, string $password, bool $remember): User
+    public function login(string $username, string $password, bool $remember, string $code = ''): User
     {
         throw new ApiError(400, 'use_login_page', I18n::t('Bitte über die Anmeldeseite der Webseite anmelden.'));
     }

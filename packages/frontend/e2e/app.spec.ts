@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { devices, expect, test as base, type Browser, type Locator, type Page, type Request } from '@playwright/test';
 import { strToU8, zipSync } from 'fflate';
@@ -207,6 +208,17 @@ async function insertBlock(scope: Locator, label: string, type: string) {
   const dialog = scope.page().getByRole('dialog', { name: 'Block einfügen' });
   await dialog.locator(`.block-kind[data-kind="${type}"]`).click();
   await expect(dialog).toHaveCount(0);
+}
+
+/** Einmalcode wie aus einer Authenticator-App (TOTP, RFC 6238) zu einem Base32-Schlüssel. */
+function totp(secret: string): string {
+  const bits = [...secret].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('');
+  const key = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)));
+  const step = Buffer.alloc(8);
+  step.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+  const hash = createHmac('sha1', key).update(step).digest();
+  const number = hash.readUInt32BE(hash[19] & 0x0f) & 0x7fffffff;
+  return String(number % 1_000_000).padStart(6, '0');
 }
 
 async function shot(page: Page, name: string) {
@@ -8466,6 +8478,55 @@ test('Schwarzes Brett: Signatur einrichten (Sprung ins Konto, Entwurf bleibt), e
     .getByRole('button', { name: 'Löschen' })
     .click();
   await expect(page.locator('.toast')).toHaveText('Nachricht gelöscht');
+});
+
+test('Konto: angemeldete Geräte, zweiter Faktor einrichten, damit anmelden, ausschalten', async ({ page, browser }) => {
+  test.skip(!STANDALONE, 'Sitzungen und Anmeldung verwaltet sonst WordPress');
+  await login(page, 'admin', ADMIN_PASSWORD);
+  const other = await quietPage(browser);
+  await login(other, 'admin', ADMIN_PASSWORD);
+
+  await openKonto(page);
+  const devices = page.locator('.devices-card');
+  await devices.getByRole('button', { name: 'Angemeldete Geräte' }).click();
+  await expect(devices.locator('li').first()).toContainText('Dieses Gerät');
+  await expect(devices.getByRole('button', { name: 'Alle anderen Geräte abmelden' })).toBeVisible();
+  await shot(page, '33f-konto-geraete');
+
+  const factor = page.locator('.second-factor-card');
+  await factor.getByRole('button', { name: 'Zweiter Faktor bei der Anmeldung' }).click();
+  await factor.getByLabel('Aktuelles Passwort').fill(ADMIN_PASSWORD);
+  await factor.getByRole('button', { name: 'Zweiten Faktor einrichten' }).click();
+  await expect(factor.getByRole('img', { name: 'QR-Code für die Authenticator-App' })).toBeVisible();
+  const secret = (await factor.getByTestId('second-factor-secret').innerText()).replace(/\s/g, '');
+  await shot(page, '33g-konto-zweiter-faktor');
+  await factor.getByLabel('2. Code aus der Authenticator-App').fill(totp(secret));
+  await factor.getByRole('button', { name: 'Einschalten' }).click();
+  const codes = await factor.getByTestId('recovery-codes').locator('li').allInnerTexts();
+  expect(codes).toHaveLength(10);
+  await factor.getByRole('button', { name: 'Ich habe sie gespeichert' }).click();
+  await expect(factor).toContainText('Du hast noch 10 Ersatzcodes.');
+
+  // Das andere Gerät ist abgemeldet; dort reicht das Passwort nicht mehr
+  await other.goto('/app/#/anmelden');
+  await other.reload();
+  await other.getByLabel('Benutzername').fill('admin');
+  await other.getByLabel('Passwort', { exact: true }).fill(ADMIN_PASSWORD);
+  await other.getByRole('button', { name: 'Anmelden', exact: true }).click();
+  await expect(other.getByText('Dein Passwort stimmt.')).toBeVisible();
+  await other.getByLabel('Code').fill('000000');
+  await other.getByRole('button', { name: 'Anmelden', exact: true }).click();
+  await expect(other.getByRole('alert')).toContainText('Der Code ist falsch');
+  await shot(other, '33h-anmelden-code');
+  await other.getByLabel('Code').fill(codes[0]);
+  await other.getByRole('button', { name: 'Anmelden', exact: true }).click();
+  await expect(other.locator('.topbar-sub')).toContainText('Admin');
+  await other.close();
+
+  await factor.getByLabel('Aktuelles Passwort').fill(ADMIN_PASSWORD);
+  await factor.getByLabel('Code aus der Authenticator-App oder Ersatzcode').fill(codes[1]);
+  await factor.getByRole('button', { name: 'Zweiten Faktor ausschalten' }).click();
+  await expect(factor.getByRole('button', { name: 'Zweiten Faktor einrichten' })).toBeVisible();
 });
 
 test('Einstellungen → E-Mail: Kompanieadresse und Mailserver speichern, Passwort nie angezeigt', async ({ page, browser }) => {

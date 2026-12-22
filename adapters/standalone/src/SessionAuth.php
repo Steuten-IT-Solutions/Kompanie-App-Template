@@ -8,6 +8,7 @@ use KompanieApp\Core\Auth\User;
 use KompanieApp\Core\Http\ApiError;
 use KompanieApp\Core\I18n\I18n;
 use KompanieApp\Core\Port\AuthContext;
+use KompanieApp\Core\Domain\SecondFactorService;
 use KompanieApp\Core\Port\Authenticator;
 use KompanieApp\Core\Port\DeviceSessions;
 
@@ -27,6 +28,7 @@ final class SessionAuth implements Authenticator, AuthContext
 
     private User|null|false $user = false;
 
+    /** @param \Closure(): SecondFactorService $secondFactor aus der App (erst beim Anmelden gebraucht) */
     public function __construct(
         private readonly Sessions $sessions,
         private readonly PdoUsers $users,
@@ -35,6 +37,7 @@ final class SessionAuth implements Authenticator, AuthContext
         private readonly StandaloneEnvironment $env,
         private readonly string $secret,
         private readonly \KompanieApp\Core\Port\Settings $settings,
+        private readonly \Closure $secondFactor,
     ) {
     }
 
@@ -127,7 +130,7 @@ final class SessionAuth implements Authenticator, AuthContext
         }
     }
 
-    public function login(string $username, string $password, bool $remember): User
+    public function login(string $username, string $password, bool $remember, string $code = ''): User
     {
         $ip = $this->http->clientIp();
         if ($username === '' || $password === '') {
@@ -151,6 +154,7 @@ final class SessionAuth implements Authenticator, AuthContext
             throw new ApiError(403, 'account_disabled', I18n::t('Dieses Konto ist nicht mehr aktiv. Bitte wende dich an die Kompanie.'));
         }
         $this->throttle->success($account, $ip, $knownDevice);
+        $this->checkSecondFactor($id, $ip, trim($code));
         $this->users->rehashIfNeeded($id, $password, $hash);
         $this->users->touchLogin($id);
         // Nie eine bestehende Sitzung weiterverwenden (Session Fixation).
@@ -162,6 +166,29 @@ final class SessionAuth implements Authenticator, AuthContext
         }
         $this->user = false;
         return $this->currentUser() ?? throw new \LogicException('Anmeldung fehlgeschlagen.');
+    }
+
+    /**
+     * Zweiter Faktor, falls eingerichtet. Falsche Codes zählen getrennt vom Passwort: Sonst setzte das richtige Passwort den
+     * Zähler zurück, und wer es kennt, könnte Codes beliebig oft raten.
+     */
+    private function checkSecondFactor(int $userId, string $ip, string $code): void
+    {
+        $factor = ($this->secondFactor)();
+        if (!$factor->required($userId)) {
+            return;
+        }
+        if ($code === '') {
+            throw new ApiError(403, 'second_factor_required', I18n::t('Bitte gib den Code aus deiner Authenticator-App ein.'));
+        }
+        $account = 'code|u' . $userId;
+        if (!$this->throttle->attempt($account, $ip, false)) {
+            throw new ApiError(429, 'too_many_attempts', I18n::t('Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen.'));
+        }
+        if (!$factor->verify($userId, $code)) {
+            throw new ApiError(400, 'second_factor_wrong', I18n::t('Der Code ist falsch oder schon benutzt. Bitte den nächsten Code eingeben.'));
+        }
+        $this->throttle->success($account, $ip, false);
     }
 
     /**

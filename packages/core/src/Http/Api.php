@@ -585,6 +585,8 @@ final class Api
             // Foto: sehen alle hier; ändern nur, wer das Konto verwalten darf
             + ['photo_url' => $a->memberPhotos()->url($id), 'photo_editable' => $a->memberPhotos()->canEdit($this->user(), $id)]
             + $this->memberRank($id)
+            // Zweiter Faktor eingerichtet: nur für Admins, die ihn zurücksetzen dürfen
+            + ($this->user()->isAdmin() && $a->secondFactor()->available() ? ['second_factor' => $a->secondFactor()->required($id)] : [])
             + ($this->showTitles() ? ['titles' => $a->titles()->of($id)] : [])
             + ($this->showCompanies() ? ['companies' => $a->companies()->of($id)] : [])
             // Persönliche Angaben (E-Mail, Handynummer, Adresse) und Geburtstag mit Jahr und Schaltern (Issue #1) nur mit
@@ -884,6 +886,8 @@ final class Api
                 'logoutUrl' => $a->authenticator->logoutUrl(),
                 // Angemeldete Geräte unter Meins → Konto
                 'devices' => !$a->preview()->active() && $a->authenticator->devices() !== null,
+                // Zweiter Faktor unter Meins → Konto
+                'secondFactor' => $user !== null && $user->isAdmin() && !$a->preview()->active() && $a->secondFactor()->available(),
             ],
             'features' => $features,
             // Fehlermeldungen (Issue #64): gehen zuerst an die Admins, darum immer möglich (Knopf „Fehler melden“);
@@ -1076,7 +1080,7 @@ final class Api
                 $username = is_string($r->input('username')) ? trim($r->input('username')) : '';
                 $password = is_string($r->input('password')) ? $r->input('password') : '';
                 try {
-                    $user = $a->authenticator->login($username, $password, $r->input('remember') === null ? true : Input::bool($r->input('remember')));
+                    $user = $a->authenticator->login($username, $password, $r->input('remember') === null ? true : Input::bool($r->input('remember')), is_string($r->input('code')) ? $r->input('code') : '');
                 } catch (ApiError $e) {
                     // Selbstregistrierung (Issue #314): Wer noch auf die Freigabe wartet, erfährt das hier (nur mit dem
                     // Passwort aus der Anfrage).
@@ -1164,6 +1168,14 @@ final class Api
                     throw ApiError::notFound(I18n::t('Dieses Gerät ist nicht mehr angemeldet.'));
                 }
                 return ['deleted' => true];
+            }),
+            // Zweiter Faktor (Admins, eigenständige Version): Stand, einrichten, mit dem ersten Code einschalten, ausschalten
+            new Route('GET', '/me/second-factor', $L, fn () => $a->secondFactor()->status($this->user())),
+            new Route('POST', '/me/second-factor', $L, fn (Request $r) => $a->secondFactor()->begin($this->user(), $r->input('current_password'))),
+            new Route('POST', '/me/second-factor/confirm', $L, fn (Request $r) => $a->secondFactor()->confirm($this->user(), $r->input('code'))),
+            new Route('POST', '/me/second-factor/disable', $L, function (Request $r) use ($a) {
+                $a->secondFactor()->disable($this->user(), $r->input('current_password'), $r->input('code'));
+                return ['enabled' => false];
             }),
             // Zugänge für KI-Assistenten (Plan „MCP-Server“): eigene ansehen und widerrufen
             new Route('GET', '/me/ai-access', $L, fn () => $this->aiAccess($this->user()->id)),
@@ -1900,6 +1912,11 @@ final class Api
             // Fotos: wer Mitglieder anlegt; bei Ehemaligen auch, wer sie verwaltet (MemberPhotoService::guard)
             new Route('PUT', '/members/{id}/photo', [Cap::CreateUsers, Cap::ManageFormer], fn (Request $r) => $a->memberPhotos()->upload($this->user(), $r->id(), $r->input('file')), null, $denyUsers),
             new Route('DELETE', '/members/{id}/photo', [Cap::CreateUsers, Cap::ManageFormer], fn (Request $r) => $a->memberPhotos()->remove($this->user(), $r->id()), null, $denyUsers),
+            // Zweiten Faktor einer anderen Person zurücksetzen, z. B. nach dem Verlust des Handys (nur Admins, SecondFactorService)
+            new Route('DELETE', '/members/{id}/second-factor', Cap::CreateUsers, function (Request $r) use ($a) {
+                $a->secondFactor()->reset($this->user(), $r->id());
+                return ['deleted' => true];
+            }, null, $denyUsers),
             new Route('POST', '/members/{id}/password', Cap::CreateUsers, function (Request $r) use ($a) {
                 $result = $a->members()->resetPassword($this->user(), $r->id());
                 // Startpasswort: Zugänge für KI-Assistenten der Person enden wie ihre Sitzungen, ebenso die Adresse ihres Kalender-Abos.
