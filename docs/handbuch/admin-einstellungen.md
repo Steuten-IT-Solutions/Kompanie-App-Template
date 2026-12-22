@@ -13,6 +13,8 @@ Tippe unten auf **Verwaltung** und dann auf **Einstellungen**.
 ## Was du hier siehst
 Kacheln, nach Gruppen geordnet. Tippe auf eine Kachel, um ihre Seite zu öffnen. Mit **‹ Einstellungen** oben kommst du von dort zurück zur Übersicht.
 
+Weißt du nicht, auf welcher Seite etwas steht, gib es oben unter **Einstellungen durchsuchen …** ein, z. B. „SMTP“ oder „Backup“. Die App zeigt die passenden Seiten und darunter, welche Einstellung passt.
+
 - **App**
   - **Bereiche**: welche Bereiche die App für alle hat. Siehe [Bereiche](seite:admin-bereiche).
   - **Navigation**: welche Bereiche unten in der Leiste stehen und welche in Untermenüs, und die Reihenfolge der Knöpfe der Verwaltung. Siehe [Navigation](seite:admin-navigation).

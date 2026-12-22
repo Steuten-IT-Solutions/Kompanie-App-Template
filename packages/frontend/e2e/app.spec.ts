@@ -8482,6 +8482,25 @@ test('Schwarzes Brett: Signatur einrichten (Sprung ins Konto, Entwurf bleibt), e
   await expect(page.locator('.toast')).toHaveText('Nachricht gelöscht');
 });
 
+test('Einstellungen durchsuchen: findet Seiten über ihre Einstellungen, Suche bleibt beim Zurückkommen', async ({ page }) => {
+  await login(page, 'admin', ADMIN_PASSWORD);
+  await page.goto('/app/#/einstellungen');
+  const search = page.getByRole('searchbox', { name: 'Einstellungen durchsuchen' });
+  await search.fill('backup server');
+  const hits = page.locator('.settings-hits > li');
+  await expect(hits).toHaveCount(1);
+  await expect(hits.first()).toContainText('Sicherungen auf dem Server');
+  await shot(page, '18b-einstellungen-suche');
+  await hits.first().getByRole('button', { name: 'Datensicherung' }).click();
+  await expect(page).toHaveURL(/#\/einstellungen\/datensicherung$/);
+  await page.goBack();
+  await expect(search).toHaveValue('backup server');
+  await search.fill('gibtesnicht');
+  await expect(page.getByText('Nichts gefunden.')).toBeVisible();
+  await search.fill('');
+  await expect(page.locator('.settings-tile').first()).toBeVisible();
+});
+
 test('Konto: angemeldete Geräte, zweiter Faktor einrichten, damit anmelden, ausschalten', async ({ page, browser }) => {
   test.skip(!STANDALONE, 'Sitzungen und Anmeldung verwaltet sonst WordPress');
   await login(page, 'admin', ADMIN_PASSWORD);

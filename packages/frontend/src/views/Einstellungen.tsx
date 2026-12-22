@@ -27,7 +27,7 @@ import {
   type NewsSourceType,
   type PushAdmin,
 } from '../api';
-import { Caps, EmailField, ErrorBox, Loading, useAsync } from '../ui';
+import { Caps, EmailField, Empty, ErrorBox, Loading, RowOpen, useAsync } from '../ui';
 import { normalizeEmail } from '../email';
 import Neuerungen from './Neuerungen';
 import NavigationEinstellen from './NavigationEinstellen';
@@ -38,12 +38,13 @@ import Uebersetzungen from './Uebersetzungen';
 import GalleryAlbums from './GalerieAlben';
 import { MaintenanceCard } from '../maintenance';
 import { usePageTitle } from '../pageTitle';
-import { goBack, navigate, redirect } from '../router';
+import { goBack, navigate, redirect, useEntryState } from '../router';
 import { formatBytes, formatUntil } from '../format';
 import { menuSources, prefetchOnTap, sources, usePrefetchMenu } from '../viewData';
 import { confirmAsk } from '../ask';
 import { AiTokenList, McpUrl } from '../aiAccess';
 import { IconButton } from '../icons';
+import { searchSettings } from '../settingsSearch';
 import { TileArrange, TileGrid } from '../tiles';
 
 const sec = brand.labels.sections;
@@ -169,6 +170,8 @@ function Overview() {
   // Erst nach dem Laden zeigen (beim nächsten Öffnen sofort aus dem Speicher): Sonst rückt „Neuigkeiten“ nachträglich
   // ein und schiebt die Kacheln darunter weg.
   const { data, loading } = useAsync(sources.settings.load, sources.settings.deps, sources.settings.key);
+  // Beim Zurückkommen von einer Seite steht die Suche noch da
+  const [query, setQuery] = useEntryState('settings-query', '');
   const pages = PAGES.filter((p) => (p.id !== 'news' || !!data?.news) && (p.id !== 'nutzung' || can('view_activity')));
   usePrefetchMenu(
     'einstellungen',
@@ -177,39 +180,78 @@ function Overview() {
   if (loading && !data) return <Loading />;
   return (
     <div className="settings-overview">
-      <TileArrange pages={GROUPS.map((g) => `einstellungen/${GROUP_KEYS[g]}`)}>
-        {GROUPS.map((g) => {
-          const list = pages.filter((p) => p.group === g);
-          if (list.length === 0) return null;
-          return (
-            <section key={g} className="settings-group" aria-label={GROUP_TITLES[g]}>
-              <h3 className="settings-group-title">{GROUP_TITLES[g]}</h3>
-              <TileGrid
-                page={`einstellungen/${GROUP_KEYS[g]}`}
-                className="settings-tiles"
-                tiles={list.map((p) => ({
-                  id: p.id,
-                  label: p.title,
-                  node: (
-                    <button
-                      type="button"
-                      className="card settings-link settings-tile"
-                      onClick={() => navigate(`einstellungen/${p.id}`)}
-                      {...prefetchOnTap(...menuSources('einstellungen', p.id))}
-                    >
-                      <span className="row-title">{p.title}</span>
-                      <span className="settings-chevron" aria-hidden="true">
-                        ›
-                      </span>
-                    </button>
-                  ),
-                }))}
-              />
-            </section>
-          );
-        })}
-      </TileArrange>
+      <input
+        type="search"
+        className="search"
+        placeholder={t('Einstellungen durchsuchen …')}
+        aria-label={t('Einstellungen durchsuchen')}
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+      {query.trim() !== '' ? <SettingsHits pages={pages} query={query} /> : <SettingsTiles pages={pages} />}
     </div>
+  );
+}
+
+type SettingsPage = (typeof PAGES)[number];
+
+/** Treffer der Suche: die Seite, darunter die passenden Einstellungen auf ihr. */
+function SettingsHits({ pages, query }: { pages: SettingsPage[]; query: string }) {
+  const hits = searchSettings(
+    pages.map((p) => ({ id: p.id, title: p.title, group: GROUP_TITLES[p.group] })),
+    query,
+  );
+  if (hits.length === 0) return <Empty>{t('Nichts gefunden.')}</Empty>;
+  return (
+    <ul className="card-list settings-hits">
+      {hits.map((h) => (
+        <li key={h.page} className="card row clickable" onClick={() => navigate(`einstellungen/${h.page}`)}>
+          <div className="row-main">
+            <div className="row-title">
+              <RowOpen>{h.title}</RowOpen>
+            </div>
+            {h.labels.length > 0 && <div className="row-sub">{h.labels.join(' · ')}</div>}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function SettingsTiles({ pages }: { pages: SettingsPage[] }) {
+  return (
+    <TileArrange pages={GROUPS.map((g) => `einstellungen/${GROUP_KEYS[g]}`)}>
+      {GROUPS.map((g) => {
+        const list = pages.filter((p) => p.group === g);
+        if (list.length === 0) return null;
+        return (
+          <section key={g} className="settings-group" aria-label={GROUP_TITLES[g]}>
+            <h3 className="settings-group-title">{GROUP_TITLES[g]}</h3>
+            <TileGrid
+              page={`einstellungen/${GROUP_KEYS[g]}`}
+              className="settings-tiles"
+              tiles={list.map((p) => ({
+                id: p.id,
+                label: p.title,
+                node: (
+                  <button
+                    type="button"
+                    className="card settings-link settings-tile"
+                    onClick={() => navigate(`einstellungen/${p.id}`)}
+                    {...prefetchOnTap(...menuSources('einstellungen', p.id))}
+                  >
+                    <span className="row-title">{p.title}</span>
+                    <span className="settings-chevron" aria-hidden="true">
+                      ›
+                    </span>
+                  </button>
+                ),
+              }))}
+            />
+          </section>
+        );
+      })}
+    </TileArrange>
   );
 }
 
