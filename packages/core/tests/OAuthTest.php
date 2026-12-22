@@ -6,6 +6,7 @@ namespace KompanieApp\Core\Tests;
 
 use KompanieApp\Core\App;
 use KompanieApp\Core\Auth\Roles;
+use KompanieApp\Core\Domain\OAuthService;
 use KompanieApp\Core\Http\Request;
 use KompanieApp\Core\Http\Response;
 use KompanieApp\Core\Tests\Support\FakeHttpClient;
@@ -53,9 +54,9 @@ final class OAuthTest extends TestCase
     }
 
     /** @param array<string, mixed> $body */
-    private function post(string $path, array $body): Response
+    private function post(string $path, array $body, string $client = ''): Response
     {
-        return $this->app->api()->handle(new Request('POST', $path, [], $body));
+        return $this->app->api()->handle(new Request('POST', $path, [], $body, [], $client));
     }
 
     private static function challenge(string $verifier): string
@@ -261,6 +262,7 @@ final class OAuthTest extends TestCase
         $this->requestKey($verifier);
         $this->requestKey($verifier);
         $this->assertSame(2, count(array_filter($this->http->calls, static fn (array $c): bool => $c['url'] === self::CIMD)), 'ein Fehlversuch, ein Laden');
+        $this->assertSame([false], array_values(array_unique(array_column($this->http->calls, 'redirects'))), 'Weiterleitungen nicht folgen');
     }
 
     public function testDynamicRegistration(): void
@@ -278,5 +280,28 @@ final class OAuthTest extends TestCase
         $tokens = $this->post('/oauth/token', ['grant_type' => 'authorization_code', 'code' => $params['code'], 'redirect_uri' => self::REDIRECT, 'client_id' => $clientId, 'code_verifier' => $verifier]);
         $this->assertSame(200, $tokens->status, (string) json_encode($tokens->data));
         $this->assertSame('write', $tokens->data['scope']);
+    }
+
+    public function testRegistrationCannotBeBlockedByOthers(): void
+    {
+        $body = ['client_name' => 'X', 'redirect_uris' => [self::REDIRECT]];
+        // Je Absender begrenzt, andere nicht betroffen
+        for ($i = 0; $i < OAuthService::DCR_RATE; $i++) {
+            $this->assertSame(201, $this->post('/oauth/register', $body, '192.0.2.1')->status);
+        }
+        $this->assertSame(429, $this->post('/oauth/register', $body, '192.0.2.1')->status);
+        $first = $this->post('/oauth/register', $body, '192.0.2.2');
+        $this->assertSame(201, $first->status);
+        // Ein verbundenes Programm bleibt, auch wenn viele nie benutzte dazukommen
+        $verifier = str_repeat('e', 60);
+        $params = $this->approve($this->requestKey($verifier, $first->data['client_id']), $this->admin);
+        $this->assertSame(200, $this->post('/oauth/token', ['grant_type' => 'authorization_code', 'code' => $params['code'], 'redirect_uri' => self::REDIRECT, 'client_id' => $first->data['client_id'], 'code_verifier' => $verifier])->status);
+        for ($i = 0; $i < 200 - OAuthService::DCR_RATE - 1; $i++) {
+            $this->assertSame(201, $this->post('/oauth/register', $body, '198.51.100.' . $i)->status);
+        }
+        $this->assertSame(429, $this->post('/oauth/register', $body, '203.0.113.1')->status, 'voll');
+        $this->clock->at = $this->clock->at->modify('+61 minutes');
+        $this->assertSame(201, $this->post('/oauth/register', $body, '203.0.113.1')->status, 'nie benutzte weichen');
+        $this->assertSame(2, (int) $this->app->db->scalar('SELECT COUNT(*) FROM {oauth_clients}'), 'verbundenes und neues');
     }
 }

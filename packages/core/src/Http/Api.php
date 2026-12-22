@@ -1167,7 +1167,7 @@ final class Api
             new Route('GET', '/.well-known/openid-configuration', $P, fn () => $a->oauth()->serverMetadata()),
             new Route('GET', '/oauth/authorize', $P, fn (Request $r) => $a->oauth()->authorize($r->query)),
             new Route('POST', '/oauth/token', $P, fn (Request $r) => $a->oauth()->token($r->body)),
-            new Route('POST', '/oauth/register', $P, fn (Request $r) => $a->oauth()->register($r->body)),
+            new Route('POST', '/oauth/register', $P, fn (Request $r) => $a->oauth()->register($r->body, $r->client)),
             new Route('GET', '/oauth/requests/{key}', $L, fn (Request $r) => $a->oauth()->pending((string) $r->params['key'], $this->user())),
             new Route('POST', '/oauth/requests/{key}', $L, fn (Request $r) => $a->oauth()->decide((string) $r->params['key'], $this->user(), $r->input('approve'), $r->input('scope'), $r->input('areas'))),
             // Web Push (Issue #19): Konten über /me/push, Gäste über /push (Ändern und Löschen nur mit dem auth-Geheimnis).

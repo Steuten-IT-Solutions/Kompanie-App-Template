@@ -53,6 +53,13 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   „Es ist ein Fehler aufgetreten“. Jetzt steht dort, was falsch ist.
 - **Inaktive Einträge besser lesbar**: Inaktive Titel, Dienstgrade, Kompanien und Katalogeinträge waren zu blass.
 
+### Sicherheit
+- **KI-Zugang besser geschützt**: Fremde konnten mit vielen unbenutzten Einträgen verhindern, dass sich neue
+  KI-Assistenten verbinden. Jetzt ist die Zahl je Absender begrenzt, und nie benutzte Einträge weichen, wenn es zu viele
+  werden. Außerdem folgt die App keinen Weiterleitungen mehr, wenn sie die Angaben eines KI-Programms lädt.
+- **Baustein für den Mailversand aktualisiert**: Die eigenständige Version liefert PHPMailer 7.5.0 mit. Darin ist eine
+  Schwachstelle behoben, die die App nach unserer Prüfung nicht betraf.
+
 ## [0.17.0] – 2026-12-22
 
 ### Neu

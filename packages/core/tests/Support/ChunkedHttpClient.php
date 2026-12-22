@@ -17,7 +17,7 @@ final class ChunkedHttpClient implements StreamingHttpClient
     {
     }
 
-    public function request(string $method, string $url, array $headers = [], ?string $body = null, int $timeoutSeconds = 15): array
+    public function request(string $method, string $url, array $headers = [], ?string $body = null, int $timeoutSeconds = 15, bool $followRedirects = true): array
     {
         return $this->inner->request($method, $url, $headers, $body, $timeoutSeconds);
     }

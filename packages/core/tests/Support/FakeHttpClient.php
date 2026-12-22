@@ -31,9 +31,9 @@ final class FakeHttpClient implements ExtendedHttpClient
         $this->handler = \Closure::fromCallable($handler ?? static fn () => ['status' => 404, 'body' => '']);
     }
 
-    public function request(string $method, string $url, array $headers = [], ?string $body = null, int $timeoutSeconds = 15): array
+    public function request(string $method, string $url, array $headers = [], ?string $body = null, int $timeoutSeconds = 15, bool $followRedirects = true): array
     {
-        $this->calls[] = ['method' => $method, 'url' => $url, 'headers' => $headers, 'body' => $body];
+        $this->calls[] = ['method' => $method, 'url' => $url, 'headers' => $headers, 'body' => $body, 'redirects' => $followRedirects];
         $res = ($this->handler)($method, $url, $headers, $body);
         return ['status' => $res['status'], 'headers' => $res['headers'] ?? [], 'body' => $res['body']];
     }

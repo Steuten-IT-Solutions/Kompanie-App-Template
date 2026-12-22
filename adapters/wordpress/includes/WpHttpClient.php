@@ -27,9 +27,9 @@ use KompanieApp\Core\Port\StreamingHttpClient;
  */
 final class WpHttpClient implements ExtendedHttpClient, StreamingHttpClient
 {
-    public function request(string $method, string $url, array $headers = [], ?string $body = null, int $timeoutSeconds = 15): array
+    public function request(string $method, string $url, array $headers = [], ?string $body = null, int $timeoutSeconds = 15, bool $followRedirects = true): array
     {
-        $res = wp_remote_request($url, self::args($method, $headers, $body, $timeoutSeconds));
+        $res = wp_remote_request($url, self::args($method, $headers, $body, $timeoutSeconds) + ($followRedirects ? [] : ['redirection' => 0]));
         if (is_wp_error($res)) {
             throw new \RuntimeException($res->get_error_message());
         }

@@ -24,7 +24,7 @@ final class MockHttp implements ExtendedHttpClient
     /** Ergänzung der update.json für die Testinstallation (Kernel, $packageOverride) */
     public const PACKAGE = ['reportUrl' => self::REPORT_URL, 'kompanie' => 'org/kompanie-test'];
 
-    public function request(string $method, string $url, array $headers = [], ?string $body = null, int $timeoutSeconds = 15): array
+    public function request(string $method, string $url, array $headers = [], ?string $body = null, int $timeoutSeconds = 15, bool $followRedirects = true): array
     {
         $ok = static fn (string|array $b, string $type = 'application/json'): array => ['status' => 200, 'headers' => ['content-type' => $type], 'body' => is_string($b) ? $b : (string) json_encode($b)];
         if (str_starts_with($url, 'https://oauth2.googleapis.com/token')) {
