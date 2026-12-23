@@ -27,6 +27,15 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- **Benachrichtigung nach einem automatischen Update**: Hat die App selbst eine neue Version eingespielt, bekommen alle,
+  die Updates einspielen dürfen, die Nachricht „Version … wurde automatisch installiert.“, auf dem Gerät und, wenn nicht
+  abgeschaltet, per E-Mail. Sie öffnet [Einstellungen → Was ist neu](app:einstellungen/neuerungen). Auch wenn die App
+  eine zurückgezogene Version ersetzt, kommt eine Nachricht. Für von Hand eingespielte Versionen kommt keine. Die Art
+  heißt in den Benachrichtigungen jetzt **Updates: neue Version verfügbar oder installiert**; wer sie abgeschaltet hat,
+  bekommt weiterhin nichts.
+
 ## [0.18.0] – 2026-12-23
 
 ### Neu

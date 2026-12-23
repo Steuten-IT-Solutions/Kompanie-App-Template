@@ -326,6 +326,20 @@ final class App
                 error_log('Kompanie-App: Aufgaben nicht eingeplant: ' . $e->getMessage());
             }
         }
+        $this->notifyInstalledUpdate();
+    }
+
+    /** Die laufende Version hat die App selbst eingespielt: einmal an alle, die Updates einspielen dürfen. */
+    private function notifyInstalledUpdate(): void
+    {
+        try {
+            $notice = $this->updates()->takeInstalledNotice();
+            if ($notice !== null) {
+                $this->pushTriggers()->updateInstalled($notice['version'], $notice['from'], $notice['withdrawn']);
+            }
+        } catch (\Throwable $e) {
+            error_log('Kompanie-App: Benachrichtigung zum eingespielten Update nicht eingereiht: ' . $e->getMessage());
+        }
     }
 
     /**

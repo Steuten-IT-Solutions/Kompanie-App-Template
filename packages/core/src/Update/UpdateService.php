@@ -46,6 +46,8 @@ final class UpdateService
     private const CHANNEL = 'update_channel';
     /** Zuletzt den Admins gemeldete neue Version (takeNotice) */
     private const NOTICE = 'update_notified';
+    /** Zuletzt gemeldetes selbst eingespieltes Update: Zeitpunkt aus LAST (takeInstalledNotice) */
+    private const NOTICE_INSTALLED = 'update_installed_notified';
     /** Zurückgestelltes automatisches Update: {version, kind, at, error} */
     public const HELD = 'update_held';
     public const DRIVE_FAILED = 'drive_backup_failed';
@@ -324,6 +326,30 @@ final class UpdateService
         }
         $this->settings->set(self::NOTICE, $version);
         return ['version' => $version, 'major' => !$s['available']];
+    }
+
+    /**
+     * Update, das die App selbst eingespielt hat (automatisch oder Ersatz einer zurückgezogenen Version) und das den
+     * Admins noch nicht gemeldet ist. Fragt erst die neue Version (App::upgrade): Dann läuft sie nachweislich, und die
+     * Benachrichtigung baut nicht der alte Code, dessen Dateien gerade ersetzt wurden. Von Hand eingespielte Versionen
+     * zählen nicht. Läuft bei jeder Anfrage, liest dabei nur Einstellungen und schreibt einmal je Update.
+     *
+     * @return array{version: string, from: string, withdrawn: bool}|null
+     */
+    public function takeInstalledNotice(): ?array
+    {
+        $last = $this->settings->get(self::LAST);
+        if (!is_array($last) || empty($last['ok']) || ($last['to'] ?? null) !== $this->currentVersion
+            || !in_array($last['kind'] ?? '', ['auto', 'withdrawn'], true)) {
+            return null;
+        }
+        $at = (int) ($last['at'] ?? 0);
+        // fresh(): Direkt nach dem Update kommen oft mehrere Anfragen zugleich; nur eine soll melden.
+        if ((int) $this->settings->get(self::NOTICE_INSTALLED, 0) === $at || (int) $this->settings->fresh(self::NOTICE_INSTALLED, 0) === $at) {
+            return null;
+        }
+        $this->settings->set(self::NOTICE_INSTALLED, $at);
+        return ['version' => $this->currentVersion, 'from' => (string) ($last['from'] ?? ''), 'withdrawn' => $last['kind'] === 'withdrawn'];
     }
 
     /** Tägliche Aufgabe: Liste prüfen, bei Bedarf automatisch aktualisieren oder zurückrollen. */
