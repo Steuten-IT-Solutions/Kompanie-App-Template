@@ -645,6 +645,7 @@
   "Betreuer „{name}“ passt zu mehreren Mitgliedern ({members}); der Passive wird ohne Betreuer angelegt.": "Contact person “{name}” matches several members ({members}); the passive member will be created without a contact person.",
   "Betreuer: {name}": "Contact person: {name}",
   "Betrieb": "Operation",
+  "Betroffene Dateien anzeigen": "Show affected files",
   "Beträge aus den Spalten der Zahlungsarten: {columns}.": "Amounts from the payment method columns: {columns}.",
   "Beträge bei mehreren Zahlungsarten ({methods}); bitte nur eine.": "Amounts for several payment methods ({methods}); please use only one.",
   "bezahlt": "paid",
@@ -4271,19 +4272,6 @@
     "one": "One image could not be transferred. Please insert it on its own (via 🖼 or by copying only the image).",
     "other": "{count} images could not be transferred. Please insert them one by one (via 🖼 or by copying only the image)."
   },
-  "{count} Bilder ließen sich nicht aufbereiten.": {
-    "one": "{count} image could not be processed.",
-    "other": "{count} images could not be processed."
-  },
-  "{count} Bilder ließen sich nicht laden (Liste unten).": "{count} images could not be loaded (list below).",
-  "{count} Bilder ließen sich nicht laden (z. B. beschädigte Dateien). Abgleich zuletzt: {date}.": {
-    "one": "{count} image could not be loaded (e.g. a damaged file). Last sync: {date}.",
-    "other": "{count} images could not be loaded (e.g. damaged files). Last sync: {date}."
-  },
-  "{count} Bilder ließen sich nicht laden – anzeigen": {
-    "one": "{count} image could not be loaded – show",
-    "other": "{count} images could not be loaded – show"
-  },
   "{count} Bilder und Videos": {
     "one": "{count} photo or video",
     "other": "{count} photos and videos"
@@ -4305,6 +4293,16 @@
     "one": "{count} file saved.",
     "other": "{count} files saved."
   },
+  "{count} Dateien ließen sich nicht laden (Liste unten).": "{count} files could not be loaded (list below).",
+  "{count} Dateien ließen sich nicht laden – anzeigen": {
+    "one": "{count} file could not be loaded – show",
+    "other": "{count} files could not be loaded – show"
+  },
+  "{count} Dateien ließen sich nicht laden: {error}.": {
+    "one": "{count} file could not be loaded: {error}.",
+    "other": "{count} files could not be loaded: {error}."
+  },
+  "{count} Dateien ließen sich nicht laden, häufigster Grund: {error}.": "{count} files could not be loaded, most common reason: {error}.",
   "{count} Dateien warten noch auf dem Server und kommen im Hintergrund nach Drive (belegt {size}).": {
     "one": "{count} file is still waiting on the server and will be moved to Drive in the background (using {size}).",
     "other": "{count} files are still waiting on the server and will be moved to Drive in the background (using {size})."
@@ -4495,6 +4493,10 @@
   "{count} Videos": {
     "one": "{count} video",
     "other": "{count} videos"
+  },
+  "{count} Videos haben ein Format, das die App nicht abspielen kann (nur MP4 und WebM). Bitte als MP4 in denselben Ordner legen und die alten Dateien entfernen.": {
+    "one": "{count} video has a format the app can’t play (only MP4 and WebM). Please put it in the same folder as an MP4 and remove the old file.",
+    "other": "{count} videos have a format the app can’t play (only MP4 and WebM). Please put them in the same folder as MP4 and remove the old files."
   },
   "{count} von {total}": "{count} of {total}",
   "{count} von {total} mit Adresse": "{count} of {total} with address",

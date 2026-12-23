@@ -36,6 +36,14 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   heißt in den Benachrichtigungen jetzt **Updates: neue Version verfügbar oder installiert**; wer sie abgeschaltet hat,
   bekommt weiterhin nichts.
 
+### Geändert
+
+- **Galerie-Meldung unter „Zustand der App“ nennt den Grund**: Konnte die App Bilder oder Videos nicht laden, steht
+  unter [Einstellungen → Zustand und Updates](app:einstellungen/zustand) jetzt, woran es liegt, z. B. „3 Videos haben
+  ein Format, das die App nicht abspielen kann (nur MP4 und WebM)“, und was zu tun ist. Bisher stand dort immer „z. B.
+  beschädigte Dateien“. **Betroffene Dateien anzeigen** öffnet gleich die Liste unter
+  [Einstellungen → Galerie](app:einstellungen/galerie).
+
 ## [0.18.0] – 2026-12-23
 
 ### Neu

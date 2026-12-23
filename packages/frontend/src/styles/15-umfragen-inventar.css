@@ -423,9 +423,16 @@
   margin-bottom: 8px;
 }
 
-/* Einstellungen → Galerie: Bilder, die sich nicht laden ließen */
+/* Einstellungen → Galerie: Bilder und Videos, die sich nicht laden ließen */
 .gallery-failed {
   margin-top: 0.75rem;
+  /* Abstand zur festen Kopfzeile beim Hinscrollen */
+  scroll-margin-top: 100px;
+}
+/* wie .rich-text a: in hell und dunkel auf Karten lesbar */
+.gallery-failed a,
+.status-item a {
+  color: var(--accent-text);
 }
 .gallery-failed-list {
   list-style: none;
