@@ -27,6 +27,8 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ## [Unveröffentlicht]
 
+## [0.18.0] – 2026-12-23
+
 ### Neu
 - **Was ist neu zeigt auch neuere Versionen**: Unter [Einstellungen → Was ist neu](app:einstellungen/neuerungen) stehen
   jetzt auch die Änderungen von Versionen, die es schon gibt, die bei euch aber noch nicht installiert sind. So seht ihr
