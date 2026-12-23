@@ -37,10 +37,13 @@ final class StatusService
         return ['items' => $items, 'support' => (string) ($this->app->packageConfig['support'] ?? '')];
     }
 
-    /** @return array<string, string> */
-    private function item(string $key, string $label, string $level, string $text): array
+    /**
+     * @param array{link?: string, link_label?: string} $link Seite der App (ohne „#/“), auf der es weitergeht, und ihr Text
+     * @return array<string, string>
+     */
+    private function item(string $key, string $label, string $level, string $text, array $link = []): array
     {
-        return ['key' => $key, 'label' => $label, 'level' => $level, 'text' => $text];
+        return ['key' => $key, 'label' => $label, 'level' => $level, 'text' => $text] + $link;
     }
 
     private function date(?int $ts): string
@@ -112,7 +115,7 @@ final class StatusService
             $pending = $g->countPending();
             return $this->item('gallery', $label, $failed > 0 ? 'warn' : 'ok', I18n::t('Quelle: eigener Server.')
                 . ($pending > 0 ? ' ' . I18n::tn('{count} Bild wird noch aufbereitet.', '{count} Bilder werden noch aufbereitet.', $pending) : '')
-                . ($failed > 0 ? ' ' . I18n::tn('{count} Bild ließ sich nicht aufbereiten.', '{count} Bilder ließen sich nicht aufbereiten.', $failed) : '') . $space);
+                . ($failed > 0 ? ' ' . $this->galleryFailures() : '') . $space, $failed > 0 ? $this->galleryFailedLink() : []);
         }
         $st = $g->status();
         $last = isset($st['last_sync']) ? (int) $st['last_sync'] : null;
@@ -125,9 +128,40 @@ final class StatusService
         $failed = $g->countFailed();
         $pending = $g->countPending();
         if ($failed > 0) {
-            return $this->item('gallery', $label, 'warn', I18n::tn('{count} Bild ließ sich nicht laden (z. B. beschädigte Datei). Abgleich zuletzt: {date}.', '{count} Bilder ließen sich nicht laden (z. B. beschädigte Dateien). Abgleich zuletzt: {date}.', $failed, ['date' => $this->date($last)]));
+            return $this->item('gallery', $label, 'warn', $this->galleryFailures() . ' ' . I18n::t('Abgleich zuletzt: {date}.', ['date' => $this->date($last)]), $this->galleryFailedLink());
         }
         return $this->item('gallery', $label, 'ok', ($pending > 0 ? I18n::tn('{count} Bild wird noch aufbereitet.', '{count} Bilder werden noch aufbereitet.', $pending) . ' ' : '') . I18n::t('Abgleich zuletzt: {date}.', ['date' => $this->date($last)]) . $space);
+    }
+
+    /** Warum Dateien der Galerie fehlen: Videos in einem nicht unterstützten Format getrennt vom Rest, dort mit der Fehlermeldung. */
+    private function galleryFailures(): string
+    {
+        $reasons = $this->app->gallery()->failedReasons();
+        $videos = $reasons[GalleryService::UNSUPPORTED_VIDEO] ?? 0;
+        unset($reasons[GalleryService::UNSUPPORTED_VIDEO]);
+        $parts = [];
+        if ($videos > 0) {
+            $parts[] = I18n::tn(
+                '{count} Video hat ein Format, das die App nicht abspielen kann (nur MP4 und WebM). Bitte als MP4 in denselben Ordner legen und die alte Datei entfernen.',
+                '{count} Videos haben ein Format, das die App nicht abspielen kann (nur MP4 und WebM). Bitte als MP4 in denselben Ordner legen und die alten Dateien entfernen.',
+                $videos,
+            );
+        }
+        if ($reasons !== []) {
+            $count = (int) array_sum($reasons);
+            // Meldungen enden mal mit, mal ohne Punkt
+            $error = rtrim((string) array_key_first($reasons), " .\n") ?: I18n::t('ohne Fehlermeldung');
+            $parts[] = count($reasons) === 1
+                ? I18n::tn('{count} Datei ließ sich nicht laden: {error}.', '{count} Dateien ließen sich nicht laden: {error}.', $count, ['error' => $error])
+                : I18n::t('{count} Dateien ließen sich nicht laden, häufigster Grund: {error}.', ['count' => $count, 'error' => $error]);
+        }
+        return implode(' ', $parts);
+    }
+
+    /** @return array{link: string, link_label: string} aufgeklappte Liste der Dateien (Einstellungen → Galerie) */
+    private function galleryFailedLink(): array
+    {
+        return ['link' => 'einstellungen/galerie/nicht-geladen', 'link_label' => I18n::t('Betroffene Dateien anzeigen')];
     }
 
     private function calendar(): array

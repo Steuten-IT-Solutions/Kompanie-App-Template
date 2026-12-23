@@ -66,7 +66,15 @@ function StatusCard({ status }: { status: AdminStatus }) {
               {(i.level === 'warn' || i.level === 'error') && (
                 <>
                   <br />
-                  <span className="small">{i.text}</span>
+                  <span className="small">
+                    {i.text}
+                    {i.link && i.link_label && (
+                      <>
+                        {' '}
+                        <a href={`#/${i.link}`}>{i.link_label}</a>
+                      </>
+                    )}
+                  </span>
                 </>
               )}
             </span>

@@ -70,7 +70,7 @@ export default function Einstellungen({ path, onToast }: { path: string[]; onToa
         page.id === 'galerie' ||
         page.id === 'news' ||
         page.id === 'rechtliches' ||
-        page.id === 'sprachen') && <Verbindung page={page.id} onToast={onToast} />}
+        page.id === 'sprachen') && <Verbindung page={page.id} target={path[1]} onToast={onToast} />}
       {page.id === 'kalender' && config?.features.birthdays && <BirthdaySettingsSection onToast={onToast} />}
     </div>
   );
@@ -79,9 +79,12 @@ export default function Einstellungen({ path, onToast }: { path: string[]; onToa
 /** Google-Zugang, Kalender, Galerie, Neuigkeiten oder Rechtliches: alle aus den gemeinsamen Einstellungen (/admin/settings). */
 function Verbindung({
   page,
+  target,
   onToast,
 }: {
   page: 'google' | 'kalender' | 'galerie' | 'news' | 'rechtliches' | 'sprachen';
+  /** Teil der Adresse nach der Seite, z. B. galerie/nicht-geladen */
+  target?: string;
   onToast: (msg: string) => void;
 }) {
   const { data, error, loading, reload, setData, revision } = useAsync(sources.settings.load, sources.settings.deps, sources.settings.key);
@@ -103,7 +106,7 @@ function Verbindung({
   if (page === 'galerie')
     return (
       <>
-        <Gallery key={revision} {...props} />
+        <Gallery key={revision} showFailed={target === 'nicht-geladen'} {...props} />
         {s.gallery.source !== undefined && <GalleryAlbums onToast={onToast} />}
       </>
     );

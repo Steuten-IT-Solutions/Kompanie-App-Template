@@ -9954,6 +9954,8 @@ paths:
                         label: { type: string }
                         level: { type: string, enum: [ok, warn, error, off] }
                         text: { type: string }
+                        link: { type: string, description: 'Seite der App, auf der es weitergeht, ohne „#/“ (z. B. einstellungen/galerie/nicht-geladen); fehlt sonst' }
+                        link_label: { type: string, description: Text des Verweises; nur mit link }
                   support: { type: string, description: Kontakt für Hilfe (E-Mail oder Webadresse), sonst leer }
                   updates: { $ref: '#/components/schemas/UpdateStatus' }
                   statusReports:

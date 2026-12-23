@@ -591,6 +591,12 @@ final class GalleryService
         return $this->repo->countFailed();
     }
 
+    /** @return array<string, int> Fehlermeldung => Anzahl der Dateien, häufigste zuerst */
+    public function failedReasons(): array
+    {
+        return $this->repo->failedReasons();
+    }
+
     /**
      * Bilder, die sich nicht laden ließen, für Admins: Dateiname, Album, Fehlermeldung und Versuche, dazu die Adresse
      * der Datei in Google Drive (dort lässt sie sich prüfen oder ersetzen). unsupported: Video in einem Format, das die

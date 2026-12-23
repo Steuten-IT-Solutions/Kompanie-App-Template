@@ -14,7 +14,7 @@ Tippe unten auf **Verwaltung**, dann auf **Einstellungen** und auf **Zustand und
 ### Zustand der App
 Eine Ampel mit einer Zeile je Thema. Jede Zeile sagt in einem kurzen Text, was los ist und was zu tun ist. Ist alles in Ordnung oder ein Thema nicht eingerichtet, steht nur der Name des Themas da; den kurzen Text zeigt die App, wenn etwas zu tun ist (gelb oder rot). Was die einzelnen Themen bedeuten, steht hier darunter.
 - **Updates**: ob die App aktuell ist, ob ein Update ansteht oder fehlgeschlagen ist.
-- **{bereich.gallery}**: wann der letzte Abgleich mit Google Drive war, ob er geklappt hat und ob Bilder noch aufbereitet werden oder sich nicht laden ließen.
+- **{bereich.gallery}**: wann der letzte Abgleich mit Google Drive war, ob er geklappt hat und ob Bilder noch aufbereitet werden. Ließen sich Bilder oder Videos nicht laden, steht hier der Grund, und **Betroffene Dateien anzeigen** öffnet die Liste.
 - **Kalender**: ob und wie der Kalender eingerichtet ist und ob die Verbindung mit Google ihn lesen darf.
 - **Datensicherung**: wann zuletzt eine Sicherung heruntergeladen bzw. in Google Drive abgelegt wurde.
 - **Impressum und Datenschutz**: gelb, solange der Link auf das Impressum oder die Datenschutzerklärung fehlt. Siehe [Impressum und Datenschutz](seite:admin-rechtliches).

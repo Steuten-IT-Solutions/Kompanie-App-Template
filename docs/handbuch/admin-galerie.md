@@ -23,7 +23,7 @@ Tippe unten auf **Verwaltung**, dann auf **Einstellungen** und auf **{bereich.ga
 - **Link zum Galerie-Ordner**: die Adresse des Ordners in Google Drive.
 - **Letzter Abgleich: …**: erscheint, wenn beim letzten Abgleich etwas schiefging, mit der Meldung.
 - **Jetzt abgleichen**: liest den Ordner sofort ein (erscheint, sobald ein Ordner eingetragen ist).
-- **… Bilder ließen sich nicht laden – anzeigen**: erscheint nur, wenn Bilder nicht geladen werden konnten.
+- **… Dateien ließen sich nicht laden – anzeigen**: erscheint nur, wenn Bilder oder Videos nicht geladen werden konnten.
 - **Knöpfe zum Herunterladen zeigen**: Ist der Haken gesetzt, kann jeder, der die {bereich.gallery} sieht, Bilder und Videos herunterladen: jedes einzeln in der Großansicht und jedes Album als ZIP. Ohne Haken (Vorgabe) gibt es diese Knöpfe nicht.
 - **Einreichen von Bildern und Videos durch Mitglieder erlauben**: Ist der Haken gesetzt, können alle mit dem Recht _Bilder und Videos einreichen_ Bilder und Videos vorschlagen. Ohne Haken gibt es in der {bereich.gallery} keinen Knopf zum Einreichen, und die App nimmt keine Einreichungen an. Neu eingerichtete Apps starten ohne Haken; wer die {bereich.gallery} schon vor dem Haken genutzt hat, hat ihn gesetzt.
 - **Speichern**: übernimmt Quelle, Link und die Haken für die Knöpfe zum Herunterladen und das Einreichen.
@@ -76,10 +76,10 @@ Verschieben, mehrere auf einmal löschen und Alben bearbeiten geht auch direkt i
 2. Wer das Recht _Bilder und Videos einreichen_ hat, sieht in der {bereich.gallery} oben den Knopf **Bilder und Videos einreichen** (Pfeil nach oben). Das Recht vergibst du unter [Rollen](seite:admin-rollen-und-mitglieder).
 3. Zum Abschalten nimmst du den Haken wieder heraus und tippst auf **Speichern**. Schon eingereichte Bilder und Videos bleiben und lassen sich weiter prüfen.
 
-### Bilder ansehen, die sich nicht laden ließen
+### Bilder und Videos ansehen, die sich nicht laden ließen
 
-1. Tippe auf **… Bilder ließen sich nicht laden – anzeigen**. Die Liste zeigt je Bild Dateiname, Album, Anzahl der Versuche, die Fehlermeldung und **In Google Drive öffnen**.
-2. Lege das Bild als JPG in denselben Ordner in Google Drive und entferne das alte.
+1. Tippe auf **… Dateien ließen sich nicht laden – anzeigen**, oder unter [Zustand und Updates](seite:admin-zustand) auf **Betroffene Dateien anzeigen**. Die Liste zeigt je Datei Dateiname, Album, Anzahl der Versuche, die Fehlermeldung und **In Google Drive öffnen**.
+2. Lege das Bild als JPG oder das Video als MP4 in denselben Ordner in Google Drive und entferne die alte Datei.
 3. Tippe auf **Alle erneut versuchen**. Die App versucht alle noch einmal und gleicht danach ab.
 
 ## Gut zu wissen

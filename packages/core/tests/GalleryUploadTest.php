@@ -433,6 +433,12 @@ final class GalleryUploadTest extends TestCase
         $this->ok('PATCH', '/admin/settings', ['gallery_source' => 'server']);
         $this->assertFalse($gallery->driveConfigured());
         $this->assertSame(0, (int) $this->app->db->scalar("SELECT COUNT(*) FROM {photos} WHERE source = 'drive'"));
+        $item = fn (): array => array_column($this->app->status()->report()['items'], null, 'key')['gallery'];
+        $this->assertArrayNotHasKey('link', $item(), 'ohne Fehler kein Verweis');
+        $this->app->db->execute("UPDATE {photos} SET status = 'error', error = ''");
+        $this->assertStringContainsString('2 Dateien ließen sich nicht laden: ohne Fehlermeldung.', $item()['text']);
+        $this->assertSame('Betroffene Dateien anzeigen', $item()['link_label'] ?? null);
+        $this->app->db->execute("UPDATE {photos} SET status = 'ready'");
         $this->assertSame(2, (int) $this->app->db->scalar("SELECT COUNT(*) FROM {photos} WHERE source = 'upload'"));
         $before = $this->drive->tokens;
         $this->ok('POST', '/admin/gallery/sync');

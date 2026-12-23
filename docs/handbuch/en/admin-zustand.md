@@ -12,7 +12,7 @@ Tap **Admin** at the bottom, then **Settings** and **Status and updates**.
 ### App status
 A traffic light with one row per topic. Each row says in a short text what is going on and what to do. If everything is fine or a topic isn’t set up, only the topic’s name is shown; the app shows the short text when something needs doing (yellow or red). What each topic means is described below.
 - **Updates**: whether the app is up to date, whether an update is pending or has failed.
-- **{bereich.gallery}**: when the last sync with Google Drive was, whether it worked and whether pictures are still being prepared or couldn’t be loaded.
+- **{bereich.gallery}**: when the last sync with Google Drive was, whether it worked and whether pictures are still being prepared. If photos or videos couldn’t be loaded, the reason is shown here, and **Show affected files** opens the list.
 - **Calendar**: whether and how the calendar is set up and whether the connection with Google may read it.
 - **Backup**: when a backup was last downloaded or stored in Google Drive.
 - **Legal notice and privacy**: yellow as long as the link to the legal notice or privacy policy is missing. See [Legal notice and privacy](seite:admin-rechtliches).
