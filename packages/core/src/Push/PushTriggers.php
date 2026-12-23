@@ -352,6 +352,26 @@ final class PushTriggers
     }
 
     /**
+     * Die App hat selbst ein Update eingespielt (App::upgrade, UpdateService::takeInstalledNotice): an alle, die
+     * Updates einspielen dürfen. Öffnet „Was ist neu“, beim Ersatz einer zurückgezogenen Version „Zustand und Updates“.
+     */
+    public function updateInstalled(string $version, string $from, bool $withdrawn): int
+    {
+        return $this->perLanguage(fn (?\Closure $only): int => $this->push->notifyAudience(
+            PushService::TYPE_UPDATES,
+            PushService::message(
+                I18n::t('App aktualisiert'),
+                $withdrawn
+                    ? I18n::t('Version {from} wurde zurückgezogen. Die App hat sie automatisch durch Version {version} ersetzt.', ['from' => $from, 'version' => $version])
+                    : I18n::t('Version {version} wurde automatisch installiert.', ['version' => $version]),
+                $withdrawn ? 'einstellungen/zustand' : 'einstellungen/neuerungen',
+                'update-' . $version,
+            ),
+            $only ?? static fn (int $uid): bool => true,
+        ));
+    }
+
+    /**
      * Die Datensicherung braucht Aufmerksamkeit (BackupReminderService): an alle mit manage_settings. Öffnet die Seite
      * Datensicherung. $problem ist einer der Gründe von StatusService::backupProblem.
      */

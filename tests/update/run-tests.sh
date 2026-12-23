@@ -84,6 +84,12 @@ promote 2
 grep -q "Neue Version: $CORE.2" <<< "$(cli update-check)" && ok "Freigegebene Version wird angeboten" || fail "update-check"
 task
 [ "$(version)" = "$CORE.2" ] && ok "Automatisches Update auf $CORE.2" || fail "Version nach Update: $(version)"
+# Der Aufruf in version() lief schon mit der neuen Version: Sie hat das selbst eingespielte Update einmal gemeldet.
+php -r 'require $argv[1] . "/autoload.php";
+  $k = new KompanieApp\Standalone\Kernel($argv[1], new KompanieApp\Standalone\HttpContext([], ["REQUEST_METHOD" => "GET", "HTTP_HOST" => "127.0.0.1"], "/"));
+  $s = $k->app()->settings; $last = $s->get("update_last");
+  exit($last["kind"] === "auto" && $s->get("update_installed_notified") === $last["at"] ? 0 : 1);' "$T/www" \
+  && ok "Neue Version meldet das automatische Update an die Admins" || fail "Automatisches Update nicht gemeldet"
 
 # 3. Zurückrollen: danach wird $CORE.2 beim automatischen Update übersprungen
 cli rollback --version="$CORE.1" > /dev/null

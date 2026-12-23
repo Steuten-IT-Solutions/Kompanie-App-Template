@@ -282,6 +282,38 @@ final class UpdateServiceTest extends TestCase
         $this->assertSame(['version' => '2.0.0.1', 'major' => true], $s->takeNotice());
     }
 
+    /** Von der App selbst eingespielt: meldet erst die neue Version, einmal je Update; von Hand eingespielt nie. */
+    public function testInstalledNoticeOnceForAutomaticUpdates(): void
+    {
+        $this->publish(['1.0.0.1', '1.0.0.2'], ['1.0.0.2']);
+        $old = $this->service('1.0.0.1');
+        $this->assertNull($old->takeInstalledNotice(), 'noch kein Update');
+        $old->runTask();
+        $this->assertNull($old->takeInstalledNotice(), 'die alte Version meldet nichts');
+        $new = $this->service('1.0.0.2');
+        $this->assertSame(['version' => '1.0.0.2', 'from' => '1.0.0.1', 'withdrawn' => false], $new->takeInstalledNotice());
+        $this->assertNull($new->takeInstalledNotice(), 'schon gemeldet');
+
+        // Von Hand: nichts
+        $this->publish(['1.0.0.2', '1.0.0.3'], ['1.0.0.3']);
+        $new->check();
+        $new->install('1.0.0.3');
+        $this->assertNull($this->service('1.0.0.3')->takeInstalledNotice());
+
+        // Gescheitert: nichts
+        $this->publish(['1.0.0.3', '1.0.0.4'], ['1.0.0.4']);
+        $this->failInstall = true;
+        $this->assertThrows(fn () => $this->service('1.0.0.3')->runTask(), 'nicht geklappt');
+        $this->assertNull($this->service('1.0.0.4')->takeInstalledNotice());
+    }
+
+    public function testInstalledNoticeForReplacedWithdrawnVersion(): void
+    {
+        $this->publish(['1.0.0.1', '1.0.0.2'], ['1.0.0.1', '1.0.0.2'], ['1.0.0.2']);
+        $this->service('1.0.0.2')->runTask();
+        $this->assertSame(['version' => '1.0.0.1', 'from' => '1.0.0.2', 'withdrawn' => true], $this->service('1.0.0.1')->takeInstalledNotice());
+    }
+
     /** @param array<string, mixed> $extra */
     private function publishChangelog(string $version, array $extra = []): void
     {

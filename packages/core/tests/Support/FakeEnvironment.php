@@ -8,6 +8,10 @@ use KompanieApp\Core\Port\Environment;
 
 final class FakeEnvironment implements Environment
 {
+    public function __construct(private readonly string $version = '0.0.0')
+    {
+    }
+
     public function variant(): string
     {
         return 'test';
@@ -15,7 +19,7 @@ final class FakeEnvironment implements Environment
 
     public function version(): string
     {
-        return '0.0.0';
+        return $this->version;
     }
 
     public function apiBase(): string

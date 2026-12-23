@@ -89,7 +89,7 @@ Nur für {rolle.member}:
 - **{bereich.titles}: neu verliehen**: wenn dir ein Titel verliehen wird.
 
 Für alle, die Updates einspielen dürfen (in der Regel {rolle.admin}):
-- **Updates: neue Version verfügbar**: einmal je Version, wenn die tägliche Suche eine neue Version findet, die die App nicht selbst einspielt. Tippst du darauf, öffnet sich **Einstellungen → Zustand und Updates**.
+- **Updates: neue Version verfügbar oder installiert**: wenn die App selbst eine neue Version eingespielt hat; tippst du darauf, öffnet sich **Einstellungen → Was ist neu**. Außerdem einmal je Version, wenn die tägliche Suche eine neue Version findet, die die App nicht selbst einspielt; dann öffnet sich **Einstellungen → Zustand und Updates**. Für von Hand eingespielte Versionen kommt nichts.
 - **Datensicherung: veraltet oder fehlgeschlagen**: wenn die letzte Sicherung außerhalb des Servers über 30 Tage alt ist, es noch keine gibt oder eine automatische Sicherung seit mindestens einem Tag nicht klappt. Bleibt es dabei, kommt der Hinweis alle 30 Tage wieder. Tippst du darauf, öffnet sich **Einstellungen → Datensicherung**.
 
 Bei {bereich.points}, {bereich.penalties}, {begriff.rank} und {bereich.titles} geht es immer nur um deine eigenen Einträge.

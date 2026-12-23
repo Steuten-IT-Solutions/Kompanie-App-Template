@@ -127,7 +127,7 @@ final class PushService
     /** Fehlermeldungen: neue Meldungen an alle mit review_reports, Antwort (geschlossen, weitergeleitet) an die meldende Person. */
     public const TYPE_REPORTS_REVIEW = 'reports_review';
     public const TYPE_REPORTS = 'reports';
-    /** Neue Version zum Einspielen (UpdateService::takeNotice nach der täglichen Prüfung), an alle mit manage_settings. */
+    /** Neue Version zum Einspielen (UpdateService::takeNotice nach der täglichen Prüfung) oder von der App selbst eingespielt (takeInstalledNotice), an alle mit manage_settings. */
     public const TYPE_UPDATES = 'updates';
     /** Datensicherung veraltet oder fehlgeschlagen (BackupReminderService), an alle mit manage_settings. */
     public const TYPE_BACKUP = 'backup';
@@ -242,7 +242,7 @@ final class PushService
             self::TYPE_REGISTRATIONS => ['label' => I18n::t('Zugang beantragt: neue Anfragen'), 'features' => [], 'audience' => 'create_users', 'active' => $this->app->registrations()->enabled()],
             self::TYPE_REPORTS_REVIEW => ['label' => I18n::t('Fehlermeldungen: neue Meldungen'), 'features' => [], 'audience' => 'review_reports', 'active' => true],
             self::TYPE_REPORTS => ['label' => I18n::t('Fehlermeldungen: Antwort auf deine Meldung'), 'features' => [], 'audience' => 'account', 'active' => true],
-            self::TYPE_UPDATES => ['label' => I18n::t('Updates: neue Version verfügbar'), 'features' => [], 'audience' => 'manage_settings', 'active' => $this->app->updates()->configured()],
+            self::TYPE_UPDATES => ['label' => I18n::t('Updates: neue Version verfügbar oder installiert'), 'features' => [], 'audience' => 'manage_settings', 'active' => $this->app->updates()->configured()],
             self::TYPE_BACKUP => ['label' => I18n::t('Datensicherung: veraltet oder fehlgeschlagen'), 'features' => [], 'audience' => 'manage_settings', 'active' => $this->app->backup !== null],
             self::TYPE_PENALTIES => ['label' => I18n::t('{section}: neue Einträge', ['section' => $c->sectionLabel('penalties', I18n::t('Strafen'))]), 'features' => ['penalties'], 'audience' => 'view_own_penalties'],
             self::TYPE_POINTS => ['label' => I18n::t('{section}: neue Einträge', ['section' => $c->sectionLabel('points', I18n::t('Punkte'))]), 'features' => ['points'], 'audience' => 'view_own_points'],

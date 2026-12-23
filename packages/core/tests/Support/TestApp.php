@@ -63,6 +63,8 @@ final class TestApp
         ?Mailer $mailer = null,
         ?\KompanieApp\Core\Port\WebsiteHost $websiteHost = null,
         ?\KompanieApp\Core\Port\PlatformVersions $platformVersions = null,
+        ?\KompanieApp\Core\Port\UpdateTarget $updateTarget = null,
+        string $version = '0.0.0',
     ): App {
         $filesDir ??= sys_get_temp_dir() . '/kompanie-test-' . bin2hex(random_bytes(4));
         $app = new App(
@@ -75,7 +77,7 @@ final class TestApp
             scheduler: $scheduler ?? new NullScheduler(),
             news: $news ?? new NullNewsSource(),
             clock: $clock ?? new FixedClock(),
-            env: new FakeEnvironment(),
+            env: new FakeEnvironment($version),
             authContext: $users,
             authenticator: $users,
             users: $users,
@@ -85,6 +87,7 @@ final class TestApp
             customMailer: $mailer,
             websiteHost: $websiteHost,
             platformVersions: $platformVersions,
+            updateTarget: $updateTarget,
         );
         $users->capabilities = static fn (string $role, int $id): array => $app->roles()->capabilitiesFor($id, $role);
         $app->upgrade();
