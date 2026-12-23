@@ -27,9 +27,9 @@ use KompanieApp\Core\Port\StreamingHttpClient;
  */
 final class WpHttpClient implements ExtendedHttpClient, StreamingHttpClient
 {
-    public function request(string $method, string $url, array $headers = [], ?string $body = null, int $timeoutSeconds = 15): array
+    public function request(string $method, string $url, array $headers = [], ?string $body = null, int $timeoutSeconds = 15, bool $followRedirects = true): array
     {
-        $res = wp_remote_request($url, self::args($method, $headers, $body, $timeoutSeconds));
+        $res = wp_remote_request($url, self::args($method, $headers, $body, $timeoutSeconds) + ($followRedirects ? [] : ['redirection' => 0]));
         if (is_wp_error($res)) {
             throw new \RuntimeException($res->get_error_message());
         }
@@ -169,7 +169,7 @@ final class WpHttpClient implements ExtendedHttpClient, StreamingHttpClient
                 $out[$k] = new \RuntimeException($res instanceof \Throwable ? $res->getMessage() : I18n::t('Keine Verbindung.'));
                 continue;
             }
-            $array = (new \WP_HTTP_Requests_Response($res, null))->to_array();
+            $array = (new \WP_HTTP_Requests_Response($res))->to_array();
             $array = apply_filters('http_response', $array, $parallel[$k], $request['url']);
             $out[$k] = self::result($array);
         }

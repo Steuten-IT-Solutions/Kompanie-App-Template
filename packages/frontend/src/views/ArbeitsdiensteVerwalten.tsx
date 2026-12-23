@@ -4,7 +4,7 @@ import { confirmAsk } from '../ask';
 import { formatEuro, formatWeekdayDateYear, parseEuroToCents, parseLocalDate, todayYmd } from '../format';
 import { t, tn } from '../i18n';
 import { goBack, navigate } from '../router';
-import { Empty, ErrorBox, FoldSection, Loading, MemberPicker, Sheet, useAsync, useUnsaved } from '../ui';
+import { Empty, ErrorBox, FoldSection, Loading, MemberPicker, Sheet, useAsync, useUnsaved, RowOpen } from '../ui';
 import { sources } from '../viewData';
 import { dutyPlaces, dutyWhen, statusLabel } from '../workDuties';
 
@@ -53,7 +53,7 @@ function DutyList({ duties }: { duties: WorkDuty[] }) {
         <li key={d.id} className="card row clickable" onClick={() => navigate(`verwaltung/arbeitsdienste/${d.id}`)}>
           <div className="row-main">
             <div className="row-title">
-              {d.title}{' '}
+              <RowOpen>{d.title}</RowOpen>{' '}
               {(d.cancelled ?? 0) > 0 && (
                 <span className="badge badge-open">{tn('{count} Absage', '{count} Absagen', d.cancelled ?? 0)}</span>
               )}{' '}

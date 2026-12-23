@@ -47,12 +47,23 @@ interface Authenticator
     /**
      * Meldet an und setzt die Sitzung.
      *
-     * @throws \KompanieApp\Core\Http\ApiError bei falschen Daten oder zu vielen Versuchen
+     * @param string $code Einmalcode oder Ersatzcode (SecondFactorService); leer, wenn noch keiner eingegeben ist
+     * @throws \KompanieApp\Core\Http\ApiError bei falschen Daten oder zu vielen Versuchen; 403 second_factor_required, wenn
+     *                                          das Passwort stimmt und noch der Code fehlt
      */
-    public function login(string $username, string $password, bool $remember): User;
+    public function login(string $username, string $password, bool $remember, string $code = ''): User;
 
     public function logout(): void;
 
     /** Nach einer Änderung von Passwort oder eigenem Benutzernamen: andere Sitzungen beenden, diese Sitzung erneuern. */
     public function afterPasswordChange(int $userId): void;
+
+    /**
+     * Nach „Passwort vergessen“ (neues Passwort mit dem Link aus der Mail): Die Sperre wegen falscher Versuche dieses Geräts
+     * mit diesem Konto aufheben, damit sich die Person gleich anmelden kann. Meldet nicht an.
+     */
+    public function afterPasswordReset(int $userId): void;
+
+    /** Angemeldete Geräte; null, wenn die Umgebung ihre Sitzungen selbst verwaltet (WordPress). */
+    public function devices(): ?DeviceSessions;
 }

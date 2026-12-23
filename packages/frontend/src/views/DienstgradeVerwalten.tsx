@@ -5,7 +5,7 @@ import { formatDate, todayYmd } from '../format';
 import { navigate } from '../router';
 import { RankBadge, RankLabel, rankName } from '../RankBadge';
 import { useDragSort, useSaveQueue } from '../dragSort';
-import { Empty, ErrorBox, Loading, rich, useAsync } from '../ui';
+import { Empty, ErrorBox, Loading, rich, useAsync, RowOpen } from '../ui';
 import { RankHistory } from './Dienstgrad';
 import { isDue, isSoon } from '../promotionCheck';
 import { notePromotions } from '../promotionsDue';
@@ -402,7 +402,9 @@ export function Promotions() {
                   onClick={() => navigate(`verwaltung/mitglied/${p.user_id}/dienstgrad`)}
                 >
                   <div className="row-main">
-                    <div className="row-title">{p.name}</div>
+                    <div className="row-title">
+                      <RowOpen>{p.name}</RowOpen>
+                    </div>
                     <div className="row-sub">
                       {p.rank ? <RankLabel url={p.rank.badge_url} title={rankName(p.rank.id, p.rank.title)} /> : t('Kein {rank}', { rank })}{' '}
                       · {t('{count} {points}', { count: p.points.toLocaleString(localeTag()), points: sec.points })}

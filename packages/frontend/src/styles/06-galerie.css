@@ -1,0 +1,530 @@
+/* Galerie */
+.album-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.album-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+.album-card img,
+.album-placeholder {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: var(--line);
+  border-bottom: 3px solid var(--accent);
+}
+.album-title {
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: 1rem;
+  padding: 8px 10px 0;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.album-count {
+  font-size: 0.78rem;
+  color: var(--muted);
+  padding: 2px 10px 10px;
+}
+.album-year {
+  font-family: var(--font-body);
+  font-weight: 400;
+  font-size: 1rem;
+}
+.photo-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.photo {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--line);
+  cursor: zoom-in;
+}
+.photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+/* Ladeschnecke über einem Bild, das noch lädt oder aufbereitet wird (LoadingImage in Galerie.tsx). Erscheint erst nach
+ * 0,25 s, damit Bilder aus dem Speicher nicht aufblinken; ohne Bewegung (prefers-reduced-motion) steht der Ring still. */
+.album-cover {
+  position: relative;
+  display: block;
+}
+.img-loading {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 28px;
+  height: 28px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  border: 3px solid color-mix(in srgb, var(--muted) 30%, transparent);
+  border-top-color: var(--accent);
+  pointer-events: none;
+  opacity: 0;
+  animation: img-loading-show 0s linear 0.25s forwards;
+}
+.lightbox .img-loading {
+  width: 40px;
+  height: 40px;
+  border-color: rgb(255 255 255 / 30%);
+  border-top-color: #fff;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .img-loading {
+    animation:
+      img-loading-show 0s linear 0.25s forwards,
+      img-loading-spin 0.8s linear infinite;
+  }
+}
+@keyframes img-loading-show {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes img-loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* Video: ▶ in der Mitte, Dauer unten links; ohne Vorschaubild nur die Fläche */
+.photo-video {
+  cursor: pointer;
+}
+.photo-play {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 55%);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-left: 3px;
+  font-size: 0.95rem;
+  pointer-events: none;
+}
+.photo-duration {
+  position: absolute;
+  left: 3px;
+  bottom: 3px;
+  font-size: 0.65rem;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 65%);
+  color: #fff;
+  pointer-events: none;
+}
+/* Kleines Schloss auf internen Bildern (nur für Mitglieder) */
+.photo-lock {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  font-size: 0.5rem;
+  line-height: 1;
+  padding: 2px 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--primary-ink) 65%, transparent);
+  pointer-events: none;
+}
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgb(0 0 0 / 94%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Wischen und Zoomen mit zwei Fingern übernimmt die App (nicht der Browser für die ganze Seite) */
+  touch-action: none;
+  overflow: hidden;
+}
+/* Spur mit dem Bild; beim Wischen setzt swipe.ts den Versatz, beim Loslassen gleitet sie (wie .member-track). */
+.lb-track {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.22s ease-out;
+  /* Mitte zwischen den Knöpfen oben und der Leiste unten (Galerie.tsx misst beide) */
+  padding: var(--lb-top, 0) 0 var(--lb-bottom, 0);
+  box-sizing: border-box;
+}
+.lb-track.peeking {
+  will-change: transform;
+}
+/* Vorheriges und nächstes Bild neben dem Bild, Abstand wie PEEK_GAP in swipe.ts */
+.lb-peek {
+  position: absolute;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  padding: var(--lb-top, 0) 0 var(--lb-bottom, 0);
+  box-sizing: border-box;
+}
+.lb-peek-prev {
+  right: calc(100% + 32px);
+}
+.lb-peek-next {
+  left: calc(100% + 32px);
+}
+.lightbox img {
+  max-width: calc(100vw / var(--kompanie-zoom, 1));
+  max-height: var(--lb-space, calc(86vh / var(--kompanie-zoom, 1)));
+  object-fit: contain;
+  transition: transform 0.15s ease-out;
+}
+.lightbox img.zoomed {
+  transition: none;
+}
+/* Videos (Issue #182): Player des Browsers; Wischen auf dem Bild des Videos blättert (.lb-video-hit), in den Leisten
+   bedient es den Player */
+.lb-video {
+  position: relative;
+  display: flex;
+}
+.lb-video-hit {
+  position: absolute;
+  inset: min(48px, 25%) 0 min(64px, 33%) 0;
+}
+/* Ladeanzeige über dem Video, solange es auf Daten wartet (Start, Nachladen); Tippen geht durch zum Player */
+.lightbox .lb-video-loading {
+  width: 56px;
+  height: 56px;
+  border-width: 4px;
+  filter: drop-shadow(0 0 4px rgb(0 0 0 / 60%));
+}
+.lightbox video {
+  max-width: calc(100vw / var(--kompanie-zoom, 1));
+  max-height: var(--lb-space, calc(80vh / var(--kompanie-zoom, 1)));
+  background: #000;
+}
+.lb-error {
+  color: #fff;
+  text-align: center;
+  padding: 0 24px;
+}
+.lb-btn {
+  position: absolute;
+  width: 46px;
+  height: 46px;
+  border-radius: 999px;
+  border: 0;
+  background: rgb(255 255 255 / 14%);
+  color: #fff;
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+.lb-close {
+  top: calc(14px + env(safe-area-inset-top));
+  right: 14px;
+}
+.lb-download {
+  top: calc(14px + env(safe-area-inset-top));
+  right: 70px;
+  display: grid;
+  place-items: center;
+}
+.lb-share {
+  top: calc(14px + env(safe-area-inset-top));
+  right: 70px;
+  display: grid;
+  place-items: center;
+}
+.lb-download ~ .lb-share {
+  right: 126px;
+}
+.lightbox .lb-download-busy {
+  width: 22px;
+  height: 22px;
+}
+.lb-save-error {
+  position: absolute;
+  top: calc(70px + env(safe-area-inset-top));
+  left: 14px;
+  right: 14px;
+  margin: 0;
+  text-align: center;
+  color: #fff;
+}
+.lb-prev {
+  left: 10px;
+}
+.lb-next {
+  right: 10px;
+}
+.lb-count {
+  position: absolute;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  left: 0;
+  right: 0;
+  text-align: center;
+  color: var(--accent-light);
+  font-family: var(--font-head);
+  letter-spacing: 0.08em;
+}
+.lb-count .lb-intern {
+  margin-left: 0.75em;
+  border: 0;
+  background: rgb(255 255 255 / 14%);
+  color: #fff;
+  letter-spacing: normal;
+  font-family: inherit;
+}
+@media (min-width: 560px) {
+  .album-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .photo-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* App installieren: große Schrift, bebilderte Schritte */
+.install-intro {
+  padding: 18px 16px;
+  margin-bottom: 16px;
+}
+.install-intro h2 {
+  margin: 0 0 6px;
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: 1.35rem;
+  color: var(--accent-text);
+}
+.install-intro p {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.install-big {
+  margin-top: 16px;
+  padding: 16px 18px;
+  font-size: 1.2rem;
+}
+.install-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.install-step {
+  padding: 14px;
+}
+.install-step-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.install-num {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--primary);
+  color: var(--accent-on-primary);
+  border: 2px solid var(--accent);
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 1.2rem;
+}
+.install-step-title {
+  font-size: 1.15rem;
+  line-height: 1.3;
+}
+.install-step-text {
+  margin-top: 10px;
+  font-size: 1.02rem;
+  color: var(--ink-2);
+}
+.install-pic {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.install-pic .pic-cap {
+  font: 600 11px var(--font-head);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  fill: var(--muted);
+}
+.install-pic .pic-ico {
+  font: 400 26px var(--font-body);
+  fill: #1f6fe5;
+}
+.install-pic .pic-dots {
+  font: 700 16px var(--font-body);
+  fill: #1f6fe5;
+}
+.install-pic .pic-row {
+  font: 400 13px var(--font-body);
+  fill: var(--ink);
+}
+.install-pic .pic-small {
+  font: 400 9.5px var(--font-body);
+  fill: var(--muted);
+}
+.install-pic .pic-strong {
+  font-weight: 700;
+  fill: var(--ink);
+}
+.install-warn {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  font-size: 1rem;
+  background: #f6dfb6;
+  color: #5a3a06;
+  border: 1px solid var(--line-strong);
+}
+.install-copy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+}
+.install-copy code {
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+}
+.install-foot {
+  margin-top: 16px;
+}
+/* Android: „Klappt es nicht?“ und die Schritte im eigenen Browser (Installieren.tsx) */
+.install-trouble {
+  margin-top: 16px;
+  padding: 16px;
+}
+.install-trouble h3 {
+  margin: 0;
+}
+.install-trouble ul {
+  margin: 0;
+  padding-left: 1.2em;
+}
+.install-trouble li + li {
+  margin-top: 8px;
+}
+.install-other-steps {
+  margin: 12px 0 0;
+}
+.install-share {
+  padding: 16px;
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.install-share h3 {
+  margin: 0;
+  font-family: var(--font-head);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 1rem;
+  color: var(--accent-text);
+}
+.install-share code {
+  overflow-wrap: anywhere;
+  font-size: 0.95rem;
+}
+.account-card h3 {
+  margin: 0 0 4px;
+  font-family: var(--font-head);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 1rem;
+  color: var(--accent-text);
+}
+.install-konto {
+  margin-top: 12px;
+}
+/* Konto: Bereiche beginnen eingeklappt (accountCard.tsx); der ganze Kopf der Karte ist zum Antippen */
+.account-fold {
+  padding: 0;
+}
+.account-fold > h3 {
+  margin: 0;
+}
+.account-fold-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  text-align: left;
+}
+.account-fold-toggle[aria-expanded='true'] {
+  padding-bottom: 4px;
+}
+.account-fold-toggle[aria-expanded='true'] .fold-arrow {
+  transform: rotate(90deg);
+}
+.account-fold-body {
+  padding: 0 16px 16px;
+}
+.theme-choice {
+  margin: 12px 0 0;
+}
+
+@media (prefers-color-scheme: dark) {
+  .install-warn {
+    background: #3a2c0c;
+    color: #f3dca4;
+  }
+}

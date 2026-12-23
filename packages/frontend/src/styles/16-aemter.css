@@ -1,0 +1,727 @@
+/* Ämter (Issue #112): Tab Mitglieder mit Umschalter, je Amt eine aufklappbare Karte („Ehrentafel“) */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.members-switch {
+  margin-bottom: 14px;
+}
+.offices-tools {
+  justify-content: flex-end;
+  margin: 0 0 4px;
+}
+.offices-tools .segmented {
+  margin: 0 auto 0 0;
+}
+/* Jahresübersicht der Ämter: Seitlich scrollt nur das Raster, nie die Seite; senkrecht scrollt nur die Seite, nie das
+   Raster (ein Scrollbereich im anderen war auf dem Handy kaum zu bedienen: Wischen bewegte das Raster statt der Seite).
+   Der Kopf (Gruppen, Ämter) ist ein eigener Streifen, der unter der festen Kopfleiste stehen bleibt (--yg-head-top, misst
+   YearGrid) und seitlich mitläuft; die Jahre bleiben links stehen. Kopf und Raster haben dieselben Spalten. */
+.year-grid-wrap {
+  --yg-years: 3.5rem;
+  --yg-col: 6.5rem;
+  --yg-row: 1.6rem; /* Mindesthöhe: ein Jahr mit zweizeiligem Namen wird höher */
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+.year-grid-head {
+  position: sticky;
+  top: var(--yg-head-top, 0);
+  z-index: 3;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  border-radius: 12px 12px 0 0;
+  background: var(--card);
+}
+.year-grid-head::-webkit-scrollbar {
+  display: none;
+}
+.year-grid-scroll {
+  /* eigener Stapel: Jahre und Balken (z-index darin) laufen unter dem festen Kopf durch, nicht darüber */
+  position: relative;
+  z-index: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-radius: 0 0 12px 12px;
+}
+.year-grid,
+.year-grid-header {
+  display: grid;
+  column-gap: 3px;
+  min-width: min-content;
+  padding: 0 8px 0 0;
+  font-size: 0.72rem;
+}
+.year-grid {
+  padding-bottom: 12px;
+}
+.yg-group,
+.yg-office {
+  padding: 4px 6px;
+  background: var(--card);
+  /* Bezeichnungen nach den Regeln der Sprache trennen, nicht mitten im Wort abschneiden */
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+.yg-group {
+  height: var(--yg-group-h, 1.9rem);
+  padding-top: 8px;
+  white-space: nowrap;
+  font-family: var(--font-head);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 2px solid var(--accent);
+}
+.yg-office {
+  font-weight: 600;
+  color: var(--ink-2);
+  align-self: stretch;
+  display: flex;
+  align-items: flex-end;
+  border-bottom: 1px solid var(--line);
+}
+.yg-office span {
+  /* sonst bricht die Bezeichnung im Flex-Kasten nicht um und läuft über die Nachbarspalte */
+  min-width: 0;
+}
+.yg-group.empty {
+  border-bottom-color: transparent;
+}
+/* Der Name der Gruppe bleibt beim seitlichen Scrollen neben den Jahren sichtbar */
+.yg-group span {
+  position: sticky;
+  left: calc(var(--yg-years) + 6px);
+}
+.yg-corner {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  background: var(--card);
+  /* auch den Spaltenabstand daneben abdecken, sonst schaut dort beim seitlichen Scrollen ein Stück durch */
+  box-shadow: 3px 0 0 var(--card);
+}
+.yg-year {
+  border-top: 1px solid color-mix(in srgb, var(--line) 50%, transparent);
+  z-index: 0;
+}
+.yg-year.decade {
+  border-top-color: var(--line-strong);
+}
+.yg-year-label {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  /* dieselbe Linie wie die Zeile, sonst schiene darüber ein Balken durch */
+  border-top: 1px solid color-mix(in srgb, var(--line) 50%, transparent);
+  padding-left: 8px;
+  background: var(--card);
+  box-shadow: 3px 0 0 var(--card);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.yg-year-label.decade {
+  border-top-color: var(--line-strong);
+  font-weight: 700;
+  color: var(--ink);
+}
+.yg-bar {
+  z-index: 1;
+  cursor: pointer;
+  margin: 1px 0;
+  padding: 2px 5px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--primary-text) 14%, var(--card));
+  border-left: 3px solid var(--primary-text);
+  color: var(--ink);
+  line-height: 1.25;
+}
+.yg-bar.current {
+  background: color-mix(in srgb, var(--primary-text) 26%, var(--card));
+}
+.yg-bar.honor {
+  background: color-mix(in srgb, var(--accent) 22%, var(--card));
+  border-left-color: var(--accent);
+}
+.yg-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+/* Tipp auf einen Balken: alles zur Amtszeit unten über der Tab-Leiste (auf dem Handy gibt es keinen Tooltip) */
+.yg-detail {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 10px);
+  z-index: 9;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: min(608px, calc(100% - 32px));
+  transform: translateX(-50%);
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-left: 4px solid var(--primary-text);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--primary-ink) 22%, transparent);
+  font-size: 0.9rem;
+}
+.yg-detail span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.yg-detail-close {
+  flex: none;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.yg-rotate-hint {
+  display: none;
+  margin: 8px 0 0;
+}
+/* Handy und schmale Fenster: schmalere Spalten und Zeilen, damit mehr aufs Bild passt */
+@media (max-width: 999px) {
+  .year-grid-wrap {
+    --yg-years: 2.9rem;
+    --yg-col: 4.75rem;
+    --yg-row: 1.35rem;
+    --yg-group-h: 1.6rem;
+  }
+  .year-grid,
+  .year-grid-header {
+    column-gap: 2px;
+    padding-right: 4px;
+    font-size: 0.66rem;
+  }
+  .yg-group,
+  .yg-office {
+    padding: 3px 4px;
+  }
+  .yg-group {
+    padding-top: 6px;
+  }
+  .yg-year-label {
+    padding-left: 6px;
+  }
+  .yg-bar {
+    padding: 1px 4px;
+    border-radius: 4px;
+    line-height: 1.2;
+  }
+}
+/* Hochkant auf dem Handy: Hinweis aufs Drehen */
+@media (max-width: 999px) and (orientation: portrait) and (pointer: coarse) {
+  .yg-rotate-hint {
+    display: block;
+  }
+}
+.office-group .section-title {
+  margin-top: 18px;
+}
+.office-card {
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+.office-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 72px;
+  padding: 14px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+/* Siegel: Monogramm in der Kompaniefarbe mit Ring in der Akzentfarbe */
+.office-mono {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: linear-gradient(160deg, var(--primary) 0%, var(--primary-deep) 100%);
+  color: var(--accent-on-primary);
+  box-shadow:
+    inset 0 0 0 2px var(--primary-deep),
+    inset 0 0 0 4px var(--accent);
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+}
+.office-head-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.office-title {
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: 1.08rem;
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+}
+.office-meta {
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.office-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.office-summary-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* Fotos der aktuellen Inhaber, leicht übereinander */
+.office-faces {
+  display: flex;
+  flex: none;
+}
+.office-faces .member-avatar {
+  width: 28px;
+  height: 28px;
+  font-size: 0.62rem;
+  box-shadow: 0 0 0 2px var(--card);
+}
+.office-faces > * + * {
+  margin-left: -5px;
+}
+.office-faces-more {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--primary-text);
+  color: var(--card);
+  box-shadow: 0 0 0 2px var(--card);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+.office-arrow {
+  flex: none;
+  font-size: 1.4rem;
+  line-height: 1;
+  color: var(--accent-dark);
+  transition: transform 0.15s ease;
+}
+.office-head[aria-expanded='true'] .office-arrow {
+  transform: rotate(90deg);
+}
+.office-body {
+  padding: 0 0 16px;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--primary-text) 3%, var(--card));
+}
+
+/* „Im Amt“: die aktuellen Inhaber hervorgehoben. Hell auf einer zarten Tönung der Kompaniefarbe (die volle Farbe wirkte
+   in der hellen Karte zu schwer), dunkel auf der Kompaniefarbe wie die Kopfleiste; unten immer der Strich in der
+   Akzentfarbe. */
+.spotlight {
+  position: relative;
+  padding: 14px 14px 16px;
+  background: radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--accent) 14%, transparent) 0%, transparent 55%),
+    color-mix(in srgb, var(--primary-text) 8%, var(--card));
+  color: var(--ink);
+  border-bottom: 3px solid var(--accent);
+}
+.spotlight-label {
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: 0.75rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+  margin-bottom: 10px;
+}
+.spotlight-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+}
+.spotlight-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--primary-text) 18%, transparent);
+  border-radius: 12px;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+button.spotlight-person {
+  cursor: pointer;
+}
+button.spotlight-person:hover,
+button.spotlight-person:focus-visible {
+  background: color-mix(in srgb, var(--primary-text) 8%, var(--card));
+}
+@media (prefers-color-scheme: dark) {
+  .spotlight {
+    background: radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--accent) 22%, transparent) 0%, transparent 55%),
+      linear-gradient(160deg, var(--primary) 0%, var(--primary-deep) 100%);
+    color: var(--on-primary);
+  }
+  .spotlight-label {
+    color: var(--accent-on-primary);
+  }
+  .spotlight-person {
+    border-color: color-mix(in srgb, var(--on-primary) 18%, transparent);
+    background: color-mix(in srgb, var(--on-primary) 8%, transparent);
+  }
+  button.spotlight-person:hover,
+  button.spotlight-person:focus-visible {
+    background: color-mix(in srgb, var(--on-primary) 16%, transparent);
+  }
+}
+.spotlight-avatar {
+  flex: none;
+  display: flex;
+}
+.spotlight-person .member-avatar {
+  flex: none;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.spotlight-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.spotlight-name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.spotlight-since {
+  font-size: 0.82rem;
+  opacity: 0.85;
+}
+.spotlight-note {
+  font-size: 0.8rem;
+  font-style: italic;
+  opacity: 0.8;
+  overflow-wrap: anywhere;
+}
+.tl-heading {
+  margin: 16px 14px 4px;
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: 0.75rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Chronik: Jahre | Linie | Karte; ab 720 px Linie in der Mitte, Karte und Jahr gegenüber */
+.tl {
+  --tl-years: 58px;
+  --tl-gap: 26px;
+  position: relative;
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0 14px;
+}
+.tl::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: calc(14px + var(--tl-years) + var(--tl-gap) / 2 - 1px);
+  width: 2px;
+  background: linear-gradient(180deg, var(--primary-text), var(--line-strong) 40%, color-mix(in srgb, var(--line-strong) 30%, transparent));
+}
+.tl-item,
+.tl-decade {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--tl-years) var(--tl-gap) minmax(0, 1fr);
+  align-items: start;
+}
+.tl-item {
+  padding-bottom: 12px;
+}
+.tl-item:last-child {
+  padding-bottom: 0;
+}
+.tl-when {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding-top: 8px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.tl-when-year {
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 1.15rem;
+  color: var(--primary-text);
+}
+.tl-when-small {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+.tl-dot {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: center;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin-top: 12px;
+  border-radius: 50%;
+  background: var(--card);
+  border: 3px solid var(--primary-text);
+  font-size: 0.7rem;
+  line-height: 1;
+  z-index: 1;
+}
+.tl-item.current .tl-dot {
+  background: var(--primary-text);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.tl-item.honor .tl-dot {
+  width: 22px;
+  height: 22px;
+  margin-top: 8px;
+  border: 0;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.85rem;
+}
+/* Eintritt im persönlichen Zeitstrahl: Ausgangspunkt, gefüllt in der Akzentfarbe */
+.tl-item.join .tl-dot {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.tl-card {
+  grid-column: 3;
+  grid-row: 1;
+  min-width: 0;
+  padding: 9px 12px 10px;
+  border-radius: 10px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+}
+.tl-item.current .tl-card {
+  border-color: color-mix(in srgb, var(--primary-text) 45%, var(--line));
+  background: color-mix(in srgb, var(--primary-text) 7%, var(--card));
+}
+.tl-item.honor .tl-card {
+  background: color-mix(in srgb, var(--accent) 10%, var(--card));
+}
+.tl-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-bottom: 6px;
+}
+.tl-office {
+  font-weight: 600;
+}
+.tl-with {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tl-with-label {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.tl-duration {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+/* Jahrzehnt-Marke auf der Linie */
+.tl-decade {
+  margin: 4px 0 10px;
+}
+.tl-decade-label {
+  grid-column: 1 / span 3;
+  grid-row: 1;
+  justify-self: start;
+  margin-left: calc(var(--tl-years) + var(--tl-gap) / 2);
+  transform: translateX(-50%);
+  padding: 1px 10px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  z-index: 1;
+}
+.timeline-now {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.timeline-honor {
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
+  color: var(--accent-text);
+}
+.timeline-holders {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.timeline-holders li {
+  min-width: 0;
+}
+.holder-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 2px 10px 2px 2px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.92rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.holder-chip .member-avatar {
+  width: 28px;
+  height: 28px;
+  font-size: 0.66rem;
+}
+.holder-chip-link {
+  cursor: pointer;
+  border-color: color-mix(in srgb, var(--primary-text) 35%, var(--line));
+  color: var(--primary-text);
+  font-weight: 600;
+}
+.holder-chip-link:hover,
+.holder-chip-link:focus-visible {
+  background: color-mix(in srgb, var(--primary-text) 12%, transparent);
+}
+/* Inhaber mit Begleitpersonen: eigene Zeile, darunter abgesetzt „mit …“ */
+.timeline-holders li.with-companions {
+  flex-basis: 100%;
+}
+.holder-companions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 4px 0 2px 16px;
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
+}
+.holder-companions-label {
+  font-size: 0.8rem;
+  font-style: italic;
+  color: var(--muted);
+}
+.holder-companions .holder-chip {
+  font-size: 0.86rem;
+  font-weight: 400;
+}
+.holder-companions .holder-chip .member-avatar {
+  width: 24px;
+  height: 24px;
+  font-size: 0.6rem;
+}
+.spotlight-with {
+  font-size: 0.86rem;
+  font-style: italic;
+  opacity: 0.9;
+  overflow-wrap: anywhere;
+}
+.timeline-note {
+  margin-top: 6px;
+  font-size: 0.86rem;
+  font-style: italic;
+  color: var(--muted);
+}
+@media (min-width: 720px) {
+  .tl {
+    --tl-years: minmax(0, 1fr);
+  }
+  .tl::before {
+    left: calc(50% - 1px);
+  }
+  .tl-item,
+  .tl-decade {
+    grid-template-columns: minmax(0, 1fr) var(--tl-gap) minmax(0, 1fr);
+  }
+  .tl-decade-label {
+    grid-column: 2;
+    justify-self: center;
+    margin-left: 0;
+    transform: none;
+    white-space: nowrap;
+  }
+  /* Karte links, Jahr rechts der Linie */
+  .tl-left .tl-card {
+    grid-column: 1;
+    text-align: right;
+  }
+  .tl-left .tl-meta,
+  .tl-left .timeline-holders,
+  .tl-left .holder-companions {
+    justify-content: flex-end;
+  }
+  .tl-left .holder-companions {
+    margin: 4px 16px 2px 0;
+    padding: 0 10px 0 0;
+    border-left: 0;
+    border-right: 2px solid var(--line);
+  }
+  .tl-left .tl-when {
+    grid-column: 3;
+    align-items: flex-start;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .office-arrow {
+    transition: none;
+  }
+}

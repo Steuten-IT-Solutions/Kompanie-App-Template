@@ -298,6 +298,7 @@ export function Loading({ shape = 'list', chunk = false }: { shape?: LoadingShap
     // Was schon neben dem Loading steht (z. B. Navigation der Verwaltung), gehört nicht zum Gerüst.
     const before = new Set(Array.from(parent.childNodes).filter((n) => n !== el));
     return () => learn(parent, before, key, route);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- nur beim Erscheinen; chunk ist je Stelle fest
   }, []);
 
   return (

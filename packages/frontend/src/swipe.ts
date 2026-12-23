@@ -401,7 +401,8 @@ export function useSwipeDrag(
       if (activeRoot === el) activeRoot = null;
       for (const [type, fn] of Object.entries(on)) document.removeEventListener(type, fn as EventListener);
     };
-  }, []);
+    // root ist ein Ref und bleibt gleich
+  }, [root]);
 
   return { peeking, slide };
 }

@@ -71,6 +71,12 @@ final class MemberService
     }
 
     /** Grundrolle vor dem Ausscheiden, wenn die Person ehemalig ist; sonst null. */
+    /** Hat die Person ein Konto zum Anmelden (kein Mitglied ohne Zugang, nicht ehemalig)? */
+    public function canSignIn(User $user): bool
+    {
+        return !$this->hasNoAccess($user->id) && $this->formerRole($user) === null;
+    }
+
     private function formerRole(User $user): ?string
     {
         return $this->formerRole !== null ? ($this->formerRole)($user) : null;
@@ -1012,7 +1018,7 @@ final class MemberService
      * abgemeldetes Gerät), soll das Passwort nicht unbegrenzt raten und so das Konto übernehmen können. Jeder Versuch
      * wird vor der Prüfung atomar gezählt (auch bei gleichzeitigen Anfragen).
      */
-    private function checkPassword(User $user, mixed $current): void
+    public function checkPassword(User $user, mixed $current): void
     {
         $current = is_string($current) ? $current : '';
         if ($this->cache !== null && $this->cache->increment('pwchange_' . $user->id, 900) > self::PASSWORD_ATTEMPTS) {

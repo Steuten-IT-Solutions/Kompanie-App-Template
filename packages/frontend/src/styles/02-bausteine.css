@@ -1,0 +1,575 @@
+/* ------------------------------------------------------------------ */
+/* Bausteine                                                           */
+/* ------------------------------------------------------------------ */
+
+/* Abschnittstitel mit Linien in der Akzentfarbe: ──── TITEL ──── */
+.section-title,
+.month-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 26px 2px 12px;
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: 0.92rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+.section-title::before,
+.section-title::after,
+.month-title::before,
+.month-title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent) 30%, var(--accent) 70%, transparent);
+}
+.month:first-child .month-title {
+  margin-top: 4px;
+}
+/* Trenner innerhalb einer Kartenliste (z. B. Beförderungen: erreicht | noch nicht erreicht) */
+.card-list > .list-divider {
+  margin: 8px 2px 0;
+}
+.card-list > .list-divider:first-child {
+  margin-top: 4px;
+}
+
+.card-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.card {
+  background: var(--card);
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+/* Eintrag, auf den eine Benachrichtigung zeigt (Issue #190, focus.ts): kurz mit Akzentfarbe umrandet, blendet aus. */
+.card[data-focus-id] {
+  transition:
+    border-color 0.6s ease-out,
+    box-shadow 0.6s ease-out;
+}
+.card.focused {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent),
+    var(--shadow);
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px 13px 16px;
+  position: relative;
+  overflow: hidden;
+}
+.row::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--primary);
+  opacity: 0.85;
+}
+.row.clickable {
+  cursor: pointer;
+  transition: transform 0.08s ease;
+}
+.row.clickable:active {
+  transform: scale(0.99);
+}
+/* Beförderungen: unter der Schwelle des eigenen Dienstgrads (Kandidaten zum Degradieren) mit rotem Rand */
+.promotions .row.below::before {
+  background: var(--danger);
+}
+/* Inaktiv: gedämpft über Farbe statt Deckkraft, damit der Text lesbar bleibt (Kontrast mindestens 4,5:1) */
+.row.inactive .row-title,
+.row.inactive .row-value,
+.company-card.inactive .row-title {
+  color: var(--muted);
+}
+.row.inactive::before {
+  background: var(--line-strong);
+}
+.row.inactive img,
+.company-card.inactive img,
+.company-page.inactive .company-page-head img {
+  opacity: 0.6;
+}
+/* Name einer Zeile, die man antippen kann: Knopf für Tastatur und Screenreader. Der Klick geht an die Zeile weiter. */
+.row-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  overflow-wrap: inherit;
+  hyphens: inherit;
+  cursor: pointer;
+}
+.row-main {
+  flex: 1;
+  min-width: 0;
+}
+.row-title {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.row-sub {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.row-value {
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* Griff zum Umsortieren per Ziehen (dragSort.ts); kein disabled, sonst verlöre er nach Pfeiltaste den Fokus */
+.drag-handle {
+  flex: none;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  margin: -13px 0 -13px -6px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  fill: currentColor;
+  cursor: grab;
+  /* Sonst scrollt der Browser die Seite, statt den Eintrag zu verschieben */
+  touch-action: none;
+}
+.drag-handle:active {
+  cursor: grabbing;
+}
+.dragging {
+  position: relative;
+  z-index: 2;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 22%);
+}
+.drag-shift {
+  transition: transform 0.15s ease;
+}
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+/* Vorlage im Punktekatalog: Wert rechts neben dem Titel, damit beide Knöpfe darunter in eine Reihe passen */
+.catalog-row-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pos {
+  color: var(--good);
+}
+.neg {
+  color: var(--danger);
+}
+.muted {
+  color: var(--muted);
+}
+.small {
+  font-size: 0.85rem;
+  margin: 0;
+}
+/* Erklärtext (klein, ohne eigenen Rand) direkt vor einer Liste, einem Umschalter oder einer Karte: Abstand wie
+   zwischen zwei Elementen, damit der Text nicht an der ersten Karte klebt (Issue #344). */
+p.small + :is(.card-list, .card, .segmented, .poll-list, .empty, .btn-block),
+p.small + p.small:not(.muted) {
+  margin-top: var(--space-3);
+}
+/* Badges (Titel, Rolle) im Titel einer Zeile sind höher als Text: die Zeile darunter etwas absetzen. */
+.row-title:has(.badge) + .row-sub {
+  margin-top: var(--space-1);
+}
+/* Art eines Punkts (z. B. „Eigene Seite“) hinter dem Namen in derselben Zeile: nicht direkt an den Namen kleben. */
+.row-title + .row-kind {
+  margin-left: var(--space-2);
+}
+.chevron {
+  color: var(--accent-dark);
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+/* Kennzahl als Abzeichen: Hauptfarbe, doppelte Kante in der Akzentfarbe, Logo als Wasserzeichen */
+.stat {
+  position: relative;
+  overflow: hidden;
+  padding: 20px 22px;
+  border-radius: var(--radius);
+  background: linear-gradient(160deg, var(--primary) 0%, var(--primary-deep) 100%);
+  color: var(--on-primary);
+  border: 2px solid var(--accent);
+  box-shadow:
+    inset 0 0 0 3px var(--primary-deep),
+    inset 0 0 0 4px color-mix(in srgb, var(--accent-light) 55%, transparent),
+    var(--shadow);
+}
+/* Logo als Wasserzeichen ganz innerhalb des inneren Rahmens, hinter dem Text. */
+.stat::after {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  right: 16px;
+  top: 12px;
+  bottom: 12px;
+  width: 96px;
+  opacity: 0.12;
+  background: no-repeat right center / contain url('../generated/logo-small.webp');
+  filter: grayscale(1) brightness(2);
+}
+.stat > * {
+  position: relative;
+  z-index: 1;
+}
+.stat-value {
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 2.6rem;
+  line-height: 1.05;
+  color: var(--on-primary);
+  font-variant-numeric: tabular-nums;
+}
+.stat-warn,
+.stat-warn .stat-value {
+  color: var(--on-warn);
+}
+.stat-label {
+  font-family: var(--font-head);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.8rem;
+  opacity: 0.9;
+}
+.stat-warn {
+  background: linear-gradient(160deg, var(--warn-surface) 0%, var(--warn-deep) 100%);
+  box-shadow:
+    inset 0 0 0 3px var(--warn-deep),
+    inset 0 0 0 4px color-mix(in srgb, var(--accent-light) 55%, transparent),
+    var(--shadow);
+}
+/* Verwaltung → Strafen → alle offenen: Kopf je Person mit Summe */
+.open-penalties-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 22px 2px 8px;
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: 1.05rem;
+}
+.open-penalties-head .btn-link {
+  padding: 0;
+  text-align: left;
+  font: inherit;
+}
+
+/* Hinweis auf einer antippbaren Kachel (z. B. „Offen gesamt“ → Liste) */
+.stat-action {
+  margin-top: 10px;
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: 0.9rem;
+  letter-spacing: 0.04em;
+}
+.stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.stats .stat-value {
+  font-size: 2rem;
+}
+
+.badge {
+  display: inline-block;
+  padding: 1px 9px;
+  border-radius: 999px;
+  font-family: var(--font-head);
+  font-weight: 500;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.badge-open {
+  background: #f6d9cf;
+  color: #7a2412;
+}
+.badge-paid {
+  background: #d8ead9;
+  color: #1d5a31;
+}
+.badge-role {
+  background: var(--accent);
+  color: var(--on-accent);
+  margin-left: 6px;
+  vertical-align: 2px;
+}
+.badge-no-access {
+  background: var(--line);
+  color: var(--ink-2);
+  margin-left: 6px;
+  vertical-align: 2px;
+}
+.no-access-panel {
+  margin-top: 12px;
+}
+.badge-level-guest {
+  background: var(--line);
+  color: var(--ink-2);
+  margin-left: 6px;
+  vertical-align: 2px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 11px 18px;
+  border-radius: 10px;
+  border: 0;
+  background: linear-gradient(180deg, var(--primary) 0%, var(--primary-deep) 100%);
+  color: var(--on-primary);
+  text-decoration: none;
+  cursor: pointer;
+  font-family: var(--font-head);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 0.95rem;
+  /* Wörter in Knöpfen nicht trennen, sondern ganz in die nächste Zeile schieben („Bilder und Videos einreichen“),
+     auch nicht von einer Kachel oder Überschrift geerbt. Höchstens so breit wie der Platz, damit ein zu langes Wort
+     im Knopf überläuft; das erkennt buttonWords.ts und erlaubt dann die Trennung (data-hyphenate). */
+  max-width: 100%;
+  hyphens: manual;
+  -webkit-hyphens: manual;
+  box-shadow:
+    inset 0 -2px 0 rgb(0 0 0 / 18%),
+    0 1px 2px color-mix(in srgb, var(--primary-ink) 20%, transparent);
+  transition:
+    transform 0.08s ease,
+    filter 0.15s ease;
+}
+/* Ein Wort passt allein nicht in den Knopf: nach deutschen Regeln trennen, notfalls an beliebiger Stelle */
+.btn[data-hyphenate] {
+  hyphens: auto;
+  -webkit-hyphens: auto;
+  overflow-wrap: anywhere;
+}
+.btn:active {
+  transform: translateY(1px);
+}
+.btn:hover {
+  filter: brightness(1.06);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+  transform: none;
+}
+.btn-secondary {
+  background: transparent;
+  color: var(--accent-text);
+  border: 1.5px solid var(--line-strong);
+  box-shadow: none;
+}
+.btn-warn {
+  background: linear-gradient(180deg, var(--warn-surface) 0%, var(--warn-deep) 100%);
+  color: var(--on-warn);
+}
+.btn-danger {
+  background: transparent;
+  color: var(--danger);
+  border: 1.5px solid var(--line-strong);
+  box-shadow: none;
+}
+/* Verweis mitten im Text (z. B. „Wird über das Amt … vergeben“): sieht aus wie ein Link */
+.link-button {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.title-office-note {
+  margin: -4px 0 8px 32px;
+}
+.btn-link {
+  background: none;
+  box-shadow: none;
+  color: var(--accent-text);
+  padding: 6px 0;
+  font-family: var(--font-body);
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+/*
+ * Titel als Link in einer Kartenzeile (z. B. Ämter): .btn zentriert den Inhalt. Solange der Titel in eine Zeile passt,
+ * ist der Knopf nur so breit wie der Text und steht links; bricht ein langer Titel um, füllt der Knopf die Zeile und
+ * der Text stünde mittig. Daher linksbündig wie die übrigen Titel.
+ */
+.btn-link.row-title {
+  justify-content: flex-start;
+  text-align: left;
+}
+.btn-small {
+  padding: 6px 11px;
+  font-size: 0.78rem;
+  border-radius: 8px;
+}
+.btn-block {
+  width: 100%;
+}
+.button-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 14px 0;
+}
+/* Knöpfe dürfen schmaler als ihr längstes Wort werden (Trennung statt Überlauf über den Rand) */
+.button-row > * {
+  min-width: 0;
+}
+/* Ein einzelner Knopf in der Reihe (bzw. der letzte bei ungerader Zahl) nimmt die ganze Breite, statt in der halben
+ * Spalte links zu stehen und umzubrechen */
+.button-row > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+/* Gerüst der Seite beim Laden (skeleton.tsx): ohne eigene Box, damit es im Raster bzw. Flex des Bereichs genauso
+ * steht wie der echte Inhalt; Text als graue Balken, alles entfärbt und nicht bedienbar. */
+.skeleton,
+.skeleton-parts {
+  display: contents;
+}
+.skeleton-parts > * {
+  filter: grayscale(1);
+  opacity: 0.6;
+  pointer-events: none;
+  user-select: none;
+  /* Ragt ein Platzhalter über seinen Bereich (Textbalken in einem schmalen Knopf), nicht seitlich scrollen. */
+  max-width: 100%;
+  overflow-x: clip;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-parts > * {
+    animation: skeleton-pulse 1.6s ease-in-out infinite;
+  }
+}
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+.skeleton-text {
+  display: inline-block;
+  max-width: 100%;
+  height: 0.7em;
+  border-radius: 4px;
+  background: currentColor;
+  opacity: 0.2;
+  vertical-align: middle;
+}
+/* Text in einem Flex-Element (z. B. ein Knopf in einer Reihe): darf schmaler werden als seine Balken, statt
+ * hinauszuragen. */
+.skeleton-line {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+.skeleton-box {
+  display: inline-block;
+  max-width: 100%;
+  border-radius: 6px;
+  background: var(--line);
+  vertical-align: middle;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.error {
+  background: #f6dcd3;
+  color: #6b1d0d;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  border: 1px solid #e6b8a8;
+}
+.error p {
+  margin: 0 0 8px;
+}
+.empty {
+  text-align: center;
+  color: var(--muted);
+  padding: 28px 8px;
+  font-style: italic;
+}
+
+.guest-welcome {
+  padding: 14px 16px;
+  margin: 0 0 14px;
+  color: var(--ink-2);
+}
+/* Hinweiskarten über dem Inhalt („Einrichtung starten“, „Anmelden“): Innenabstand und Abstand zu dem, was darunter folgt */
+.setup-hint,
+.login-first {
+  padding: 14px 16px;
+  margin: 0 0 14px;
+}
+.setup-hint p,
+.login-first p {
+  margin: 0 0 12px;
+}
+.toast {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 14px);
+  z-index: 60; /* auch über Fenstern (Sheet) und der Foto-Ansicht */
+  background: #1d1f24;
+  color: #fff;
+  padding: 11px 16px 11px 14px;
+  border-radius: 10px;
+  border-left: 4px solid var(--accent);
+  max-width: calc(100% - 32px);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 30%);
+  animation: toast-in 0.2s ease-out;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}

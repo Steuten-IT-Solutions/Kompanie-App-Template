@@ -628,6 +628,77 @@ try {
     [$s, $mail] = $d->request('PATCH', '/admin/mail', ['from' => 'info@example.org', 'host' => 'smtp.example.org', 'password' => 'geheim-smtp']);
     $c->ok($s === 200 && ($mail['password_set'] ?? false) === true && !str_contains((string) json_encode($mail), 'geheim-smtp'), 'SMTP-Passwort gespeichert, nie ausgeliefert');
 
+    $c->section('Passwort vergessen');
+    $kernel->db()->execute('DELETE FROM {login_attempts}');
+    $c->ok(($as(null, 'GET', 'config')[1]['passwordReset'] ?? null) === true, '/config: mit Mailversand möglich');
+    $c->ok($as(null, 'POST', 'auth/password-reset', ['username' => 'gibt-es-nicht'])[1] === ['requested' => true], 'Ohne Konto dieselbe Antwort');
+    $petraId = $users->add('Petra Passwort', 'petra', 'petra@example.org', 'petra-passwort', Roles::MEMBER);
+    $c->ok($kernel->app()->users->idsForLogin('PETRA') === [$petraId] && $kernel->app()->users->idsForLogin('petra@example.org') === [$petraId] && $kernel->app()->users->idsForLogin('gibt-es-nicht') === [], 'Konto über Benutzername oder E-Mail-Adresse');
+    $login('petra', 'petra-passwort');
+    for ($i = 0; $i < 6; $i++) {
+        $login('petra', 'falsch');
+    }
+    $resetToken = bin2hex(random_bytes(32));
+    $kernel->db()->insert('password_resets', ['user_id' => $petraId, 'email' => 'petra@example.org', 'token_hash' => hash('sha256', $resetToken), 'created_at' => gmdate('Y-m-d H:i:s'), 'expires_at' => gmdate('Y-m-d H:i:s', time() + 3600)]);
+    $c->ok($as(null, 'POST', 'auth/password-reset/confirm', ['token' => $resetToken, 'password' => 'petra-neues-passwort'])[1] === ['changed' => true], 'Neues Passwort mit dem Link');
+    $c->ok((int) $kernel->db()->scalar('SELECT COUNT(*) FROM {sessions} WHERE user_id = ?', [$petraId]) === 0, 'Alle Geräte abgemeldet, niemand angemeldet');
+    $c->ok($login('petra', 'petra-neues-passwort')[0] === 200, 'Anmelden geht gleich, auch nach zu vielen Fehlversuchen');
+    $c->ok($as(null, 'POST', 'auth/password-reset/confirm', ['token' => $resetToken, 'password' => 'petra-noch-eins'])[0] === 400, 'Link nur ein Mal');
+    $users->removeAccount($petraId);
+    $d->forgetSessions();
+    $kernel->db()->execute('DELETE FROM {login_attempts}');
+
+    $c->section('Angemeldete Geräte');
+    $dora = $users->add('Dora Gerät', 'dora', 'dora@example.org', 'dora-passwort', Roles::MEMBER);
+    $android = 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36';
+    $d1 = (string) $cookieOf($login('dora', 'dora-passwort', true, ['User-Agent' => $android]));
+    $d2 = (string) $cookieOf($login('dora', 'dora-passwort'));
+    $d3 = (string) $cookieOf($login('dora', 'dora-passwort'));
+    $csrfOf = static fn (string $t): array => ['X-CSRF-Token' => (string) $as($t, 'GET', 'auth/csrf')[1]['token']];
+    [$s, $list] = $as($d2, 'GET', 'me/devices');
+    $byAgent = array_values(array_filter($list['devices'] ?? [], static fn (array $x): bool => $x['system'] === 'Android'));
+    $c->ok($s === 200 && count($list['devices']) === 3 && $list['devices'][0]['current'] === true && array_sum(array_column($list['devices'], 'current')) === 1, 'Eigene Geräte, das aktuelle zuerst');
+    $c->ok(($byAgent[0]['browser'] ?? '') === 'Chrome' && !str_contains((string) json_encode($list), 'Pixel') && !str_contains((string) json_encode($list), 'token'), 'Browser und System, weder User-Agent noch Schlüssel');
+    $c->ok($as($token, 'DELETE', 'me/devices/' . $byAgent[0]['id'], null, $csrfOf((string) $token))[0] === 404, 'Geräte anderer lassen sich nicht abmelden');
+    $c->ok($as($d2, 'DELETE', 'me/devices/' . $byAgent[0]['id'], null, $csrfOf($d2))[0] === 200 && $as($d1, 'GET', 'me')[0] === 401 && $as($d3, 'GET', 'me')[0] === 200, 'Ein Gerät abmelden');
+    $c->ok($as($d2, 'DELETE', 'me/devices', null, $csrfOf($d2))[1] === ['ended' => 1] && $as($d3, 'GET', 'me')[0] === 401 && $as($d2, 'GET', 'me')[0] === 200, 'Alle anderen abmelden, dieses bleibt');
+    $kernel->db()->execute("UPDATE {sessions} SET browser = '', system = '', last_seen_at = NULL WHERE user_id = ?", [$dora]);
+    $as($d2, 'GET', 'config', null, ['User-Agent' => $android]);
+    $c->ok($as($d2, 'GET', 'me/devices')[1]['devices'][0]['system'] === 'Android', 'Sitzung von vor dem Update: beim nächsten Öffnen erkannt');
+    $users->removeAccount($dora);
+    $d->forgetSessions();
+
+    $c->section('Zweiter Faktor');
+    $kernel->db()->execute('DELETE FROM {login_attempts}');
+    $emil = $users->add('Emil Admin', 'emil', 'emil@example.org', 'emil-passwort', Roles::ADMIN);
+    $e1 = (string) $cookieOf($login('emil', 'emil-passwort'));
+    $e2 = (string) $cookieOf($login('emil', 'emil-passwort'));
+    $setup = $as($e1, 'POST', 'me/second-factor', ['current_password' => 'emil-passwort'], $csrfOf($e1))[1];
+    $codeAt = static fn (int $offset): string => \KompanieApp\Core\Domain\Totp::code((string) $setup['secret'], intdiv(time(), 30) + $offset);
+    $c->ok($cookieOf($login('emil', 'emil-passwort')) !== null, 'Vor dem ersten Code reicht das Passwort');
+    [$s, $done] = $as($e1, 'POST', 'me/second-factor/confirm', ['code' => $codeAt(0)], $csrfOf($e1));
+    $kernel->db()->execute('UPDATE {second_factors} SET last_step = 0'); // sonst müsste der Test 30 Sekunden auf den nächsten Code warten
+    $c->ok($s === 200 && count($done['recovery_codes'] ?? []) === 10 && $as($e2, 'GET', 'me')[0] === 401 && $as($e1, 'GET', 'me')[0] === 200, 'Eingeschaltet: andere Geräte abgemeldet, dieses bleibt');
+    $code = static fn (string $password, string $code) => $d->send('POST', $base . 'index.php?r=/api/v1/auth/login', $json, (string) json_encode(['username' => 'emil', 'password' => $password, 'code' => $code]));
+    $r = $login('emil', 'emil-passwort');
+    $c->ok($r[0] === 403 && $r[1]['code'] === 'second_factor_required' && $cookieOf($r) === null, 'Nur mit Passwort: Code verlangt, keine Sitzung');
+    $c->ok($code('falsch', $codeAt(0))[1]['code'] === 'login_failed', 'Falsches Passwort verrät nichts vom zweiten Faktor');
+    $good = $codeAt(0);
+    $c->ok($cookieOf($code('emil-passwort', $good)) !== null, 'Mit Code angemeldet');
+    $c->ok($code('emil-passwort', $good)[1]['code'] === 'second_factor_wrong', 'Derselbe Code gilt kein zweites Mal');
+    for ($i = 0; $i < 4; $i++) {
+        $code('emil-passwort', '000000');
+        $login('emil', 'emil-passwort');
+    }
+    $c->ok($code('emil-passwort', $done['recovery_codes'][0])[0] === 429, 'Falsche Codes sind begrenzt, das richtige Passwort setzt den Zähler nicht zurück');
+    $kernel->db()->execute('DELETE FROM {login_attempts}');
+    $c->ok($cookieOf($code('emil-passwort', $done['recovery_codes'][0])) !== null && $code('emil-passwort', $done['recovery_codes'][0])[0] === 400, 'Ersatzcode gilt genau ein Mal');
+    exec(PHP_BINARY . ' ' . escapeshellarg($app . '/bin/kompanie.php') . ' second-factor-off --login=emil 2>&1', $cliOut, $cliCode);
+    $c->ok($cliCode === 0 && $cookieOf($login('emil', 'emil-passwort')) !== null, 'Kommandozeile schaltet ihn aus: ' . implode(' ', $cliOut));
+    $users->removeAccount($emil);
+    $kernel->db()->execute('DELETE FROM {login_attempts}');
+    $d->forgetSessions();
+
     $c->section('Dokumente: Fassung in der Adresse, Prüfung per ETag');
     [$s, $upDoc] = $d->request('POST', '/documents', ['title' => 'Kpsa Satzung', 'date' => '2026-10-01', 'file' => ['name' => 'satzung.pdf', 'data' => base64_encode("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n")]]);
     $docUrl = (string) ($upDoc['url'] ?? '');

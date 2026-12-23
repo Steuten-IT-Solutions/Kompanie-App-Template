@@ -9,6 +9,7 @@ use KompanieApp\Core\Auth\User;
 use KompanieApp\Core\Http\ApiError;
 use KompanieApp\Core\Http\Response;
 use KompanieApp\Core\I18n\I18n;
+use KompanieApp\Core\Push\PushService;
 use KompanieApp\Core\Storage\OAuthRepository;
 use KompanieApp\Core\Mcp\Areas;
 
@@ -46,6 +47,10 @@ final class OAuthService
     /** Höchstzahl selbst registrierter Programme (DCR); unbenutzte fallen nach 30 Tagen weg */
     private const DCR_MAX = 200;
     private const DCR_UNUSED = 30 * 86400;
+    /** Ist die Höchstzahl erreicht, weichen die ältesten, die nach dieser Zeit noch nie verbunden waren */
+    private const DCR_PENDING = 3600;
+    /** Höchstzahl neuer Einträge je Absender und Stunde */
+    public const DCR_RATE = 20;
     private const NAME_MAX = 100;
 
     private ?OAuthRepository $repo = null;
@@ -268,7 +273,7 @@ final class OAuthService
      *
      * @param array<string, mixed> $body
      */
-    public function register(array $body): Response
+    public function register(array $body, string $client): Response
     {
         if (!$this->available()) {
             return self::oauthError('invalid_client_metadata', 'Access for AI assistants is switched off.');
@@ -279,7 +284,14 @@ final class OAuthService
         }
         $now = $this->now();
         $repo = $this->repo();
+        // Ohne Anmeldung aufrufbar: Niemand soll mit vielen Einträgen neue Verbindungen für alle blockieren können.
+        if ($this->app->cache->increment('oauth_register_' . hash('sha256', PushService::clientKey($client)), 3600) > self::DCR_RATE) {
+            return self::oauthError('invalid_client_metadata', 'Too many registrations. Try again later.', 429);
+        }
         $repo->deleteUnusedClients('dcr', $now - self::DCR_UNUSED);
+        if ($repo->countClients('dcr') >= self::DCR_MAX) {
+            $repo->deleteNeverUsedClients('dcr', $now - self::DCR_PENDING);
+        }
         if ($repo->countClients('dcr') >= self::DCR_MAX) {
             return self::oauthError('invalid_client_metadata', 'Too many registered clients.', 429);
         }
@@ -382,7 +394,8 @@ final class OAuthService
             return null;
         }
         try {
-            $res = $this->app->http->request('GET', $url, ['Accept' => 'application/json'], null, 5);
+            // Ohne Weiterleitungen: Sie könnten an publicHost() vorbei ins eigene Netz des Servers führen.
+            $res = $this->app->http->request('GET', $url, ['Accept' => 'application/json'], null, 5, false);
         } catch (\RuntimeException) {
             return null;
         }

@@ -27,6 +27,7 @@ Mehr dazu unter [Zustand und Updates](seite:admin-zustand). Wo welche Einstellun
 Rechte wirken nur in eingeschalteten Bereichen. Außerdem sieht jede Rolle nur, wofür sie ein Recht hat: Eine Rolle mit dem internen Kalender, aber ohne **{bereich.documents}** (z. B. Anwärter), sieht den Kalender, aber keine {bereich.documents}. Was welche Rolle sieht, zeigt **Wer sieht was** unter *Einstellungen → Rollen*. Mehr dazu unter [Rollen](seite:admin-rollen-und-mitglieder).
 
 ## Jemand hat sein Passwort vergessen
+In der eigenständigen Version kann die Person das selbst lösen: im Anmeldeformular auf **Passwort vergessen?** tippen (siehe [Anmelden](seite:anmelden)). Dafür muss unter **Einstellungen** der Mailversand eingerichtet und beim Konto eine E-Mail-Adresse eingetragen sein. Sonst hilfst du so:
 1. Öffne unter **Verwaltung** → **Mitglieder** die Person.
 2. Klappe **Konto und Rolle** auf und erzeuge ein neues Startpasswort.
 3. Gib es der Person weiter; sie ändert es danach unter **Meins** → **Konto**.

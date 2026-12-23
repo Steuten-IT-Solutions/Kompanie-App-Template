@@ -284,7 +284,7 @@ final class MemberImportService
      * @param \Closure(string): string $get Zelle der Spalte
      * @param array{ranks: array<string, int>, titles: array<string, array{id: int, title: string}>, linked: array<int, mixed>, levels: array<string, string>, roles: array<string, string>, creatable: list<string>} $context
      * @param array<string, true> $taken
-     * @return array{status: string, prepared: array<string, mixed>, out: array<string, mixed>, initial: array<string, mixed>|null, title_ids: list<int>, birthday: array{month: int, day: int, year: int|null}|null, joined: string, former: array{reason: string, joined_on: string, founder: bool, left_on: string}|null}
+     * @return array{status: string, no_access: bool, prepared: array<string, mixed>, out: array<string, mixed>, initial: array<string, mixed>|null, title_ids: list<int>, birthday: array{month: int, day: int, year: int|null}|null, joined: string, former: array{reason: string, joined_on: string, founder: bool, left_on: string}|null}
      */
     private function row(User $actor, \Closure $get, array $context, array &$taken): array
     {
@@ -480,7 +480,7 @@ final class MemberImportService
     private static function birthday(string $raw): string
     {
         if (preg_match('/^(\d{1,2})\.(\d{1,2})\.(\d{4})?$/', $raw, $m) === 1) {
-            return (isset($m[3]) && $m[3] !== '' ? $m[3] . '-' : '') . sprintf('%02d-%02d', (int) $m[2], (int) $m[1]);
+            return (isset($m[3]) ? $m[3] . '-' : '') . sprintf('%02d-%02d', (int) $m[2], (int) $m[1]);
         }
         if (preg_match('/^(\d{4})-(\d{1,2})-(\d{1,2})$/', $raw, $m) === 1) {
             return sprintf('%s-%02d-%02d', $m[1], (int) $m[2], (int) $m[3]);

@@ -9,7 +9,7 @@ Hier siehst du, wie viele {bereich.points} du hast und wofür du sie bekommen ha
 ![Meine {bereich.points} mit Summe und Verlauf](bild:meine-punkte)
 
 ## So öffnest du die Seite
-Tippe unten auf **Meins**, dann oben auf das Menü und wähle **{bereich.points}**. Oder tippe in der Übersicht auf die Kachel **{bereich.points}**.
+Tippe unten auf **Meins**, dann oben auf den Tab **{bereich.points}**. Oder tippe in der Übersicht auf die Kachel **{bereich.points}**.
 
 ## Was du hier siehst
 - **Meine {bereich.points}**: deine Summe.

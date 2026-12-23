@@ -35,7 +35,7 @@ Tippe unten in der Leiste auf **Intern**, dann auf **{bereich.directory}** und o
 
 ### Die Ämter einer Person sehen
 1. Tippe in der Chronik oder unter **Im Amt** auf ihren Namen.
-2. Es öffnet sich ihre Seite mit allen ihren Ämtern als Zeitstrahl, dazu ihr Eintritt als eigener Punkt, wenn sie ihn zeigt.
+2. Es öffnet sich ihre Seite mit allen ihren Ämtern als Zeitstrahl, dazu ihr Eintritt als eigener Punkt, wenn er eingetragen ist.
 
 ## Gut zu wissen
 - Die neueste Amtszeit steht oben. Bei langen Listen gliedern Marken wie **2000er** die Jahrzehnte. Eine Ehrung trägt einen Stern und den Hinweis **Ehrung**. Ein einzelnes Jahr ohne Ehrung, z. B. ein Königsjahr, steht wie jede andere Amtszeit da.

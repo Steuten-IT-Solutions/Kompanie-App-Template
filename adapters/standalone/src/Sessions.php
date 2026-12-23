@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KompanieApp\Standalone;
 
+use KompanieApp\Core\Domain\DeviceName;
+use KompanieApp\Core\Port\DeviceSessions;
 use KompanieApp\Core\Storage\Sql\Connection;
 
 /**
@@ -13,12 +15,14 @@ use KompanieApp\Core\Storage\Sql\Connection;
  *   beim Öffnen der App nach 30 Tagen automatisch verlängert (gleicher Schlüssel, siehe maybeRenew).
  * - Ohne: Sitzungs-Cookie, serverseitig höchstens 2 Tage.
  */
-final class Sessions
+final class Sessions implements DeviceSessions
 {
     public const COOKIE = 'kompanie_session';
     public const LIFETIME = 400 * 86400;
     public const SHORT = 2 * 86400;
     public const RENEW_AFTER = 30 * 86400;
+    /** „Zuletzt benutzt“ höchstens so oft schreiben */
+    private const SEEN_EVERY = 3600;
 
     /** @var array{id: int, user_id: int, token_hash: string, remember: int, renewed_at: string}|null|false */
     private array|null|false $current = false;
@@ -71,7 +75,8 @@ final class Sessions
             'created_at' => gmdate('Y-m-d H:i:s', $now),
             'renewed_at' => gmdate('Y-m-d H:i:s', $now),
             'expires_at' => gmdate('Y-m-d H:i:s', $expires),
-        ]);
+            'last_seen_at' => gmdate('Y-m-d H:i:s', $now),
+        ] + $this->device());
         $this->http->setCookie(self::COOKIE, $token, $remember ? $expires : 0);
         $this->current = ['id' => $id, 'user_id' => $userId, 'token_hash' => hash('sha256', $token), 'remember' => $remember ? 1 : 0, 'renewed_at' => gmdate('Y-m-d H:i:s', $now)];
         // Abgelaufene Sitzungen gelegentlich aufräumen.
@@ -103,6 +108,51 @@ final class Sessions
         $this->http->setCookie(self::COOKIE, $token, $expires);
         $this->current = ['renewed_at' => gmdate('Y-m-d H:i:s', $now)] + $s;
         return true;
+    }
+
+    /** @return array{browser: string, system: string} */
+    private function device(): array
+    {
+        return DeviceName::parse((string) $this->http->header('User-Agent'));
+    }
+
+    /** Beim Öffnen der App: merken, dass dieses Gerät benutzt wird. */
+    public function seen(): void
+    {
+        $s = $this->current();
+        $last = $s['last_seen_at'] ?? null;
+        if ($s && (!is_string($last) || strtotime($last . ' UTC') <= time() - self::SEEN_EVERY)) {
+            $this->db->update('sessions', ['last_seen_at' => gmdate('Y-m-d H:i:s')] + $this->device(), ['id' => (int) $s['id']]);
+        }
+    }
+
+    public function of(int $userId): array
+    {
+        $current = (int) ($this->current()['id'] ?? 0);
+        $unix = static fn (string $utc): int => (int) strtotime($utc . ' UTC');
+        $rows = $this->db->select('SELECT id, browser, system, remember, created_at, renewed_at, last_seen_at FROM {sessions} WHERE user_id = ? AND expires_at > ?', [$userId, gmdate('Y-m-d H:i:s')]);
+        $out = array_map(static fn (array $r): array => [
+            'id' => (int) $r['id'],
+            'current' => (int) $r['id'] === $current,
+            'browser' => (string) $r['browser'],
+            'system' => (string) $r['system'],
+            'remember' => (bool) (int) $r['remember'],
+            'created_at' => $unix((string) $r['created_at']),
+            // Sitzungen von vor dieser Anzeige: letzter bekannter Zeitpunkt ist die Verlängerung
+            'last_seen_at' => $unix((string) ($r['last_seen_at'] ?? $r['renewed_at'])),
+        ], $rows);
+        usort($out, static fn (array $a, array $b): int => [$b['current'], $b['last_seen_at'], $b['id']] <=> [$a['current'], $a['last_seen_at'], $a['id']]);
+        return $out;
+    }
+
+    public function end(int $userId, int $sessionId): bool
+    {
+        return $this->db->execute('DELETE FROM {sessions} WHERE id = ? AND user_id = ?', [$sessionId, $userId]) > 0;
+    }
+
+    public function endOthers(int $userId): int
+    {
+        return $this->db->execute('DELETE FROM {sessions} WHERE user_id = ? AND id <> ?', [$userId, (int) ($this->current()['id'] ?? 0)]);
     }
 
     public function lastRemember(): ?bool

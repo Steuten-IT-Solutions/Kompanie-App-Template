@@ -7,7 +7,6 @@ import { t } from '../i18n';
 import { isStandalone } from '../install';
 import { LanguageCard } from '../language';
 import { OwnBirthdayCard, ownBirthday } from '../birthdays';
-import { OwnJoinYearCard, profileChoice } from '../joinYear';
 import { navigate, useRoute } from '../router';
 import RichTextView from '../richtext/RichTextView';
 import { AddressFields, EmailField, ErrorBox, lazyView, Loading, PhoneField, useAsync } from '../ui';
@@ -24,6 +23,8 @@ import { confirmAsk } from '../ask';
 import { AiTokenList, McpUrl } from '../aiAccess';
 import { CalendarFeedCard } from '../calendarFeed';
 import { AccountCard } from '../accountCard';
+import { DevicesCard } from '../devices';
+import { SecondFactorCard } from '../secondFactor';
 
 const MIN_LENGTH = 8;
 
@@ -213,7 +214,6 @@ export default function Konto({ onToast, onLogout }: { onToast: (msg: string) =>
       <ContactCard onToast={onToast} />
 
       {ownBirthday() && <OwnBirthdayCard onToast={onToast} />}
-      {profileChoice() && <OwnJoinYearCard onToast={onToast} />}
 
       <AccountCard title={t('Benachrichtigungen')}>
         <p className="muted small">{t('Auf diesem Gerät oder per E-Mail benachrichtigt werden, wenn es Neues für dich gibt.')}</p>
@@ -256,6 +256,10 @@ export default function Konto({ onToast, onLogout }: { onToast: (msg: string) =>
           </button>
         </AccountCard>
       )}
+
+      {config?.auth.secondFactor && <SecondFactorCard onToast={onToast} />}
+
+      {config?.auth.devices && <DevicesCard onToast={onToast} />}
 
       <AccountCard title={t('Passwort ändern')}>
         <form className="form" onSubmit={submit}>

@@ -8,7 +8,7 @@ Die App kann dich auf dem Handy oder am Computer benachrichtigen, wenn es etwas 
 ![Benachrichtigungen mit der Liste der Arten, alle angehakt](bild:benachrichtigungen)
 
 ## So öffnest du die Seite
-- Mit Konto: Tippe unten auf **Meins**, wähle oben im Menü **Konto** und tippe auf **Benachrichtigungen einstellen**. Hat dein Gerät noch keine Benachrichtigungen, öffnet sich nach der Anmeldung außerdem das Fenster **Nichts mehr verpassen** (siehe unten).
+- Mit Konto: Tippe unten auf **Meins**, wähle oben den Tab **Konto** und tippe auf **Benachrichtigungen einstellen**. Hat dein Gerät noch keine Benachrichtigungen, öffnet sich nach der Anmeldung außerdem das Fenster **Nichts mehr verpassen** (siehe unten).
 - Ohne Konto: Tippe unter **{bereich.events}** auf **Bei neuen Terminen benachrichtigen** oder unter **{bereich.news}** auf **Bei neuen Beiträgen benachrichtigen**.
 
 ## Was du hier siehst
@@ -90,6 +90,7 @@ Nur für {rolle.member}:
 
 Für alle, die Updates einspielen dürfen (in der Regel {rolle.admin}):
 - **Updates: neue Version verfügbar**: einmal je Version, wenn die tägliche Suche eine neue Version findet, die die App nicht selbst einspielt. Tippst du darauf, öffnet sich **Einstellungen → Zustand und Updates**.
+- **Datensicherung: veraltet oder fehlgeschlagen**: wenn die letzte Sicherung außerhalb des Servers über 30 Tage alt ist, es noch keine gibt oder eine automatische Sicherung seit mindestens einem Tag nicht klappt. Bleibt es dabei, kommt der Hinweis alle 30 Tage wieder. Tippst du darauf, öffnet sich **Einstellungen → Datensicherung**.
 
 Bei {bereich.points}, {bereich.penalties}, {begriff.rank} und {bereich.titles} geht es immer nur um deine eigenen Einträge.
 

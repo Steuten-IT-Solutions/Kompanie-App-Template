@@ -10,17 +10,20 @@ import { MyPassives } from './Passive';
 import Punkte from './Punkte';
 import Strafen from './Strafen';
 import { TitleBadges } from '../TitleBadges';
-import { MenuNav } from '../adminNav';
+import { IconTabs } from '../adminNav';
 import { ZoomableAvatar } from '../memberPhoto';
 import { RankBadge, rankName } from '../RankBadge';
 import { formatBirthday, ownBirthday } from '../birthdays';
-import { joinText, profileChoice } from '../joinYear';
+import { joinText } from '../joinYear';
 import { PersonOffices } from './Aemter';
 import { MyEquipment } from './Ausruestung';
 import { sources, usePrefetchMenu } from '../viewData';
 import { localeTag, t } from '../i18n';
 
 const sec = brand.labels.sections;
+
+/** Symbole der Tabs, wo sie in der Verwaltung anders heißen als die Seite hier. */
+const ICONS: Record<string, string> = { strafen: 'strafe', dienstgrad: 'dienstgrade', ausruestung: 'inventar' };
 
 const Konto = lazyView(() => import('./Konto'));
 
@@ -74,11 +77,17 @@ export default function Meins({
   return (
     <div>
       {parts.length > 1 && (
-        <MenuNav
+        <IconTabs
           label={t('Meine Daten')}
           className="meins-menu"
           active={active}
-          items={parts.map(([id, label]) => ({ id, label, onSelect: () => navigate(`meins/${id}`) }))}
+          items={parts.map(([id, label]) => ({
+            id,
+            label,
+            short: id === 'passive' ? t('Passiven') : id === 'ausruestung' ? t('Ausrüstung') : undefined,
+            icon: ICONS[id] ?? id,
+            onSelect: () => navigate(`meins/${id}`),
+          }))}
         />
       )}
       {active === 'konto' ? (
@@ -120,7 +129,7 @@ function Uebersicht({ me }: { me: Me }) {
   const birthdayOn = ownBirthday();
   const birthday = useAsync(() => (birthdayOn ? sources.myBirthday.load() : Promise.resolve(null)), [], sources.myBirthday.key);
   const joinYear = useAsync(() => (member ? sources.myJoinYear.load() : Promise.resolve(null)), [], sources.myJoinYear.key);
-  // Ändern lassen sich beide unter „Konto“; den Eintritt gibt es dort nur mit der Mitgliederliste.
+  // Den Geburtstag ändert man unter „Konto“; den Eintritt trägt nur die Verwaltung ein.
   const toAccount = () => navigate('meins/konto');
   const rank = f?.ranks ? me.rank : null;
   const offices = !!f?.offices && !!config?.user;
@@ -182,9 +191,7 @@ function Uebersicht({ me }: { me: Me }) {
                 </DateRow>
               )}
               {joinYear.data && (
-                <DateRow label={t('Eintritt')} onOpen={profileChoice() ? toAccount : undefined}>
-                  {joinYear.data.join_year ? joinText(joinYear.data.join_year) : null}
-                </DateRow>
+                <DateRow label={t('Eintritt')}>{joinYear.data.join_year ? joinText(joinYear.data.join_year) : null}</DateRow>
               )}
             </ul>
           )}

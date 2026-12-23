@@ -46,3 +46,46 @@ export function changelogFocus(
   if (VERSION.test(segment) && versionen.some((v) => v.version === segment)) return { version: segment };
   return {};
 }
+
+/** Eine Version in der Liste; bei einer noch nicht installierten Vorabversion mit voller Nummer (1.4.0.28), sonst Kern-Version. */
+export interface ChangelogVersion {
+  version: string;
+  /** JJJJ-MM-TT, bei einer Vorabversion leer */
+  datum: string;
+  abschnitte: ChangelogSection[];
+  vorab?: boolean;
+}
+
+/** Antwort von GET /admin/update/changelog: Änderungen, die noch nicht installiert sind. */
+export interface NewerChanges {
+  versionen: ChangelogVersion[];
+  vorab: { version: string; abschnitte: ChangelogSection[] } | null;
+}
+
+/**
+ * Noch nicht installierte Versionen für die Liste, neueste zuerst. Weg fällt, was schon in der installierten App steckt:
+ * ihre Versionen und einzelne Einträge (eine Vorabversion hat oft schon einen Teil der nächsten). Verweise in die App
+ * werden Text, denn die Seite gibt es hier vielleicht noch nicht.
+ */
+export function notInstalled(newer: NewerChanges, versionen: ChangelogVersion[], vorab: ChangelogSection[] | null): ChangelogVersion[] {
+  const known = new Set(versionen.map((v) => v.version));
+  const ids = new Set([...(vorab ?? []), ...versionen.flatMap((v) => v.abschnitte)].flatMap((a) => a.eintraege.map((e) => e.id)));
+  const plain = (html: string) => html.replace(/<a href="#\/[^"]*">(.*?)<\/a>/g, '$1');
+  const list: ChangelogVersion[] = [
+    ...(newer.vorab ? [{ ...newer.vorab, datum: '', vorab: true }] : []),
+    ...newer.versionen.filter((v) => !known.has(v.version)),
+  ];
+  return list
+    .map((v) => ({
+      ...v,
+      abschnitte: v.abschnitte
+        .map((a) => ({
+          ...a,
+          eintraege: a.eintraege
+            .filter((e) => !ids.has(e.id))
+            .map((e) => ({ ...e, titel: e.titel === null ? null : plain(e.titel), html: plain(e.html) })),
+        }))
+        .filter((a) => a.eintraege.length > 0),
+    }))
+    .filter((v) => v.abschnitte.length > 0);
+}

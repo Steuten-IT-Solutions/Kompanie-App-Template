@@ -77,6 +77,12 @@ final class CoreTest extends TestCase
         $this->assertTrue(Input::bool('true'));
         $this->assertFalse(Input::bool('false'));
         $this->expectException(\KompanieApp\Core\Http\ApiError::class);
+        try {
+            Input::url('http:///x', 'Bitte eine Adresse angeben.');
+            $this->fail('http:///x gilt nicht');
+        } catch (ApiError $e) {
+            $this->assertSame([400, 'Bitte eine Adresse angeben.'], [$e->status, $e->getMessage()], 'unlesbare Adresse');
+        }
         Input::url('ftp://a.de', 'f');
     }
 

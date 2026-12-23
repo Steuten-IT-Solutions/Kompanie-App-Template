@@ -17,7 +17,7 @@ import brand from '../generated/brand';
 import { editYearOrDate, formatEuro, formatNumber, formatYearOrDate } from '../format';
 import { goBack, navigate, useEntryState } from '../router';
 import { readSheet } from '../sheet';
-import { Empty, emptyName, ErrorBox, FileInput, Loading, NameFields, trimName, useAsync } from '../ui';
+import { Empty, emptyName, ErrorBox, FileInput, Loading, NameFields, trimName, useAsync, RowOpen } from '../ui';
 import { MemberAvatar, PhotoPicker, type PreparedPhoto } from '../memberPhoto';
 import {
   MEMBER_SORT_LABELS,
@@ -181,7 +181,9 @@ export function FormerList() {
           <li key={f.id} className="card row clickable member-row" onClick={() => open(f.id)}>
             {withPhotos && <MemberAvatar url={f.photo_url} name={f.name} size="medium" />}
             <div className="row-main">
-              <div className="row-title">{listName(f, order.sort)}</div>
+              <div className="row-title">
+                <RowOpen>{listName(f, order.sort)}</RowOpen>
+              </div>
               <div className="row-sub">
                 {formerSummary(f)}
                 {(f.open_cents ?? 0) > 0 && (

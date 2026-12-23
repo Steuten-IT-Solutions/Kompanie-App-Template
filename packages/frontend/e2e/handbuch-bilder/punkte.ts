@@ -32,10 +32,6 @@ const gruppe: Gruppe = async (f) => {
   await f.anmelden('mitglied1');
   await f.oeffnen('meins/uebersicht');
   await f.foto('meins-uebersicht');
-  await page.locator('.meins-menu .admin-menu-toggle').click();
-  await f.foto('meins-uebersicht-menue');
-  // Wieder zuklappen (Tippen, nicht Escape: sonst bliebe der Rahmen der Tastaturauswahl auf den nächsten Fotos)
-  await page.locator('.meins-menu .admin-menu-toggle').click();
   await f.oeffnen('meins/punkte');
   await f.foto('meine-punkte');
   await f.oeffnen('meins/strafen');

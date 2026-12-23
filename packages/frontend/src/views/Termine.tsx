@@ -88,7 +88,7 @@ function EventList({ focus, onToast }: { focus?: string; onToast: (msg: string) 
   const flash = useFocusEntry(focus, ready && groups.some((evs) => evs.some((ev) => ev.id === focus)));
   useEffect(() => {
     if (flash) setOpen(flash);
-  }, [flash]);
+  }, [flash, setOpen]);
 
   const canManage = can('manage_events') && !!config?.features.events;
   const canCalendar = canManageCalendar();

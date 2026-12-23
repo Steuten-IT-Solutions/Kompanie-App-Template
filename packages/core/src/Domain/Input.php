@@ -62,7 +62,7 @@ final class Input
         // Auch Umlaute in Adresse oder Pfad zulassen (z. B. https://bürger-verein.de/fest).
         $parts = parse_url($url);
         if ($parts === false) {
-            throw ApiError::invalid($invalid);
+            throw ApiError::invalid($message);
         }
         $scheme = strtolower((string) ($parts['scheme'] ?? ''));
         if (!in_array($scheme, ['http', 'https'], true) || ($parts['host'] ?? '') === '' || preg_match('/[\s"<>\x00-\x1F\x7F]/u', $url)) {

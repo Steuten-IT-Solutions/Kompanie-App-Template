@@ -3,6 +3,7 @@ node_modules
 dist/
 .DS_Store
 .phpunit.cache/
+.phpstan/
 .wp-test/
 packages/frontend/src/generated/
 packages/frontend/public/icons/

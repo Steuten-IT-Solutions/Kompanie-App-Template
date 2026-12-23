@@ -87,8 +87,6 @@ final class PushService
     /** Uhrzeit der Erinnerung (Stunde 0–23, Zeitzone der Kompanie); Einstellung der Admins. */
     public const REMINDER_HOUR_SETTING = 'push_reminder_hour';
     public const REMINDER_HOUR_DEFAULT = 18;
-    /** Bis zu dieser Zahl von Stunden nach der Uhrzeit wird die Erinnerung noch verschickt (später nicht mehr). */
-    private const REMINDER_WINDOW = 4;
 
     public const TYPE_PENALTIES = 'penalties';
     public const TYPE_POINTS = 'points';
@@ -131,6 +129,8 @@ final class PushService
     public const TYPE_REPORTS = 'reports';
     /** Neue Version zum Einspielen (UpdateService::takeNotice nach der täglichen Prüfung), an alle mit manage_settings. */
     public const TYPE_UPDATES = 'updates';
+    /** Datensicherung veraltet oder fehlgeschlagen (BackupReminderService), an alle mit manage_settings. */
+    public const TYPE_BACKUP = 'backup';
 
     /** Push-Dienste der Browser (wie im Projekt-Cockpit). */
     private const PUSH_HOSTS = ['/^fcm\.googleapis\.com$/', '/(^|\.)push\.services\.mozilla\.com$/', '/(^|\.)push\.apple\.com$/', '/(^|\.)notify\.windows\.com$/'];
@@ -161,10 +161,6 @@ final class PushService
      * Gilt für das Schwarze Brett, dessen Nachrichten beliebig lange sichtbar sein können.
      */
     public const MAX_TTL = 2419200;
-    /** Ab so vielen neuen Kalenderterminen auf einmal eine Sammelnachricht */
-    private const SUMMARY_FROM = 4;
-    /** Neue Termine weiter in der Zukunft lösen nichts aus (z. B. ein ganzer Jahreskalender). */
-    private const NEW_EVENT_HORIZON = 300 * 86400;
 
     private ?PushRepository $repo = null;
 
@@ -247,6 +243,7 @@ final class PushService
             self::TYPE_REPORTS_REVIEW => ['label' => I18n::t('Fehlermeldungen: neue Meldungen'), 'features' => [], 'audience' => 'review_reports', 'active' => true],
             self::TYPE_REPORTS => ['label' => I18n::t('Fehlermeldungen: Antwort auf deine Meldung'), 'features' => [], 'audience' => 'account', 'active' => true],
             self::TYPE_UPDATES => ['label' => I18n::t('Updates: neue Version verfügbar'), 'features' => [], 'audience' => 'manage_settings', 'active' => $this->app->updates()->configured()],
+            self::TYPE_BACKUP => ['label' => I18n::t('Datensicherung: veraltet oder fehlgeschlagen'), 'features' => [], 'audience' => 'manage_settings', 'active' => $this->app->backup !== null],
             self::TYPE_PENALTIES => ['label' => I18n::t('{section}: neue Einträge', ['section' => $c->sectionLabel('penalties', I18n::t('Strafen'))]), 'features' => ['penalties'], 'audience' => 'view_own_penalties'],
             self::TYPE_POINTS => ['label' => I18n::t('{section}: neue Einträge', ['section' => $c->sectionLabel('points', I18n::t('Punkte'))]), 'features' => ['points'], 'audience' => 'view_own_points'],
             self::TYPE_RANKS => ['label' => I18n::t('{section}: Beförderung oder Änderung', ['section' => $c->rankLabel()]), 'features' => ['ranks'], 'audience' => 'view_own_rank'],
@@ -1169,7 +1166,7 @@ final class PushService
     }
 
     /**
-     * @param QueueItem $row
+     * @param array{payload: string, urgency: string, ttl: int, endpoint: ?string, p256dh: ?string, auth: ?string, ...} $row
      * @param array{public: string, private: string} $keys
      * @param array<string, string> $tokens VAPID-Token je Push-Dienst (Ursprung des Endpoints), für den ganzen Lauf: Das
      *        Token gilt 12 Stunden und hängt nur vom Dienst ab; eine Signatur je Dienst statt je Nachricht.

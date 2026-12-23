@@ -789,7 +789,7 @@ final class DriveClient implements GallerySource
                     throw new \RuntimeException(I18n::t('Google Drive: Das Hochladen ist fehlgeschlagen: {error}', ['error' => self::errorMessage(json_decode($res['body'], true), $res['status'])]));
                 }
                 // Vorübergehender Fehler: warten, nachfragen, wie weit die Datei ist, dort weitermachen
-                $reason = $error ?? self::errorMessage(json_decode($res['body'] ?? '', true), $res['status'] ?? 0);
+                $reason = $error ?? self::errorMessage($res !== null ? json_decode($res['body'], true) : null, $res !== null ? $res['status'] : 0);
                 if ($failures >= count(self::RETRY_WAIT)) {
                     throw new \RuntimeException(I18n::t('Google Drive: Das Hochladen ist fehlgeschlagen: {error} ({count} Versuche)', ['error' => $reason, 'count' => $failures + 1]));
                 }

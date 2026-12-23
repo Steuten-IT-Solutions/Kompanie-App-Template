@@ -5,7 +5,7 @@ import handbuch from '../generated/handbuch.json';
 import { t } from '../i18n';
 import { LegalLinks } from '../legal';
 import { goBack, navigate, useEntryState } from '../router';
-import { Empty, lazyView } from '../ui';
+import { Empty, lazyView, RowOpen } from '../ui';
 import { UntranslatedNote } from '../language';
 import FehlerMelden, { ReportButton } from './FehlerMelden';
 
@@ -204,7 +204,9 @@ export default function Hilfe({ slug }: { slug?: string }) {
               {liste.map((s) => (
                 <li key={s.slug} className="card row clickable" onClick={() => navigate(`hilfe/${s.slug}`)}>
                   <div className="row-main">
-                    <div className="row-title">{fill(s.titel, map, false)}</div>
+                    <div className="row-title">
+                      <RowOpen>{fill(s.titel, map, false)}</RowOpen>
+                    </div>
                   </div>
                 </li>
               ))}

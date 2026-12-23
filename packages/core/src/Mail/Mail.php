@@ -34,6 +34,20 @@ final class Mail
     ) {
     }
 
+    /**
+     * Eine schlichte Mail aus Absätzen; Adressen (http, https) werden im HTML zu Links.
+     *
+     * @param list<string> $paragraphs
+     */
+    public static function fromParagraphs(string $to, string $toName, string $subject, array $paragraphs): self
+    {
+        $html = implode('', array_map(static function (string $p): string {
+            $escaped = nl2br(htmlspecialchars($p, ENT_QUOTES, 'UTF-8'));
+            return '<p>' . (string) preg_replace('#(https?://[^\s<]+)#', '<a href="$1">$1</a>', $escaped) . '</p>';
+        }, $paragraphs));
+        return new self($to, $toName, $subject, $html, implode("\n\n", $paragraphs));
+    }
+
     /** Stehen in den Kopfzeilen eigene Listen statt des Empfängers, an den zugestellt wird? */
     public function hasHeaderRecipients(): bool
     {

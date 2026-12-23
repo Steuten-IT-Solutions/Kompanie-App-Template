@@ -22,7 +22,7 @@ Tippe unten auf **Verwaltung** und dann auf **Mitglieder**. Ist die Mitgliederli
 ### Filtern und sortieren
 1. Tippe auf **Filter und Sortierung**.
 2. Wähle bei **Alle Rollen** eine Rolle, um nur Personen mit dieser Rolle zu sehen (als Grund- oder Zusatzrolle). Gibt es {bereich.titles}, filterst du bei **Alle {bereich.titles}** nach einem Titel.
-3. Wähle unter **Sortierung** **Nachname** oder **Vorname**. Du kannst auch nach **Eintritt** sortieren (ohne das Recht **Konten sehen** zählt der Eintritt, den die Person auf ihrer Seite zeigt), wer {bereich.points} vergibt, nach **{bereich.points}**.
+3. Wähle unter **Sortierung** **Nachname** oder **Vorname**. Du kannst auch nach **Eintritt** sortieren, wer {bereich.points} vergibt, nach **{bereich.points}**.
 4. Tippe auf den Knopf unter **Reihenfolge**, um die Richtung umzudrehen (z. B. **A → Z** oder **Z → A**, **Früheste zuerst** oder **Neueste zuerst**, **Meiste zuerst** oder **Wenigste zuerst**).
 
 ![Aufgeklappte Filter und Sortierung](bild:mitgliederliste-filter)

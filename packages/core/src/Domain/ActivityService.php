@@ -147,6 +147,7 @@ final class ActivityService
         [$fromDay, $toDay] = $this->range($from, $to);
         $usage = $this->usage();
         $days = [];
+        /** @var array<string, array{area: string, label: string, actions: int, people: int}> $areas */
         $areas = [];
         foreach ($this->repo->daily($fromDay, $toDay) as $r) {
             if ($r['area'] === self::ALL) {
@@ -156,7 +157,7 @@ final class ActivityService
             $areas[$r['area']] ??= ['area' => $r['area'], 'label' => $this->label($r['area']), 'actions' => 0, 'people' => 0];
             $areas[$r['area']]['actions'] += $r['actions'];
         }
-        foreach ((array) $usage['areas'] as $key => $people) {
+        foreach (get_object_vars($usage['areas']) as $key => $people) {
             $areas[$key] ??= ['area' => $key, 'label' => $this->label($key), 'actions' => 0, 'people' => 0];
             $areas[$key]['people'] = $people;
         }
@@ -176,7 +177,7 @@ final class ActivityService
             'users' => $usage['users'],
             'active' => $usage['active'],
             'days' => $days,
-            'areas' => array_values($areas),
+            'areas' => $areas,
             'members' => $members,
         ];
     }

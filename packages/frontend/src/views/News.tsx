@@ -3,7 +3,7 @@ import { can, config, type NewsItem } from '../api';
 import { newsDate } from '../format';
 import GuestPushButton from '../GuestPushButton';
 import { navigate, useEntryState } from '../router';
-import { Empty, ErrorBox, lazyView, Loading, useAsync } from '../ui';
+import { Empty, ErrorBox, lazyView, Loading, useAsync, RowOpen } from '../ui';
 import { sources } from '../viewData';
 import { t } from '../i18n';
 
@@ -53,7 +53,7 @@ function NewsList({ onToast }: { onToast: Toast }) {
     // Zurückgekommen: Die Seite steht schon in der Liste (useEntryState) und wird nur aufgefrischt.
     const ids = new Set(data.items.map((n) => n.id));
     setItems((prev) => (page === 1 ? data.items : [...prev.filter((n) => !ids.has(n.id)), ...data.items]));
-  }, [data, page]);
+  }, [data, page, setItems]);
 
   if (loading && items.length === 0) return <Loading shape="news" />;
   if (error && items.length === 0) return <ErrorBox message={error} onRetry={reload} />;
@@ -109,7 +109,9 @@ function NewsList({ onToast }: { onToast: Toast }) {
             {n.image && <img className="news-image" src={n.image} alt="" loading="lazy" />}
             <div className="news-body">
               {newsDate(n.date) && <div className="news-date">{newsDate(n.date)}</div>}
-              <h2 className="news-title">{n.title}</h2>
+              <h2 className="news-title">
+                <RowOpen>{n.title}</RowOpen>
+              </h2>
               <p className="news-excerpt">{n.excerpt}</p>
             </div>
           </li>

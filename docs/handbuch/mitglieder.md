@@ -21,7 +21,7 @@ Tippe unten in der Leiste auf **Intern** und dann auf **{bereich.directory}**; m
 
 ## So gehst du vor
 ### Die Seite einer Person öffnen
-1. Tippe auf den Namen. Es öffnet sich ihre Seite: Foto, Name, {bereich.titles} und {begriff.rank}, Geburtstag und Eintritt (soweit die Person sie zeigt), ihre {bereich.companies} und darunter ihre {bereich.offices} als Zeitstrahl. Zeigt die Person ihren Eintritt, steht er dort als eigener Punkt an seinem Jahr.
+1. Tippe auf den Namen. Es öffnet sich ihre Seite: Foto, Name, {bereich.titles} und {begriff.rank}, Geburtstag (soweit die Person ihn zeigt) und Eintritt, ihre {bereich.companies} und darunter ihre {bereich.offices} als Zeitstrahl. Ist ein Eintritt eingetragen, steht er dort als eigener Punkt an seinem Jahr.
 2. **‹ Zurück** führt wieder zur Liste.
 
 ### Zur nächsten Person blättern
@@ -43,8 +43,9 @@ Tippe unten in der Leiste auf **Intern** und dann auf **{bereich.directory}**; m
 
 ## Gut zu wissen
 - Gäste stehen nicht in der Liste. Rollen (außer der Rolle von Anwärtern), {bereich.points}, {bereich.penalties}, E-Mail-Adressen und Benutzernamen zeigt die Liste nicht. Bei Ehemaligen steht kein Grund des Ausscheidens.
-- Geburtstag und Eintritt stehen nur da, wenn die Person das selbst unter **Meins → Konto** gewählt hat: **Nicht anzeigen**, **Mitgliedern anzeigen** (nur angemeldete {rolle.member} sehen es) oder **Öffentlich anzeigen** (jeder). Jahr und Alter beim Geburtstag nur, wenn sie **Alter anzeigen** eingeschaltet und ein Jahr eingetragen hat.
-- Nach **Eintritt** sortiert zählt der Eintritt, den die Person auf ihrer Seite zeigt; wer keinen zeigt, steht am Ende. Die Sortierung merkt sich die App auf diesem Gerät.
+- Der Geburtstag steht nur da, wenn die Person das selbst unter **Meins → Konto** gewählt hat: **Nicht anzeigen**, **Mitgliedern anzeigen** (nur angemeldete {rolle.member} sehen es) oder **Öffentlich anzeigen** (jeder). Jahr und Alter beim Geburtstag nur, wenn sie **Alter anzeigen** eingeschaltet und ein Jahr eingetragen hat.
+- Den Eintritt sehen alle, auch ohne Anmeldung. Ausblenden lässt er sich nicht. Eintragen und ändern kann ihn, wer Mitglieder anlegen darf.
+- Nach **Eintritt** sortiert steht am Ende, wer keinen Eintritt hat. Die Sortierung merkt sich die App auf diesem Gerät.
 - Die Fotos laden die zuständigen Personen in der Verwaltung hoch. Möchtest du ein anderes Foto oder keines, sprich sie an.
 - Solange die Kompanie die Liste nutzt, sind Namen, Fotos, {bereich.titles} und {begriff.rank} der {rolle.member}, Anwärter und Ehemaligen für jeden sichtbar, der die Adresse der App kennt, ebenso, wer Anwärter ist.
 

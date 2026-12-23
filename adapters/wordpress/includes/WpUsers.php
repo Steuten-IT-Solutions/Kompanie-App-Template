@@ -264,6 +264,12 @@ final class WpUsers implements UserDirectory, AuthContext
         clean_user_cache($id);
     }
 
+    public function idsForLogin(string $loginOrEmail): array
+    {
+        $u = get_user_by('login', $loginOrEmail) ?: get_user_by('email', $loginOrEmail);
+        return $u ? [(int) $u->ID] : [];
+    }
+
     public function loginExists(string $login): bool
     {
         return (bool) username_exists($login);

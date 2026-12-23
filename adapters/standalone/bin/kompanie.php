@@ -99,6 +99,23 @@ try {
             echo "Neues Startpasswort für {$row['login']}: $password\n";
             break;
 
+        case 'second-factor-off':
+            // Handy und Ersatzcodes verloren und kein (anderer) Admin da, der den zweiten Faktor zurücksetzen könnte
+            $kernel->upgrade();
+            $row = $kernel->users()->findForLogin($str('login'));
+            if (!$row) {
+                throw new RuntimeException('Diesen Benutzer gibt es nicht.');
+            }
+            $factor = $kernel->app()->secondFactor();
+            if (!$factor->required((int) $row['id'])) {
+                echo "{$row['login']} hat keinen zweiten Faktor eingerichtet.\n";
+                break;
+            }
+            $factor->remove((int) $row['id']);
+            $kernel->app()->changeLog()->event(ChangeLogService::CLI, 'Zweiter Faktor zurückgesetzt: ' . $row['name'], subject: (int) $row['id']);
+            echo "Zweiter Faktor von {$row['login']} ausgeschaltet.\n";
+            break;
+
         case 'cron':
             $kernel->upgrade();
             $kernel->runDueTasks();

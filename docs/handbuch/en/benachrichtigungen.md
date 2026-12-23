@@ -6,7 +6,7 @@ The app can notify you on your phone or computer when there is something new, ev
 ![Notifications with the list of types, all ticked](bild:benachrichtigungen)
 
 ## How to open this page
-- With an account: tap **My area** at the bottom, choose **Account** in the menu at the top and tap **Set up notifications**. If your device doesn’t have notifications yet, the **Never miss a thing** window also opens after you log in (see below).
+- With an account: tap **My area** at the bottom, choose the **Account** tab at the top and tap **Set up notifications**. If your device doesn’t have notifications yet, the **Never miss a thing** window also opens after you log in (see below).
 - Without an account: under **{bereich.events}**, tap **Notify me about new events**, or under **{bereich.news}**, tap **Notify me about new posts**.
 
 ## What you see here
@@ -88,6 +88,7 @@ Only for {rolle.member} accounts:
 
 For everyone who may install updates (usually {rolle.admin}):
 - **Updates: new version available**: once per version, when the daily check finds a new version that the app does not install itself. Tapping it opens **Settings → Status and updates**.
+- **Backup: outdated or failed**: when the last backup outside the server is more than 30 days old, there is none yet, or an automatic backup has not worked for at least a day. If nothing changes, the note comes again every 30 days. Tapping it opens **Settings → Backup**.
 
 {bereich.points}, {bereich.penalties}, {begriff.rank} and {bereich.titles} are always only about your own entries.
 

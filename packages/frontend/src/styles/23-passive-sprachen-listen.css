@@ -1,0 +1,310 @@
+/* Passive: Bemerkung mit Zeilenumbrüchen; Hinweise in der Vorschau des Imports */
+.passive-note {
+  white-space: pre-line;
+}
+.passive-import-warning {
+  margin: 0.15rem 0 0;
+  color: var(--muted);
+}
+
+/* Karte zum Blättern (browseCard.tsx: Passive, Anfragen auf einen Zugang): Abschnitte als eigene Karten */
+.browse-card .card {
+  margin-top: var(--space-3);
+  padding: 14px 16px;
+}
+.browse-card h3 {
+  margin: 0 0 8px;
+}
+.passive-payment-years {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.passive-payment-years > li + li {
+  margin-top: 6px;
+}
+.passive-payment-other {
+  margin-top: var(--space-3);
+  align-items: end;
+}
+/* Aufgeklappter Filter der Passiven und der Anfragen: Abstand zur Liste darunter (wie die Suche darüber) */
+.passive-filters,
+.registration-filters {
+  margin-bottom: 14px;
+}
+.passive-card-actions {
+  justify-content: center;
+}
+
+/* Abgelehnte offline vorgemerkte Änderungen (OfflineRejectedBanner): wie der Hinweis auf ein Update, in Warnfarbe */
+.update-hint.offline-rejected {
+  background: var(--warn-surface);
+  color: var(--on-warn);
+  border-bottom-color: var(--warn-deep);
+}
+.offline-rejected .update-hint-text strong {
+  color: inherit;
+}
+.offline-rejected-more summary {
+  cursor: pointer;
+}
+.offline-rejected-more ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.offline-rejected-hint {
+  margin-top: 4px;
+  opacity: 0.9;
+}
+
+/* Voraussetzung für die Aufnahme als Baum (admissionRule.tsx): Gruppen mit UND/ODER, beliebig tief. Jede Ebene rückt
+   nur wenig ein und bekommt eine Linie am Rand, damit auch tiefe Gruppen auf 360 px Breite passen. */
+.rule-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rule-group .rule-group {
+  margin-left: 0.5rem;
+  padding-left: 8px;
+  border-left: 2px solid var(--accent);
+}
+.rule-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rule-group-head .segmented {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-bottom: 0;
+}
+/* Beide Wahlen gleich breit und umbrechend: Auf schmalen Handys passt „Alle müssen erfüllt sein“ sonst nicht. */
+.rule-group-head .segmented button {
+  flex: 1 1 0;
+  white-space: normal;
+}
+/* Ein fieldset ist sonst mindestens so breit wie sein Inhalt und schöbe den Editor über den Rand. */
+.role-admission {
+  min-width: 0;
+}
+.rule-condition {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+}
+.rule-fields {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rule-fields .field {
+  flex: 1 1 10rem;
+  min-width: 0;
+  margin: 0;
+}
+.rule-joiner {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-align: center;
+  list-style: none;
+}
+.rule-add {
+  margin: 0;
+}
+.rule-sentence {
+  margin: 0;
+}
+.rule-result-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rule-result-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.rule-result-group {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-left: 8px;
+  border-left: 2px solid var(--line-strong);
+}
+.rule-mark {
+  flex: 0 0 1.2em;
+  text-align: center;
+  color: var(--muted);
+}
+.rule-fulfilled > .rule-mark {
+  color: var(--good);
+}
+.rule-result-list .rule-joiner {
+  text-align: left;
+  padding-left: calc(1.2em + 8px);
+}
+
+/* „Einrichten auf“ (Einrichten je Sprache): oben auf Seiten mit eigenen Namen */
+.edit-lang {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+}
+.edit-lang p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* Einstellungen → Sprachen → Übersetzungen: je Art ein aufklappbarer Abschnitt, je Name Basissprache und Feld */
+.translation-group {
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-2);
+}
+.translation-group > summary {
+  cursor: pointer;
+  padding: var(--space-2) 0;
+}
+.translation-row {
+  margin-top: var(--space-2);
+}
+@media (min-width: 900px) {
+  .translation-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-3);
+  }
+}
+/* Seiten und Nachrichten am Brett: je Inhalt Titel, Stand und Knopf; geöffnet das Formular Block für Block */
+.translation-blocks {
+  margin-top: var(--space-3);
+}
+.translation-blocks-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.translation-blocks-head .btn {
+  margin-left: auto;
+}
+.translation-blocks .blocks-translation {
+  margin-top: var(--space-2);
+}
+
+/* Inhalte je Sprache (PR 9b): Hinweis „Nur auf Deutsch verfügbar“ und Blöcke in einer weiteren Sprache schreiben */
+.untranslated-note {
+  margin: 0 0 0.75rem;
+  font-style: italic;
+}
+.blocks-translator {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.block-translate .row-sub {
+  margin-bottom: 0.5rem;
+}
+.block-german {
+  margin-bottom: 0.5rem;
+}
+.block-german > summary {
+  cursor: pointer;
+}
+/* Schwarzes Brett (PR 9c): Fassung in einer weiteren Sprache, aufklappbar unter dem Inhalt */
+.board-translation {
+  margin: 0 0 1rem;
+}
+.board-translation > summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+
+/* Listen zum Ausfüllen (Issue #572, views/Listen.tsx): je Zeile eine Karte mit den Feldern zum Eintragen */
+.fill-row-own {
+  border-left: 4px solid var(--accent);
+}
+.fill-cells {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 8px;
+}
+.fill-cells .fill-cell {
+  flex: 1 1 180px;
+  margin: 0;
+}
+.fill-cells .toggle.fill-cell {
+  align-self: flex-end;
+}
+
+/* Arbeitsdienste: Beschreibung mit Zeilenumbrüchen, Namen der Personen als schlichte Liste, Stand je Person in der Verwaltung */
+.work-duty-desc {
+  white-space: pre-line;
+  margin: 0;
+}
+.work-duty-people {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.work-duty-people > li + li {
+  margin-top: 6px;
+}
+.work-duty-person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.work-duty-person select {
+  width: auto;
+}
+
+/* KI-Assistent verbinden: Bereiche anhaken */
+fieldset.ai-consent-areas {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+fieldset.ai-consent-areas legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.ai-consent-area-actions {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+/* Zweiter Faktor (Meins → Konto) */
+.qr-code {
+  display: block;
+  width: min(100%, 14rem);
+  margin-inline: auto;
+  border-radius: 0.5rem;
+}
+.recovery-codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

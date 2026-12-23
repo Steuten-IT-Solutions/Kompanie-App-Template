@@ -15,7 +15,7 @@ const gruppe: Gruppe = async (f) => {
   const ausschnitt = async (name: string, teil: Locator) => {
     const stil = await p.addStyleTag({ content: '.topbar, .tabbar { visibility: hidden !important; }' });
     await f.foto(name, teil);
-    await stil.evaluate((el) => el.remove());
+    await stil.evaluate((el) => (el as Element).remove());
   };
 
   // Gast: Startseite, öffentliche Termine, News, Anmelden, App installieren
@@ -79,10 +79,7 @@ const gruppe: Gruppe = async (f) => {
     await p.locator('.account-fold > h3').getByRole('button', { name, exact: true }).click();
   }
   await ausschnitt('geburtstage-eintragen', p.locator('.birthday-card'));
-  await ausschnitt('anmelden-und-konto-passwort', p.locator('.account-fold').filter({ hasText: 'Aktuelles Passwort' }));
-  await p.locator('.meins-menu .admin-menu-toggle').click();
-  await expect(p.locator('.admin-menu-list')).toBeVisible();
-  await f.foto('anmelden-und-konto-menue');
+  await ausschnitt('anmelden-und-konto-passwort', p.locator('.account-fold').filter({ hasText: 'Neues Passwort wiederholen' }));
 
   await f.oeffnen('galerie');
   await f.foto('galerie');

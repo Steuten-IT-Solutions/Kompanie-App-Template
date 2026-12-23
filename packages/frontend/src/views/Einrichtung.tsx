@@ -2,7 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { api, applyFeatures, config, refreshRoles, type AdminSettings, type Feature } from '../api';
 import { navigate } from '../router';
 import { ErrorBox, Loading, useAsync } from '../ui';
-import { Calendar, FeatureSwitches, Gallery, GoogleAccess, Legal, News } from './Einstellungen';
+import { FeatureSwitches } from './einstellungen/Bereiche';
+import { Gallery } from './einstellungen/Galerie';
+import { GoogleAccess } from './einstellungen/Google';
+import { Legal, News } from './einstellungen/Inhalte';
+import { Calendar } from './einstellungen/Kalender';
 import { MemberImport } from './MitgliederImport';
 import { t } from '../i18n';
 

@@ -9,7 +9,7 @@ Hier siehst du, bei welchen Terminen du als anwesend, entschuldigt oder fehlend 
 ![Die eigene {bereich.attendance} mit Summen und Terminen](bild:meine-anwesenheit)
 
 ## So öffnest du die Seite
-Tippe unten auf **Meins**. Tippe dann oben auf das Menü und wähle **{bereich.attendance}**.
+Tippe unten auf **Meins**. Tippe dann oben auf den Tab **{bereich.attendance}**.
 
 ## Was du hier siehst
 - **Summen**: oben, z. B. „2 anwesend · 0 entschuldigt · 1 fehlt“.

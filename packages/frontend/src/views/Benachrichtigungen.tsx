@@ -166,7 +166,7 @@ function PushCard({ onToast }: { onToast: (msg: string) => void }) {
     const next = status.types.map((t) => t.key).filter((k) => (k === key ? on : types.includes(k)));
     setTypes(next);
     if (active) {
-      run(async () => {
+      void run(async () => {
         const sub = await api.pushUpdate(device, { types: next });
         setStatus({ ...status, subscription: sub });
       });
@@ -176,7 +176,7 @@ function PushCard({ onToast }: { onToast: (msg: string) => void }) {
   const toggleDetails = (on: boolean) => {
     setDetails(on);
     if (active) {
-      run(async () => {
+      void run(async () => {
         const sub = await api.pushUpdate(device, { details: on });
         setStatus({ ...status, subscription: sub });
       });

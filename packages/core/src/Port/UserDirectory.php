@@ -80,6 +80,14 @@ interface UserDirectory
      */
     public function setPasswordHash(int $id, string $passwordHash): void;
 
+    /**
+     * IDs der Konten zu einer Eingabe wie bei der Anmeldung: das mit diesem Benutzernamen, sonst alle mit dieser
+     * E-Mail-Adresse (Groß- und Kleinschreibung egal); ohne stillgelegte Konten (deactivate).
+     *
+     * @return list<int>
+     */
+    public function idsForLogin(string $loginOrEmail): array;
+
     public function loginExists(string $login): bool;
 
     public function emailExists(string $email): bool;

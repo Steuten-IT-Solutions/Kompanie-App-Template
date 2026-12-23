@@ -17,6 +17,7 @@ import { boardReadable, canManagePolls, canPostBoard, pollsVisible } from './boa
 import { ErrorBoundary, lazyView, Loading } from './ui';
 import { forgetPushOnLogout } from './push';
 import { endPreview, previewRole, PUBLIC_PREVIEW, stopPreview } from './preview';
+import { useViewTitle } from './pageTitle';
 import { goBack, navigate, redirect, startOver, useRoute, viewKey } from './router';
 import { focusId } from './focus';
 import { AdminBack, adminTabs } from './adminNav';
@@ -55,6 +56,7 @@ import { CONNECTION_CHANGED, isStale } from './connection';
 // Der Service Worker speichert alle Teile trotzdem vorab, damit sie auch offline da sind.
 const Anmelden = lazyView(() => import('./views/Anmelden'));
 const Registrieren = lazyView(() => import('./views/Registrieren'));
+const PasswortVergessen = lazyView(() => import('./views/PasswortVergessen'));
 const KiZugang = lazyView(() => import('./views/KiZugang'));
 const Galerie = lazyView(() => import('./views/Galerie'));
 const GalerieEinreichungen = lazyView(() => import('./views/GalerieEinreichungen'));
@@ -126,6 +128,7 @@ type View =
   | 'installieren'
   | 'anmelden'
   | 'registrieren'
+  | 'passwort'
   | 'ki-zugang'
   | 'einstellungen'
   | 'einrichtung'
@@ -155,6 +158,7 @@ const VIEWS: View[] = [
   'installieren',
   'anmelden',
   'registrieren',
+  'passwort',
   'ki-zugang',
   'einstellungen',
   'einrichtung',
@@ -216,11 +220,18 @@ const titles = (): Record<View, string> => ({
   installieren: t('App installieren'),
   anmelden: t('Anmelden'),
   registrieren: t('Zugang beantragen'),
+  passwort: t('Passwort vergessen'),
   'ki-zugang': t('KI-Assistent verbinden'),
   einstellungen: t('Einstellungen'),
   einrichtung: t('Einrichtung'),
   hilfe: t('Hilfe'),
 });
+
+/** Name der Ansicht: Überschrift der Seite und Titel des Browser-Tabs. */
+function ViewTitle({ title }: { title: string }) {
+  useViewTitle(title);
+  return <h1 className="topbar-title">{title}</h1>;
+}
 
 /** Kopfzeile: zwischen hell und dunkel wechseln (feste Wahl und „Wie Gerät“ unter Meins → Konto). */
 function ThemeButton() {
@@ -479,6 +490,8 @@ export default function App({ notice = null }: { notice?: string | null }) {
     anmelden: !user && config?.auth.mode === 'form',
     // Zugang beantragen (Issue #314): auch der Link aus der Mail (bestaetigen/<token>) und der Stand der Anfrage
     registrieren: !!config?.registration || path[1] === 'bestaetigen' || path[1] === 'stand',
+    // Passwort vergessen (eigenständige Version mit Mailversand): Link anfordern, mit dem Link aus der Mail auch angemeldet
+    passwort: !!config?.passwordReset && (!user || !!path[1]),
     // Anmeldung eines KI-Assistenten (Plan „MCP-Server“): zustimmen nur angemeldet
     'ki-zugang': !!user && !!path[1],
     einstellungen: can('manage_settings'),
@@ -678,24 +691,26 @@ export default function App({ notice = null }: { notice?: string | null }) {
     <header className="topbar">
       <img src={logoUrl} alt="" className="logo" />
       <div className="topbar-text">
-        <div className="topbar-title">{title}</div>
+        <ViewTitle title={title} />
         <div className="topbar-sub">{user ? greeting(user.name) : brand.name}</div>
       </div>
-      {!['anmelden', 'einrichtung'].includes(tab) && !(tab === 'registrieren' && path[1] === 'bestaetigen') && (
-        <button
-          className="btn btn-link topbar-share"
-          onClick={() => void shareLink(pageUrl, `${brand.shortName}: ${title}`, showToast)}
-          aria-label={t('Link zu dieser Seite teilen')}
-          title={t('Link zu dieser Seite teilen')}
-        >
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-            <path
-              d="M18 16.1c-.8 0-1.5.3-2 .8l-7.1-4.2c.1-.2.1-.5.1-.7s0-.5-.1-.7l7-4.1c.5.5 1.3.8 2.1.8 1.7 0 3-1.3 3-3s-1.3-3-3-3-3 1.3-3 3c0 .2 0 .5.1.7l-7 4.1C7.5 9.3 6.8 9 6 9c-1.7 0-3 1.3-3 3s1.3 3 3 3c.8 0 1.5-.3 2-.8l7.1 4.2c-.1.2-.1.4-.1.6 0 1.6 1.3 2.9 2.9 2.9s2.9-1.3 2.9-2.9-1.2-2.9-2.8-2.9z"
-              fill="currentColor"
-            />
-          </svg>
-        </button>
-      )}
+      {!['anmelden', 'einrichtung'].includes(tab) &&
+        !(tab === 'registrieren' && path[1] === 'bestaetigen') &&
+        !(tab === 'passwort' && path[1]) && (
+          <button
+            className="btn btn-link topbar-share"
+            onClick={() => void shareLink(pageUrl, `${brand.shortName}: ${title}`, showToast)}
+            aria-label={t('Link zu dieser Seite teilen')}
+            title={t('Link zu dieser Seite teilen')}
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path
+                d="M18 16.1c-.8 0-1.5.3-2 .8l-7.1-4.2c.1-.2.1-.5.1-.7s0-.5-.1-.7l7-4.1c.5.5 1.3.8 2.1.8 1.7 0 3-1.3 3-3s-1.3-3-3-3-3 1.3-3 3c0 .2 0 .5.1.7l-7 4.1C7.5 9.3 6.8 9 6 9c-1.7 0-3 1.3-3 3s1.3 3 3 3c.8 0 1.5-.3 2-.8l7.1 4.2c-.1.2-.1.4-.1.6 0 1.6 1.3 2.9 2.9 2.9s2.9-1.3 2.9-2.9-1.2-2.9-2.8-2.9z"
+                fill="currentColor"
+              />
+            </svg>
+          </button>
+        )}
       <button
         className={`btn btn-link topbar-help ${tab === 'hilfe' ? 'active' : ''}`}
         onClick={() => {
@@ -752,13 +767,13 @@ export default function App({ notice = null }: { notice?: string | null }) {
           {t('Schlechte Verbindung – angezeigt werden die zuletzt geladenen Daten.')}
         </div>
       )}
-      {!['installieren', 'anmelden', 'registrieren', 'ki-zugang', 'einstellungen', 'einrichtung'].includes(tab) && (
+      {!['installieren', 'anmelden', 'registrieren', 'passwort', 'ki-zugang', 'einstellungen', 'einrichtung'].includes(tab) && (
         <InstallBanner onToast={showToast} />
       )}
       {/* Gleich nach der Anmeldung, auf jeder Seite (auch nach einem geteilten Link): Benachrichtigungen anbieten */}
       {user &&
         !config.setupPending &&
-        !['anmelden', 'registrieren', 'ki-zugang', 'einrichtung', 'benachrichtigungen', 'installieren'].includes(tab) && (
+        !['anmelden', 'registrieren', 'passwort', 'ki-zugang', 'einrichtung', 'benachrichtigungen', 'installieren'].includes(tab) && (
           <PushHint onToast={showToast} />
         )}
 
@@ -864,6 +879,7 @@ export default function App({ notice = null }: { notice?: string | null }) {
             {tab === 'installieren' && <Installieren onToast={showToast} />}
             {tab === 'anmelden' && <Anmelden />}
             {tab === 'registrieren' && <Registrieren path={path.slice(1)} />}
+            {tab === 'passwort' && <PasswortVergessen token={path[1]} />}
             {tab === 'ki-zugang' && path[1] && <KiZugang requestKey={path[1]} />}
             {tab === 'einstellungen' && <Einstellungen path={path.slice(1)} onToast={showToast} />}
             {tab === 'einrichtung' && <Einrichtung onToast={showToast} />}

@@ -27,6 +27,65 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ## [Unveröffentlicht]
 
+## [0.18.0] – 2026-12-23
+
+### Neu
+- **Was ist neu zeigt auch neuere Versionen**: Unter [Einstellungen → Was ist neu](app:einstellungen/neuerungen) stehen
+  jetzt auch die Änderungen von Versionen, die es schon gibt, die bei euch aber noch nicht installiert sind. So seht ihr
+  vor einem Update, was es bringt. Sie tragen das Zeichen **noch nicht installiert**, die laufende Version das Zeichen
+  **installiert**, auch wenn sie eine Vorabversion ist. Vorabversionen erscheinen nur, wenn ihr sie unter
+  [Einstellungen → Zustand und Updates](app:einstellungen/zustand) eingeschaltet habt.
+- **Hinweis, wenn die Datensicherung veraltet ist oder scheitert**: Wer die Einstellungen verwalten darf, bekommt jetzt
+  von selbst eine Benachrichtigung, wenn die letzte Sicherung außerhalb des Servers über 30 Tage alt ist oder eine
+  automatische Sicherung nicht klappt. Bisher stand das nur unter
+  [Einstellungen → Zustand und Updates](app:einstellungen/zustand).
+- **Passwort vergessen per E-Mail**: In der eigenständigen Version können Mitglieder ihr Passwort jetzt selbst neu
+  festlegen. Im Anmeldeformular steht dafür **Passwort vergessen?**, der Link kommt per Mail und gilt 60 Minuten. Nötig
+  sind ein eingerichteter [Mailversand](app:einstellungen/email) und eine E-Mail-Adresse beim Konto. Ein neues
+  Startpasswort durch Admins geht weiterhin.
+- **Angemeldete Geräte sehen und abmelden**: In der eigenständigen Version zeigt [Meins → Konto](app:meins/konto) unter
+  **Angemeldete Geräte**, auf welchen Geräten man angemeldet ist und wann sie zuletzt benutzt wurden. Einzelne oder alle
+  anderen lassen sich dort abmelden, z. B. nach dem Verlust eines Handys.
+- **Zweiter Faktor bei der Anmeldung**: In der eigenständigen Version können alle ihre Anmeldung unter
+  [Meins → Konto](app:meins/konto) zusätzlich mit einem Code aus einer Authenticator-App schützen. Dazu gibt es zehn
+  Ersatzcodes für den Fall, dass das Handy fehlt. Admins können ihn bei anderen zurücksetzen. Er ist freiwillig.
+- **Einstellungen durchsuchen**: Die [Einstellungen](app:einstellungen) haben oben ein Suchfeld. Es findet die Seite auch
+  über das, was dort einzustellen ist, z. B. „SMTP“, „Backup“ oder „Terminarten“.
+
+### Geändert
+- **Meins mit Tabs statt Aufklappmenü**: Oben unter **Meins** stehen jetzt alle eigenen Bereiche als Tabs mit Symbol und
+  Name, z. B. Übersicht, Punkte und Konto. Man sieht sie auf einen Blick und wechselt mit einem Tipp, ohne erst ein Menü
+  aufzuklappen. Auf dem Handy stehen sie bei vielen Bereichen in zwei Zeilen, am Computer in einer.
+- **Eintritt pflegt nur noch die Verwaltung**: Mitglieder können ihren Eintritt nicht mehr selbst eintragen, ändern oder
+  ausblenden; sie sehen ihn unter [Meins](app:meins). **Der Eintritt ist damit bei allen
+  öffentlich:** Er steht in der Mitgliederliste auf der Seite des Mitglieds, auch ohne Anmeldung und auch, wenn er bisher
+  ausgeblendet war. Eintragen und ändern kann ihn, wer Mitglieder anlegen darf, unter
+  [Verwaltung → Mitglieder](app:verwaltung/mitglieder) beim jeweiligen Mitglied.
+
+### Behoben
+- **Abgemeldete Ansicht nach der Anmeldung**: Sehr selten blieb direkt nach der Anmeldung oder nach geänderten Rechten
+  beim nächsten Öffnen die alte Ansicht stehen, bis man die App selbst neu lud. Die App versucht es jetzt von selbst noch
+  einmal.
+- **Keine Überbuchung bei begrenzten Plätzen**: Sagten bei einem Termin mit begrenzten Plätzen mehrere Personen im selben
+  Augenblick zu, konnten mehr Zusagen entstehen als Plätze da waren. Jetzt bekommt jeden Platz nur eine Person, die
+  anderen kommen auf die Warteliste.
+- **Listen mit der Tastatur bedienen**: Zeilen in Listen, z. B. unter [Verwaltung → Mitglieder](app:verwaltung/mitglieder)
+  oder im Handbuch, lassen sich jetzt auch mit der Tabulator- und der Eingabetaste und mit einem Screenreader öffnen.
+- **Name der Seite im Browser-Tab**: Tabs, Verlauf und Lesezeichen nennen jetzt die geöffnete Seite, z. B. „Termine“,
+  statt überall nur den Namen der Kompanie.
+- **Bestätigungslink noch einmal öffnen**: Wer den Link aus der Mail zur Anfrage auf einen Zugang ein zweites Mal öffnet,
+  sieht jetzt, dass die Adresse bestätigt ist und die Anfrage wartet. Bisher hieß es, der Link sei ungültig.
+- **Hinweis bei falscher Internetadresse**: Eine unvollständige Adresse in den Einstellungen oder an einem Termin meldete
+  „Es ist ein Fehler aufgetreten“. Jetzt steht dort, was falsch ist.
+- **Inaktive Einträge besser lesbar**: Inaktive Titel, Dienstgrade, Kompanien und Katalogeinträge waren zu blass.
+
+### Sicherheit
+- **KI-Zugang besser geschützt**: Fremde konnten mit vielen unbenutzten Einträgen verhindern, dass sich neue
+  KI-Assistenten verbinden. Jetzt ist die Zahl je Absender begrenzt, und nie benutzte Einträge weichen, wenn es zu viele
+  werden. Außerdem folgt die App keinen Weiterleitungen mehr, wenn sie die Angaben eines KI-Programms lädt.
+- **Baustein für den Mailversand aktualisiert**: Die eigenständige Version liefert PHPMailer 7.5.0 mit. Darin ist eine
+  Schwachstelle behoben, die die App nach unserer Prüfung nicht betraf.
+
 ## [0.17.0] – 2026-12-22
 
 ### Neu

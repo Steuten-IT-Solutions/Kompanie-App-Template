@@ -73,7 +73,7 @@ Für größere Änderungen tippst du beim Ort auf **Bearbeiten**, trägst die ne
 4. Trage bei Bedarf eine Notiz ein, z. B. „Größe 52“ oder „Säbel Nr. 12“.
 5. Tippe auf **Ausgeben**.
 
-Die Menge geht von diesem Ort ab. Die Person sieht ihre Ausrüstung unter **Meins → Meine Ausrüstung**.
+Die Menge geht von diesem Ort ab. Die Person sieht ihre Ausrüstung unter **Meins → Ausrüstung**.
 
 Ist das Material vorgemerkt und bliebe nach dem Ausgeben nicht mehr genug für die Vormerkungen, zeigt das Formular eine Warnung mit der Menge, die noch frei ist. Ausgeben geht trotzdem.
 
@@ -88,7 +88,7 @@ Mit einer Vormerkung hältst du Material für ein Mitglied an ganzen Tagen frei,
 
 Ist im Zeitraum nicht genug frei, meldet die App „Im Zeitraum sind nur … frei.“, und es gibt keine Vormerkung. Frei ist, was an allen Orten zusammen liegt, abzüglich dessen, was an einem Tag des Zeitraums schon vorgemerkt oder aus einer Vormerkung ausgegeben ist. Was ohne Vormerkung ausgegeben ist, liegt nicht mehr am Ort und zählt deshalb ohnehin nicht mit.
 
-Eine Vormerkung änderst du mit **Vormerkung bearbeiten** (Stift) und streichst sie mit **Stornieren** (Mülleimer), beides unter **Vorgemerkt für** oder unter **Vormerkungen**. Die Person sieht ihre Vormerkung unter **Meins → Meine Ausrüstung**. Benachrichtigungen gibt es dafür keine.
+Eine Vormerkung änderst du mit **Vormerkung bearbeiten** (Stift) und streichst sie mit **Stornieren** (Mülleimer), beides unter **Vorgemerkt für** oder unter **Vormerkungen**. Die Person sieht ihre Vormerkung unter **Meins → Ausrüstung**. Benachrichtigungen gibt es dafür keine.
 
 ### Vorgemerktes ausgeben
 Ab dem ersten Tag der Vormerkung steht bei ihr **heute abzuholen** und der Knopf **Jetzt ausgeben**.

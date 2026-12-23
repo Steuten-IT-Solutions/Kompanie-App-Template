@@ -1102,7 +1102,7 @@ final class BoardService
         return $data;
     }
 
-    /** @param array<string, mixed> $data */
+    /** @param array<mixed> $data */
     private static function json(array $data): string
     {
         return (string) json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

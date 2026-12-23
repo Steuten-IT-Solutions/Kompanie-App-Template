@@ -86,9 +86,9 @@ export function useOpenGroups() {
         if (!next.delete(key)) next.add(key);
         return next;
       }),
-    [],
+    [setOpen],
   );
-  const show = useCallback((key: string) => setOpen((o) => (o.has(key) ? o : new Set(o).add(key))), []);
+  const show = useCallback((key: string) => setOpen((o) => (o.has(key) ? o : new Set(o).add(key))), [setOpen]);
   return { isOpen: (key: string) => open.has(key), toggle, show };
 }
 
@@ -379,7 +379,7 @@ export default function Dokumente({ docId, onToast }: { docId?: number; onToast:
   useEffect(() => {
     let alive = true;
     for (const doc of data?.documents ?? []) {
-      isCached(doc).then((ok) => alive && ok && setOffline((o) => ({ ...o, [doc.id]: true })));
+      void isCached(doc).then((ok) => alive && ok && setOffline((o) => ({ ...o, [doc.id]: true })));
     }
     return () => {
       alive = false;

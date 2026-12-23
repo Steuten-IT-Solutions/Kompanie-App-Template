@@ -6,7 +6,7 @@ Here you see at which events you have been recorded as present, excused or absen
 ![Your own {bereich.attendance} with totals and events](bild:meine-anwesenheit)
 
 ## How to open this page
-Tap **My area** at the bottom. Then tap the menu at the top and choose **{bereich.attendance}**.
+Tap **My area** at the bottom. Then tap the **{bereich.attendance}** tab at the top.
 
 ## What you see here
 - **Totals**: at the top, e.g. “2 present · 0 excused · 1 absent”.

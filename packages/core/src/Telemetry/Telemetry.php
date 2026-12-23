@@ -305,7 +305,7 @@ final class Telemetry
         return $detail === '' ? $code : $code . ':' . $detail;
     }
 
-    /** @return array<string, array<string, array<string, int>>> Stunde => Code => Ursache => Anzahl, nur die letzten 24 Stunden */
+    /** @return array<int|string, array<string, array<string, int>>> Stunde => Code => Ursache => Anzahl, nur die letzten 24 Stunden */
     private function pruneDetails(mixed $raw, int $now): array
     {
         $out = [];
@@ -327,7 +327,7 @@ final class Telemetry
         return $out;
     }
 
-    /** @return array<string, array<string, int>> Stunde => Code => Anzahl, nur die letzten 24 Stunden und bekannte Codes */
+    /** @return array<int|string, array<string, int>> Stunde => Code => Anzahl, nur die letzten 24 Stunden und bekannte Codes */
     private function prune(mixed $raw, int $now): array
     {
         $out = [];

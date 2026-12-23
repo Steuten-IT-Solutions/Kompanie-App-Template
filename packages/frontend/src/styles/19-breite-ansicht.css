@@ -1,0 +1,354 @@
+/* ------------------------------------------------------------------ */
+/* Handy quer: flache Kopfleiste und Banner. Die Navigation links und  */
+/* den Inhalt über die ganze Breite teilt es sich mit dem Computer     */
+/* (Blöcke darunter).                                                  */
+/* ------------------------------------------------------------------ */
+@media (orientation: landscape) and (max-height: 520px) {
+  :root {
+    --content-pad-r: max(16px, env(safe-area-inset-right));
+  }
+  /* Kopfleiste einzeilig und nicht fest: Sie scrollt mit weg, der Inhalt bekommt die Höhe. */
+  .topbar {
+    /* relative statt sticky: scrollt mit weg, die Zierlinie (::after) bleibt an der Leiste */
+    position: relative;
+    gap: 10px;
+    padding: calc(6px + env(safe-area-inset-top)) var(--content-pad-r) 8px 16px;
+  }
+  .topbar .logo {
+    height: 32px;
+  }
+  .topbar-text {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .topbar-title {
+    flex: none;
+    max-width: 60%;
+    font-size: 1.1rem;
+  }
+  .topbar-sub {
+    min-width: 0;
+  }
+  /* Banner einzeilig: Titel und Weg zum Brett nebeneinander, das × rechts */
+  .board-banner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 16px;
+    align-items: center;
+    padding: 2px var(--content-pad-r) 2px 16px;
+  }
+  .board-banner > .board-entry {
+    grid-column: 1;
+    align-items: center;
+    padding: 0;
+  }
+  .board-entry {
+    min-height: 0;
+  }
+  .board-banner:not(:has(.board-more)) .board-banner-foot {
+    display: flex;
+  }
+  .board-dismiss {
+    min-height: 32px;
+  }
+  .board-banner-foot {
+    grid-column: 2;
+    grid-row: 1 / span 20;
+    flex-wrap: nowrap;
+  }
+  .board-banner-collapsed {
+    padding-right: var(--content-pad-r);
+  }
+  .install-hint {
+    padding: 4px var(--content-pad-r) 4px 16px;
+  }
+  .install-hint-logo {
+    height: 28px;
+    max-width: 42px;
+  }
+  .install-hint-text span {
+    display: none;
+  }
+  .offline {
+    padding: 6px var(--content-pad-r) 6px 16px;
+  }
+  /* Fenster (Sheet): ganz auf den niedrigen Bildschirm */
+  .sheet-backdrop {
+    padding: 8px;
+  }
+  .sheet {
+    max-height: calc(100vh / var(--kompanie-zoom, 1) - 16px);
+    max-height: calc(100dvh / var(--kompanie-zoom, 1) - 16px);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Navigation als Leiste links: Handy quer und Computer (ab 900 px     */
+/* breit), dort ist die Höhe knapp und die Breite reichlich.           */
+/* ------------------------------------------------------------------ */
+@media (orientation: landscape) and (max-height: 520px), (min-width: 900px) and ((orientation: portrait) or (min-height: 521px)) {
+  :root {
+    /* Die Tab-Leiste steht links; unten braucht nichts mehr Platz (.app, .toast, .list-save, Jahresübersicht). */
+    --tabbar-h: 0px;
+    --rail-w: 76px;
+  }
+  .app {
+    padding-left: calc(var(--rail-w) + env(safe-area-inset-left));
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .tabbar {
+    top: 0;
+    right: auto;
+    flex-direction: column;
+    justify-content: space-around;
+    width: calc(var(--rail-w) + env(safe-area-inset-left));
+    height: auto;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left);
+    overflow-y: auto;
+    scrollbar-width: none;
+    background: linear-gradient(90deg, var(--bar-top), var(--bar-bottom));
+    border-top: 0;
+    border-right: 3px solid var(--accent);
+  }
+  .tabbar button,
+  .tabbar button:first-child:nth-last-child(n + 6),
+  .tabbar button:first-child:nth-last-child(n + 6) ~ button,
+  .tabbar button:first-child:nth-last-child(n + 7),
+  .tabbar button:first-child:nth-last-child(n + 7) ~ button {
+    flex: 1 1 0;
+    min-height: 44px;
+    gap: 2px;
+    padding: 0 3px;
+    font-size: 0.58rem;
+    letter-spacing: 0.02em;
+  }
+  .tabbar button svg {
+    width: 22px;
+    height: 22px;
+  }
+  /* Markierung des aktiven Tabs am rechten Rand statt oben */
+  .tabbar button.active::before {
+    top: 22%;
+    bottom: 22%;
+    left: auto;
+    right: 0;
+    width: 3px;
+    height: auto;
+    border-radius: 3px 0 0 3px;
+  }
+  /* Fest positionierte Hinweise mittig über dem Inhalt, nicht über der Leiste */
+  .toast,
+  .yg-detail {
+    left: calc(50% + (var(--rail-w) + env(safe-area-inset-left)) / 2);
+  }
+  .yg-detail {
+    width: min(760px, calc(100% - var(--rail-w) - env(safe-area-inset-left) - 32px));
+  }
+}
+/* Am Computer ist die Leiste hoch genug: Punkte oben untereinander statt über die ganze Höhe verteilt, etwas breiter
+   und mit größerer Schrift. */
+@media (min-width: 900px) and ((orientation: portrait) or (min-height: 521px)) {
+  :root {
+    --rail-w: 88px;
+  }
+  .tabbar {
+    justify-content: flex-start;
+  }
+  .app .tabbar button,
+  .app .tabbar button:first-child:nth-last-child(n + 6),
+  .app .tabbar button:first-child:nth-last-child(n + 6) ~ button,
+  .app .tabbar button:first-child:nth-last-child(n + 7),
+  .app .tabbar button:first-child:nth-last-child(n + 7) ~ button {
+    flex: none;
+    min-height: 72px;
+    gap: 4px;
+    font-size: 0.62rem;
+  }
+  .app .tabbar button svg {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Breite Ansicht: Handy quer sowie Tablet und Computer ab 900 px      */
+/* (dieselbe Grenze wie die Kachel-Seiten oben). Inhalt über die ganze */
+/* Breite, Listen in Spalten, Lesetexte und Listen zum Ziehen begrenzt.*/
+/* ------------------------------------------------------------------ */
+@media (orientation: landscape) and (max-height: 520px), (min-width: 900px) and ((orientation: portrait) or (min-height: 521px)) {
+  /* Inhalt über die ganze Breite */
+  .content {
+    max-width: none;
+    padding: 14px var(--content-pad-r) 20px 16px;
+  }
+  .member-detail,
+  .member-page {
+    margin-right: calc(-1 * var(--content-pad-r));
+    padding-right: var(--content-pad-r);
+  }
+
+  /* Kartenlisten in Spalten (bei 844 px zwei). Aufgeklappte Karten nehmen die ganze Zeile. Sortierbare Listen (Ziehen
+     nach oben und unten) bleiben einspaltig. */
+  .card-list,
+  .poll-list,
+  .install-steps,
+  .status-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+    align-items: start;
+    gap: 10px 12px;
+  }
+  .card-list:has(.drag-handle),
+  .card-list.list-rows,
+  .card-list.list-columns,
+  .office-import-rows {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .poll-list > :not(.poll-list-item),
+  .card-list > .list-divider,
+  .card-list > .event.open,
+  .card-list > .inventory-group:has(> .inventory-group-head[aria-expanded='true']) {
+    grid-column: 1 / -1;
+  }
+  .office-group {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+    align-items: start;
+    column-gap: 12px;
+  }
+  .office-group > .section-title,
+  .office-group > .office-card.open {
+    grid-column: 1 / -1;
+  }
+  .album-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .photo-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  /* Formulare: je zwei Felder nebeneinander; Gruppen, Textfelder, Hinweise und Knöpfe über die ganze Breite */
+  .form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 16px;
+    align-items: start;
+  }
+  .form > * {
+    grid-column: 1 / -1;
+  }
+  .form > .field:not(fieldset):not(:has(textarea, .rich-editor, .mail-recipient-box, .picker)) {
+    grid-column: auto;
+  }
+  .form.login {
+    display: flex;
+    width: 100%;
+    max-width: 420px;
+    margin-inline: auto;
+  }
+
+  /* Lesetexte: Zeilen nicht länger als gut lesbar */
+  .news-article,
+  .hilfe-text,
+  .lizenz-text,
+  .changelog-text {
+    max-width: 760px;
+    margin-inline: auto;
+  }
+
+  /* Haken-Listen (Bereiche, Bericht, Benachrichtigungen, Zusatzrollen) in Spalten statt einer langen Spalte */
+  .feature-list,
+  .push-types,
+  .toggle-grid,
+  .extra-roles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+    column-gap: 24px;
+    align-items: start;
+  }
+  .toggle-grid {
+    row-gap: var(--space-3);
+  }
+  .extra-roles > :not(.toggle) {
+    grid-column: 1 / -1;
+  }
+  /* Änderungen: Auswahl (Zeitraum, Wer, Bereich) in einer Zeile */
+  .changes .settings-section:has(> .usage-range) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+    gap: 0 16px;
+    align-items: start;
+  }
+  .changes .settings-section:has(> .usage-range) > :not(.field, .usage-range) {
+    grid-column: 1 / -1;
+  }
+  .changes .settings-section > .usage-range {
+    display: contents;
+  }
+  .changes .settings-section > .field select {
+    width: 100%;
+  }
+  /* Nutzung: vier Kennzahlen in einer Reihe */
+  .usage-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  /* Was ist neu: die ganze Karte so breit wie der Lesetext, mittig */
+  .changelog-version {
+    max-width: 760px;
+    margin-inline: auto;
+  }
+  /* Profil zweispaltig; die erste Überschrift rechts ohne Abstand nach oben, damit beide Spalten oben bündig sind */
+  .member-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
+    align-items: start;
+  }
+  .member-col {
+    display: block;
+    min-width: 0;
+  }
+  .member-col > :first-child > .section-title:first-child {
+    margin-top: 0;
+  }
+
+  /* Listen zum Ziehen (dragSort.tsx) bleiben einspaltig; damit Name und Wert nah beieinander stehen, höchstens 960 px
+     und mittig, ebenso Einstellungen, die nur aus so einer Liste bestehen (Navigation, Rollen). */
+  .card-list:has(.drag-handle),
+  .settings-section:has(.card-list .drag-handle) {
+    width: 100%;
+    max-width: 960px;
+    margin-inline: auto;
+  }
+}
+
+/* Nur Tablet und Computer: etwas mehr Rand, Formulare mit drei oder vier kurzen Feldern je Zeile, Alben und Bilder
+   nach der Breite. */
+@media (min-width: 900px) and ((orientation: portrait) or (min-height: 521px)) {
+  :root {
+    --content-pad-r: 24px;
+  }
+  .content {
+    padding: 18px 24px 24px;
+  }
+  /* Neben der Leiste links bleiben bei 1440 px noch vier Karten je Zeile */
+  .card-list,
+  .poll-list,
+  .install-steps,
+  .status-list,
+  .office-group {
+    grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  }
+  .form {
+    grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  }
+  .album-grid {
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  }
+  .photo-grid {
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  }
+}

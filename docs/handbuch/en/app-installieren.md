@@ -7,7 +7,7 @@ The app of {kompanie.name} runs in the browser and can be put on your home scree
 
 ## How to open this page
 - In the **Get the app on your phone** note, tap **Show me how** at the top.
-- With an account: tap **My area** at the bottom, choose **Account** in the menu at the top and tap **Install app**.
+- With an account: tap **My area** at the bottom, choose the **Account** tab at the top and tap **Install app**.
 
 ## What you see here
 - **Install app** (at the top): only appears if your browser offers installation directly (e.g. Chrome on Android). One tap is enough.

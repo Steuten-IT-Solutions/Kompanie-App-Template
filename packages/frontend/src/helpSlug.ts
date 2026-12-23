@@ -90,6 +90,8 @@ export function helpSlug(path: string[], ctx: HelpContext): string | null {
       return 'anmelden-und-konto';
     case 'anmelden':
       return 'anmelden';
+    case 'passwort':
+      return 'anmelden';
     case 'registrieren':
       return 'zugang-beantragen';
     case 'ki-zugang':

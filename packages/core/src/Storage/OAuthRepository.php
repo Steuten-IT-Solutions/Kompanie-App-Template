@@ -57,6 +57,12 @@ final class OAuthRepository
         $this->db->execute('DELETE FROM {oauth_clients} WHERE kind = ? AND COALESCE(last_used_at, created_at) < ?', [$kind, $before]);
     }
 
+    /** Selbst registrierte Programme, die vor $before eingetragen und nie verbunden wurden, entfernen. */
+    public function deleteNeverUsedClients(string $kind, int $before): void
+    {
+        $this->db->execute('DELETE FROM {oauth_clients} WHERE kind = ? AND last_used_at IS NULL AND created_at < ?', [$kind, $before]);
+    }
+
     public function createGrant(string $requestHash, string $clientId, string $redirectUri, string $codeChallenge, string $state, string $scope, int $expiresAt): void
     {
         $this->db->insert('oauth_grants', [

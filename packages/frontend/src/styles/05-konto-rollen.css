@@ -1,0 +1,275 @@
+/* Neu angelegtes Mitglied */
+.created {
+  padding: 18px;
+  border-color: var(--accent);
+}
+.created h2 {
+  margin: 0 0 8px;
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: 1.25rem;
+}
+.credentials {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 14px;
+  margin: 16px 0;
+  padding: 12px 14px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border: 1px dashed var(--accent);
+  border-radius: 10px;
+}
+.credentials dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  align-self: center;
+}
+.credentials dd {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+/* Konto */
+.account-card {
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.contact-list {
+  margin: 8px 0 12px;
+}
+.contact-list dt {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.contact-list dd {
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+.account-name {
+  margin: 0 0 2px;
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 1.4rem;
+}
+.logout {
+  margin-top: 24px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Dunkelmodus: helle Hinweisflächen abdunkeln */
+@media (prefers-color-scheme: dark) {
+  .install-hint {
+    background: var(--card);
+    color: var(--hint-text);
+    border-color: var(--line-strong);
+  }
+  .install-hint strong {
+    color: var(--hint-strong);
+  }
+  .offline {
+    background: #3a2c0c;
+    color: #f3dca4;
+    border-color: var(--line-strong);
+  }
+  .error {
+    background: #3d1a14;
+    color: #f6c7b9;
+    border-color: #6e2c15;
+  }
+  .badge-open {
+    background: #4a1e14;
+    color: #f6b8a6;
+  }
+  .badge-paid {
+    background: #163a24;
+    color: #9fdcb2;
+  }
+  .row::before {
+    background: var(--accent);
+    opacity: 0.7;
+  }
+  .segmented button.active {
+    background: var(--primary);
+  }
+}
+
+/* Rollen, Termine verwalten, News */
+.toggle {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 0.9rem;
+  color: var(--ink-2);
+  margin: 0 2px 14px;
+}
+.toggle input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--primary);
+}
+.role-control {
+  margin: -4px 0 16px;
+}
+.field-label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  margin-bottom: 6px;
+}
+.segmented::-webkit-scrollbar {
+  display: none;
+}
+.segmented.small {
+  margin-bottom: 0;
+}
+/* Fünf Rollen passen auf schmalen Handys nicht in eine Zeile: umbrechen statt abschneiden. */
+.role-control .segmented {
+  flex-wrap: wrap;
+}
+.role-control .segmented button {
+  flex: 1 0 auto;
+}
+.member-level {
+  margin: -8px 0 14px;
+}
+/* „Kalender abonnieren“ steht über den Knöpfen zum Pflegen und braucht denselben Abstand */
+.manage-events,
+.calendar-feed-open,
+.add-event {
+  margin-bottom: 16px;
+}
+.event-form {
+  margin-top: 12px;
+}
+
+/* Benachrichtigungen */
+.push-guest {
+  margin-top: 16px;
+}
+.push-types {
+  margin-top: 12px;
+}
+/* Bericht: Haken der Bereiche (am Computer in Spalten, Block „Breite Ansicht“) */
+.toggle-grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.push-card .btn + .btn {
+  margin-top: 8px;
+}
+textarea,
+input[type='time'],
+input[type='url'] {
+  width: 100%;
+  padding: 10px 12px;
+  min-height: 46px;
+  font: inherit;
+  color: inherit;
+  border-radius: 10px;
+  border: 1.5px solid var(--line-strong);
+  background: var(--card);
+}
+textarea {
+  resize: vertical;
+}
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85em;
+}
+
+.news-card {
+  overflow: hidden;
+}
+.news-image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-bottom: 3px solid var(--accent);
+}
+.news-body {
+  padding: 14px 16px 16px;
+}
+.news-date {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent-dark);
+  font-weight: 700;
+}
+.news-title {
+  margin: 4px 0 6px;
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: 1.3rem;
+  line-height: 1.2;
+}
+.news-excerpt {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 0.95rem;
+}
+.more {
+  margin-top: 14px;
+}
+/* Titelbild beim Schreiben im Format der Karte in der Liste (Issue #351) */
+.news-cover-preview {
+  overflow: hidden;
+  max-width: 420px;
+  margin: 4px 0 8px;
+}
+.news-cover-preview .news-image {
+  border-bottom: 0;
+}
+.news-article .news-hero {
+  width: 100%;
+  border-radius: var(--radius);
+  border: 2px solid var(--accent);
+  margin: 6px 0 14px;
+  display: block;
+}
+.news-headline {
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 1.7rem;
+  line-height: 1.15;
+  margin: 4px 0 14px;
+}
+.news-content {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  margin-bottom: 20px;
+}
+.news-content img,
+.news-content video,
+.news-content iframe {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+.news-content a {
+  color: var(--accent-text);
+}
+.news-content figure {
+  margin: 16px 0;
+}
+.news-content .wp-block-gallery,
+.news-content .wp-block-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+}

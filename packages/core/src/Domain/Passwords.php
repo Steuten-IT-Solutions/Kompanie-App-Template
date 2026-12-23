@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace KompanieApp\Core\Domain;
 
+use KompanieApp\Core\Http\ApiError;
+use KompanieApp\Core\I18n\I18n;
+
 /** Startpasswörter und Benutzernamen. */
 final class Passwords
 {
@@ -42,5 +45,20 @@ final class Passwords
     public static function validLogin(string $login): bool
     {
         return (bool) preg_match('/^[A-Za-z0-9._@-]{1,60}$/', $login);
+    }
+
+    /** Neues Passwort prüfen (Antrag, „Passwort vergessen“): gleiche Regeln wie beim Passwortwechsel (MemberService::changeOwnPassword). */
+    public static function check(string $password): void
+    {
+        if (mb_strlen($password) < self::MIN_LENGTH) {
+            throw ApiError::invalid(I18n::t('Das Passwort muss mindestens {min} Zeichen lang sein.', ['min' => self::MIN_LENGTH]));
+        }
+        if ($password !== trim($password)) {
+            throw ApiError::invalid(I18n::t('Das Passwort darf nicht mit Leerzeichen beginnen oder enden.'));
+        }
+        if (strlen($password) > 72) {
+            // bcrypt (PASSWORD_DEFAULT) wertet nur die ersten 72 Bytes aus.
+            throw ApiError::invalid(I18n::t('Das Passwort ist zu lang (höchstens 72 Zeichen ohne Umlaute).'));
+        }
     }
 }

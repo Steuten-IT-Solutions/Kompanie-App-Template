@@ -440,7 +440,7 @@ export default function DokumenteVerwalten({ onToast }: { onToast: (msg: string)
                     disabled={busy}
                     onClick={async () => {
                       const next = await promptAsk(t('Neuer Name der Kategorie'), c.title);
-                      if (next !== null && next.trim()) run(() => api.updateDocCategory(c.id, next.trim()), t('Kategorie umbenannt'));
+                      if (next !== null && next.trim()) void run(() => api.updateDocCategory(c.id, next.trim()), t('Kategorie umbenannt'));
                     }}
                   >
                     {t('Umbenennen')}

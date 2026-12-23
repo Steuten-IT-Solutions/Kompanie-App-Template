@@ -19,6 +19,8 @@ POST /mcp                         | Der MCP-Endpunkt selbst
 * /oauth/*                        | Anmeldung des KI-Assistenten (OAuth)
 GET /.well-known/*                | Metadaten für die Anmeldung des KI-Assistenten (OAuth)
 * /me/ai-access                   | KI-Zugänge verwaltet nur die Person selbst in der App, nie ein KI-Assistent
+* /me/devices                     | Angemeldete Geräte verwaltet nur die Person selbst in der App, nie ein KI-Assistent
+* /me/devices/*                   | Angemeldete Geräte verwaltet nur die Person selbst in der App, nie ein KI-Assistent
 * /admin/ai-access                | KI-Zugänge verwaltet nur die Person selbst in der App, nie ein KI-Assistent
 
 # Löschen (Entscheidung MCP-Plan, 22.11.2026)
@@ -34,6 +36,8 @@ PATCH /members/{id}/role          | Rollen und Rechte bleiben der App vorbehalte
 # Konten und Passwörter (Entscheidung MCP-Plan)
 PATCH /me/account                 | Konten ändern bleibt der App vorbehalten
 PATCH /members/{id}/account       | Konten ändern bleibt der App vorbehalten
+* /me/second-factor               | Zweiter Faktor der Anmeldung bleibt der App vorbehalten
+* /me/second-factor/*             | Zweiter Faktor der Anmeldung bleibt der App vorbehalten
 POST /me/password                 | Passwörter bleiben der App vorbehalten
 POST /members/{id}/password       | Passwörter bleiben der App vorbehalten
 POST /users*                      | Konten anlegen bleibt der App vorbehalten
@@ -114,7 +118,6 @@ GET /admin/gallery/albums         | Dieselbe Liste wie GET /gallery/albums (list
 
 [offen]
 PUT /me/birthday
-PUT /me/join-year
 POST /reports
 POST /reports/review/{id}/close
 POST /reports/review/{id}/forward
