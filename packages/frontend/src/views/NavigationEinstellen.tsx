@@ -68,6 +68,9 @@ const ICON_LABELS: Record<string, string> = {
 /** Ab so vielen Punkten unten (mit Verwaltung und Meins) wird es auf schmalen Handys eng (Issue #362). */
 const CROWDED = 8;
 
+/** Seiten, die in der App stehen können (ohne die nur für die Webseite); auch noch nicht veröffentlichte. */
+const pagesInApp = () => api.pages().then((list) => list.filter((p) => p.in_app !== false || !config?.features.website));
+
 /** Standardname eines Bereichs (kompanie.json bzw. Standard), ohne eigenen Namen der Installation. */
 function defaultLabel(target: string, pages: PageSummary[]): string {
   const sec = defaultSections;
@@ -112,7 +115,7 @@ export default function NavigationEinstellen({ onToast }: { onToast: (msg: strin
   const { data, error, loading, reload, setData } = useAsync(api.navigation, [], 'navigation');
   // Eigene Seiten (Issue #287): jede ist ein eigener Punkt; Titel aktuell vom Server (auch gerade angelegte).
   const pagesOn = !!config?.features.pages;
-  const pages = useAsync(pagesOn ? api.pages : () => Promise.resolve([] as PageSummary[]), [pagesOn]);
+  const pages = useAsync(pagesOn ? pagesInApp : () => Promise.resolve([] as PageSummary[]), [pagesOn]);
   if ((loading && !data) || (pages.loading && !pages.data)) return <Loading shape="form" />;
   if (error || !data) return <ErrorBox message={error ?? t('Die Navigation konnte nicht geladen werden.')} onRetry={reload} />;
   if (pages.error || !pages.data)
@@ -171,7 +174,7 @@ function Editor({
   );
   const editingGuest = who === 'guest';
   // Sehen Gäste den Punkt (Bereich an, Recht der Rolle Gast, bei eigenen Seiten deren Zielgruppe)?
-  const audience = new Map<string, string>(pages.map((p) => [pageTarget(p.id), p.audience]));
+  const audience = new Map<string, string>(pages.map((p) => [pageTarget(p.id), p.published === false ? 'draft' : p.audience]));
   const forGuests = (t: NavTarget): boolean =>
     isPageTarget(t) ? featureOn('pages') && pageAllowedForGuests(audience.get(t), guestCan) : targetAllowed(t, guestCan, featureOn);
   // Zur Auswahl steht nur, was in der gerade bearbeiteten Leiste erscheinen kann. Der Rest behält im Entwurf seinen Platz

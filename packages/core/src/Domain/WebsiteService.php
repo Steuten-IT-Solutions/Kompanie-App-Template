@@ -17,7 +17,7 @@ use KompanieApp\Core\Website\WebsiteRenderer;
  * Website for visitors (Issue #273, area website): pages of the App that the server renders as plain HTML at the
  * address of the association, without the App and without login.
  *
- * The website consists of own pages (PageService) with audience public. One is the home page, the others have an address
+ * The website consists of own pages (PageService), published and with audience public. One is the home page, the others have an address
  * of their own (slug) and may be in the menu. The website shows their blocks as a guest sees them, so nothing for members
  * only ever reaches it. Visitors get no cookies and nothing is loaded from other servers.
  *
@@ -25,9 +25,9 @@ use KompanieApp\Core\Website\WebsiteRenderer;
  * (Impressum und Datenschutz). Until both are there, only these two pages answer; the home page shows a placeholder.
  *
  * Setting website: home_page_id, imprint_page_id, privacy_page_id, pages (list of id, slug, menu in the order of the
- * menu), short (do short addresses work on this server?). Drafts follow.
+ * menu), short (do short addresses work on this server?). Only what is published reaches the website (PageService).
  *
- * @phpstan-type SitePage array{id: int, slug: string, menu: bool, title: string, public: bool}
+ * @phpstan-type SitePage array{id: int, slug: string, menu: bool, title: string, public: bool, published: bool}
  */
 final class WebsiteService
 {
@@ -83,30 +83,41 @@ final class WebsiteService
 
     /**
      * Pages of the website in the order of the menu; deleted ones are left out, those that are no longer public are
-     * marked. The home page is one of them, wherever it is in the list.
+     * marked (published false: a draft). The home page is one of them, wherever it is in the list.
      *
      * @return list<SitePage>
      */
     private function sitePages(): array
     {
         $rows = [];
-        foreach ($this->app->db->select('SELECT id, title, audience FROM {app_pages}') as $p) {
+        foreach ($this->app->db->select('SELECT id, title, audience, published FROM {app_pages}') as $p) {
             $rows[(int) $p['id']] = $p;
         }
+        $state = static fn (array $p): array => ['public' => self::isPublic($p), 'published' => (int) $p['published'] === 1];
         $out = [];
         foreach ((array) ($this->saved()['pages'] ?? []) as $entry) {
             $id = is_array($entry) ? (int) ($entry['id'] ?? 0) : 0;
             if (isset($rows[$id])) {
-                $out[] = ['id' => $id, 'slug' => (string) ($entry['slug'] ?? ''), 'menu' => ($entry['menu'] ?? false) === true, 'title' => (string) $rows[$id]['title'], 'public' => $rows[$id]['audience'] === 'public'];
+                $out[] = ['id' => $id, 'slug' => (string) ($entry['slug'] ?? ''), 'menu' => ($entry['menu'] ?? false) === true, 'title' => (string) $rows[$id]['title']] + $state($rows[$id]);
             }
         }
         // Chosen before there were further pages: only home_page_id is saved.
         $home = $this->homePageId();
         if ($home !== null && isset($rows[$home]) && !in_array($home, array_column($out, 'id'), true)) {
             $title = (string) $rows[$home]['title'];
-            array_unshift($out, ['id' => $home, 'slug' => $this->freeSlug($title, array_column($out, 'slug')), 'menu' => false, 'title' => $title, 'public' => $rows[$home]['audience'] === 'public']);
+            array_unshift($out, ['id' => $home, 'slug' => $this->freeSlug($title, array_column($out, 'slug')), 'menu' => false, 'title' => $title] + $state($rows[$home]));
         }
         return $out;
+    }
+
+    /**
+     * May the website show this page?
+     *
+     * @param array<string, mixed> $page audience, published
+     */
+    private static function isPublic(array $page): bool
+    {
+        return $page['audience'] === 'public' && (int) $page['published'] === 1;
     }
 
     /** @param array{id: int, slug: string, ...} $page */
@@ -161,8 +172,8 @@ final class WebsiteService
         $entry = $host->entryStatus();
         $rules = $host->shortAddressRules();
         $pages = [];
-        foreach ($this->app->db->select('SELECT id, title, audience FROM {app_pages} ORDER BY sort ASC, id ASC') as $p) {
-            if ($p['audience'] === 'public') {
+        foreach ($this->app->db->select('SELECT id, title, audience, published FROM {app_pages} ORDER BY sort ASC, id ASC') as $p) {
+            if (self::isPublic($p)) {
                 $pages[] = ['id' => (int) $p['id'], 'title' => (string) $p['title']];
             }
         }
@@ -233,9 +244,12 @@ final class WebsiteService
 
     private function requirePublic(int $id, bool $home = false): string
     {
-        $page = $this->app->db->selectOne('SELECT title, audience FROM {app_pages} WHERE id = ?', [$id]);
+        $page = $this->app->db->selectOne('SELECT title, audience, published FROM {app_pages} WHERE id = ?', [$id]);
         if ($page === null) {
             throw ApiError::invalid(I18n::t('Diese Seite gibt es nicht.'));
+        }
+        if ((int) $page['published'] !== 1) {
+            throw ApiError::invalid(I18n::t('„{title}“ ist noch ein Entwurf. Bitte die Seite zuerst veröffentlichen.', ['title' => (string) $page['title']]));
         }
         if ($page['audience'] !== 'public') {
             throw ApiError::invalid($home
@@ -339,7 +353,7 @@ final class WebsiteService
             return null;
         }
         $p = $this->app->db->selectOne('SELECT * FROM {app_pages} WHERE id = ?', [$id]);
-        if ($p === null || $p['audience'] !== 'public') {
+        if ($p === null || !self::isPublic($p)) {
             return null;
         }
         $blocks = \KompanieApp\Core\Domain\Blocks\Blocks::decode($p['blocks'] ?? null, (string) ($p['body'] ?? ''));

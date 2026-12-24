@@ -1149,6 +1149,10 @@ export const api = {
   page: (id: number) => request<PageDetail>('GET', `/pages/${id}`),
   /** Zum Bearbeiten: deutsche Fassung und die Fassungen je weiterer Sprache */
   pageSource: (id: number) => request<PageDetail>('GET', `/pages/${id}?source=1`),
+  /** Der Entwurf, wie er veröffentlicht aussähe (manage_pages) */
+  pagePreview: (id: number) => request<PageDetail>('GET', `/pages/${id}?draft=1`),
+  /** Zum Bearbeiten: der Entwurf (deutsch), sonst die veröffentlichte Fassung */
+  pageDraft: (id: number) => request<PageDetail>('GET', `/pages/${id}?source=1&draft=1`),
   createPage: (data: PageInput) => request<PageDetail>('POST', '/pages', data),
   updatePage: (id: number, data: PageInput) => request<PageDetail>('PATCH', `/pages/${id}`, data),
   deletePage: (id: number) => request<{ deleted: boolean }>('DELETE', `/pages/${id}`),

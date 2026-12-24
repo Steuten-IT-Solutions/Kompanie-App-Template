@@ -10,10 +10,10 @@ Hier legst du eigene Seiten an, zum Beispiel Geschichte, Festprogramm oder Anfah
 Tippe unten auf **Verwaltung**, dann auf **Einrichtungen** und auf den Knopf **{bereich.pages}**. Mit **‹ Einrichtungen** kommst du zurück. Auf jeder Seite führt dich außerdem der Knopf **{bereich.pages} verwalten** hierher.
 
 ## Was du hier siehst
-- Alle Seiten in ihrer Reihenfolge mit dem Titel, bei Seiten nur für Mitglieder mit dem Hinweis **nur Mitglieder**, und darunter, wann und von wem sie zuletzt geändert wurden.
+- Alle Seiten in ihrer Reihenfolge mit dem Titel, dazu Hinweise wie **nur Mitglieder**, **Entwurf**, **Entwurf noch nicht veröffentlicht** oder **nur Webseite**, und darunter, wann und von wem sie zuletzt geändert wurden.
 - Links der **Griff** (sechs Punkte) zum Verschieben.
 - Bei jeder Seite die runden Symbole **Bearbeiten** (Stift) und **Löschen** (Mülleimer).
-- Unten das Formular **Neue Seite** mit **Titel**, **Für wen?**, dem **Inhalt** aus Blöcken und **Anlegen**.
+- Unten das Formular **Neue Seite** mit **Titel**, **Für wen?**, dem **Inhalt** aus Blöcken, **Anlegen** und **Als Entwurf anlegen**.
 
 ## So gehst du vor
 ### Eine Seite anlegen
@@ -21,20 +21,32 @@ Tippe unten auf **Verwaltung**, dann auf **Einrichtungen** und auf den Knopf **{
 2. Wähle bei **Für wen?** **Nur Mitglieder** oder **Alle, auch ohne Anmeldung**.
 3. Schreibe unter **Inhalt** den Text in den ersten Block. Mit den Knöpfen über dem Feld formatierst du ihn (z. B. **Fett**, **Aufzählung**, **Link**, **Tabelle einfügen**). Mit **Bild einfügen** fügst du ein Bild ein.
 4. Weitere Blöcke fügst du mit **+ Block einfügen** (am Ende) oder **+ Block darunter einfügen** (unter einem Block) hinzu, siehe unten.
-5. Tippe auf **Anlegen**. Die Seite steht danach ganz unten in der Liste und erscheint als eigener Punkt in der Navigation.
+5. Tippe auf **Anlegen**. Die Seite steht danach ganz unten in der Liste und erscheint als eigener Punkt in der Navigation. Mit **Als Entwurf anlegen** siehst du sie erst einmal nur selbst, siehe unten.
 
 ### Eine Seite bearbeiten
 1. Tippe bei der Seite auf **Bearbeiten**.
 2. Ändere **Titel**, **Für wen?** oder die Blöcke unter **Inhalt**.
-3. Tippe auf **Speichern** (oder **Abbrechen**).
+3. Tippe auf **Speichern** (oder **Abbrechen**). Die Änderung ist sofort für alle zu sehen. Mit **Als Entwurf speichern** noch nicht.
 
 Hat jemand anderes die Seite gespeichert, während du sie bearbeitet hast, speichert die App deine Fassung nicht und sagt, wer sie geändert hat. Kopiere dann deine Änderungen, tippe auf **Neu laden** und trage sie noch einmal ein. Beim Neu laden gehen deine Änderungen verloren.
+
+### Einen Entwurf schreiben und veröffentlichen
+Einen Entwurf sehen nur Personen, die {bereich.pages} verwalten. So kannst du in Ruhe schreiben und dir das Ergebnis vorher ansehen.
+- **Neue Seite**: Tippe auf **Als Entwurf anlegen**. Die Seite steht mit dem Hinweis **Entwurf** in der Liste und fehlt in der Navigation.
+- **Bestehende Seite**: Tippe beim Bearbeiten auf **Als Entwurf speichern**. Alle anderen sehen weiter die veröffentlichte Fassung. In der Liste steht **Entwurf noch nicht veröffentlicht**.
+- **Ansehen**: Öffne die Seite in der App. Gibt es neben der veröffentlichten Fassung einen Entwurf, wechselst du oben mit **Entwurf ansehen** und **Veröffentlichte Fassung ansehen**.
+- **Veröffentlichen**: Tippe auf **Bearbeiten** und dann auf **Veröffentlichen**. Titel, **Für wen?** und Inhalt des Entwurfs gelten ab dann für alle.
+- **Verwerfen**: Tippe auf **Bearbeiten** und auf **Entwurf verwerfen**. Die veröffentlichte Fassung bleibt.
+- **Zurückziehen**: Soll eine veröffentlichte Seite wieder verschwinden, zum Beispiel ein altes Festprogramm, tippe auf **Bearbeiten** und auf **Zurückziehen**. Sie wird wieder ein Entwurf und lässt sich später erneut veröffentlichen.
+
+### Eine Seite nur auf der Webseite zeigen
+Diese Auswahl gibt es nur, wenn der Bereich **Webseite** eingeschaltet ist, und nur bei Seiten für alle. Wähle bei **Wo steht die Seite?** **Nur auf der Webseite**, zum Beispiel für ein Impressum. Die Seite hat dann keinen Punkt in der Navigation der App. Auf die Webseite selbst nimmst du sie unter **Verwaltung → Webseite** auf.
 
 ### Blöcke einfügen, verschieben und entfernen
 - Tippe auf **+ Block einfügen**. Im Fenster stehen die Arten des Blocks in Gruppen, jede mit Symbol und kurzer Erklärung; tippe die gewünschte an: unter **Text und Medien** **Text**, **Bild**, **Album** und **Dokument**, unter **Termine und Ablauf** **Countdown**, **Nächste Termine** und **Ablauf**, unter **Personen und Zahlen** **Ansprechpartner**, **Zahlen und Fakten** und **{bereich.sponsors}**, unter **Mitmachen und Links** **Umfrage**, **Knopf mit Link** und **Karte zur Anfahrt**, unter **Gestaltung** **Hinweis-Kasten** und **Trennlinie**. Mit **+ Block darunter einfügen** kommt der neue Block direkt unter einen bestehenden.
 - Mit **↑** und **↓** verschiebst du einen Block nach oben oder unten, mit **Entfernen** nimmst du ihn heraus.
 - Bei jedem Block wählst du, für wen er ist: **Für alle, die die Seite sehen** oder **Nur Mitglieder**. So kann eine öffentliche Seite einzelne Teile nur für Mitglieder enthalten, zum Beispiel einen internen Treffpunkt. Ohne Anmeldung und für Gäste fehlen diese Blöcke samt ihren Bildern.
-- Erst **Speichern** (bzw. **Anlegen**) übernimmt die Änderungen.
+- Erst **Speichern**, **Veröffentlichen** oder **Anlegen** übernimmt die Änderungen.
 
 ### Einen Countdown einrichten
 Ein Countdown zählt bis zu einem Zeitpunkt herunter. Von selbst zeigt er immer zwei Angaben: mehr als 24 Stunden vorher Tage und Stunden, am letzten Tag Stunden und Minuten, in der letzten Stunde Minuten und Sekunden.
@@ -108,7 +120,7 @@ Ist in der App Englisch eingeschaltet, übersetzt ein Admin die Seiten unter **E
 3. Trage den englischen Titel und die Texte der Blöcke ein. Leere Felder zeigen grau den deutschen Text; beim Textblock klappt **Deutscher Text** ihn auf.
 4. Tippe auf **Speichern**.
 
-Auf Englisch schreibst du nur Texte. Welche Blöcke es gibt, ihre Reihenfolge, **Für wen?** und Einstellungen wie Datum, Link, Termine oder das Bild selbst änderst du hier auf Deutsch; sie gelten für beide Sprachen. Ein Block, den du auf Deutsch behältst, behält auch seine englische Fassung.
+Auf Englisch schreibst du nur Texte. Welche Blöcke es gibt, ihre Reihenfolge, **Für wen?** und Einstellungen wie Datum, Link, Termine oder das Bild selbst änderst du hier auf Deutsch; sie gelten für beide Sprachen. Übersetzen lässt sich nur, was veröffentlicht ist; Entwürfe fehlen dort. Ein Block, den du auf Deutsch behältst, behält auch seine englische Fassung.
 
 ### Eine Seite löschen
 Tippe auf **Löschen** und bestätige. Die Bilder der Seite sind damit ebenfalls weg, und die Seite verschwindet aus der Navigation.
@@ -116,12 +128,13 @@ Tippe auf **Löschen** und bestätige. Die Bilder der Seite sind damit ebenfalls
 ## Gut zu wissen
 - **Nur Mitglieder** heißt: Die Seite sieht, wer das {bereich.board} lesen darf, anfangs {rolle.member} und Anwärter. Ohne Anmeldung und für Gäste gibt es die Seite dann nicht.
 - Bilder im Text sieht, wer die Seite und den Block sieht. Stellst du eine Seite auf **Alle, auch ohne Anmeldung**, sind auch ihre Bilder öffentlich. Sehr große Bilder werden auf höchstens 2048 Pixel an der längeren Kante verkleinert.
-- Entfernst du ein Bild aus allen Blöcken und speicherst, ist es gelöscht. Verschiebst du es nur in einen anderen Block, bleibt es erhalten. Einen Verlauf früherer Fassungen gibt es nicht.
+- Bilder in einem Entwurf sehen nur Personen, die {bereich.pages} verwalten.
+- Entfernst du ein Bild aus allen Blöcken und speicherst, ist es gelöscht, außer es steht noch in der veröffentlichten Fassung oder im Entwurf. Verschiebst du es nur in einen anderen Block, bleibt es erhalten. Einen Verlauf früherer Fassungen gibt es nicht.
 - Eigenes HTML, CSS oder JavaScript ist nicht möglich; die App behält nur die Formatierungen des Textfelds.
 - Der Titel hat höchstens 100 Zeichen, eine Seite höchstens 50 Blöcke.
 - Datum und Uhrzeit eines Countdowns gelten in der Zeitzone eurer App. Der Countdown rechnet mit der Uhr des Geräts und zählt auch ohne Internetverbindung weiter.
 - Ist ein Termin gelöscht oder sind die {bereich.events} ausgeschaltet, verhält sich ein Countdown auf diesen Termin wie nach dem Ende.
-- Wer {bereich.pages} verwalten darf, sieht alle Seiten. Das Recht vergeben {rolle.admin}s unter **Einstellungen** → **Rollen**; mit dem Bereich entsteht die Rolle *{bereich.pages} verwalten*.
+- Wer {bereich.pages} verwalten darf, sieht alle Seiten und alle Entwürfe, auch die von anderen. Das Recht vergeben {rolle.admin}s unter **Einstellungen** → **Rollen**; mit dem Bereich entsteht die Rolle *{bereich.pages} verwalten*.
 - Wo jede Seite steht, unten in der Leiste oder in einem Untermenü, legen {rolle.admin}s unter **Einstellungen** → **Navigation** fest. Ohne eigene Navigation stehen die Seiten nach den Bereichen; wer das Recht **Intern** hat, findet sie unter **Intern**, wenn unten kein Platz mehr ist. Eine neue Seite erscheint mit eigener Navigation hinten in der Leiste, bis ein {rolle.admin} ihr einen Platz gibt.
 - Wer die App auf Englisch nutzt, sieht die englische Fassung. Was dort fehlt, erscheint auf Deutsch, oben mit dem Hinweis *Nur auf Deutsch verfügbar* (oder *Teilweise nur auf Deutsch verfügbar*).
 - Bei **Ablauf** und **Zahlen und Fakten** gilt die englische Fassung nur, solange sie so viele Zeilen hat wie die deutsche. Fügst du auf Deutsch eine Zeile hinzu, trage die englischen Zeilen danach noch einmal ein.

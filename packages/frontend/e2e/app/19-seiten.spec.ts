@@ -13,12 +13,12 @@ test('Eigene Seiten (Issue #287): anlegen öffentlich und nur für Mitglieder, j
   await form.getByLabel('Titel').fill('Anfahrt');
   await form.getByLabel('Für wen?').selectOption({ label: 'Alle, auch ohne Anmeldung' });
   await form.getByRole('textbox', { name: 'Text', exact: true }).fill('Über die Brücke und dann links.');
-  await form.getByRole('button', { name: 'Anlegen' }).click();
+  await form.getByRole('button', { name: 'Anlegen', exact: true }).click();
   await expect(page.locator('.toast')).toHaveText('Seite angelegt');
   await form.getByLabel('Titel').fill('Uniform');
   await expect(form.getByLabel('Für wen?')).toHaveValue('members');
   await form.getByRole('textbox', { name: 'Text', exact: true }).fill('Nur intern.');
-  await form.getByRole('button', { name: 'Anlegen' }).click();
+  await form.getByRole('button', { name: 'Anlegen', exact: true }).click();
   await expect(page.locator('.toast')).toHaveText('Seite angelegt');
   const row = (title: string) =>
     page.locator('.page-admin-list .row', { has: page.locator('.row-title', { hasText: new RegExp(`^${title}\\s*(nur Mitglieder)?$`) }) });
@@ -30,7 +30,7 @@ test('Eigene Seiten (Issue #287): anlegen öffentlich und nur für Mitglieder, j
   const edit = page.locator('.page-admin-list form');
   await expect(edit.getByRole('textbox', { name: 'Text', exact: true })).toContainText('Über die Brücke');
   await edit.getByLabel('Titel').fill('Anfahrt und Parken');
-  await edit.getByRole('button', { name: 'Speichern' }).click();
+  await edit.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(page.locator('.toast')).toHaveText('Gespeichert');
   await expect(row('Anfahrt und Parken')).toBeVisible();
   await shot(page, 'seiten-verwalten');
@@ -150,7 +150,7 @@ test('Eigene Seiten aus Blöcken: Countdown einfügen, Block nur für Mitglieder
   await insertBlock(form, '+ Block einfügen', 'text');
   await form.getByLabel('Zielgruppe des Blocks (Text)').last().selectOption('members');
   await form.getByRole('textbox', { name: 'Text', exact: true }).last().fill('Treffpunkt intern.');
-  await form.getByRole('button', { name: 'Anlegen' }).click();
+  await form.getByRole('button', { name: 'Anlegen', exact: true }).click();
   await expect(page.locator('.toast')).toHaveText('Seite angelegt');
   await shot(page, 'seiten-bloecke');
   const row = page.locator('.page-admin-list .row', { hasText: 'Festprogramm' });
@@ -192,7 +192,7 @@ test('Eigene Seiten: Knopf mit Link und Nächste Termine, Gast sieht beide', asy
   await insertBlock(form, '+ Block einfügen', 'events');
   await form.getByLabel('Überschrift (optional)').fill('Demnächst');
   await form.getByLabel('Wie viele Termine').fill('2');
-  await form.getByRole('button', { name: 'Anlegen' }).click();
+  await form.getByRole('button', { name: 'Anlegen', exact: true }).click();
   await expect(page.locator('.toast')).toHaveText('Seite angelegt');
   const row = page.locator('.page-admin-list .row', { hasText: title });
   try {
@@ -233,7 +233,7 @@ test('Eigene Seiten: Hinweis-Kasten, Trennlinie, Ablauf und Zahlen', async ({ pa
   await insertBlock(form, '+ Block einfügen', 'facts');
   await form.getByLabel('Wert 1').fill('1848');
   await form.getByLabel('Bezeichnung 1').fill('gegründet');
-  await form.getByRole('button', { name: 'Anlegen' }).click();
+  await form.getByRole('button', { name: 'Anlegen', exact: true }).click();
   await expect(page.locator('.toast')).toHaveText('Seite angelegt');
   const row = page.locator('.page-admin-list .row', { hasText: title });
   try {
@@ -269,7 +269,7 @@ test('Eigene Seiten: Block Sponsoren zeigt die Sponsoren mit Link', async ({ pag
     await form.getByRole('textbox', { name: 'Text', exact: true }).fill('Oben.');
     await insertBlock(form, '+ Block darunter einfügen', 'sponsors');
     await form.locator('.block-edit').last().getByLabel('Überschrift (optional)').fill('Mit Dank an');
-    await form.getByRole('button', { name: 'Anlegen' }).click();
+    await form.getByRole('button', { name: 'Anlegen', exact: true }).click();
     await expect(page.locator('.toast')).toHaveText('Seite angelegt');
     const row = page.locator('.page-admin-list .row', { hasText: title });
     try {
@@ -305,7 +305,7 @@ test('Eigene Seiten: Karte zur Anfahrt öffnet den Ort in der Karten-App', async
   await form.getByRole('textbox', { name: 'Text', exact: true }).fill('Oben.');
   await insertBlock(form, '+ Block darunter einfügen', 'map');
   await form.locator('.block-map-fields input').nth(1).fill('Am Markt 1, 12345 Musterstadt');
-  await form.getByRole('button', { name: 'Anlegen' }).click();
+  await form.getByRole('button', { name: 'Anlegen', exact: true }).click();
   await expect(page.locator('.toast')).toHaveText('Seite angelegt');
   const row = page.locator('.page-admin-list .row', { hasText: title });
   try {
@@ -342,7 +342,7 @@ test('Eigene Seiten: Block Bild lädt ein eigenes Bild hoch und zeigt es mit Bil
   await fields.getByLabel('Bildunterschrift (optional)').fill('Unser Plakat');
   await fields.getByLabel('Beschreibung für Screenreader (optional)').fill('Plakat zum Fest');
   await fields.getByLabel('Größe').selectOption('small');
-  await form.getByRole('button', { name: 'Anlegen' }).click();
+  await form.getByRole('button', { name: 'Anlegen', exact: true }).click();
   await expect(page.locator('.toast')).toHaveText('Seite angelegt');
   const row = page.locator('.page-admin-list .row', { hasText: title });
   try {
@@ -358,5 +358,69 @@ test('Eigene Seiten: Block Bild lädt ein eigenes Bild hoch und zeigt es mit Bil
     await row.getByRole('button', { name: 'Löschen' }).click();
     await askOk(page);
     await expect(page.locator('.toast')).toHaveText('Gelöscht');
+  }
+});
+
+test('Eigene Seiten: Entwurf sieht nur die Pflege, Änderung als Entwurf, veröffentlichen, verwerfen, zurückziehen', async ({ page }) => {
+  await login(page, 'admin', ADMIN_PASSWORD);
+  await adminMenu(page, 'Seiten');
+  const form = page.locator('form', { has: page.getByRole('heading', { name: 'Neue Seite' }) });
+  await form.getByLabel('Titel').fill('Chronik');
+  await form.getByLabel('Für wen?').selectOption({ label: 'Alle, auch ohne Anmeldung' });
+  await form.getByRole('textbox', { name: 'Text', exact: true }).fill('Erste Fassung.');
+  await form.getByRole('button', { name: 'Als Entwurf anlegen' }).click();
+  await expect(page.locator('.toast')).toHaveText('Entwurf angelegt');
+  const row = page.locator('.page-admin-list .row', { hasText: 'Chronik' });
+  const edit = page.locator('.page-admin-list form');
+  const text = edit.getByRole('textbox', { name: 'Text', exact: true });
+  /** Was ohne Anmeldung zu lesen ist (null: die Seite gibt es für Gäste nicht) */
+  const guestText = async (): Promise<string | null> => {
+    const guest = await page.context().browser()!.newContext();
+    try {
+      const other = await guest.newPage();
+      await other.goto(new URL('/app/', page.url()).href);
+      const link = other.locator('.tabbar').getByRole('button', { name: 'Chronik' });
+      await expect(other.locator('.topbar').getByRole('button', { name: 'Login' })).toBeVisible();
+      if ((await link.count()) === 0) return null;
+      await link.click();
+      return await other.locator('.page-article').innerText();
+    } finally {
+      await guest.close();
+    }
+  };
+  try {
+    await expect(row).toContainText('Entwurf');
+    expect(await guestText()).toBeNull();
+
+    await row.getByRole('button', { name: 'Bearbeiten' }).click();
+    await edit.getByRole('button', { name: 'Veröffentlichen', exact: true }).click();
+    await expect(page.locator('.toast')).toHaveText('Veröffentlicht');
+    await expect(row).not.toContainText('Entwurf');
+    expect(await guestText()).toContain('Erste Fassung.');
+
+    // Änderung als Entwurf: Gäste sehen weiter die erste Fassung
+    await row.getByRole('button', { name: 'Bearbeiten' }).click();
+    await text.fill('Zweite Fassung.');
+    await edit.getByRole('button', { name: 'Als Entwurf speichern' }).click();
+    await expect(page.locator('.toast')).toHaveText('Entwurf gespeichert');
+    await expect(row).toContainText('Entwurf noch nicht veröffentlicht');
+    await shot(page, 'seiten-entwurf');
+    expect(await guestText()).toContain('Erste Fassung.');
+
+    await row.getByRole('button', { name: 'Bearbeiten' }).click();
+    await expect(text).toContainText('Zweite Fassung.');
+    await edit.getByRole('button', { name: 'Entwurf verwerfen' }).click();
+    await askOk(page);
+    await expect(page.locator('.toast')).toHaveText('Entwurf verworfen');
+    await row.getByRole('button', { name: 'Bearbeiten' }).click();
+    await expect(text).toContainText('Erste Fassung.');
+    await edit.getByRole('button', { name: 'Zurückziehen' }).click();
+    await askOk(page);
+    await expect(page.locator('.toast')).toHaveText('Zurückgezogen');
+    expect(await guestText()).toBeNull();
+  } finally {
+    await row.getByRole('button', { name: 'Löschen' }).click();
+    await askOk(page);
+    await expect(row).toHaveCount(0);
   }
 });

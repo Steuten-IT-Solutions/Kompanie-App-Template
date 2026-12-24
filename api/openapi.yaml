@@ -5920,7 +5920,7 @@ paths:
     get:
       tags: [Seiten]
       summary: Eigene Seiten, die die Person lesen darf, in ihrer Reihenfolge (Issue #287)
-      description: 'Ohne Text. public für alle, auch ohne Anmeldung; members mit view_board; mit manage_pages alle. Bereich `pages` aus → 403 `feature_disabled`.'
+      description: 'Ohne Text. public für alle, auch ohne Anmeldung; members mit view_board; mit manage_pages alle, auch Entwürfe und Seiten nur für die Webseite. Bereich `pages` aus → 403 `feature_disabled`.'
       responses:
         '200':
           description: OK
@@ -5946,6 +5946,8 @@ paths:
               properties:
                 title: { type: string, maxLength: 100 }
                 audience: { type: string, enum: [public, members], default: members }
+                in_app: { type: boolean, default: true, description: 'false: nur auf der Webseite, kein Punkt der Navigation (nur mit audience public; ohne Bereich `website` ohne Wirkung)' }
+                draft: { type: boolean, default: false, description: 'true: als Entwurf anlegen, noch nicht veröffentlichen' }
                 blocks:
                   {
                     type: array,
@@ -6010,6 +6012,11 @@ paths:
           required: false
           schema: { type: string, enum: ['1'] }
           description: 'Nur mit manage_pages, zum Bearbeiten: die deutsche Fassung und dazu translations (alle Fassungen der weiteren Sprachen).'
+        - name: draft
+          in: query
+          required: false
+          schema: { type: string, enum: ['1', 'true'] }
+          description: 'Nur mit manage_pages: der Entwurf, wenn es einen gibt, sonst die veröffentlichte Fassung. Bei nicht veröffentlichten Seiten kommt immer der Entwurf.'
       responses:
         '200':
           description: OK
@@ -6021,7 +6028,14 @@ paths:
     patch:
       tags: [Seiten]
       summary: Titel, Zielgruppe oder Text ändern
-      description: 'Mit updated_at (Stand, den die App geladen hat): 409 `conflict`, wenn jemand dazwischen gespeichert hat. Bilder, die nicht mehr im Text stehen, werden gelöscht.'
+      description: |
+        Mit updated_at (Stand, den die App geladen hat): 409 `conflict`, wenn jemand dazwischen gespeichert hat. Bilder, die
+        in keiner Fassung mehr stehen, werden gelöscht.
+
+        `draft: true` merkt die Angaben als Entwurf, die veröffentlichte Fassung bleibt; `draft: false` verwirft ihn.
+        `published: true` veröffentlicht den Entwurf samt Angaben, `published: false` zieht die Seite zurück (sie wird ein
+        Entwurf; geht nicht, solange es daneben einen gibt). Ohne beides ändert sich die veröffentlichte Fassung, bei nicht
+        veröffentlichten Seiten der Entwurf.
       x-capability: manage_pages
       requestBody:
         required: true
@@ -6032,6 +6046,9 @@ paths:
               properties:
                 title: { type: string, maxLength: 100 }
                 audience: { type: string, enum: [public, members] }
+                in_app: { type: boolean, description: 'wie bei POST' }
+                draft: { type: boolean }
+                published: { type: boolean }
                 blocks: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/Block' }, description: 'wie bei POST' }
                 body: { type: string, description: 'Für ältere Apps, wie bei POST' }
                 updated_at: { type: string, format: date-time }
@@ -15119,10 +15136,10 @@ components:
       properties:
         home_page_id: { type: [integer, 'null'] }
         home_page_title: { type: [string, 'null'] }
-        home_page_missing: { type: boolean, description: 'Startseite gewählt, aber gelöscht oder nicht mehr für alle sichtbar' }
+        home_page_missing: { type: boolean, description: 'Startseite gewählt, aber gelöscht, ein Entwurf oder nicht mehr für alle sichtbar' }
         pages:
           type: array
-          description: Eigene Seiten, die auf die Webseite können (audience public), in ihrer Reihenfolge
+          description: Eigene Seiten, die auf die Webseite können (veröffentlicht, audience public), in ihrer Reihenfolge
           items:
             type: object
             required: [id, title]
@@ -15135,13 +15152,14 @@ components:
           description: Seiten der Webseite in der Reihenfolge des Menüs
           items:
             type: object
-            required: [id, title, slug, menu, public, home, url]
+            required: [id, title, slug, menu, public, published, home, url]
             properties:
               id: { type: integer }
               title: { type: string }
               slug: { type: string, description: 'Teil der Adresse, z. B. ueber-uns; bei der Startseite ohne Wirkung' }
               menu: { type: boolean, description: Im Menü }
-              public: { type: boolean, description: 'false: nur noch für Mitglieder sichtbar, fehlt deshalb auf der Webseite' }
+              public: { type: boolean, description: 'false: nur für Mitglieder oder nicht veröffentlicht, fehlt deshalb auf der Webseite' }
+              published: { type: boolean, description: 'false: ein Entwurf' }
               home: { type: boolean }
               url: { type: string }
         imprint_page_id: { type: [integer, 'null'], description: 'null: der Link aus den Einstellungen gilt' }
@@ -15191,6 +15209,9 @@ components:
           }
         updated_at: { type: string, format: date-time, description: 'Nur mit manage_pages: Stand der Seite (für PATCH mitschicken)' }
         updated_by_name: { type: [string, 'null'], description: 'Nur mit manage_pages: wer zuletzt gespeichert hat' }
+        published: { type: boolean, description: 'Nur mit manage_pages: false = noch nie veröffentlicht oder zurückgezogen, nur mit manage_pages sichtbar' }
+        draft: { type: boolean, description: 'Nur mit manage_pages: Es gibt einen Entwurf' }
+        in_app: { type: boolean, description: 'Nur mit manage_pages: false = nur auf der Webseite, kein Punkt der Navigation' }
         title_i18n:
           type: object
           additionalProperties: { type: string }

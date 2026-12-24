@@ -13,6 +13,12 @@ export interface PageSummary {
   title_i18n?: Record<string, string>;
   /** Nur für die Pflege: weitere Sprachen, in denen noch etwas fehlt */
   untranslated_locales?: string[];
+  /** Nur für die Pflege: false = noch nie veröffentlicht oder zurückgezogen, sonst sieht sie niemand */
+  published?: boolean;
+  /** Nur für die Pflege: Es gibt einen Entwurf (neben der veröffentlichten Fassung oder allein) */
+  draft?: boolean;
+  /** Nur für die Pflege: false = nur auf der Webseite, kein Punkt der Navigation */
+  in_app?: boolean;
 }
 /** Fassung eines Inhalts aus Blöcken in einer weiteren Sprache: Kennung des Blocks => übersetzte Felder. */
 export type BlockTranslation = Record<string, Record<string, unknown>>;
@@ -32,6 +38,11 @@ export type PageInput = {
   body?: string;
   blocks?: BlockInput[];
   updated_at?: string;
+  in_app?: boolean;
+  /** true: als Entwurf merken; false: Entwurf verwerfen */
+  draft?: boolean;
+  /** true: veröffentlichen (Entwurf samt Angaben); false: zurückziehen */
+  published?: boolean;
   /** Fassungen je weiterer Sprache ('' löscht ein Feld) */
   translations?: Record<string, { title?: string; blocks?: BlockTranslation }>;
 };

@@ -38,7 +38,7 @@ Then tap **Save** at the bottom. The chosen pages can be reached immediately, ev
 3. Tap **Save** at the bottom.
 
 ### Set up more pages and the menu
-1. Under **Pages and menu**, choose a page at **Add page**. You can choose from all pages that are visible to everyone and not yet on the website.
+1. Under **Pages and menu**, choose a page at **Add page**. You can choose from all pages that are published, visible to everyone and not yet on the website.
 2. At **Address**, enter what the page should be called, for example `history` for `your-website.com/history`. Lowercase letters without umlauts, digits and hyphens are allowed. If you leave the field empty, the app makes the address from the title, so “About us” becomes `about-us`.
 3. Tick **In the menu** if the page should appear in the menu at the top. Without the tick, it can be reached via its address or a **Button with link** on another page.
 4. Drag the pages by the handle on the left into the order the menu should have.
@@ -53,9 +53,10 @@ If there is already a file `.htaccess` in the folder above the app, the app neve
 
 ## Good to know
 - The website shows the pages as guests see them in the app. Members-only blocks are missing there, as are polls.
+- Drafts are never on the website. If a page should only be there and not in the app, choose **Only on the website** under **Where is the page shown?** when editing it under {bereich.pages}.
 - If you change a page under {bereich.pages}, the website shows the change immediately.
 - If you set the start page to **Members only** or delete it, the website only shows a short note with the way to the app. This page then tells you to choose another page.
-- If you set another page of the website to **Members only**, it disappears from the website and the menu. It stays in the list here, with a note. A deleted page drops out by itself.
+- If you set another page of the website to **Members only** or withdraw it, it disappears from the website and the menu. It stays in the list here, with a note. A deleted page drops out by itself.
 - A **Button with link** to one of your own pages, for example `#/seiten/3`, leads to the address of that page on the website if it is there, otherwise to the app.
 - If you change the address of a page, the old one no longer works. Links from outside then lead nowhere.
 - Pages with the **Contacts** block show people. Search engines are therefore asked not to index them.

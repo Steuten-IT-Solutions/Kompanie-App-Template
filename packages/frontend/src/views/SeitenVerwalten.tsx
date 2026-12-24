@@ -1,11 +1,11 @@
 import { Suspense, useState, type FormEvent } from 'react';
-import { api, ApiError, type PageAudience, type PageDetail, type PageSummary } from '../api';
+import { api, ApiError, config, type PageAudience, type PageDetail, type PageInput, type PageSummary } from '../api';
 import { useDragSort, useSaveQueue } from '../dragSort';
 import { formatShortTime } from '../format';
 import brand from '../generated/brand';
 import { Empty, ErrorBox, lazyView, Loading, useAsync } from '../ui';
 import { sources } from '../viewData';
-import { AudienceBadge } from './Seiten';
+import { PageBadges } from './Seiten';
 import { blocksInput, draftsFrom, newBlock, type BlockDraft } from '../blocks/blockDrafts';
 import { confirmAsk } from '../ask';
 import { IconButton } from '../icons';
@@ -19,9 +19,17 @@ const sec = brand.labels.sections;
 /** Grenze wie auf dem Server (PageService::TITLE_MAX). */
 const TITLE_MAX = 100;
 
-type Draft = { title: string; audience: PageAudience; blocks: BlockDraft[] };
+type Draft = { title: string; audience: PageAudience; in_app: boolean; blocks: BlockDraft[] };
 /** Neue Seiten beginnen mit einem leeren Textblock. */
-const empty = (): Draft => ({ title: '', audience: 'members', blocks: [newBlock('text')] });
+const empty = (): Draft => ({ title: '', audience: 'members', in_app: true, blocks: [newBlock('text')] });
+
+/** Zum Speichern; nur für die Webseite geht nur eine Seite, die für alle sichtbar ist. */
+const inputOf = (d: Draft): PageInput => ({
+  title: d.title.trim(),
+  audience: d.audience,
+  in_app: d.in_app || d.audience !== 'public',
+  blocks: blocksInput(d.blocks),
+});
 
 function PageFields({
   draft,
@@ -55,6 +63,16 @@ function PageFields({
           <option value="public">{t('Alle, auch ohne Anmeldung')}</option>
         </select>
       </label>
+      {draft.audience === 'public' && !!config?.features.website && (
+        <label className="field">
+          <span>{t('Wo steht die Seite?')}</span>
+          <select value={draft.in_app ? 'app' : 'website'} onChange={(e) => set({ in_app: e.target.value === 'app' })}>
+            <option value="app">{t('In der App (und auf der Webseite, wenn dort gewählt)')}</option>
+            <option value="website">{t('Nur auf der Webseite')}</option>
+          </select>
+          <small className="muted">{t('Auf die Webseite kommt sie unter Verwaltung → Webseite → Seiten und Menü.')}</small>
+        </label>
+      )}
       <div className="field">
         <span>{t('Inhalt')}</span>
         <Suspense fallback={<Loading shape="text" chunk />}>
@@ -66,8 +84,9 @@ function PageFields({
 }
 
 /**
- * Eine Seite bearbeiten: lädt die deutsche Fassung (source, auch wenn die App auf Englisch läuft) und den Stand; hat jemand
- * dazwischen gespeichert, sagt der Server 409 conflict.
+ * Eine Seite bearbeiten: lädt den Entwurf, sonst die veröffentlichte Fassung (deutsch, auch wenn die App auf Englisch
+ * läuft), und den Stand; hat jemand dazwischen gespeichert, sagt der Server 409 conflict. Veröffentlichen, als Entwurf
+ * merken, Entwurf verwerfen oder zurückziehen.
  */
 function PageEditor({ id, onDone, onToast }: { id: number; onDone: (saved: boolean) => void; onToast: (msg: string) => void }) {
   const [loaded, setLoaded] = useState<PageDetail | null>(null);
@@ -75,9 +94,9 @@ function PageEditor({ id, onDone, onToast }: { id: number; onDone: (saved: boole
   const [editorKey, setEditorKey] = useState(0);
   const { error, reload } = useAsync(
     () =>
-      api.pageSource(id).then((p) => {
+      api.pageDraft(id).then((p) => {
         setLoaded(p);
-        setDraft({ title: p.title, audience: p.audience, blocks: draftsFrom(p.blocks, p.body) });
+        setDraft({ title: p.title, audience: p.audience, in_app: p.in_app !== false, blocks: draftsFrom(p.blocks, p.body) });
         setEditorKey((k) => k + 1);
         return p;
       }),
@@ -87,19 +106,13 @@ function PageEditor({ id, onDone, onToast }: { id: number; onDone: (saved: boole
   const [formError, setFormError] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
 
-  async function save(e: FormEvent) {
-    e.preventDefault();
+  async function save(data: PageInput, msg: string) {
     if (!loaded) return;
     setBusy(true);
     setFormError(null);
     try {
-      await api.updatePage(id, {
-        title: draft.title.trim(),
-        audience: draft.audience,
-        blocks: blocksInput(draft.blocks),
-        updated_at: loaded.updated_at,
-      });
-      onToast(t('Gespeichert'));
+      await api.updatePage(id, { ...data, updated_at: loaded.updated_at });
+      onToast(msg);
       onDone(true);
     } catch (err) {
       setConflict(err instanceof ApiError && err.code === 'conflict');
@@ -111,8 +124,23 @@ function PageEditor({ id, onDone, onToast }: { id: number; onDone: (saved: boole
 
   if (error) return <ErrorBox message={error} onRetry={reload} />;
   if (!loaded) return <Loading shape="form" />;
+  const published = loaded.published !== false;
+  const hasDraft = loaded.draft === true;
   return (
-    <form className="form" onSubmit={save}>
+    <form
+      className="form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save({ ...inputOf(draft), published: true }, published && !hasDraft ? t('Gespeichert') : t('Veröffentlicht'));
+      }}
+    >
+      {(hasDraft || !published) && (
+        <p className="muted small">
+          {published
+            ? t('Du bearbeitest den Entwurf. Andere sehen weiter die veröffentlichte Fassung.')
+            : t('Diese Seite ist noch nicht veröffentlicht. Nur wer Seiten verwaltet, sieht sie.')}
+        </p>
+      )}
       <PageFields key={editorKey} draft={draft} onChange={setDraft} idPrefix={`page-${id}`} autoFocus />
       {formError && (
         <p className="form-error" role="alert">
@@ -121,7 +149,15 @@ function PageEditor({ id, onDone, onToast }: { id: number; onDone: (saved: boole
       )}
       <div className="button-row">
         <button className="btn" type="submit" disabled={busy || conflict}>
-          {t('Speichern')}
+          {published && !hasDraft ? t('Speichern') : t('Veröffentlichen')}
+        </button>
+        <button
+          className="btn btn-secondary"
+          type="button"
+          disabled={busy || conflict || draft.title.trim() === ''}
+          onClick={() => void save({ ...inputOf(draft), draft: true }, t('Entwurf gespeichert'))}
+        >
+          {t('Als Entwurf speichern')}
         </button>
         {conflict && (
           <button
@@ -142,13 +178,46 @@ function PageEditor({ id, onDone, onToast }: { id: number; onDone: (saved: boole
           {t('Abbrechen')}
         </button>
       </div>
+      {published && (
+        <div className="button-row">
+          {hasDraft ? (
+            <button
+              className="btn btn-small btn-secondary"
+              type="button"
+              disabled={busy || conflict}
+              onClick={async () =>
+                (await confirmAsk(t('Entwurf verwerfen? Die veröffentlichte Fassung bleibt.'))) &&
+                void save({ draft: false }, t('Entwurf verworfen'))
+              }
+            >
+              {t('Entwurf verwerfen')}
+            </button>
+          ) : (
+            <button
+              className="btn btn-small btn-secondary"
+              type="button"
+              disabled={busy || conflict}
+              onClick={async () =>
+                (await confirmAsk(
+                  t('Seite „{title}“ zurückziehen? Sie wird wieder ein Entwurf, und nur wer Seiten verwaltet, sieht sie.', {
+                    title: loaded.title,
+                  }),
+                )) && void save({ published: false }, t('Zurückgezogen'))
+              }
+            >
+              {t('Zurückziehen')}
+            </button>
+          )}
+        </div>
+      )}
     </form>
   );
 }
 
 /**
  * Verwaltung → Einrichtungen → Seiten (Issue #287): eigene Seiten anlegen, bearbeiten (Titel, für wen, Inhalt aus Blöcken),
- * Reihenfolge per Griff, löschen.
+ * als Entwurf oder gleich
+ * veröffentlicht, Reihenfolge per Griff, löschen.
  */
 export function PageAdmin({ onToast }: { onToast: (msg: string) => void }) {
   const { data, error, loading, reload, setData } = useAsync(sources.pages.load, sources.pages.deps, sources.pages.key);
@@ -174,14 +243,8 @@ export function PageAdmin({ onToast }: { onToast: (msg: string) => void }) {
     }
   }
 
-  async function add(e: FormEvent) {
-    e.preventDefault();
-    if (
-      await run(
-        () => api.createPage({ title: draft.title.trim(), audience: draft.audience, blocks: blocksInput(draft.blocks) }),
-        t('Seite angelegt'),
-      )
-    ) {
+  async function add(asDraft: boolean) {
+    if (await run(() => api.createPage({ ...inputOf(draft), draft: asDraft }), asDraft ? t('Entwurf angelegt') : t('Seite angelegt'))) {
       setDraft(empty());
       setNewKey((k) => k + 1);
     }
@@ -237,7 +300,7 @@ export function PageAdmin({ onToast }: { onToast: (msg: string) => void }) {
                 {list.length > 1 && sort.handle(i, p.title)}
                 <div className="row-main">
                   <div className="row-title">
-                    {p.title} <AudienceBadge page={p} />
+                    {p.title} <PageBadges page={p} />
                   </div>
                   {p.updated_at && (
                     <div className="row-sub">
@@ -266,11 +329,25 @@ export function PageAdmin({ onToast }: { onToast: (msg: string) => void }) {
         </ul>
       )}
 
-      <form className="form card" onSubmit={add}>
+      <form
+        className="form card"
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault();
+          void add(false);
+        }}
+      >
         <h3>{t('Neue Seite')}</h3>
         <PageFields key={newKey} draft={draft} onChange={setDraft} idPrefix="page-new" />
         <button className="btn btn-block" type="submit" disabled={busy}>
           {t('Anlegen')}
+        </button>
+        <button
+          className="btn btn-block btn-secondary"
+          type="button"
+          disabled={busy || draft.title.trim() === ''}
+          onClick={() => void add(true)}
+        >
+          {t('Als Entwurf anlegen')}
         </button>
       </form>
     </div>

@@ -19,7 +19,7 @@ German.
   (`Port\WebsiteHost`). Without one (WordPress) the area is missing from the list and always off (`Features::HOSTED`).
 - **Right `manage_website`** (needs `member`); switching the area on creates the role „Webseite verwalten“.
 - **Settings** `website` = `{home_page_id, imprint_page_id, privacy_page_id, pages: [{id, slug, menu}], short}`. All are own
-  pages with audience `public`; `pages` is in the order of the menu and always contains the other three. Slugs are stored,
+  pages, published and with audience `public` (drafts and `in_app`: see `PageService`); `pages` is in the order of the menu and always contains the other three. Slugs are stored,
   so a new title does not change an address. `WebsiteService::content()` renders blocks with
   `Blocks::forViewer($blocks, null, false, false)`: always as a guest, also for someone logged in to the App, so blocks
   for members never reach the website.
@@ -56,7 +56,6 @@ The program stays in its folder (usually `/app/`); the website is served from th
 
 ## Next
 
-- Drafts and publishing; pages that are only on the website, not in the navigation of the App.
 - Indexing per page (search engines), header image.
 - Pages in further languages (`/en/…`, hreflang): slugs per language can go next to `slug`.
 - Gutenberg blocks for WordPress.

@@ -42,7 +42,7 @@ Tippe danach unten auf **Speichern**. Die gewählten Seiten sind sofort erreichb
 3. Tippe unten auf **Speichern**.
 
 ### Weitere Seiten und das Menü einrichten
-1. Wähle unter **Seiten und Menü** bei **Seite hinzufügen** eine Seite. Zur Auswahl stehen alle, die für alle sichtbar und noch nicht auf der Webseite sind.
+1. Wähle unter **Seiten und Menü** bei **Seite hinzufügen** eine Seite. Zur Auswahl stehen alle, die veröffentlicht, für alle sichtbar und noch nicht auf der Webseite sind.
 2. Trage bei **Adresse** ein, wie die Seite heißen soll, zum Beispiel `geschichte` für `eure-webseite.de/geschichte`. Erlaubt sind Kleinbuchstaben ohne Umlaute, Ziffern und Bindestriche. Lässt du das Feld leer, macht die App die Adresse aus dem Titel, aus „Über uns“ also `ueber-uns`.
 3. Setze das Häkchen **Im Menü**, wenn die Seite oben im Menü stehen soll. Ohne Häkchen erreicht man sie über ihre Adresse oder einen **Knopf mit Link** auf einer anderen Seite.
 4. Ziehe die Seiten am Griff links in die Reihenfolge, die das Menü haben soll.
@@ -57,9 +57,10 @@ Gibt es im Ordner über der App schon eine Datei `.htaccess`, ändert die App si
 
 ## Gut zu wissen
 - Die Webseite zeigt die Seiten so, wie Gäste sie in der App sehen. Blöcke nur für Mitglieder fehlen dort, ebenso Umfragen.
+- Entwürfe stehen nie auf der Webseite. Soll eine Seite nur dort stehen und nicht in der App, wähle beim Bearbeiten unter {bereich.pages} bei **Wo steht die Seite?** **Nur auf der Webseite**.
 - Änderst du eine Seite unter {bereich.pages}, zeigt die Webseite die Änderung sofort.
 - Stellst du die Startseite auf **Nur Mitglieder** oder löschst du sie, zeigt die Webseite nur noch einen kurzen Hinweis mit dem Weg zur App. Hier steht dann, dass du eine andere Seite wählen sollst.
-- Stellst du eine andere Seite der Webseite auf **Nur Mitglieder**, verschwindet sie von der Webseite und aus dem Menü. Hier steht sie weiter in der Liste, mit einem Hinweis. Eine gelöschte Seite fällt von selbst heraus.
+- Stellst du eine andere Seite der Webseite auf **Nur Mitglieder** oder ziehst du sie zurück, verschwindet sie von der Webseite und aus dem Menü. Hier steht sie weiter in der Liste, mit einem Hinweis. Eine gelöschte Seite fällt von selbst heraus.
 - Ein **Knopf mit Link** zu einer eigenen Seite, zum Beispiel `#/seiten/3`, führt auf der Webseite zur Adresse dieser Seite, wenn sie dort steht, sonst in die App.
 - Änderst du die Adresse einer Seite, gilt die alte nicht mehr. Links von außen gehen dann ins Leere.
 - Seiten mit dem Block **Ansprechpartner** zeigen Personen. Suchmaschinen sollen sie deshalb nicht aufnehmen.
