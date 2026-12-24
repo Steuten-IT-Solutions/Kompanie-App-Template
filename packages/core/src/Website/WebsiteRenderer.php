@@ -25,14 +25,13 @@ final class WebsiteRenderer
      * A page from blocks (as forViewer() returns them for a guest).
      *
      * @param list<array<string, mixed>> $blocks
+     * @param bool $index may search engines list it?
      */
-    public function page(string $title, array $blocks): string
+    public function page(string $title, array $blocks, bool $index): string
     {
         $html = new BlockHtml($this->app, $this->frame->pageUrls);
-        // Pages that show people (contacts) are not indexed by search engines (decision in Issue #273).
-        $people = in_array('contacts', array_column($blocks, 'type'), true);
         $body = '<h1 class="site-title">' . self::e($title) . '</h1>' . $html->blocks($blocks);
-        return $this->document($title, $body, $people);
+        return $this->document($title, $body, !$index);
     }
 
     /** While there is no home page: a short note with the way to the App, not indexed. */
@@ -82,6 +81,7 @@ final class WebsiteRenderer
         foreach ($this->frame->menu as $item) {
             $menu .= '<li><a href="' . self::e($item['url']) . '"' . ($item['current'] ? ' aria-current="page"' : '') . '>' . self::e($item['title']) . '</a></li>';
         }
+        $image = $this->frame->image;
         $canonical = $noindex ? null : $this->frame->canonical;
         return '<!doctype html><html lang="' . I18n::base() . '"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -100,6 +100,8 @@ final class WebsiteRenderer
             . '</div>'
             . ($menu !== '' ? '<nav class="site-menu" aria-label="' . self::e(I18n::t('Menü')) . '"><ul class="site-wrap">' . $menu . '</ul></nav>' : '')
             . '</header>'
+            // Decoration without information of its own, therefore without alternative text
+            . ($image !== null ? '<div class="site-hero"><img src="' . self::e($image['url']) . '" alt="" width="' . $image['width'] . '" height="' . $image['height'] . '"></div>' : '')
             . '<main class="site-wrap site-main">' . $body . '</main>'
             . '<footer class="site-footer"><div class="site-wrap"><nav class="site-legal" aria-label="' . self::e(I18n::t('Rechtliches')) . '">' . $links . '</nav>'
             . '<span>© ' . $this->app->time()->format($this->app->time()->timestamp(), 'Y') . ' ' . self::e($name) . '</span></div></footer>'

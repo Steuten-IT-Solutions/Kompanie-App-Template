@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
-import type { WebsiteInput, WebsitePage, WebsiteSettings } from '../api';
+import { api, type WebsiteInput, type WebsitePage, type WebsiteSettings } from '../api';
 import { useDragSort } from '../dragSort';
 import { t } from '../i18n';
 import { IconButton } from '../icons';
 
 /** Eintrag im Formular: neue Seiten haben noch keine Adresse, der Server bildet sie aus dem Titel. */
-type Entry = Pick<WebsitePage, 'id' | 'title' | 'slug' | 'menu' | 'public' | 'published'>;
+type Entry = Pick<WebsitePage, 'id' | 'title' | 'slug' | 'menu' | 'public' | 'published' | 'index' | 'indexed'>;
 interface Draft {
   home: number | null;
   imprint: number | null;
   privacy: number | null;
+  image: { uid: string; url: string } | null;
   pages: Entry[];
 }
 
@@ -17,6 +18,7 @@ const draftOf = (site: WebsiteSettings): Draft => ({
   home: site.home_page_id,
   imprint: site.imprint_page_id,
   privacy: site.privacy_page_id,
+  image: site.header_image,
   pages: site.site_pages,
 });
 
@@ -26,7 +28,8 @@ export function websiteInput(d: Draft): Required<WebsiteInput> {
     home_page_id: d.home,
     imprint_page_id: d.imprint,
     privacy_page_id: d.privacy,
-    pages: d.pages.map((p) => ({ id: p.id, slug: p.slug.trim(), menu: p.menu })),
+    pages: d.pages.map((p) => ({ id: p.id, slug: p.slug.trim(), menu: p.menu, index: p.index })),
+    header_image: d.image?.uid ?? null,
   };
 }
 
@@ -61,8 +64,23 @@ export function WebsitePagesForm({
     const page = addable.find((p) => p.id === id);
     patch({
       [key]: id,
-      ...(page ? { pages: [...draft.pages, { ...page, slug: '', menu: key === 'home', public: true, published: true }] } : {}),
+      ...(page ? { pages: [...draft.pages, { ...page, slug: '', menu: key === 'home', public: true, published: true, index: null }] } : {}),
     });
+  }
+
+  const [uploading, setUploading] = useState(false);
+  const [imageError, setImageError] = useState<string | null>(null);
+  async function upload(file: File | null) {
+    if (!file) return;
+    setUploading(true);
+    setImageError(null);
+    try {
+      patch({ image: await api.uploadRichImage(file) });
+    } catch (e) {
+      setImageError((e as Error).message);
+    } finally {
+      setUploading(false);
+    }
   }
 
   const choice = (label: string, key: 'home' | 'imprint' | 'privacy', none: string) => (
@@ -98,6 +116,39 @@ export function WebsitePagesForm({
             {t('Die gewählte Startseite gibt es nicht mehr, sie ist nur für Mitglieder oder ein Entwurf. Bitte eine andere wählen.')}
           </p>
         )}
+        <div className="field">
+          <span>{t('Kopfbild (optional)')}</span>
+          {draft.image && <img className="website-header-image" src={draft.image.url} alt={t('Kopfbild')} />}
+          <div className="button-row">
+            <label className="btn btn-small btn-secondary">
+              {uploading ? t('Lädt …') : draft.image ? t('Bild ersetzen') : t('Bild wählen')}
+              <input
+                type="file"
+                accept=".jpg,.jpeg,.png,.webp"
+                hidden
+                aria-label={t('Kopfbild')}
+                disabled={uploading || busy}
+                onChange={(e) => {
+                  void upload(e.target.files?.[0] ?? null);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+            {draft.image && (
+              <button type="button" className="btn btn-small btn-secondary" disabled={busy} onClick={() => patch({ image: null })}>
+                {t('Bild entfernen')}
+              </button>
+            )}
+          </div>
+          <small className="muted">
+            {t('Es steht über die ganze Breite oben auf der Startseite. Am besten passt ein Bild im Querformat.')}
+          </small>
+        </div>
+        {imageError && (
+          <p className="form-error" role="alert">
+            {imageError}
+          </p>
+        )}
       </section>
 
       <section className="card settings-section">
@@ -118,6 +169,11 @@ export function WebsitePagesForm({
         <h3>{t('Seiten und Menü')}</h3>
         <p className="muted small">
           {t('Diese Seiten stehen auf der Webseite. Im Menü erscheinen sie in dieser Reihenfolge; zum Verschieben am Griff ziehen.')}
+        </p>
+        <p className="muted small">
+          {t(
+            'Seiten mit Ansprechpartnern stehen von selbst nicht in Suchmaschinen wie Google, bis ihr das Häkchen „In Suchmaschinen“ setzt.',
+          )}
         </p>
         {draft.pages.length > 0 && (
           <ul className="card-list website-pages">
@@ -164,6 +220,14 @@ export function WebsitePagesForm({
                       />
                       <span>{t('Im Menü')}</span>
                     </label>
+                    <label className="toggle">
+                      <input
+                        type="checkbox"
+                        checked={p.index ?? p.indexed}
+                        onChange={(e) => setPages((list) => list.map((x) => (x.id === p.id ? { ...x, index: e.target.checked } : x)))}
+                      />
+                      <span>{t('In Suchmaschinen')}</span>
+                    </label>
                     {!fixed.includes(p.id) && (
                       <IconButton
                         icon="delete"
@@ -186,7 +250,7 @@ export function WebsitePagesForm({
               disabled={busy}
               onChange={(e) => {
                 const page = addable.find((p) => String(p.id) === e.target.value);
-                if (page) setPages((list) => [...list, { ...page, slug: '', menu: true, public: true, published: true }]);
+                if (page) setPages((list) => [...list, { ...page, slug: '', menu: true, public: true, published: true, index: null }]);
               }}
             >
               <option value="">{t('Bitte wählen')}</option>

@@ -176,7 +176,7 @@ final class PageDraftTest extends TestCase
         $this->assertSame([], $this->call('GET', '/pages', [], null)->data['pages']);
         $this->assertFalse($this->ok('GET', '/pages')['pages'][0]['in_app']);
         $this->assertSame(200, $this->call('GET', $path, [], null)->status, 'Links auf die Seite gehen weiter');
-        $this->assertSame([['id' => $page['id'], 'title' => 'Impressum']], $this->ok('GET', '/admin/website')['pages']);
+        $this->assertSame([['id' => $page['id'], 'title' => 'Impressum', 'indexed' => true]], $this->ok('GET', '/admin/website')['pages']);
 
         $this->assertSame(400, $this->call('PATCH', $path, ['audience' => 'members', 'in_app' => false])->status);
         $this->assertTrue($this->ok('PATCH', $path, ['audience' => 'members'])['in_app'], 'nur für Mitglieder: wieder in der App');

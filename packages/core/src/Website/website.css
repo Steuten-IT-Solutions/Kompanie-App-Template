@@ -103,6 +103,16 @@ a {
   border-bottom-color: var(--site-accent);
   font-weight: 700;
 }
+/* Header image of the home page: full width, cropped to a strip that leaves room for the text below */
+.site-hero {
+  background: var(--site-primary);
+}
+.site-hero img {
+  display: block;
+  width: 100%;
+  height: clamp(180px, 36vw, 440px);
+  object-fit: cover;
+}
 .site-main {
   padding-top: 24px;
   padding-bottom: 40px;

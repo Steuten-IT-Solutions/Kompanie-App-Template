@@ -5687,5 +5687,10 @@
   "Zu dieser Seite gibt es noch einen Entwurf. Bitte ihn erst veröffentlichen oder verwerfen.": "There is still a draft for this page. Please publish or discard it first.",
   "nur Webseite": "website only",
   "„{title}“ ist noch ein Entwurf. Bitte die Seite zuerst veröffentlichen.": "“{title}” is still a draft. Please publish the page first.",
+  "Es steht über die ganze Breite oben auf der Startseite. Am besten passt ein Bild im Querformat.": "It is shown across the full width at the top of the start page. A landscape image works best.",
+  "In Suchmaschinen": "In search engines",
+  "Kopfbild": "Header image",
+  "Kopfbild (optional)": "Header image (optional)",
+  "Seiten mit Ansprechpartnern stehen von selbst nicht in Suchmaschinen wie Google, bis ihr das Häkchen „In Suchmaschinen“ setzt.": "By default, pages with contacts are not listed in search engines such as Google until you tick “In search engines”.",
   "Die letzte Sicherung außerhalb des Servers ist über {days} Tage alt. Bitte eine neue herunterladen oder Google Drive einschalten.": "The last backup outside the server is more than {days} days old. Please download a new one or switch on Google Drive."
 }

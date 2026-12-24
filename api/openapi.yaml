@@ -6125,6 +6125,8 @@ paths:
                         maxLength: 60
                         description: 'Teil der Adresse: a–z, 0–9 und einzelne Bindestriche, je Seite ein eigener; leer oder ohne: aus dem Titel'
                       menu: { type: boolean, default: false, description: Im Menü zeigen }
+                      index: { type: [boolean, 'null'], default: null, description: 'Dürfen Suchmaschinen die Seite aufnehmen? null: ja, außer sie zeigt Ansprechpartner' }
+                header_image: { type: [string, 'null'], description: 'Kopfbild der Startseite: uid aus POST /rich-images; null entfernt es' }
       responses:
         '200':
           description: Neuer Stand
@@ -15130,6 +15132,7 @@ components:
           pages,
           pages_enabled,
           site_pages,
+          header_image,
           imprint_page_id,
           privacy_page_id,
           legal,
@@ -15146,22 +15149,34 @@ components:
           description: Eigene Seiten, die auf die Webseite können (veröffentlicht, audience public), in ihrer Reihenfolge
           items:
             type: object
-            required: [id, title]
+            required: [id, title, indexed]
             properties:
               id: { type: integer }
               title: { type: string }
+              indexed: { type: boolean, description: 'Nähmen Suchmaschinen sie ohne eigene Wahl auf? false bei Ansprechpartnern' }
+        header_image:
+          type: [object, 'null']
+          description: Kopfbild der Startseite
+          required: [uid, url, width, height]
+          properties:
+            uid: { type: string }
+            url: { type: string }
+            width: { type: integer }
+            height: { type: integer }
         pages_enabled: { type: boolean, description: Bereich pages an }
         site_pages:
           type: array
           description: Seiten der Webseite in der Reihenfolge des Menüs
           items:
             type: object
-            required: [id, title, slug, menu, public, published, home, url]
+            required: [id, title, slug, menu, index, indexed, public, published, home, url]
             properties:
               id: { type: integer }
               title: { type: string }
               slug: { type: string, description: 'Teil der Adresse, z. B. ueber-uns; bei der Startseite ohne Wirkung' }
               menu: { type: boolean, description: Im Menü }
+              index: { type: [boolean, 'null'], description: 'Eigene Wahl für Suchmaschinen; null: von selbst' }
+              indexed: { type: boolean, description: 'false: die Seite trägt noindex' }
               public: { type: boolean, description: 'false: nur für Mitglieder oder nicht veröffentlicht, fehlt deshalb auf der Webseite' }
               published: { type: boolean, description: 'false: ein Entwurf' }
               home: { type: boolean }

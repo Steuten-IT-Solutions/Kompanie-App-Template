@@ -567,7 +567,15 @@ section.settings-section > .gallery-upload-list:last-child {
   overflow-wrap: anywhere;
   margin: 4px 0 8px;
 }
-/* Seiten der Webseite (Issue #273): Adresse der Webseite vor dem eigenen Teil, bei wenig Platz darüber */
+/* Webseite (Issue #273): Vorschau des Kopfbilds, Ausschnitt ungefähr wie dort */
+.website-header-image {
+  display: block;
+  width: 100%;
+  height: clamp(120px, 30vw, 220px);
+  object-fit: cover;
+  border-radius: var(--radius);
+}
+/* Seiten der Webseite: Adresse der Webseite vor dem eigenen Teil, bei wenig Platz darüber */
 .website-address {
   display: flex;
   flex-wrap: wrap;
@@ -586,4 +594,7 @@ section.settings-section > .gallery-upload-list:last-child {
 }
 .website-page-actions .toggle {
   margin: 0;
+}
+.website-page-actions > :not(.toggle) {
+  margin-left: auto;
 }

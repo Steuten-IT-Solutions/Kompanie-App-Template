@@ -983,6 +983,8 @@ final class Subjects
         return [
             'Seiten der Webseite' => $names($pages),
             'Menü der Webseite' => $names(array_filter($pages, static fn (array $p): bool => $p['menu'])),
+            'Nicht in Suchmaschinen' => $names(array_filter($pages, static fn (array $p): bool => !$p['indexed'])),
+            'Kopfbild der Webseite' => isset($data['header_image']) ? 'vorhanden (' . substr((string) $data['header_image']['uid'], 0, 6) . ')' : null,
             'Seite für das Impressum' => $titles[$data['imprint_page_id'] ?? 0] ?? null,
             'Seite für die Datenschutzerklärung' => $titles[$data['privacy_page_id'] ?? 0] ?? null,
         ];
@@ -1012,7 +1014,7 @@ final class Subjects
             '/admin/backup/server' => ['available', 'can_restore', 'last_ok', 'last_try', 'error', 'every_days', 'keep', 'files'],
             '/admin/former/retention' => ['due', 'soon'],
             // Startseite als Titel (home_page_title), Seiten, Impressum und Datenschutz lesbar in websiteFields()
-            '/admin/website' => ['home_page_id', 'home_page_missing', 'pages', 'pages_enabled', 'site_pages', 'imprint_page_id', 'privacy_page_id', 'legal.', 'addresses.state', 'addresses.content', 'url', 'entry.file', 'entry.folder', 'entry.content', 'entry.message'],
+            '/admin/website' => ['home_page_id', 'home_page_missing', 'pages', 'pages_enabled', 'site_pages', 'header_image', 'header_image.', 'imprint_page_id', 'privacy_page_id', 'legal.', 'addresses.state', 'addresses.content', 'url', 'entry.file', 'entry.folder', 'entry.content', 'entry.message'],
         ];
     }
 
