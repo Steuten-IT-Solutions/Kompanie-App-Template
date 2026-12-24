@@ -14,12 +14,13 @@ use KompanieApp\Core\Tests\Support\FakeWebsiteHost;
 use KompanieApp\Core\Tests\Support\FixedClock;
 use KompanieApp\Core\Tests\Support\TestApp;
 use KompanieApp\Core\Website\BlockHtml;
+use KompanieApp\Core\Website\Slug;
 use KompanieApp\Core\Website\WebsiteRenderer;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Website (Issue #273), first step: area only with a WebsiteHost, right manage_website, home page from a public page as
- * a guest sees it, entry file, status page.
+ * Website (Issue #273): area only with a WebsiteHost, right manage_website, home page and further pages from public pages
+ * as a guest sees them, menu, addresses, imprint and privacy policy first, entry file, status page.
  */
 final class WebsiteTest extends TestCase
 {
@@ -37,6 +38,13 @@ final class WebsiteTest extends TestCase
         $this->admin = $this->users->add('admin', Roles::ADMIN);
         $this->member = $this->users->add('anna', Roles::MEMBER);
         $this->users->current = $this->admin;
+        $this->app->settingsService()->update(['legal_imprint_url' => 'https://example.org/impressum', 'legal_privacy_url' => 'https://example.org/datenschutz']);
+    }
+
+    /** Public page of the App with one text block. */
+    private function page(string $title, string $text = 'Text', string $audience = 'public'): int
+    {
+        return (int) $this->ok('POST', '/pages', ['title' => $title, 'audience' => $audience, 'body' => '<p>' . $text . '</p>'])['id'];
     }
 
     private function call(string $method, string $path, array $body = [], ?int $as = -1): Response
@@ -104,7 +112,7 @@ final class WebsiteTest extends TestCase
             ['type' => 'countdown', 'title' => 'Kirmes', 'source' => 'date', 'date' => '2026-11-15', 'design' => 'banner', 'image' => $uid],
         ]]);
 
-        $html = $this->app->website()->renderHome();
+        $html = $this->app->website()->render();
         $this->assertStringContainsString('Hier entsteht unsere Webseite', $html['html'], 'ohne Startseite ein Hinweis');
         $this->assertStringContainsString('noindex', $html['html']);
 
@@ -117,7 +125,7 @@ final class WebsiteTest extends TestCase
         $this->assertFalse($d['home_page_missing']);
 
         // Auch angemeldet sieht die Webseite aus wie für Gäste.
-        $html = $this->app->website()->renderHome()['html'];
+        $html = $this->app->website()->render()['html'];
         $this->assertStringContainsString('<title>Willkommen – Testkompanie</title>', $html);
         $this->assertStringContainsString('<p>Hallo <b>Welt</b></p>', $html);
         $this->assertStringNotContainsString('Geheimer Treffpunkt', $html);
@@ -136,6 +144,153 @@ final class WebsiteTest extends TestCase
         $this->assertTrue($this->ok('GET', '/admin/website')['home_page_missing']);
         $this->ok('PATCH', '/admin/website', ['home_page_id' => null]);
         $this->assertNull($this->ok('GET', '/admin/website')['home_page_id']);
+    }
+
+    public function testPagesWithAddressesAndMenu(): void
+    {
+        $home = $this->page('Willkommen');
+        $about = $this->page('Über uns & Geschichte', 'Seit 1900');
+        $fest = $this->page('Schützenfest');
+        $intern = $this->page('Intern', 'Geheim', 'members');
+        $d = $this->ok('PATCH', '/admin/website', ['home_page_id' => $home]);
+        $this->assertSame([$home], array_column($d['site_pages'], 'id'), 'Startseite gehört immer dazu');
+
+        $d = $this->ok('PATCH', '/admin/website', ['pages' => [
+            ['id' => $fest, 'slug' => 'fest', 'menu' => true],
+            ['id' => $home, 'menu' => true],
+            ['id' => $about, 'slug' => '', 'menu' => false],
+        ]]);
+        $this->assertSame(['fest', 'willkommen', 'ueber-uns-geschichte'], array_column($d['site_pages'], 'slug'), 'Adresse sonst aus dem Titel');
+        $this->assertSame(['https://example.org/?page=fest', 'https://example.org/', 'https://example.org/?page=ueber-uns-geschichte'], array_column($d['site_pages'], 'url'));
+
+        $res = $this->app->website()->render('ueber-uns-geschichte');
+        $this->assertSame(200, $res['status']);
+        $this->assertStringContainsString('Seit 1900', $res['html']);
+        $this->assertStringContainsString('<title>Über uns &amp; Geschichte – Testkompanie</title>', $res['html']);
+        $this->assertStringContainsString('<link rel="canonical" href="https://example.org/?page=ueber-uns-geschichte">', $res['html']);
+        $this->assertStringContainsString('<li><a href="https://example.org/?page=fest">Schützenfest</a></li><li><a href="https://example.org/">Willkommen</a></li></ul>', $res['html'], 'Menü in der Reihenfolge der Liste, nur mit Häkchen');
+        $this->assertStringContainsString('<a href="https://example.org/?page=fest" aria-current="page">', $this->app->website()->render('fest')['html']);
+        $res = $this->app->website()->render('willkommen');
+        $this->assertSame([301, 'https://example.org/'], [$res['status'], $res['location']], 'Startseite nur unter einer Adresse');
+        foreach (['intern', 'gibt-es-nicht', '../app', 'FEST', '-'] as $slug) {
+            $res = $this->app->website()->render($slug);
+            $this->assertSame(404, $res['status'], $slug);
+            $this->assertStringContainsString('noindex', $res['html']);
+            $this->assertStringNotContainsString('rel="canonical"', $res['html']);
+        }
+
+        // Nicht mehr für alle: weg von der Webseite und aus dem Menü, in der Verwaltung noch zu sehen.
+        $this->ok('PATCH', '/pages/' . $fest, ['audience' => 'members']);
+        $this->assertSame(404, $this->app->website()->render('fest')['status']);
+        $this->assertStringNotContainsString('Schützenfest', $this->app->website()->render()['html']);
+        $d = $this->ok('GET', '/admin/website');
+        $this->assertSame([false, true, true], array_column($d['site_pages'], 'public'));
+        $this->ok('PATCH', '/admin/website', ['pages' => array_map(static fn (array $p): array => ['id' => $p['id'], 'slug' => $p['slug'], 'menu' => $p['menu']], $d['site_pages'])]);
+        // Gelöschte Seite: verschwindet von selbst.
+        $this->assertSame(200, $this->call('DELETE', '/pages/' . $fest)->status);
+        $this->assertSame([$home, $about], array_column($this->ok('GET', '/admin/website')['site_pages'], 'id'));
+
+        $bad = [
+            'nur für Mitglieder' => [['id' => $intern]],
+            'gibt es nicht' => [['id' => 9999]],
+            'zweimal dieselbe Seite' => [['id' => $about], ['id' => $about]],
+            'zweimal dieselbe Adresse' => [['id' => $about, 'slug' => 'a'], ['id' => $home, 'slug' => 'a']],
+            'Umlaut' => [['id' => $about, 'slug' => 'über']],
+            'Schrägstrich' => [['id' => $about, 'slug' => 'a/b']],
+            'Ordner der App' => [['id' => $about, 'slug' => 'app']],
+            'zu lang' => [['id' => $about, 'slug' => str_repeat('a', 61)]],
+            'keine Liste' => 'alles',
+        ];
+        foreach ($bad as $why => $pages) {
+            $this->assertSame(400, $this->call('PATCH', '/admin/website', ['pages' => $pages])->status, $why);
+        }
+        $this->assertSame([$home, $about], array_column($this->ok('GET', '/admin/website')['site_pages'], 'id'), 'Fehler ändern nichts');
+    }
+
+    /** Knöpfe zu eigenen Seiten bleiben auf der Webseite, wenn die Seite dort steht. */
+    public function testLinksBetweenPages(): void
+    {
+        $about = $this->page('Über uns');
+        $app = $this->page('Nur in der App');
+        $home = (int) $this->ok('POST', '/pages', ['title' => 'Start', 'audience' => 'public', 'blocks' => [
+            ['type' => 'button', 'label' => 'Mehr', 'url' => '#/seiten/' . $about],
+            ['type' => 'button', 'label' => 'App', 'url' => '#/seiten/' . $app],
+        ]])['id'];
+        $this->ok('PATCH', '/admin/website', ['home_page_id' => $home, 'pages' => [['id' => $about]]]);
+        $html = $this->app->website()->render()['html'];
+        $this->assertStringContainsString('href="https://example.org/?page=ueber-uns"', $html);
+        $this->assertStringContainsString('href="https://example.org/app/#/seiten/' . $app . '"', $html);
+    }
+
+    /** Vor Impressum und Datenschutzerklärung geht nichts anderes online. */
+    public function testLegalPagesFirst(): void
+    {
+        $this->app->settingsService()->update(['legal_imprint_url' => '', 'legal_privacy_url' => '']);
+        $this->host->state = 'installed';
+        $this->host->short = false;
+        $home = $this->page('Willkommen');
+        $about = $this->page('Über uns');
+        $imprint = $this->page('Impressum', 'Verantwortlich');
+        $privacy = $this->page('Datenschutz', 'Wir speichern nichts');
+        $d = $this->ok('PATCH', '/admin/website', ['home_page_id' => $home, 'imprint_page_id' => $imprint, 'pages' => [['id' => $about, 'menu' => true]]]);
+        $this->assertFalse($d['legal']['online']);
+        $this->assertStringContainsString('Datenschutzerklärung', $d['legal']['message']);
+        $this->assertSame('warn', $this->app->website()->statusItem()['level'] ?? null);
+        $html = $this->app->website()->render()['html'];
+        $this->assertStringContainsString('Hier entsteht unsere Webseite', $html);
+        $this->assertStringNotContainsString('Über uns', $html, 'auch kein Menü');
+        $this->assertSame(404, $this->app->website()->render('ueber-uns')['status']);
+        $this->assertStringContainsString('Verantwortlich', $this->app->website()->render('impressum')['html'], 'das Impressum selbst geht zuerst online');
+
+        $d = $this->ok('PATCH', '/admin/website', ['privacy_page_id' => $privacy]);
+        $this->assertTrue($d['legal']['online']);
+        $this->assertNull($d['legal']['message']);
+        $this->assertSame('ok', $this->app->website()->statusItem()['level'] ?? null);
+        $this->assertSame(200, $this->app->website()->render('ueber-uns')['status']);
+        $html = $this->app->website()->render()['html'];
+        $this->assertStringContainsString('<a href="https://example.org/?page=impressum">Impressum</a><a href="https://example.org/?page=datenschutz">Datenschutz</a>', $html);
+
+        // Seite weg: der Link aus den Einstellungen springt ein, ohne ihn ist die Webseite wieder zu.
+        $this->ok('PATCH', '/pages/' . $imprint, ['audience' => 'members']);
+        $this->assertFalse($this->ok('GET', '/admin/website')['legal']['online']);
+        $this->app->settingsService()->update(['legal_imprint_url' => 'https://verein.example/impressum']);
+        $this->assertStringContainsString('<a href="https://verein.example/impressum">Impressum</a>', $this->app->website()->render('ueber-uns')['html']);
+        $this->assertSame(400, $this->call('PATCH', '/admin/website', ['privacy_page_id' => $imprint])->status, 'nur für Mitglieder');
+    }
+
+    public function testShortAddresses(): void
+    {
+        $home = $this->page('Willkommen');
+        $about = $this->page('Über uns');
+        $this->ok('PATCH', '/admin/website', ['home_page_id' => $home, 'pages' => [['id' => $about]]]);
+        $this->assertFalse($this->ok('POST', '/admin/website/addresses')['addresses']['short'], 'erst mit Einstiegsdatei');
+        $d = $this->ok('POST', '/admin/website/entry');
+        $this->assertSame([true, 'installed'], [$d['addresses']['short'], $d['addresses']['state']], 'mit der Einstiegsdatei gleich eingerichtet');
+        $this->assertSame('https://example.org/ueber-uns', array_column($d['site_pages'], 'url', 'id')[$about]);
+        $this->assertStringContainsString('<link rel="canonical" href="https://example.org/ueber-uns">', $this->app->website()->render('ueber-uns')['html']);
+
+        // Gehen sie nicht mehr (z. B. Umzug), nimmt die Webseite nach der täglichen Prüfung wieder die langen.
+        $this->host->short = false;
+        $this->app->website()->statusItem();
+        $this->assertTrue($this->ok('GET', '/admin/website')['addresses']['short'], 'gerade erst geprüft');
+        $this->app->cache->delete('website_short_checked');
+        $this->app->website()->statusItem();
+        $d = $this->ok('GET', '/admin/website');
+        $this->assertFalse($d['addresses']['short']);
+        $this->assertSame('https://example.org/?page=ueber-uns', array_column($d['site_pages'], 'url', 'id')[$about]);
+        $this->assertSame([$home, $about], [$d['home_page_id'], $d['site_pages'][1]['id'] === $about ? $about : $d['site_pages'][0]['id']], 'Seiten bleiben');
+    }
+
+    public function testSlug(): void
+    {
+        $this->assertSame('ueber-uns', Slug::from('Über uns'));
+        $this->assertSame('strasse-7', Slug::from('  Straße / 7! '));
+        $this->assertSame('', Slug::from('!?'));
+        $this->assertSame(60, strlen(Slug::from(str_repeat('a', 80))));
+        $this->assertTrue(Slug::valid('a-1'));
+        foreach (['', '-a', 'a-', 'a--b', 'A', "a\n", 'a.b'] as $bad) {
+            $this->assertFalse(Slug::valid($bad), json_encode($bad) ?: '');
+        }
     }
 
     public function testPeopleAreNotIndexed(): void

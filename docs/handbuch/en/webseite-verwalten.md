@@ -1,7 +1,7 @@
 ---
 titel: Manage the website
 ---
-Here you set up the website for visitors. It sits at the address of your web space, for example `your-website.com`, while the app stays in the folder below it, for example `your-website.com/app/`. The website needs no login, sets no cookies and loads nothing from other servers. As its start page it shows one of your own pages from {bereich.pages} that is visible to everyone.
+Here you set up the website for visitors. It sits at the address of your web space, for example `your-website.com`, while the app stays in the folder below it, for example `your-website.com/app/`. The website needs no login, sets no cookies and loads nothing from other servers. It consists of your own pages from {bereich.pages} that are visible to everyone: one as the start page, the others with their own address and, if you like, in the menu.
 
 ## How to open this page
 Tap **Admin** at the bottom, then **Setup** and the **Website** button. **‹ Setup** takes you back.
@@ -10,7 +10,10 @@ The button exists as soon as the **Website** section is switched on under **Sett
 
 ## What you see here
 - **Address**: whether the entry file is already there and at which address the website can be reached. Depending on the situation there is also the **Create entry file** or **Open website** button.
-- **Start page**: which page the website shows, with **Save**.
+- **Start page**: which page visitors see first.
+- **Legal notice and privacy**: which pages these are, or that the link from the settings applies. If something is missing, it says so here in red.
+- **Pages and menu**: all pages of the website in the order of the menu, each with its **Address** and the **In the menu** checkbox. Labels show which one is the start page, the legal notice and the privacy policy.
+- At the very bottom **Save** for everything together.
 
 ## Step by step
 ### Create the entry file
@@ -22,17 +25,41 @@ If another start page is already in this folder, for example your previous websi
 
 If the app may not create files in the folder, it shows the content of the file. Then create a file `index.php` with exactly this content in the folder above the app using your host’s file manager.
 
+### Provide the legal notice and privacy policy
+Before your website goes online, it needs a legal notice and a privacy policy. Until both are there, visitors only see a short note with the way to the app. For each of the two you have a choice:
+- Under **Legal notice and privacy**, choose one of your pages that is visible to everyone, or
+- leave **Link from the settings**. Then the address from **Settings → Legal notice and privacy** applies.
+
+Then tap **Save** at the bottom. The chosen pages can be reached immediately, even if the other one is still missing. The app does not check whether the content is legally sufficient.
+
 ### Choose the start page
 1. Under **Admin → Setup → {bereich.pages}**, create a page and choose **Everyone, even without logging in** at **For whom?**. For this you need the permission to maintain {bereich.pages}.
 2. Here, under **Start page**, choose this page at **Page**.
-3. Tap **Save**.
+3. Tap **Save** at the bottom.
+
+### Set up more pages and the menu
+1. Under **Pages and menu**, choose a page at **Add page**. You can choose from all pages that are visible to everyone and not yet on the website.
+2. At **Address**, enter what the page should be called, for example `history` for `your-website.com/history`. Lowercase letters without umlauts, digits and hyphens are allowed. If you leave the field empty, the app makes the address from the title, so “About us” becomes `about-us`.
+3. Tick **In the menu** if the page should appear in the menu at the top. Without the tick, it can be reached via its address or a **Button with link** on another page.
+4. Drag the pages by the handle on the left into the order the menu should have.
+5. Tap **Save** at the bottom.
+
+The bin takes a page off the website. It stays in the app. The start page, legal notice and privacy policy cannot be removed while they are chosen above.
+
+### Set up short addresses
+Short addresses such as `your-website.com/history` need rules for the web server. Together with the entry file, the app sets them up by itself and checks whether they work. If they don’t, the pages have addresses such as `your-website.com/?page=history`; that works on every server. Under **Address** there is then a note with the **Check short addresses** button.
+
+If there is already a file `.htaccess` in the folder above the app, the app never changes it. In that case open **Set up short addresses by hand**, add the lines shown to the file using your host’s file manager and tap **Check short addresses**.
 
 ## Good to know
-- The website shows the page as guests see it in the app. Members-only blocks are missing there, as are polls.
-- If you change the page under {bereich.pages}, the website shows the change immediately.
+- The website shows the pages as guests see them in the app. Members-only blocks are missing there, as are polls.
+- If you change a page under {bereich.pages}, the website shows the change immediately.
 - If you set the start page to **Members only** or delete it, the website only shows a short note with the way to the app. This page then tells you to choose another page.
+- If you set another page of the website to **Members only**, it disappears from the website and the menu. It stays in the list here, with a note. A deleted page drops out by itself.
+- A **Button with link** to one of your own pages, for example `#/seiten/3`, leads to the address of that page on the website if it is there, otherwise to the app.
+- If you change the address of a page, the old one no longer works. Links from outside then lead nowhere.
 - Pages with the **Contacts** block show people. Search engines are therefore asked not to index them.
-- The website’s footer has the links to the legal notice and privacy policy from **Settings → Legal notice and privacy**.
+- The footer of every page has the legal notice, the privacy policy and the way to the app.
 - If the **Website** section is off, the website’s address forwards to the app.
-- The **Status and updates** page under **Settings** shows whether the website can be reached and has a start page.
+- The **Status and updates** page under **Settings** shows whether the website can be reached, whether the legal notice and privacy policy are there and whether it has a start page. Once a day the app also checks whether the short addresses still work.
 - The website only exists in the standalone version. With WordPress you keep maintaining your pages in WordPress.

@@ -12,6 +12,9 @@ final class FakeWebsiteHost implements WebsiteHost
 {
     public string $state = 'missing';
     public ?string $file = null;
+    /** Do short addresses work on this server? */
+    public bool $short = true;
+    public string $rules = 'missing';
 
     public function entryStatus(): array
     {
@@ -24,6 +27,34 @@ final class FakeWebsiteHost implements WebsiteHost
             throw new ApiError(409, 'conflict', 'Nicht möglich.');
         }
         $this->state = 'installed';
+    }
+
+    public function pageUrl(string $slug, bool $short): string
+    {
+        return 'https://example.org/' . ($slug === '' ? '' : ($short ? $slug : '?page=' . $slug));
+    }
+
+    public function shortAddressRules(): array
+    {
+        return ['state' => $this->state === 'root' ? 'root' : $this->rules, 'content' => "# test\n"];
+    }
+
+    public function setUpShortAddresses(): bool
+    {
+        if ($this->short && $this->rules === 'missing') {
+            $this->rules = 'installed';
+        }
+        return $this->short;
+    }
+
+    public function shortAddressesWork(): bool
+    {
+        return $this->short;
+    }
+
+    public function nameTaken(string $slug): bool
+    {
+        return $slug === 'app';
     }
 
     public function stylesheetUrl(string $version): string

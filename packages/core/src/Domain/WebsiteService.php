@@ -9,23 +9,33 @@ use KompanieApp\Core\Auth\Capability;
 use KompanieApp\Core\Auth\User;
 use KompanieApp\Core\Http\ApiError;
 use KompanieApp\Core\I18n\I18n;
+use KompanieApp\Core\Website\SiteFrame;
+use KompanieApp\Core\Website\Slug;
 use KompanieApp\Core\Website\WebsiteRenderer;
 
 /**
  * Website for visitors (Issue #273, area website): pages of the App that the server renders as plain HTML at the
  * address of the association, without the App and without login.
  *
- * First step: the area switch, the right manage_website, the entry file (Port\WebsiteHost, only the standalone version)
- * and a home page. The home page is one of the own pages (PageService) with audience public; the website shows its
- * blocks as a guest sees them, so nothing for members only ever reaches it. Visitors get no cookies and nothing is
- * loaded from other servers.
+ * The website consists of own pages (PageService) with audience public. One is the home page, the others have an address
+ * of their own (slug) and may be in the menu. The website shows their blocks as a guest sees them, so nothing for members
+ * only ever reaches it. Visitors get no cookies and nothing is loaded from other servers.
  *
- * Settings (setting website): home_page_id. Later steps add more pages, a menu, drafts and the imprint rule.
+ * Nothing goes online before imprint and privacy policy do: each is one of the pages or the link from the settings
+ * (Impressum und Datenschutz). Until both are there, only these two pages answer; the home page shows a placeholder.
+ *
+ * Setting website: home_page_id, imprint_page_id, privacy_page_id, pages (list of id, slug, menu in the order of the
+ * menu), short (do short addresses work on this server?). Drafts follow.
+ *
+ * @phpstan-type SitePage array{id: int, slug: string, menu: bool, title: string, public: bool}
  */
 final class WebsiteService
 {
     public const FEATURE = 'website';
     public const SETTING = 'website';
+    public const PAGES_MAX = 100;
+    /** Cache entry: short addresses were checked recently */
+    private const SHORT_CHECKED = 'website_short_checked';
 
     public function __construct(private readonly App $app)
     {
@@ -48,15 +58,100 @@ final class WebsiteService
         return $viewer !== null && $viewer->id > 0 && $viewer->can(Capability::ManageWebsite);
     }
 
-    public function homePageId(): ?int
+    /** @return array<string, mixed> */
+    private function saved(): array
     {
         $saved = $this->app->settings->get(self::SETTING);
-        $id = is_array($saved) ? Input::integer($saved['home_page_id'] ?? null) : null;
+        return is_array($saved) ? $saved : [];
+    }
+
+    private function savedPageId(string $key): ?int
+    {
+        $id = Input::integer($this->saved()[$key] ?? null);
         return $id !== null && $id > 0 ? $id : null;
     }
 
+    public function homePageId(): ?int
+    {
+        return $this->savedPageId('home_page_id');
+    }
+
+    private function short(): bool
+    {
+        return ($this->saved()['short'] ?? false) === true;
+    }
+
     /**
-     * For the Verwaltung: home page, the pages that can be it (audience public), the entry file and what to do.
+     * Pages of the website in the order of the menu; deleted ones are left out, those that are no longer public are
+     * marked. The home page is one of them, wherever it is in the list.
+     *
+     * @return list<SitePage>
+     */
+    private function sitePages(): array
+    {
+        $rows = [];
+        foreach ($this->app->db->select('SELECT id, title, audience FROM {app_pages}') as $p) {
+            $rows[(int) $p['id']] = $p;
+        }
+        $out = [];
+        foreach ((array) ($this->saved()['pages'] ?? []) as $entry) {
+            $id = is_array($entry) ? (int) ($entry['id'] ?? 0) : 0;
+            if (isset($rows[$id])) {
+                $out[] = ['id' => $id, 'slug' => (string) ($entry['slug'] ?? ''), 'menu' => ($entry['menu'] ?? false) === true, 'title' => (string) $rows[$id]['title'], 'public' => $rows[$id]['audience'] === 'public'];
+            }
+        }
+        // Chosen before there were further pages: only home_page_id is saved.
+        $home = $this->homePageId();
+        if ($home !== null && isset($rows[$home]) && !in_array($home, array_column($out, 'id'), true)) {
+            $title = (string) $rows[$home]['title'];
+            array_unshift($out, ['id' => $home, 'slug' => $this->freeSlug($title, array_column($out, 'slug')), 'menu' => false, 'title' => $title, 'public' => $rows[$home]['audience'] === 'public']);
+        }
+        return $out;
+    }
+
+    /** @param array{id: int, slug: string, ...} $page */
+    private function urlOf(array $page): string
+    {
+        return $this->host()->pageUrl($page['id'] === $this->homePageId() ? '' : $page['slug'], $this->short());
+    }
+
+    /**
+     * Imprint and privacy policy: one of the pages of the website, otherwise the link from the settings.
+     *
+     * @param list<SitePage> $pages
+     * @return array{imprint: array{page_id: int|null, url: string|null}, privacy: array{page_id: int|null, url: string|null}}
+     */
+    private function legal(array $pages): array
+    {
+        $links = $this->app->settingsService()->legal();
+        $find = function (string $key, string $link) use ($pages): array {
+            $id = $this->savedPageId($key);
+            foreach ($pages as $p) {
+                if ($p['id'] === $id && $p['public']) {
+                    return ['page_id' => $id, 'url' => $this->urlOf($p)];
+                }
+            }
+            return ['page_id' => null, 'url' => $link !== '' ? $link : null];
+        };
+        return ['imprint' => $find('imprint_page_id', $links['imprint_url']), 'privacy' => $find('privacy_page_id', $links['privacy_url'])];
+    }
+
+    /** What is missing before the website may go online; null when nothing is. */
+    private function legalMissing(): ?string
+    {
+        $legal = $this->legal($this->sitePages());
+        $missing = match (true) {
+            $legal['imprint']['url'] === null && $legal['privacy']['url'] === null => I18n::t('Es fehlen Impressum und Datenschutzerklärung.'),
+            $legal['imprint']['url'] === null => I18n::t('Es fehlt das Impressum.'),
+            $legal['privacy']['url'] === null => I18n::t('Es fehlt die Datenschutzerklärung.'),
+            default => null,
+        };
+        return $missing === null ? null : $missing . ' ' . I18n::t('Bis beides da ist, zeigt die Webseite nur einen kurzen Hinweis.');
+    }
+
+    /**
+     * For the Verwaltung: the pages of the website, which can be added (audience public), imprint and privacy policy,
+     * entry file and short addresses, each with what to do.
      *
      * @return array<string, mixed>
      */
@@ -64,6 +159,7 @@ final class WebsiteService
     {
         $host = $this->host();
         $entry = $host->entryStatus();
+        $rules = $host->shortAddressRules();
         $pages = [];
         foreach ($this->app->db->select('SELECT id, title, audience FROM {app_pages} ORDER BY sort ASC, id ASC') as $p) {
             if ($p['audience'] === 'public') {
@@ -71,15 +167,23 @@ final class WebsiteService
             }
         }
         $home = $this->homePageId();
-        $title = $home === null ? null : $this->app->db->scalar('SELECT title FROM {app_pages} WHERE id = ?', [$home]);
+        $site = $this->sitePages();
+        $titles = array_column($site, 'title', 'id');
+        $legal = $this->legal($site);
+        $missing = $this->legalMissing();
         return [
             'home_page_id' => $home,
-            'home_page_title' => is_string($title) ? $title : null,
+            'home_page_title' => $home !== null ? ($titles[$home] ?? null) : null,
             // Home page set, but deleted or no longer public: the website shows a placeholder.
             'home_page_missing' => $home !== null && !in_array($home, array_column($pages, 'id'), true),
             'pages' => $pages,
             'pages_enabled' => $this->app->features()->enabled(PageService::FEATURE),
+            'site_pages' => array_map(fn (array $p): array => $p + ['home' => $p['id'] === $home, 'url' => $this->urlOf($p)], $site),
+            'imprint_page_id' => $legal['imprint']['page_id'],
+            'privacy_page_id' => $legal['privacy']['page_id'],
+            'legal' => ['imprint_url' => $legal['imprint']['url'], 'privacy_url' => $legal['privacy']['url'], 'online' => $missing === null, 'message' => $missing],
             'url' => $entry['url'],
+            'addresses' => ['short' => $this->short(), 'state' => $rules['state'], 'content' => $rules['content']],
             'entry' => [
                 'state' => $entry['state'],
                 'file' => $entry['file'],
@@ -91,36 +195,129 @@ final class WebsiteService
     }
 
     /**
-     * @param array<string, mixed> $in home_page_id: id of a page with audience public, or null (no home page)
+     * @param array<string, mixed> $in each optional: home_page_id, imprint_page_id, privacy_page_id (id of a page with
+     *     audience public or null), pages (all pages of the website in the order of the menu: id, slug, menu; without
+     *     slug it comes from the title)
      * @return array<string, mixed> like describe()
      */
     public function update(array $in): array
     {
-        if (array_key_exists('home_page_id', $in)) {
-            $id = $in['home_page_id'] === null ? null : Input::integer($in['home_page_id']);
-            if ($in['home_page_id'] !== null && ($id === null || $id <= 0)) {
-                throw ApiError::invalid(I18n::t('Ungültige Startseite.'));
-            }
-            if ($id !== null) {
-                $page = $this->app->db->selectOne('SELECT audience FROM {app_pages} WHERE id = ?', [$id]);
-                if ($page === null) {
-                    throw ApiError::invalid(I18n::t('Diese Seite gibt es nicht.'));
+        $new = [];
+        foreach (['home_page_id' => I18n::t('Ungültige Startseite.'), 'imprint_page_id' => I18n::t('Ungültige Seite.'), 'privacy_page_id' => I18n::t('Ungültige Seite.')] as $key => $invalid) {
+            if (array_key_exists($key, $in)) {
+                $id = $in[$key] === null ? null : Input::integer($in[$key]);
+                if ($in[$key] !== null && ($id === null || $id <= 0)) {
+                    throw ApiError::invalid($invalid);
                 }
-                if ($page['audience'] !== 'public') {
-                    throw ApiError::invalid(I18n::t('Die Startseite muss für alle sichtbar sein. Bitte die Seite unter Verwaltung → Seiten auf „Für alle“ stellen.'));
+                if ($id !== null) {
+                    $this->requirePublic($id, $key === 'home_page_id');
                 }
+                $new[$key] = $id;
             }
-            $saved = $this->app->settings->get(self::SETTING);
-            $this->app->settings->set(self::SETTING, ['home_page_id' => $id] + (is_array($saved) ? $saved : []));
         }
+        $pages = array_key_exists('pages', $in) ? $this->validPages($in['pages']) : array_map(static fn (array $p): array => ['id' => $p['id'], 'slug' => $p['slug'], 'menu' => $p['menu']], $this->sitePages());
+        // Home page, imprint and privacy policy are always part of the website.
+        $all = $new + $this->saved();
+        foreach (['home_page_id', 'imprint_page_id', 'privacy_page_id'] as $key) {
+            $id = Input::integer($all[$key] ?? null);
+            if ($id !== null && $id > 0 && !in_array($id, array_column($pages, 'id'), true)) {
+                $title = $this->app->db->scalar('SELECT title FROM {app_pages} WHERE id = ?', [$id]);
+                if (is_string($title)) {
+                    $pages[] = ['id' => $id, 'slug' => $this->freeSlug($title, array_column($pages, 'slug')), 'menu' => false];
+                }
+            }
+        }
+        $this->app->settings->set(self::SETTING, ['pages' => $pages] + $all);
         return $this->describe();
+    }
+
+    private function requirePublic(int $id, bool $home = false): string
+    {
+        $page = $this->app->db->selectOne('SELECT title, audience FROM {app_pages} WHERE id = ?', [$id]);
+        if ($page === null) {
+            throw ApiError::invalid(I18n::t('Diese Seite gibt es nicht.'));
+        }
+        if ($page['audience'] !== 'public') {
+            throw ApiError::invalid($home
+                ? I18n::t('Die Startseite muss für alle sichtbar sein. Bitte die Seite unter Verwaltung → Seiten auf „Für alle“ stellen.')
+                : I18n::t('„{title}“ ist nur für Mitglieder. Auf die Webseite können nur Seiten, die für alle sichtbar sind.', ['title' => (string) $page['title']]));
+        }
+        return (string) $page['title'];
+    }
+
+    /** @return list<array{id: int, slug: string, menu: bool}> */
+    private function validPages(mixed $in): array
+    {
+        if (!is_array($in) || !array_is_list($in) || count($in) > self::PAGES_MAX) {
+            throw ApiError::invalid(I18n::t('Ungültige Seiten.'));
+        }
+        // Pages that are already on the website may stay while they are not public (they are just not shown).
+        $known = array_column($this->sitePages(), 'title', 'id');
+        $out = [];
+        $titles = [];
+        foreach ($in as $entry) {
+            $id = is_array($entry) ? Input::integer($entry['id'] ?? null) : null;
+            if (!is_array($entry) || $id === null || $id <= 0 || isset($titles[$id])) {
+                throw ApiError::invalid(I18n::t('Ungültige Seiten.'));
+            }
+            $titles[$id] = $known[$id] ?? $this->requirePublic($id);
+            $slug = is_string($entry['slug'] ?? null) ? mb_strtolower(trim($entry['slug'], " /\t\n")) : '';
+            if ($slug !== '' && !Slug::valid($slug)) {
+                throw ApiError::invalid(I18n::t('Die Adresse „{slug}“ geht nicht. Erlaubt sind Kleinbuchstaben a–z, Ziffern und Bindestriche, höchstens {max} Zeichen.', ['slug' => $slug, 'max' => Slug::MAX]));
+            }
+            if ($slug !== '' && $this->host()->nameTaken($slug)) {
+                throw ApiError::invalid(I18n::t('Die Adresse „{slug}“ ist schon belegt: Auf dem Server gibt es einen Ordner oder eine Datei mit diesem Namen.', ['slug' => $slug]));
+            }
+            if ($slug !== '' && in_array($slug, array_column($out, 'slug'), true)) {
+                throw ApiError::invalid(I18n::t('Die Adresse „{slug}“ ist doppelt. Jede Seite braucht eine eigene.', ['slug' => $slug]));
+            }
+            $out[] = ['id' => $id, 'slug' => $slug, 'menu' => ($entry['menu'] ?? false) === true];
+        }
+        // Last, so that no generated address takes one that was entered.
+        foreach ($out as $i => $p) {
+            if ($p['slug'] === '') {
+                $out[$i]['slug'] = $this->freeSlug($titles[$p['id']], array_column($out, 'slug'));
+            }
+        }
+        return $out;
+    }
+
+    /** @param list<string> $used */
+    private function freeSlug(string $title, array $used): string
+    {
+        $base = Slug::from($title);
+        $base = $base === '' ? 'seite' : $base;
+        for ($slug = $base, $n = 2; in_array($slug, $used, true) || $this->host()->nameTaken($slug); $n++) {
+            $slug = rtrim(substr($base, 0, Slug::MAX - 4), '-') . '-' . $n;
+        }
+        return $slug;
     }
 
     /** @return array<string, mixed> like describe() */
     public function installEntry(): array
     {
         $this->host()->installEntry();
+        return $this->setUpShortAddresses();
+    }
+
+    /**
+     * Short addresses (…/ueber-uns instead of …/?page=ueber-uns), as far as the server can do it.
+     *
+     * @return array<string, mixed> like describe()
+     */
+    public function setUpShortAddresses(): array
+    {
+        $installed = $this->host()->entryStatus()['state'] === 'installed';
+        $this->saveShort($installed && $this->host()->setUpShortAddresses());
         return $this->describe();
+    }
+
+    private function saveShort(bool $short): void
+    {
+        if ($short !== $this->short()) {
+            $this->app->settings->set(self::SETTING, ['short' => $short] + $this->saved());
+        }
+        $this->app->cache->set(self::SHORT_CHECKED, true, 86400);
     }
 
     /**
@@ -132,7 +329,13 @@ final class WebsiteService
     public function homePage(): ?array
     {
         $id = $this->homePageId();
-        if ($id === null || !$this->app->features()->enabled(PageService::FEATURE)) {
+        return $id === null ? null : $this->content($id);
+    }
+
+    /** @return array{title: string, blocks: list<array<string, mixed>>}|null */
+    private function content(int $id): ?array
+    {
+        if (!$this->app->features()->enabled(PageService::FEATURE)) {
             return null;
         }
         $p = $this->app->db->selectOne('SELECT * FROM {app_pages} WHERE id = ?', [$id]);
@@ -145,19 +348,66 @@ final class WebsiteService
     }
 
     /**
-     * The website's answer for the home page: status and HTML. While no home page is set (or it is gone) a short page
-     * that points to the App, not indexed.
+     * The website's answer for an address: status and HTML, or location for a permanent redirect. $slug is empty for the
+     * home page. While no home page is set (or it is gone), and before imprint and privacy policy are online, the home
+     * page is a short note that points to the App, not indexed.
      *
-     * @return array{status: int, html: string}
+     * @return array{status: int, html: string, location: string|null}
      */
-    public function renderHome(): array
+    public function render(string $slug = ''): array
     {
-        $renderer = new WebsiteRenderer($this->app, $this->host());
-        $home = $this->homePage();
-        if ($home === null) {
-            return ['status' => 200, 'html' => $renderer->placeholder()];
+        $pages = $this->sitePages();
+        $legal = $this->legal($pages);
+        $online = $legal['imprint']['url'] !== null && $legal['privacy']['url'] !== null;
+        $home = $this->homePageId();
+        $current = null;
+        foreach ($pages as $p) {
+            // The legal pages answer first: they have to be online before the others.
+            $allowed = $p['public'] && ($online || in_array($p['id'], [$legal['imprint']['page_id'], $legal['privacy']['page_id']], true));
+            if ($allowed && ($slug === '' ? $p['id'] === $home : $p['slug'] === $slug)) {
+                $current = $p;
+            }
         }
-        return ['status' => 200, 'html' => $renderer->page($home['title'], $home['blocks'])];
+        if ($current !== null && $slug !== '' && $current['id'] === $home) {
+            return ['status' => 301, 'html' => '', 'location' => $this->urlOf($current)];
+        }
+        $content = $current !== null ? $this->content($current['id']) : null;
+        $renderer = new WebsiteRenderer($this->app, $this->host(), $this->frame($pages, $legal, $online, $current));
+        if ($content !== null) {
+            return ['status' => 200, 'html' => $renderer->page($content['title'], $content['blocks']), 'location' => null];
+        }
+        return $slug === ''
+            ? ['status' => 200, 'html' => $renderer->placeholder(), 'location' => null]
+            : ['status' => 404, 'html' => $renderer->notFound(), 'location' => null];
+    }
+
+    /**
+     * @param list<SitePage> $pages
+     * @param array{imprint: array{page_id: int|null, url: string|null}, privacy: array{page_id: int|null, url: string|null}} $legal
+     * @param SitePage|null $current
+     */
+    private function frame(array $pages, array $legal, bool $online, ?array $current): SiteFrame
+    {
+        $menu = [];
+        $urls = [];
+        // The area Seiten can be off while the website is still set up: then no page answers.
+        if ($online && $this->app->features()->enabled(PageService::FEATURE)) {
+            foreach ($pages as $p) {
+                if ($p['public']) {
+                    $urls[$p['id']] = $this->urlOf($p);
+                    if ($p['menu']) {
+                        $menu[] = ['title' => $p['title'], 'url' => $urls[$p['id']], 'current' => $current !== null && $current['id'] === $p['id']];
+                    }
+                }
+            }
+        }
+        $links = [];
+        foreach ([I18n::t('Impressum') => $legal['imprint']['url'], I18n::t('Datenschutz') => $legal['privacy']['url']] as $title => $url) {
+            if ($url !== null) {
+                $links[] = ['title' => $title, 'url' => $url];
+            }
+        }
+        return new SiteFrame($this->host()->pageUrl('', $this->short()), $menu, $links, $urls, $current !== null ? $this->urlOf($current) : null);
     }
 
     /** Stylesheet of the website (served by the adapter, see WebsiteHost::stylesheetUrl()). */
@@ -180,6 +430,14 @@ final class WebsiteService
         $entry = $this->host()->entryStatus();
         if ($entry['state'] !== 'installed') {
             return $item($entry['state'] === 'root' ? 'error' : 'warn', $this->entryMessage($entry));
+        }
+        // Rules or server may have changed (moved, restored): check once a day whether short addresses still arrive.
+        if ($this->app->cache->get(self::SHORT_CHECKED) === null) {
+            $this->saveShort($this->host()->shortAddressesWork());
+        }
+        $missing = $this->legalMissing();
+        if ($missing !== null) {
+            return $item('warn', $missing . ' ' . I18n::t('Bitte unter Verwaltung → Webseite auswählen oder unter Einstellungen → Impressum und Datenschutz eintragen.'));
         }
         if ($this->homePage() === null) {
             return $item('warn', I18n::t('Die Webseite ist unter {url} erreichbar, hat aber noch keine Startseite. Bitte unter Verwaltung → Webseite eine Seite auswählen, die für alle sichtbar ist.', ['url' => (string) $entry['url']]));

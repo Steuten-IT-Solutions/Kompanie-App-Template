@@ -115,7 +115,7 @@ final class Subjects
         '/admin/former/retention' => ['years' => 'Frist (Jahre)'],
         '/jubilees/settings' => ['levels' => 'Jubiläen (Jahre)'],
         '/passive-members/settings' => ['fee_cents' => 'Jahresbeitrag (Vorschlag, Cent)', 'methods' => 'Zahlungsarten', 'birthday_ages' => 'Geburtstage: Alter', 'birthday_days' => 'Geburtstage: Tage vorher'],
-        '/admin/website' => ['home_page_title' => 'Startseite der Webseite', 'entry.state' => 'Einstiegsdatei'],
+        '/admin/website' => ['home_page_title' => 'Startseite der Webseite', 'entry.state' => 'Einstiegsdatei', 'addresses.short' => 'Kurze Adressen'],
     ];
 
     /** Felder, deren Wert der Schlüssel einer Rolle ist (in der Anzeige ihr Name) */
@@ -246,8 +246,9 @@ final class Subjects
             'PUT /admin/translations' => $this->values('Namen in weiteren Sprachen', fn (): array => $this->app->translations()->describe()),
             'PUT /admin/tiles' => $this->values('Vorgabe der Kacheln', fn (): array => $this->app->tileLayouts()->describeDefaults()),
             'DELETE /admin/tiles' => $this->values('Vorgabe der Kacheln', fn (): array => $this->app->tileLayouts()->describeDefaults()),
-            'PATCH /admin/website' => $this->settings('Webseite', '/admin/website'),
+            'PATCH /admin/website' => $this->settings('Webseite', '/admin/website', more: self::websiteFields(...)),
             'POST /admin/website/entry' => $this->settings('Webseite', '/admin/website'),
+            'POST /admin/website/addresses' => $this->settings('Webseite', '/admin/website'),
             'PUT /admin/features' => $this->values('Bereiche', function (): array {
                 $out = [];
                 $data = ($this->get)('/admin/features');
@@ -947,9 +948,9 @@ final class Subjects
      *
      * @param array<string, \Closure(): mixed> $secrets Anzeigename => Wert
      */
-    private function settings(string $label, string $getPath, array $secrets = []): Subject
+    private function settings(string $label, string $getPath, array $secrets = [], ?\Closure $more = null): Subject
     {
-        return $this->values($label, function () use ($getPath, $secrets): array {
+        return $this->values($label, function () use ($getPath, $secrets, $more): array {
             $data = ($this->get)($getPath);
             $flat = is_array($data) ? self::flatten($data) : [];
             $out = [];
@@ -964,8 +965,27 @@ final class Subjects
                 $v = $read();
                 $out[$name] = is_string($v) && trim($v) !== '' ? hash('sha256', $v) : null;
             }
-            return $out;
+            return $out + ($more !== null && is_array($data) ? $more($data) : []);
         }, array_keys($secrets));
+    }
+
+    /**
+     * Seiten der Webseite, lesbar statt als Nummern: „Über uns (ueber-uns)“ in der Reihenfolge des Menüs.
+     *
+     * @param array<string, mixed> $data Antwort von GET /admin/website
+     * @return array<string, string|null>
+     */
+    private static function websiteFields(array $data): array
+    {
+        $pages = is_array($data['site_pages'] ?? null) ? $data['site_pages'] : [];
+        $names = static fn (array $list): ?string => implode(', ', array_map(static fn (array $p): string => $p['title'] . ' (' . $p['slug'] . ')', $list)) ?: null;
+        $titles = array_column($pages, 'title', 'id');
+        return [
+            'Seiten der Webseite' => $names($pages),
+            'Menü der Webseite' => $names(array_filter($pages, static fn (array $p): bool => $p['menu'])),
+            'Seite für das Impressum' => $titles[$data['imprint_page_id'] ?? 0] ?? null,
+            'Seite für die Datenschutzerklärung' => $titles[$data['privacy_page_id'] ?? 0] ?? null,
+        ];
     }
 
     /**
@@ -991,8 +1011,8 @@ final class Subjects
             '/admin/backup/drive' => ['available', 'access', 'encrypted', 'email', 'folder_url', 'last_ok', 'last_try', 'error', 'last_upload', 'last_upload.', 'every_days', 'keep'],
             '/admin/backup/server' => ['available', 'can_restore', 'last_ok', 'last_try', 'error', 'every_days', 'keep', 'files'],
             '/admin/former/retention' => ['due', 'soon'],
-            // Startseite als Titel (home_page_title), Liste und Hinweise ändern sich nicht durch die Route
-            '/admin/website' => ['home_page_id', 'home_page_missing', 'pages', 'pages_enabled', 'url', 'entry.file', 'entry.folder', 'entry.content', 'entry.message'],
+            // Startseite als Titel (home_page_title), Seiten, Impressum und Datenschutz lesbar in websiteFields()
+            '/admin/website' => ['home_page_id', 'home_page_missing', 'pages', 'pages_enabled', 'site_pages', 'imprint_page_id', 'privacy_page_id', 'legal.', 'addresses.state', 'addresses.content', 'url', 'entry.file', 'entry.folder', 'entry.content', 'entry.message'],
         ];
     }
 

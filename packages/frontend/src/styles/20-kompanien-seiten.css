@@ -567,3 +567,23 @@ section.settings-section > .gallery-upload-list:last-child {
   overflow-wrap: anywhere;
   margin: 4px 0 8px;
 }
+/* Seiten der Webseite (Issue #273): Adresse der Webseite vor dem eigenen Teil, bei wenig Platz darüber */
+.website-address {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+.website-address > span {
+  overflow-wrap: anywhere;
+}
+.website-address > input {
+  flex: 1 1 11rem;
+  min-width: 0;
+}
+.website-page-actions {
+  align-items: center;
+}
+.website-page-actions .toggle {
+  margin: 0;
+}

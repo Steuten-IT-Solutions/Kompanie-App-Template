@@ -71,6 +71,38 @@ a {
   white-space: nowrap;
   font-size: 0.95rem;
 }
+.site-menu {
+  background: rgba(0, 0, 0, 0.18);
+}
+/* Wraps to several rows on phones: every page stays one tap away, without a script. */
+.site-header .site-menu ul {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 0 4px;
+  min-height: 0;
+  list-style: none;
+  margin-top: 0;
+  margin-bottom: 0;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+.site-menu a {
+  display: block;
+  margin-left: -10px;
+  margin-right: 10px;
+  color: #fff;
+  text-decoration: none;
+  padding: 9px 10px;
+  border-bottom: 3px solid transparent;
+  overflow-wrap: anywhere;
+}
+.site-menu a:hover {
+  text-decoration: underline;
+}
+.site-menu a[aria-current] {
+  border-bottom-color: var(--site-accent);
+  font-weight: 700;
+}
 .site-main {
   padding-top: 24px;
   padding-bottom: 40px;

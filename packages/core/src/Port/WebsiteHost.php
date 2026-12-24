@@ -34,6 +34,35 @@ interface WebsiteHost
      */
     public function installEntry(): void;
 
+    /**
+     * Address of a page. Short (…/ueber-uns) when $short, otherwise with a parameter (…/?page=ueber-uns), which works
+     * on every server. Empty slug: the home page. Without a place for the website (root) the App's address.
+     */
+    public function pageUrl(string $slug, bool $short): string;
+
+    /**
+     * State of the rules (.htaccess) for short addresses in the folder of the entry file.
+     *
+     * - state: installed (our rules are there), missing (no .htaccess yet, it can be created), other (there is one
+     *   without our rules; it is never changed), not_writable, root (no folder above the program)
+     * - content: the rules (for adding them by hand)
+     *
+     * @return array{state: string, content: string}
+     */
+    public function shortAddressRules(): array;
+
+    /**
+     * Creates the rules where there is no .htaccess yet and checks with a request to the own address whether short
+     * addresses reach the website. Rules created here that do not work are removed again.
+     */
+    public function setUpShortAddresses(): bool;
+
+    /** Do short addresses reach the website right now? Only checks (request to the own address), changes nothing. */
+    public function shortAddressesWork(): bool;
+
+    /** Is there already a file or folder of this name next to the entry file, e.g. the program folder? */
+    public function nameTaken(string $slug): bool;
+
     /** Address of the website's stylesheet; $version changes when its content changes (caching). */
     public function stylesheetUrl(string $version): string;
 
