@@ -98,6 +98,16 @@ final class Plugin
         return is_array($data) ? $data : [];
     }
 
+    private static function passwordChanged(int $userId): void
+    {
+        try {
+            self::app()->passwordChanged($userId);
+        } catch (\Throwable $e) {
+            // Der Wechsel des Passworts darf daran nicht scheitern.
+            error_log('Kompanie-App: Zugänge nach neuem Passwort nicht beendet: ' . $e->getMessage());
+        }
+    }
+
     public static function boot(): void
     {
         // Erst auf init: Dann hat auch das Theme seine Filter (z. B. upload_dir) gesetzt.
@@ -162,6 +172,20 @@ final class Plugin
                 error_log('Kompanie-App: Daten des gelöschten Kontos nicht entfernt: ' . $e->getMessage());
             }
         });
+        // Neues Passwort außerhalb der App (Link „Passwort vergessen“ von WordPress, Benutzerprofil, WP-CLI): Zugänge für
+        // KI-Assistenten und Kalender-Abo enden wie beim Wechsel in der App. Nicht über den Haken wp_set_password: Den löst
+        // WordPress auch aus, wenn es beim Anmelden nur den Hash erneuert.
+        add_action('after_password_reset', static function ($user): void {
+            if ($user instanceof \WP_User) {
+                self::passwordChanged((int) $user->ID);
+            }
+        });
+        add_action('profile_update', static function (int $id, $old = null): void {
+            $user = get_userdata($id);
+            if ($user && $old instanceof \WP_User && $user->user_pass !== $old->user_pass) {
+                self::passwordChanged($id);
+            }
+        }, 10, 2);
         // Aufgaben werden nicht bei jedem Seitenaufruf eingeplant, sondern nach einem Update (App::upgrade),
         // beim Aktivieren, beim Speichern von Einstellungen und beim Öffnen der Einstellungsseite.
         Session::init();

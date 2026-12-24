@@ -659,10 +659,7 @@ final class Kernel
             header('Cache-Control: no-store');
             return;
         }
-        $res = $app->gallery()->deliverPhoto($id, $size, static function () use ($app): array {
-            $user = $app->authContext->currentUser();
-            return [$app->can(\KompanieApp\Core\Auth\Capability::ViewGalleryInternal), $user !== null];
-        });
+        $res = $app->gallery()->deliverPhoto($id, $size, $app->galleryAccess());
         if (isset($res['placeholder'])) {
             // Noch nicht aufbereitet: Platzhalter, nicht speichern, später erneut versuchen.
             http_response_code($res['status']);
@@ -705,11 +702,9 @@ final class Kernel
             ob_end_clean();
         }
         @ini_set('zlib.output_compression', '0');
-        $access = static function () use ($app, $submission): array {
-            $user = $app->authContext->currentUser();
-            $cap = $submission ? \KompanieApp\Core\Auth\Capability::ViewSubmissions : \KompanieApp\Core\Auth\Capability::ViewGalleryInternal;
-            return [$app->can($cap), $user !== null];
-        };
+        $access = $submission
+            ? static fn (): array => [$app->can(\KompanieApp\Core\Auth\Capability::ViewSubmissions), $app->authContext->currentUser() !== null]
+            : $app->galleryAccess();
         $deliver = $submission ? $app->gallerySubmissions()->deliverVideo(...) : $app->gallery()->deliverVideo(...);
         $res = $deliver(
             $id,

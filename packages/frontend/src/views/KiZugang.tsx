@@ -7,7 +7,7 @@ import { ErrorBox, Loading, useAsync } from '../ui';
 /**
  * Anmeldung eines KI-Assistenten (Plan „MCP-Server“, #/ki-zugang/<Schlüssel>): Der Server leitet nach /oauth/authorize
  * hierher. Die angemeldete Person sieht Programm, Ziel der Antwort und Umfang, wählt „Nur lesen“ oder „Lesen und ändern“
- * (höchstens das Erbetene), hakt die Bereiche an, auf die der Assistent zugreifen darf (anfangs alle), und stimmt zu
+ * (höchstens das Erbetene; bei einem Programm ohne geprüfte Herkunft anfangs „Nur lesen“), hakt die Bereiche an, auf die der Assistent zugreifen darf (anfangs alle), und stimmt zu
  * oder lehnt ab; danach geht es zurück zum Programm. Der Server prüft die Bereiche bei jeder Anfrage selbst.
  */
 export default function KiZugang({ requestKey }: { requestKey: string }) {
@@ -20,7 +20,9 @@ export default function KiZugang({ requestKey }: { requestKey: string }) {
 
   if (loading && !data) return <Loading shape="form" />;
   if (error || !data) return <ErrorBox message={error ?? t('Diese Anfrage ist abgelaufen. Bitte im KI-Assistenten neu verbinden.')} />;
-  const chosen = scope ?? data.scope;
+  // Ohne Adresse des Programms (client_host) hat es sich selbst angemeldet: Name frei gewählt, nur das Ziel ist sicher.
+  const unverified = !data.client_host;
+  const chosen = scope ?? (unverified ? 'read' : data.scope);
   const scopes: ('read' | 'write')[] = data.scope === 'write' ? ['read', 'write'] : ['read'];
   const areas = data.areas ?? [];
   const chosenAreas = areas.filter((a) => !off.has(a.key)).map((a) => a.key);
@@ -64,13 +66,19 @@ export default function KiZugang({ requestKey }: { requestKey: string }) {
           installation: data.installation,
         })}
       </p>
-      <p className="muted small">
-        {!data.client_host
-          ? t('Die Antwort geht an {redirect}.', { redirect: data.redirect_host })
-          : data.client_host === data.redirect_host
+      {unverified ? (
+        <div className="ai-consent-unverified">
+          <p>{t('Den Namen hat das Programm selbst angegeben, er ist nicht geprüft. Der Zugang geht an:')}</p>
+          <p className="ai-consent-host">{data.redirect_host}</p>
+          <p>{t('Kennst du diese Adresse nicht, lehne ab.')}</p>
+        </div>
+      ) : (
+        <p className="muted small">
+          {data.client_host === data.redirect_host
             ? t('Programm von {host}.', { host: data.client_host })
             : t('Programm von {host}, die Antwort geht an {redirect}.', { host: data.client_host, redirect: data.redirect_host })}
-      </p>
+        </p>
+      )}
       {scopes.length > 1 ? (
         <div className="field" role="radiogroup" aria-label={t('Was darf der KI-Assistent?')}>
           <span>{t('Was darf der KI-Assistent?')}</span>

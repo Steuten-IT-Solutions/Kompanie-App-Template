@@ -47,6 +47,8 @@ final class MemberService
         private readonly ?UserSettings $settings = null,
         /** @var (\Closure(int, string, string): void)|null Grundrolle gesetzt (ID, vorher, nachher; AdmissionService „Anwärter seit“) */
         private readonly ?\Closure $baseRoleSet = null,
+        /** @var (\Closure(int, string): void)|null E-Mail-Adresse geändert (ID, bisherige Adresse; EmailChangeNotice) */
+        private readonly ?\Closure $emailChanged = null,
     ) {
     }
 
@@ -445,6 +447,7 @@ final class MemberService
 
         $extraRoles = $this->newExtraRoles($actor, (string) $level, $in['extra_roles'] ?? null);
 
+        $email = trim(is_string($in['email'] ?? null) ? $in['email'] : '');
         $login = trim(is_string($in['username'] ?? null) ? $in['username'] : '');
         $isTaken = fn (string $l): bool => isset($taken['login:' . mb_strtolower($l)]) || $this->users->loginExists($l);
         if ($login === '') {
@@ -457,17 +460,17 @@ final class MemberService
             if (!Passwords::validLogin($login)) {
                 throw ApiError::invalid(I18n::t('Der Benutzername darf nur Buchstaben (a–z), Ziffern sowie . _ - @ enthalten.'));
             }
-            if ($isTaken($login)) {
+            if ($isTaken($login) || $this->isEmailOfOther($login, $email) || (mb_strtolower($login) !== mb_strtolower($email) && isset($taken['email:' . mb_strtolower($login)]))) {
                 throw ApiError::invalid(I18n::t('Dieser Benutzername ist schon vergeben.'));
             }
         }
 
-        $email = trim(is_string($in['email'] ?? null) ? $in['email'] : '');
         if ($email !== '') {
             if (filter_var($email, FILTER_VALIDATE_EMAIL) === false || mb_strlen($email) > self::EMAIL_MAX) {
                 throw ApiError::invalid(I18n::t('Die E-Mail-Adresse ist ungültig.'));
             }
-            if (isset($taken['email:' . mb_strtolower($email)]) || $this->users->emailExists($email)) {
+            if (isset($taken['email:' . mb_strtolower($email)]) || $this->users->emailExists($email)
+                || (mb_strtolower($email) !== mb_strtolower($login) && $isTaken($email))) {
                 throw ApiError::invalid(I18n::t('Diese E-Mail-Adresse wird schon verwendet.'));
             }
             $taken['email:' . mb_strtolower($email)] = true;
@@ -821,8 +824,9 @@ final class MemberService
 
     /**
      * Persönliche Angaben einer Person ändern (manage_personal): email, phone, address; was fehlt, bleibt. Eine andere
-     * E-Mail-Adresse nur mit den Grenzen von guardAccount, denn über sie lässt sich (bei WordPress) das Passwort
-     * zurücksetzen; die eigene nur mit current_password (wie updateProfile).
+     * E-Mail-Adresse nur mit den Grenzen von guardAccount und, wenn die Person sich anmelden kann, nur mit create_users wie
+     * ein neues Startpasswort: Über sie lässt sich das Passwort zurücksetzen („Passwort vergessen“). Die eigene nur mit
+     * current_password (wie updateProfile).
      *
      * @param array<string, mixed> $in
      * @return array{email: string, phone: string, address: array<string, string>|null}
@@ -837,13 +841,44 @@ final class MemberService
             $email = trim(is_string($in['email']) ? $in['email'] : '');
             if (mb_strtolower($email) !== mb_strtolower($current['email'])) {
                 if ($actor->id !== $id) {
-                    $this->guardAccount($actor, $target, I18n::t('Die E-Mail-Adresse dieser Person darfst du nicht ändern.'));
+                    $this->guardEmail($actor, $target);
                 }
                 $this->updateProfile($actor, $id, ['email' => $email, 'current_password' => $in['current_password'] ?? null]);
             }
         }
         $this->storeContacts($id, $phone, $address);
         return $this->personal($id);
+    }
+
+    /** Grenzen für die E-Mail-Adresse einer anderen Person, siehe updatePersonal. */
+    private function guardEmail(User $actor, User $target): void
+    {
+        $this->guardAccount($actor, $target, I18n::t('Die E-Mail-Adresse dieser Person darfst du nicht ändern.'));
+        if (!$actor->can(Capability::CreateUsers) && $this->canSignIn($target)) {
+            throw ApiError::forbidden(I18n::t('Die E-Mail-Adresse von Personen mit Zugang ändert nur, wer Mitglieder anlegen darf.'));
+        }
+    }
+
+    /** Darf $actor mit updatePersonal die E-Mail-Adresse dieser Person ändern (für das Formular in der App)? */
+    public function canEditEmail(User $actor, int $id): bool
+    {
+        // Ohne Recht nie, Admins und die Person selbst immer: ohne weitere Abfragen (die Seite einer Person ruft das auf).
+        if (!$actor->can(Capability::ManagePersonal)) {
+            return false;
+        }
+        if ($actor->isAdmin() || $actor->id === $id) {
+            return true;
+        }
+        $target = $this->users->find($id);
+        if ($target === null) {
+            return false;
+        }
+        try {
+            $this->guardEmail($actor, $target);
+            return true;
+        } catch (ApiError) {
+            return false;
+        }
     }
 
     /**
@@ -893,7 +928,8 @@ final class MemberService
             if (filter_var($email, FILTER_VALIDATE_EMAIL) === false || mb_strlen($email) > self::EMAIL_MAX) {
                 throw ApiError::invalid(I18n::t('Die E-Mail-Adresse ist ungültig.'));
             }
-            if ($this->users->emailExists($email)) {
+            // Auch nicht der Benutzername einer anderen Person: Mit ihm meldet sich die an (siehe isEmailOfOther).
+            if ($this->users->emailExists($email) || (mb_strtolower($email) !== mb_strtolower($current['login']) && $this->users->loginExists($email))) {
                 throw ApiError::invalid(I18n::t('Diese E-Mail-Adresse wird schon verwendet.'));
             }
         }
@@ -911,7 +947,8 @@ final class MemberService
                 if (!Passwords::validLogin($wanted)) {
                     throw ApiError::invalid(I18n::t('Der Benutzername darf nur Buchstaben (a–z), Ziffern sowie . _ - @ enthalten.'));
                 }
-                if (mb_strtolower($wanted) !== mb_strtolower($current['login']) && $this->users->loginExists($wanted)) {
+                if (mb_strtolower($wanted) !== mb_strtolower($current['login'])
+                    && ($this->users->loginExists($wanted) || $this->isEmailOfOther($wanted, $email, $current['email']))) {
                     throw ApiError::invalid(I18n::t('Dieser Benutzername ist schon vergeben.'));
                 }
                 $login = $wanted;
@@ -921,6 +958,9 @@ final class MemberService
             $this->users->updateProfile($id, $first, $last, $email, $login);
         } catch (\DomainException $e) {
             throw ApiError::forbidden($e->getMessage());
+        }
+        if ($emailChanged && $current['email'] !== '' && $this->emailChanged !== null && $this->canSignIn($target)) {
+            ($this->emailChanged)($id, $current['email']);
         }
         $this->storeContacts($id, $phone, false);
         if ($login !== null && $actor->id === $id) {
@@ -954,6 +994,17 @@ final class MemberService
         $this->updateProfile($user, $user->id, array_intersect_key($in, ['email' => true, 'phone' => true, 'current_password' => true]));
         $this->storeContacts($user->id, null, $address);
         return $this->ownAccount($user);
+    }
+
+    /**
+     * Ist der gewünschte Benutzername die E-Mail-Adresse einer anderen Person? Anmelden geht mit beidem, der Benutzername
+     * hat Vorrang: Die andere Person käme mit ihrer Adresse nicht mehr hinein. $own: die eigenen Adressen, die sind erlaubt.
+     */
+    public function isEmailOfOther(string $login, string ...$own): bool
+    {
+        return str_contains($login, '@')
+            && !in_array(mb_strtolower($login), array_map(mb_strtolower(...), $own), true)
+            && $this->users->emailExists($login);
     }
 
     /** Handynummer prüfen und vereinheitlichen; leer heißt „keine“. */

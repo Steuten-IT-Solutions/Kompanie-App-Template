@@ -415,6 +415,19 @@ try {
     $tooFar = $d->send('GET', $videoUrl, $annaCookie + ['Range' => 'bytes=1000-'], null);
     $c->ok($tooFar[0] === 416 && ($tooFar[2]['content-range'] ?? '') === 'bytes */1000', 'Bereich hinter dem Ende → 416 mit Größe');
     $c->ok($d->send('GET', $base . 'index.php?r=/foto/' . $photoId . '/video', $annaCookie, null)[0] === 404, 'Bild als Video → 404');
+    // Öffentliches Bild: ohne Anmeldung nur, solange Gäste die Galerie sehen
+    $kdb->execute('UPDATE {photos} SET is_intern = 0 WHERE id IN (?, ?)', [$photoId, $videoId]);
+    $publicRow = ['is_intern' => 0] + $photoRow;
+    @mkdir(dirname($kernel->app()->gallery()->path($publicRow, 'thumb')), 0755, true);
+    imagejpeg($im, $kernel->app()->gallery()->path($publicRow, 'thumb'));
+    $roles = $kernel->app()->roles();
+    $guestCaps = $roles->all()['guest']['capabilities'];
+    $c->ok($d->send('GET', $photoUrl, [], null)[0] === 200, 'Öffentliches Foto ohne Anmeldung → 200');
+    $roles->update('guest', ['capabilities' => array_values(array_diff($guestCaps, ['view_gallery']))]);
+    $c->ok($d->send('GET', $photoUrl, [], null)[0] === 401 && $d->send('GET', $videoUrl, ['Range' => 'bytes=0-'], null)[0] === 401, 'Gäste ohne Recht für die Galerie: Foto und Video → 401');
+    $seen = $d->send('GET', $photoUrl, $annaCookie, null);
+    $c->ok($seen[0] === 200 && ($seen[2]['cache-control'] ?? '') === 'private, max-age=86400', 'Mitglied sieht es weiter, nicht öffentlich gespeichert');
+    $roles->update('guest', ['capabilities' => $guestCaps]);
     $kdb->execute('DELETE FROM {photos} WHERE id IN (?, ?)', [$photoId, $videoId]);
     $kdb->execute('DELETE FROM {albums} WHERE id = ?', [$albumId]);
     $doc = $d->send('GET', $base . 'index.php?r=/dokument/1&v=x', [], null);
@@ -1088,6 +1101,11 @@ try {
         $out = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
         return [proc_close($p), $out];
     };
+    $kernel->app()->accessTokens()->setEnabled(true);
+    $kernel->app()->accessTokens()->issue($max, 'CLI', 'read');
+    [$code, $msg] = $cli('reset-password', '--login=max');
+    $c->ok($code === 0 && (int) $kernel->db()->scalar('SELECT COUNT(*) FROM {access_tokens} WHERE user_id = ?', [$max]) === 0, 'CLI reset-password beendet die Zugänge für KI-Assistenten: ' . $msg);
+    $kernel->app()->accessTokens()->setEnabled(false);
     $encFile = $data . '-cli' . \KompanieApp\Core\Storage\BackupCrypto::EXTENSION;
     file_put_contents($data . '-pass', $pass . "\n");
     file_put_contents($data . '-wrong', "falsch\n");

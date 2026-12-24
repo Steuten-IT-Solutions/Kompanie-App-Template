@@ -580,7 +580,7 @@ final class Api
             + ($this->showCompanies() ? ['companies' => $a->companies()->of($id)] : [])
             // Persönliche Angaben (E-Mail, Handynummer, Adresse) und Geburtstag mit Jahr und Schaltern (Issue #1) nur mit
             // view_personal: Wer etwa nur Punkte verwaltet oder Konten anlegt, sieht kein Geburtsdatum, auch kein verborgenes
-            + ($this->user()->can(Cap::ViewPersonal) ? ['personal' => $a->members()->personal($id)] : [])
+            + ($this->user()->can(Cap::ViewPersonal) ? ['personal' => $a->members()->personal($id), 'email_editable' => $a->members()->canEditEmail($this->user(), $id)] : [])
             + ($a->features()->enabled('birthdays') && $this->user()->can(Cap::ViewPersonal) ? ['birthday' => $a->birthdays()->of($id)] : [])
             // Eintritt: öffentlich wie in der Mitgliederliste (ändern mit create_users)
             + ['join_year' => $a->joinYears()->of($id)]

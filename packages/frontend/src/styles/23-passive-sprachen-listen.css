@@ -275,6 +275,23 @@
   width: auto;
 }
 
+/* KI-Assistent verbinden: Programm ohne geprüfte Herkunft, Ziel deutlich */
+.ai-consent-unverified {
+  padding: 12px 16px;
+  border-radius: 10px;
+  border-left: 4px solid var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, var(--card));
+}
+.ai-consent-unverified p {
+  margin: 0;
+}
+.ai-consent-unverified .ai-consent-host {
+  margin: 4px 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
 /* KI-Assistent verbinden: Bereiche anhaken */
 fieldset.ai-consent-areas {
   border: 0;
