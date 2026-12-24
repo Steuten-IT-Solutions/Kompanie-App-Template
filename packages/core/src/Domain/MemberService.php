@@ -862,14 +862,19 @@ final class MemberService
     /** Darf $actor mit updatePersonal die E-Mail-Adresse dieser Person ändern (für das Formular in der App)? */
     public function canEditEmail(User $actor, int $id): bool
     {
+        // Ohne Recht nie, Admins und die Person selbst immer: ohne weitere Abfragen (die Seite einer Person ruft das auf).
+        if (!$actor->can(Capability::ManagePersonal)) {
+            return false;
+        }
+        if ($actor->isAdmin() || $actor->id === $id) {
+            return true;
+        }
         $target = $this->users->find($id);
-        if ($target === null || !$actor->can(Capability::ManagePersonal)) {
+        if ($target === null) {
             return false;
         }
         try {
-            if ($actor->id !== $id) {
-                $this->guardEmail($actor, $target);
-            }
+            $this->guardEmail($actor, $target);
             return true;
         } catch (ApiError) {
             return false;
