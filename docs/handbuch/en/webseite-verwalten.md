@@ -10,9 +10,9 @@ The button exists as soon as the **Website** section is switched on under **Sett
 
 ## What you see here
 - **Address**: whether the entry file is already there and at which address the website can be reached. Depending on the situation there is also the **Create entry file** or **Open website** button.
-- **Start page**: which page visitors see first.
+- **Start page**: which page visitors see first, and the **Header image** above it.
 - **Legal notice and privacy**: which pages these are, or that the link from the settings applies. If something is missing, it says so here in red.
-- **Pages and menu**: all pages of the website in the order of the menu, each with its **Address** and the **In the menu** checkbox. Labels show which one is the start page, the legal notice and the privacy policy.
+- **Pages and menu**: all pages of the website in the order of the menu, each with its **Address** and the **In the menu** and **In search engines** checkboxes. Labels show which one is the start page, the legal notice and the privacy policy.
 - At the very bottom **Save** for everything together.
 
 ## Step by step
@@ -37,6 +37,12 @@ Then tap **Save** at the bottom. The chosen pages can be reached immediately, ev
 2. Here, under **Start page**, choose this page at **Page**.
 3. Tap **Save** at the bottom.
 
+### Show a header image
+1. Under **Start page**, at **Header image**, tap **Choose image** and choose a picture (JPG, PNG or WebP), ideally in landscape format.
+2. Tap **Save** at the bottom.
+
+The picture is shown across the full width at the top of the start page, not on other pages. Depending on the screen, a little is cut off at the top and bottom or at the sides; put what matters in the middle. **Replace image** swaps it, **Remove image** takes it away.
+
 ### Set up more pages and the menu
 1. Under **Pages and menu**, choose a page at **Add page**. You can choose from all pages that are published, visible to everyone and not yet on the website.
 2. At **Address**, enter what the page should be called, for example `history` for `your-website.com/history`. Lowercase letters without umlauts, digits and hyphens are allowed. If you leave the field empty, the app makes the address from the title, so “About us” becomes `about-us`.
@@ -45,6 +51,9 @@ Then tap **Save** at the bottom. The chosen pages can be reached immediately, ev
 5. Tap **Save** at the bottom.
 
 The bin takes a page off the website. It stays in the app. The start page, legal notice and privacy policy cannot be removed while they are chosen above.
+
+### Keep pages out of search engines
+With **In search engines** ticked, you allow search engines such as Google to list a page. Without the tick, the page asks them not to. This only takes effect once the search engine visits the page again, and only if it respects the request; anyone can still read the page. Pages with the **Contacts** block don’t have the tick by default because they show people. If you want such a page in search engines anyway, tick it.
 
 ### Set up short addresses
 Short addresses such as `your-website.com/history` need rules for the web server. Together with the entry file, the app sets them up by itself and checks whether they work. If they don’t, the pages have addresses such as `your-website.com/?page=history`; that works on every server. Under **Address** there is then a note with the **Check short addresses** button.
@@ -59,7 +68,7 @@ If there is already a file `.htaccess` in the folder above the app, the app neve
 - If you set another page of the website to **Members only** or withdraw it, it disappears from the website and the menu. It stays in the list here, with a note. A deleted page drops out by itself.
 - A **Button with link** to one of your own pages, for example `#/seiten/3`, leads to the address of that page on the website if it is there, otherwise to the app.
 - If you change the address of a page, the old one no longer works. Links from outside then lead nowhere.
-- Pages with the **Contacts** block show people. Search engines are therefore asked not to index them.
+- Pages with the **Contacts** block show people. By default, search engines are therefore asked not to index them, see above.
 - The footer of every page has the legal notice, the privacy policy and the way to the app.
 - If the **Website** section is off, the website’s address forwards to the app.
 - The **Status and updates** page under **Settings** shows whether the website can be reached, whether the legal notice and privacy policy are there and whether it has a start page. Once a day the app also checks whether the short addresses still work.

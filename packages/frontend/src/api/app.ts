@@ -302,6 +302,10 @@ export type WebsiteEntryState = 'installed' | 'missing' | 'outdated' | 'occupied
 export interface WebsitePage {
   /** false: noch ein Entwurf (dann ist public auch false) */
   published: boolean;
+  /** In Suchmaschinen: ausdrücklich gewählt, null = von selbst (nicht, solange die Seite Ansprechpartner zeigt) */
+  index: boolean | null;
+  /** Was daraus folgt */
+  indexed: boolean;
   id: number;
   title: string;
   slug: string;
@@ -315,7 +319,9 @@ export interface WebsiteInput {
   home_page_id?: number | null;
   imprint_page_id?: number | null;
   privacy_page_id?: number | null;
-  pages?: { id: number; slug: string; menu: boolean }[];
+  pages?: { id: number; slug: string; menu: boolean; index: boolean | null }[];
+  /** Kennung eines hochgeladenen Bildes (POST /rich-images); null: ohne */
+  header_image?: string | null;
 }
 
 /** Verwaltung → Webseite: Seiten, Menü, Impressum und Datenschutz, Einstiegsdatei (manage_website). */
@@ -325,7 +331,9 @@ export interface WebsiteSettings {
   /** Startseite gewählt, aber gelöscht oder nicht mehr für alle sichtbar */
   home_page_missing: boolean;
   /** Eigene Seiten, die für alle sichtbar sind (nur sie können auf die Webseite) */
-  pages: { id: number; title: string }[];
+  pages: { id: number; title: string; indexed: boolean }[];
+  /** Kopfbild der Startseite */
+  header_image: { uid: string; url: string; width: number; height: number } | null;
   pages_enabled: boolean;
   /** Seiten der Webseite in der Reihenfolge des Menüs */
   site_pages: WebsitePage[];

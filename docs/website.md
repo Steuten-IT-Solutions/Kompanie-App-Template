@@ -18,15 +18,17 @@ German.
 - **Area `website`** (`Features::DEFINITIONS`, requires `pages`). It needs a place for the website: `App::$websiteHost`
   (`Port\WebsiteHost`). Without one (WordPress) the area is missing from the list and always off (`Features::HOSTED`).
 - **Right `manage_website`** (needs `member`); switching the area on creates the role „Webseite verwalten“.
-- **Settings** `website` = `{home_page_id, imprint_page_id, privacy_page_id, pages: [{id, slug, menu}], short}`. All are own
-  pages, published and with audience `public` (drafts and `in_app`: see `PageService`); `pages` is in the order of the menu and always contains the other three. Slugs are stored,
-  so a new title does not change an address. `WebsiteService::content()` renders blocks with
+- **Settings** `website` = `{home_page_id, imprint_page_id, privacy_page_id, pages: [{id, slug, menu, index}],
+  header_image, short}`. All are own pages, published and with audience `public` (drafts and `in_app`: see `PageService`);
+  `pages` is in the order of the menu and always contains the other three. Slugs are stored, so a new title does not
+  change an address. `WebsiteService::content()` renders blocks with
   `Blocks::forViewer($blocks, null, false, false)`: always as a guest, also for someone logged in to the App, so blocks
   for members never reach the website.
 - **Rendering** in the core (`Website/WebsiteRenderer`, `Website/BlockHtml`, `Website/website.css`): plain HTML, one
   stylesheet from the own server, no scripts, no cookies, nothing from other servers. Links into the App (`#/…`) point to
-  the App's address. Pages with people (block `contacts`) get `noindex`. Without a home page a short placeholder with the
-  way to the App (`noindex`).
+  the App's address. Pages with people (block `contacts`) get `noindex` unless `index` says otherwise (null: decided this way,
+  true, false). `header_image` (`rich_images`, owner `website`) is shown on the home page only. Without a home page a short
+  placeholder with the way to the App (`noindex`).
 - **Imprint and privacy policy first**: each is a page (`imprint_page_id`, `privacy_page_id`) or the link from the settings.
   Until both are there, `WebsiteService::render()` answers only these pages; the home page is the placeholder, everything
   else 404.
@@ -56,6 +58,5 @@ The program stays in its folder (usually `/app/`); the website is served from th
 
 ## Next
 
-- Indexing per page (search engines), header image.
 - Pages in further languages (`/en/…`, hreflang): slugs per language can go next to `slug`.
 - Gutenberg blocks for WordPress.

@@ -14,9 +14,9 @@ Den Knopf gibt es, sobald unter **Einstellungen → Bereiche** der Bereich **Web
 
 ## Was du hier siehst
 - **Adresse**: ob die Einstiegsdatei schon da ist und unter welcher Adresse die Webseite erreichbar ist. Je nach Lage gibt es dazu den Knopf **Einstiegsdatei anlegen** oder **Webseite öffnen**.
-- **Startseite**: welche Seite Besucher zuerst sehen.
+- **Startseite**: welche Seite Besucher zuerst sehen, und das **Kopfbild** darüber.
 - **Impressum und Datenschutz**: welche Seiten das sind, oder dass der Link aus den Einstellungen gilt. Fehlt etwas, steht es hier in Rot.
-- **Seiten und Menü**: alle Seiten der Webseite in der Reihenfolge des Menüs, jede mit ihrer **Adresse** und dem Häkchen **Im Menü**. Schilder zeigen, welche die Startseite, das Impressum und die Datenschutzerklärung ist.
+- **Seiten und Menü**: alle Seiten der Webseite in der Reihenfolge des Menüs, jede mit ihrer **Adresse** und den Häkchen **Im Menü** und **In Suchmaschinen**. Schilder zeigen, welche die Startseite, das Impressum und die Datenschutzerklärung ist.
 - Ganz unten **Speichern** für alles zusammen.
 
 ## So gehst du vor
@@ -41,6 +41,12 @@ Tippe danach unten auf **Speichern**. Die gewählten Seiten sind sofort erreichb
 2. Wähle hier unter **Startseite** bei **Seite** diese Seite.
 3. Tippe unten auf **Speichern**.
 
+### Ein Kopfbild zeigen
+1. Tippe unter **Startseite** bei **Kopfbild** auf **Bild wählen** und wähle ein Bild (JPG, PNG oder WebP), am besten im Querformat.
+2. Tippe unten auf **Speichern**.
+
+Das Bild steht über die ganze Breite oben auf der Startseite, auf anderen Seiten nicht. Je nach Bildschirm ist oben und unten oder an den Seiten etwas abgeschnitten; Wichtiges gehört in die Mitte. Mit **Bild ersetzen** tauschst du es aus, mit **Bild entfernen** nimmst du es weg.
+
 ### Weitere Seiten und das Menü einrichten
 1. Wähle unter **Seiten und Menü** bei **Seite hinzufügen** eine Seite. Zur Auswahl stehen alle, die veröffentlicht, für alle sichtbar und noch nicht auf der Webseite sind.
 2. Trage bei **Adresse** ein, wie die Seite heißen soll, zum Beispiel `geschichte` für `eure-webseite.de/geschichte`. Erlaubt sind Kleinbuchstaben ohne Umlaute, Ziffern und Bindestriche. Lässt du das Feld leer, macht die App die Adresse aus dem Titel, aus „Über uns“ also `ueber-uns`.
@@ -49,6 +55,9 @@ Tippe danach unten auf **Speichern**. Die gewählten Seiten sind sofort erreichb
 5. Tippe unten auf **Speichern**.
 
 Mit dem Mülleimer nimmst du eine Seite von der Webseite. In der App bleibt sie. Startseite, Impressum und Datenschutz lassen sich nicht wegnehmen, solange sie oben gewählt sind.
+
+### Seiten aus Suchmaschinen heraushalten
+Mit dem Häkchen **In Suchmaschinen** erlaubst du Suchmaschinen wie Google, eine Seite aufzunehmen. Ohne Häkchen bittet die Seite sie, das nicht zu tun. Das wirkt erst, wenn die Suchmaschine die Seite wieder besucht, und nur, wenn sie sich daran hält; lesen kann die Seite weiter jeder. Seiten mit dem Block **Ansprechpartner** haben das Häkchen von selbst nicht, weil dort Personen stehen. Willst du eine solche Seite trotzdem in Suchmaschinen, setze es.
 
 ### Kurze Adressen einrichten
 Kurze Adressen wie `eure-webseite.de/geschichte` brauchen Regeln für den Webserver. Mit der Einstiegsdatei richtet die App sie von selbst ein und prüft, ob sie wirken. Geht das nicht, haben die Seiten Adressen wie `eure-webseite.de/?page=geschichte`; das klappt auf jedem Server. Unter **Adresse** steht dann ein Hinweis mit dem Knopf **Kurze Adressen prüfen**.
@@ -63,7 +72,7 @@ Gibt es im Ordner über der App schon eine Datei `.htaccess`, ändert die App si
 - Stellst du eine andere Seite der Webseite auf **Nur Mitglieder** oder ziehst du sie zurück, verschwindet sie von der Webseite und aus dem Menü. Hier steht sie weiter in der Liste, mit einem Hinweis. Eine gelöschte Seite fällt von selbst heraus.
 - Ein **Knopf mit Link** zu einer eigenen Seite, zum Beispiel `#/seiten/3`, führt auf der Webseite zur Adresse dieser Seite, wenn sie dort steht, sonst in die App.
 - Änderst du die Adresse einer Seite, gilt die alte nicht mehr. Links von außen gehen dann ins Leere.
-- Seiten mit dem Block **Ansprechpartner** zeigen Personen. Suchmaschinen sollen sie deshalb nicht aufnehmen.
+- Seiten mit dem Block **Ansprechpartner** zeigen Personen. Suchmaschinen sollen sie deshalb von selbst nicht aufnehmen, siehe oben.
 - Im Fuß jeder Seite stehen Impressum, Datenschutz und der Weg zur App.
 - Ist der Bereich **Webseite** aus, leitet die Adresse der Webseite zur App weiter.
 - Die **Statusseite** unter **Einstellungen** zeigt, ob die Webseite erreichbar ist, ob Impressum und Datenschutzerklärung da sind und ob sie eine Startseite hat. Einmal am Tag prüft die App dabei, ob die kurzen Adressen noch gehen.

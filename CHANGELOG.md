@@ -33,6 +33,9 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   beliebig vielen eurer Seiten. Unter [Verwaltung → Webseite](app:verwaltung/webseite) bestimmt ihr, welche dort stehen,
   unter welcher Adresse (z. B. `/ueber-uns`), welche im Menü und in welcher Reihenfolge. Impressum und
   Datenschutzerklärung können jetzt eigene Seiten sein.
+- **Webseite mit Kopfbild und Wahl für Suchmaschinen**: Unter [Verwaltung → Webseite](app:verwaltung/webseite) könnt ihr
+  ein Bild für den Kopf der Startseite hochladen und je Seite festlegen, ob Suchmaschinen sie aufnehmen sollen. Seiten mit
+  Ansprechpartnern bleiben von selbst draußen.
 - **Eigene Seiten als Entwurf vorbereiten**: Unter [Verwaltung → Seiten](app:verwaltung/seiten) könnt ihr eine neue Seite
   als Entwurf anlegen oder Änderungen an einer bestehenden als Entwurf speichern. Andere sehen sie erst nach dem
   Veröffentlichen. Veröffentlichte Seiten lassen sich zurückziehen. Mit eingeschalteter Webseite kann eine Seite auch nur

@@ -12,6 +12,7 @@ final class SiteFrame
      * @param list<array{title: string, url: string}> $legal imprint and privacy policy, as far as there are any
      * @param array<int, string> $pageUrls addresses of the App's own pages that are on the website (page ID => address)
      * @param string|null $canonical the one address of this page for search engines
+     * @param array{url: string, width: int, height: int}|null $image header image (home page only)
      */
     public function __construct(
         public readonly string $homeUrl,
@@ -19,6 +20,7 @@ final class SiteFrame
         public readonly array $legal = [],
         public readonly array $pageUrls = [],
         public readonly ?string $canonical = null,
+        public readonly ?array $image = null,
     ) {
     }
 }

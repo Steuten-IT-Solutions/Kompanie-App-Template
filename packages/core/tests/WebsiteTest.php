@@ -15,7 +15,6 @@ use KompanieApp\Core\Tests\Support\FixedClock;
 use KompanieApp\Core\Tests\Support\TestApp;
 use KompanieApp\Core\Website\BlockHtml;
 use KompanieApp\Core\Website\Slug;
-use KompanieApp\Core\Website\WebsiteRenderer;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -121,7 +120,7 @@ final class WebsiteTest extends TestCase
         $this->assertSame(400, $this->call('PATCH', '/admin/website', ['home_page_id' => 'eins'])->status);
         $d = $this->ok('PATCH', '/admin/website', ['home_page_id' => $page['id']]);
         $this->assertSame($page['id'], $d['home_page_id']);
-        $this->assertSame([['id' => $page['id'], 'title' => 'Willkommen']], $d['pages'], 'nur Seiten für alle');
+        $this->assertSame([['id' => $page['id'], 'title' => 'Willkommen', 'indexed' => true]], $d['pages'], 'nur Seiten für alle');
         $this->assertFalse($d['home_page_missing']);
 
         // Auch angemeldet sieht die Webseite aus wie für Gäste.
@@ -293,11 +292,61 @@ final class WebsiteTest extends TestCase
         }
     }
 
-    public function testPeopleAreNotIndexed(): void
+    public function testSearchEngines(): void
     {
-        $renderer = new WebsiteRenderer($this->app, $this->host);
-        $this->assertStringContainsString('<meta name="robots" content="noindex">', $renderer->page('Vorstand', [['id' => 'b1', 'type' => 'contacts', 'audience' => 'all', 'title' => 'Ansprechpartner', 'offices' => []]]));
-        $this->assertStringNotContainsString('noindex', $renderer->page('Geschichte', [['id' => 'b1', 'type' => 'text', 'audience' => 'all', 'html' => '<p>Seit 1900</p>']]));
+        $home = $this->page('Willkommen');
+        $history = $this->page('Geschichte');
+        $group = $this->ok('POST', '/office-groups', ['title' => 'Vorstand']);
+        $office = $this->ok('POST', '/offices', ['title' => 'Kassierer', 'group_id' => $group['id'] ?? null]);
+        $officeId = $office['id'] ?? $this->app->db->scalar('SELECT MAX(id) FROM {offices}');
+        $board = (int) $this->ok('POST', '/pages', ['title' => 'Vorstand', 'audience' => 'public', 'blocks' => [['type' => 'contacts', 'title' => 'Vorstand', 'office_ids' => [(int) $officeId]]]])['id'];
+        $pages = static fn (?bool $history_, ?bool $board_): array => ['home_page_id' => $home, 'pages' => [['id' => $home], ['id' => $history, 'index' => $history_], ['id' => $board, 'index' => $board_]]];
+        $noindex = fn (string $slug): bool => str_contains($this->app->website()->render($slug)['html'], '<meta name="robots" content="noindex">');
+
+        $d = $this->ok('PATCH', '/admin/website', $pages(null, null));
+        $this->assertSame([true, true, false], array_column($d['site_pages'], 'indexed'), 'mit Ansprechpartnern von selbst nicht');
+        $this->assertSame([null, null, null], array_column($d['site_pages'], 'index'));
+        $this->assertSame([false, true], [$noindex('geschichte'), $noindex('vorstand')]);
+        $this->assertStringContainsString('rel="canonical"', $this->app->website()->render('geschichte')['html']);
+
+        $d = $this->ok('PATCH', '/admin/website', $pages(false, true));
+        $this->assertSame([true, false, true], array_column($d['site_pages'], 'indexed'));
+        $this->assertSame([true, false], [$noindex('geschichte'), $noindex('vorstand')]);
+        // Anderes ändern lässt die Wahl stehen
+        $d = $this->ok('PATCH', '/admin/website', ['home_page_id' => $home]);
+        $this->assertSame([null, false, true], array_column($d['site_pages'], 'index'));
+    }
+
+    public function testHeaderImage(): void
+    {
+        $upload = function (): string {
+            ob_start();
+            imagepng(imagecreatetruecolor(4, 3) ?: throw new \RuntimeException());
+            return (string) $this->ok('POST', '/rich-images', ['file' => ['name' => 'kopf.png', 'data' => base64_encode((string) ob_get_clean())]])['uid'];
+        };
+        $status = fn (string $uid): int => $this->app->richImages()->forDelivery(null, $uid)['status'];
+        $home = $this->page('Willkommen');
+        $history = $this->page('Geschichte');
+        $uid = $upload();
+        $this->assertSame(401, $status($uid), 'erst nach dem Speichern öffentlich');
+        $d = $this->ok('PATCH', '/admin/website', ['home_page_id' => $home, 'pages' => [['id' => $history]], 'header_image' => $uid]);
+        $this->assertSame([$uid, 4, 3], [$d['header_image']['uid'], $d['header_image']['width'], $d['header_image']['height']]);
+        $this->assertSame(200, $status($uid));
+        $this->assertStringContainsString('<div class="site-hero"><img src="' . $d['header_image']['url'] . '"', $this->app->website()->render()['html']);
+        $this->assertStringNotContainsString('site-hero', $this->app->website()->render('geschichte')['html'], 'nur auf der Startseite');
+
+        $this->assertSame(400, $this->call('PATCH', '/admin/website', ['header_image' => str_repeat('a', 32)])->status);
+        $this->assertSame(400, $this->call('PATCH', '/admin/website', ['header_image' => 'x'])->status);
+        $this->ok('PATCH', '/admin/website', ['home_page_id' => $home]);
+        $this->assertSame(200, $status($uid), 'ohne Angabe bleibt es');
+        $next = $upload();
+        $this->ok('PATCH', '/admin/website', ['header_image' => $next]);
+        $this->assertNull($this->app->richImages()->repository()->find($uid), 'ersetzt: gelöscht');
+        $this->app->features()->update(['website' => false]);
+        $this->assertSame(401, $status($next), 'Bereich aus: nicht mehr öffentlich');
+        $this->app->features()->update(['website' => true]);
+        $this->assertNull($this->ok('PATCH', '/admin/website', ['header_image' => null])['header_image']);
+        $this->assertNull($this->app->richImages()->repository()->find($next));
     }
 
     public function testEntryAndStatus(): void
