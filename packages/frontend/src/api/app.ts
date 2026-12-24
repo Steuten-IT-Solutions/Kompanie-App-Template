@@ -300,6 +300,8 @@ export type WebsiteEntryState = 'installed' | 'missing' | 'outdated' | 'occupied
 
 /** Seite der Webseite: Adresse, Platz im Menü (Reihenfolge der Liste); public false: nur noch für Mitglieder, fehlt dort */
 export interface WebsitePage {
+  /** false: noch ein Entwurf (dann ist public auch false) */
+  published: boolean;
   id: number;
   title: string;
   slug: string;

@@ -7,10 +7,10 @@ Here you create your own pages, for example history, festival programme or direc
 Tap **Admin** at the bottom, then **Setup** and the **{bereich.pages}** button. **‹ Setup** takes you back. On every page, the **Manage {bereich.pages}** button also brings you here.
 
 ## What you see here
-- All pages in their order with the title, for members-only pages with the note **members only**, and below it when and by whom they were last changed.
+- All pages in their order with the title, with notes such as **members only**, **Draft**, **Draft not published yet** or **website only**, and below it when and by whom they were last changed.
 - On the left the **handle** (six dots) for moving.
 - On each page the round **Edit** (pencil) and **Delete** (bin) icons.
-- At the bottom the **New page** form with **Title**, **For whom?**, the **Content** made of blocks and **Create**.
+- At the bottom the **New page** form with **Title**, **For whom?**, the **Content** made of blocks, **Create** and **Create as draft**.
 
 ## Step by step
 ### Create a page
@@ -18,20 +18,32 @@ Tap **Admin** at the bottom, then **Setup** and the **{bereich.pages}** button. 
 2. Under **For whom?**, choose **Members only** or **Everyone, even without logging in**.
 3. Under **Content**, write the text in the first block. With the buttons above the field you format it (e.g. **Bold**, **Bulleted list**, **Link**, **Insert table**). With **Insert image** you insert a picture.
 4. You add more blocks with **+ Insert block** (at the end) or **+ Insert block below** (below a block), see below.
-5. Tap **Create**. The page is then at the very bottom of the list and appears as its own item in the navigation.
+5. Tap **Create**. The page is then at the very bottom of the list and appears as its own item in the navigation. With **Create as draft**, only you see it for now, see below.
 
 ### Edit a page
 1. Tap **Edit** on the page.
 2. Change the **Title**, **For whom?** or the blocks under **Content**.
-3. Tap **Save** (or **Cancel**).
+3. Tap **Save** (or **Cancel**). Everyone sees the change immediately. With **Save as draft** they don’t yet.
 
 If someone else saved the page while you were editing it, the app doesn’t save your version and says who changed it. Then copy your changes, tap **Reload** and enter them again. Reloading discards your changes.
+
+### Write and publish a draft
+Only people who manage {bereich.pages} see a draft. So you can write at your own pace and look at the result first.
+- **New page**: tap **Create as draft**. The page is in the list with the note **Draft** and is missing from the navigation.
+- **Existing page**: while editing, tap **Save as draft**. Everyone else still sees the published version. The list shows **Draft not published yet**.
+- **View**: open the page in the app. If there is a draft besides the published version, switch at the top with **View draft** and **View published version**.
+- **Publish**: tap **Edit** and then **Publish**. From then on the draft’s title, **For whom?** and content apply to everyone.
+- **Discard**: tap **Edit** and **Discard draft**. The published version stays.
+- **Withdraw**: if a published page should disappear again, for example an old festival programme, tap **Edit** and **Withdraw**. It becomes a draft again and can be published again later.
+
+### Show a page only on the website
+This choice is only there if the **Website** section is switched on, and only for pages for everyone. Under **Where is the page shown?**, choose **Only on the website**, for example for a legal notice. The page then has no item in the app’s navigation. You add it to the website itself under **Admin → Website**.
 
 ### Insert, move and remove blocks
 - Tap **+ Insert block**. The window lists the types of block in groups, each with an icon and a short explanation; tap the one you want: under **Text and media** **Text**, **Image**, **Album** and **Document**, under **Events and schedule** **Countdown**, **Upcoming events** and **Schedule**, under **People and figures** **Contacts**, **Facts and figures** and **{bereich.sponsors}**, under **Take part and links** **Poll**, **Button with link** and **Map for directions**, under **Layout** **Notice box** and **Divider**. With **+ Insert block below** the new block goes directly below an existing one.
 - With **↑** and **↓** you move a block up or down, with **Remove** you take it out.
 - For each block you choose who it is for: **For everyone who sees the page** or **Members only**. This way a public page can contain individual parts only for members, for example an internal meeting point. Without logging in and for guests, these blocks and their pictures are missing.
-- Changes only take effect with **Save** (or **Create**).
+- Changes only take effect with **Save**, **Publish** or **Create**.
 
 ### Set up a countdown
 A countdown counts down to a point in time. By default it always shows two values: more than 24 hours before, days and hours; on the last day, hours and minutes; in the last hour, minutes and seconds.
@@ -105,7 +117,7 @@ If English is switched on in the app, an admin translates the pages under **Sett
 3. Enter the English title and the texts of the blocks. Empty fields show the German text in grey; for the text block, **German text** expands it.
 4. Tap **Save**.
 
-In English you only write texts. Which blocks there are, their order, **For whom?** and settings such as date, link, events or the image itself you change here in German; they apply to both languages. A block you keep in German also keeps its English version.
+In English you only write texts. Which blocks there are, their order, **For whom?** and settings such as date, link, events or the image itself you change here in German; they apply to both languages. Only what is published can be translated; drafts are missing there. A block you keep in German also keeps its English version.
 
 ### Delete a page
 Tap **Delete** and confirm. The page’s pictures are then gone too, and the page disappears from the navigation.
@@ -113,12 +125,13 @@ Tap **Delete** and confirm. The page’s pictures are then gone too, and the pag
 ## Good to know
 - **Members only** means: the page is seen by those who may read the {bereich.board}, at first {rolle.member} accounts and candidates. Without logging in and for guests the page then doesn’t exist.
 - Pictures in the text are seen by those who see the page and the block. If you set a page to **Everyone, even without logging in**, its pictures are public too. Very large pictures are reduced to at most 2048 pixels on the longer edge.
-- If you remove a picture from all blocks and save, it is deleted. If you only move it to another block, it is kept. There is no history of earlier versions.
+- Pictures in a draft are only seen by people who manage {bereich.pages}.
+- If you remove a picture from all blocks and save, it is deleted, unless it is still in the published version or in the draft. If you only move it to another block, it is kept. There is no history of earlier versions.
 - Your own HTML, CSS or JavaScript is not possible; the app only keeps the formatting of the text field.
 - The title has at most 100 characters, a page at most 50 blocks.
 - The date and time of a countdown apply in your app’s time zone. The countdown calculates with the device’s clock and keeps counting even without an internet connection.
 - If an event is deleted or the {bereich.events} are switched off, a countdown to this event behaves as after the end.
-- Those allowed to manage {bereich.pages} see all pages. {rolle.admin} accounts assign the permission under **Settings** → **Roles**; with the section, the role *Manage {bereich.pages}* is created.
+- Those allowed to manage {bereich.pages} see all pages and all drafts, including those of others. {rolle.admin} accounts assign the permission under **Settings** → **Roles**; with the section, the role *Manage {bereich.pages}* is created.
 - {rolle.admin} accounts decide under **Settings** → **Navigation** where each page goes, at the bottom in the bar or in a submenu. Without your own navigation, the pages come after the sections; those with the permission **Internal** find them under **Internal** if there is no more room at the bottom. With your own navigation, a new page appears at the end of the bar until an {rolle.admin} gives it a place.
 - Those using the app in English see the English version. Anything missing there appears in German, with the note *Only available in German* (or *Partly only available in German*) at the top.
 - For **Schedule** and **Facts and figures**, the English version only applies as long as it has as many rows as the German one. If you add a row in German, enter the English rows again afterwards.

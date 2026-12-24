@@ -5,7 +5,7 @@ import { t } from '../i18n';
 import { IconButton } from '../icons';
 
 /** Eintrag im Formular: neue Seiten haben noch keine Adresse, der Server bildet sie aus dem Titel. */
-type Entry = Pick<WebsitePage, 'id' | 'title' | 'slug' | 'menu' | 'public'>;
+type Entry = Pick<WebsitePage, 'id' | 'title' | 'slug' | 'menu' | 'public' | 'published'>;
 interface Draft {
   home: number | null;
   imprint: number | null;
@@ -61,7 +61,7 @@ export function WebsitePagesForm({
     const page = addable.find((p) => p.id === id);
     patch({
       [key]: id,
-      ...(page ? { pages: [...draft.pages, { ...page, slug: '', menu: key === 'home', public: true }] } : {}),
+      ...(page ? { pages: [...draft.pages, { ...page, slug: '', menu: key === 'home', public: true, published: true }] } : {}),
     });
   }
 
@@ -95,7 +95,7 @@ export function WebsitePagesForm({
         </p>
         {site.home_page_missing && (
           <p className="form-error">
-            {t('Die gewählte Startseite gibt es nicht mehr oder sie ist nicht mehr für alle sichtbar. Bitte eine andere wählen.')}
+            {t('Die gewählte Startseite gibt es nicht mehr, sie ist nur für Mitglieder oder ein Entwurf. Bitte eine andere wählen.')}
           </p>
         )}
       </section>
@@ -131,7 +131,11 @@ export function WebsitePagesForm({
                     {p.id === draft.privacy && <span className="badge">{t('Datenschutz')}</span>}
                   </div>
                   {!p.public && (
-                    <p className="form-error">{t('Diese Seite ist nur noch für Mitglieder und fehlt deshalb auf der Webseite.')}</p>
+                    <p className="form-error">
+                      {p.published
+                        ? t('Diese Seite ist nur noch für Mitglieder und fehlt deshalb auf der Webseite.')
+                        : t('Diese Seite ist ein Entwurf. Auf der Webseite erscheint sie, sobald sie veröffentlicht ist.')}
+                    </p>
                   )}
                   {p.id !== draft.home && (
                     <label className="field">
@@ -182,7 +186,7 @@ export function WebsitePagesForm({
               disabled={busy}
               onChange={(e) => {
                 const page = addable.find((p) => String(p.id) === e.target.value);
-                if (page) setPages((list) => [...list, { ...page, slug: '', menu: true, public: true }]);
+                if (page) setPages((list) => [...list, { ...page, slug: '', menu: true, public: true, published: true }]);
               }}
             >
               <option value="">{t('Bitte wählen')}</option>

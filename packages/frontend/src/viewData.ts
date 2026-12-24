@@ -64,6 +64,7 @@ export const sources = {
   sponsors: source('sponsors', api.sponsors),
   pages: source('pages', api.pages),
   page: (id: number) => source('page', () => api.page(id), [id]),
+  pageDraft: (id: number) => source('page-draft', () => api.pagePreview(id), [id]),
   companies: source('companies', api.companies),
   documents: source('documents', api.documents),
   directory: source('directory', api.directory),

@@ -193,7 +193,7 @@ final class TranslationOverview
         }
         if ($features->enabled('pages')) {
             $tr = $this->app->contentTranslations();
-            $rows = $this->app->db->select('SELECT id, title FROM {app_pages} ORDER BY sort ASC, id ASC');
+            $rows = $this->app->db->select('SELECT id, title FROM {app_pages} WHERE published = 1 ORDER BY sort ASC, id ASC');
             $pageTr = $tr->ofMany(PageService::KIND, array_map(static fn (array $r): int => (int) $r['id'], $rows));
             foreach ($rows as $r) {
                 $title = (string) $r['title'];
@@ -278,7 +278,7 @@ final class TranslationOverview
         $features = $this->app->features();
         $rows = match ($kind) {
             PageService::KIND => $features->enabled('pages')
-                ? $this->app->db->select('SELECT id, title, body, blocks FROM {app_pages} ORDER BY sort ASC, id ASC')
+                ? $this->app->db->select('SELECT id, title, body, blocks FROM {app_pages} WHERE published = 1 ORDER BY sort ASC, id ASC')
                 : null,
             BoardService::KIND => $features->enabled('board')
                 ? $this->app->board()->repository()->active($this->app->time()->nowUtc())
