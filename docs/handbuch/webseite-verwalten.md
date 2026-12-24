@@ -5,7 +5,7 @@ rechte: [manage_website]
 bereiche: [website]
 variante: standalone
 ---
-Hier richtest du die Webseite für Besucher ein. Sie liegt unter der Adresse eures Webspace, zum Beispiel `eure-webseite.de`, während die App im Ordner darunter bleibt, zum Beispiel `eure-webseite.de/app/`. Die Webseite braucht keine Anmeldung, setzt keine Cookies und lädt nichts von fremden Servern. Als Startseite zeigt sie eine eurer eigenen Seiten aus {bereich.pages}, die für alle sichtbar ist.
+Hier richtest du die Webseite für Besucher ein. Sie liegt unter der Adresse eures Webspace, zum Beispiel `eure-webseite.de`, während die App im Ordner darunter bleibt, zum Beispiel `eure-webseite.de/app/`. Die Webseite braucht keine Anmeldung, setzt keine Cookies und lädt nichts von fremden Servern. Sie besteht aus euren eigenen Seiten aus {bereich.pages}, die für alle sichtbar sind: eine als Startseite, die anderen mit eigener Adresse und, wenn ihr wollt, im Menü.
 
 ## So öffnest du die Seite
 Tippe unten auf **Verwaltung**, dann auf **Einrichtungen** und auf den Knopf **Webseite**. Mit **‹ Einrichtungen** kommst du zurück.
@@ -14,7 +14,10 @@ Den Knopf gibt es, sobald unter **Einstellungen → Bereiche** der Bereich **Web
 
 ## Was du hier siehst
 - **Adresse**: ob die Einstiegsdatei schon da ist und unter welcher Adresse die Webseite erreichbar ist. Je nach Lage gibt es dazu den Knopf **Einstiegsdatei anlegen** oder **Webseite öffnen**.
-- **Startseite**: welche Seite die Webseite zeigt, mit **Speichern**.
+- **Startseite**: welche Seite Besucher zuerst sehen.
+- **Impressum und Datenschutz**: welche Seiten das sind, oder dass der Link aus den Einstellungen gilt. Fehlt etwas, steht es hier in Rot.
+- **Seiten und Menü**: alle Seiten der Webseite in der Reihenfolge des Menüs, jede mit ihrer **Adresse** und dem Häkchen **Im Menü**. Schilder zeigen, welche die Startseite, das Impressum und die Datenschutzerklärung ist.
+- Ganz unten **Speichern** für alles zusammen.
 
 ## So gehst du vor
 ### Die Einstiegsdatei anlegen
@@ -26,17 +29,41 @@ Liegt in diesem Ordner schon eine andere Startseite, zum Beispiel eure bisherige
 
 Darf die App im Ordner keine Dateien anlegen, zeigt sie den Inhalt der Datei. Lege dann im Dateimanager des Hosters im Ordner über der App eine Datei `index.php` mit genau diesem Inhalt an.
 
+### Impressum und Datenschutz angeben
+Bevor eure Webseite online geht, braucht sie ein Impressum und eine Datenschutzerklärung. Bis beides da ist, sehen Besucher nur einen kurzen Hinweis mit dem Weg zur App. Für jedes der beiden habt ihr die Wahl:
+- Wähle unter **Impressum und Datenschutz** eine eurer Seiten, die für alle sichtbar ist, oder
+- lass **Link aus den Einstellungen** stehen. Dann gilt die Adresse aus **Einstellungen → Impressum und Datenschutz**.
+
+Tippe danach unten auf **Speichern**. Die gewählten Seiten sind sofort erreichbar, auch wenn das andere noch fehlt. Ob der Inhalt rechtlich reicht, prüft die App nicht.
+
 ### Die Startseite wählen
 1. Lege unter **Verwaltung → Einrichtungen → {bereich.pages}** eine Seite an und wähle bei **Für wen?** **Alle, auch ohne Anmeldung**. Dafür brauchst du das Recht, {bereich.pages} zu pflegen.
 2. Wähle hier unter **Startseite** bei **Seite** diese Seite.
-3. Tippe auf **Speichern**.
+3. Tippe unten auf **Speichern**.
+
+### Weitere Seiten und das Menü einrichten
+1. Wähle unter **Seiten und Menü** bei **Seite hinzufügen** eine Seite. Zur Auswahl stehen alle, die für alle sichtbar und noch nicht auf der Webseite sind.
+2. Trage bei **Adresse** ein, wie die Seite heißen soll, zum Beispiel `geschichte` für `eure-webseite.de/geschichte`. Erlaubt sind Kleinbuchstaben ohne Umlaute, Ziffern und Bindestriche. Lässt du das Feld leer, macht die App die Adresse aus dem Titel, aus „Über uns“ also `ueber-uns`.
+3. Setze das Häkchen **Im Menü**, wenn die Seite oben im Menü stehen soll. Ohne Häkchen erreicht man sie über ihre Adresse oder einen **Knopf mit Link** auf einer anderen Seite.
+4. Ziehe die Seiten am Griff links in die Reihenfolge, die das Menü haben soll.
+5. Tippe unten auf **Speichern**.
+
+Mit dem Mülleimer nimmst du eine Seite von der Webseite. In der App bleibt sie. Startseite, Impressum und Datenschutz lassen sich nicht wegnehmen, solange sie oben gewählt sind.
+
+### Kurze Adressen einrichten
+Kurze Adressen wie `eure-webseite.de/geschichte` brauchen Regeln für den Webserver. Mit der Einstiegsdatei richtet die App sie von selbst ein und prüft, ob sie wirken. Geht das nicht, haben die Seiten Adressen wie `eure-webseite.de/?page=geschichte`; das klappt auf jedem Server. Unter **Adresse** steht dann ein Hinweis mit dem Knopf **Kurze Adressen prüfen**.
+
+Gibt es im Ordner über der App schon eine Datei `.htaccess`, ändert die App sie nie. Klappe dann **Kurze Adressen von Hand einrichten** auf, trage die gezeigten Zeilen im Dateimanager des Hosters in die Datei ein und tippe auf **Kurze Adressen prüfen**.
 
 ## Gut zu wissen
-- Die Webseite zeigt die Seite so, wie Gäste sie in der App sehen. Blöcke nur für Mitglieder fehlen dort, ebenso Umfragen.
-- Änderst du die Seite unter {bereich.pages}, zeigt die Webseite die Änderung sofort.
+- Die Webseite zeigt die Seiten so, wie Gäste sie in der App sehen. Blöcke nur für Mitglieder fehlen dort, ebenso Umfragen.
+- Änderst du eine Seite unter {bereich.pages}, zeigt die Webseite die Änderung sofort.
 - Stellst du die Startseite auf **Nur Mitglieder** oder löschst du sie, zeigt die Webseite nur noch einen kurzen Hinweis mit dem Weg zur App. Hier steht dann, dass du eine andere Seite wählen sollst.
+- Stellst du eine andere Seite der Webseite auf **Nur Mitglieder**, verschwindet sie von der Webseite und aus dem Menü. Hier steht sie weiter in der Liste, mit einem Hinweis. Eine gelöschte Seite fällt von selbst heraus.
+- Ein **Knopf mit Link** zu einer eigenen Seite, zum Beispiel `#/seiten/3`, führt auf der Webseite zur Adresse dieser Seite, wenn sie dort steht, sonst in die App.
+- Änderst du die Adresse einer Seite, gilt die alte nicht mehr. Links von außen gehen dann ins Leere.
 - Seiten mit dem Block **Ansprechpartner** zeigen Personen. Suchmaschinen sollen sie deshalb nicht aufnehmen.
-- Im Fuß der Webseite stehen die Links auf Impressum und Datenschutzerklärung aus **Einstellungen → Impressum und Datenschutz**.
+- Im Fuß jeder Seite stehen Impressum, Datenschutz und der Weg zur App.
 - Ist der Bereich **Webseite** aus, leitet die Adresse der Webseite zur App weiter.
-- Die **Statusseite** unter **Einstellungen** zeigt, ob die Webseite erreichbar ist und eine Startseite hat.
+- Die **Statusseite** unter **Einstellungen** zeigt, ob die Webseite erreichbar ist, ob Impressum und Datenschutzerklärung da sind und ob sie eine Startseite hat. Einmal am Tag prüft die App dabei, ob die kurzen Adressen noch gehen.
 - Die Webseite gibt es nur in der eigenständigen Version. Unter WordPress pflegt ihr eure Seiten weiter in WordPress.

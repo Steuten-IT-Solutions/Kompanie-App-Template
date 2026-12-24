@@ -298,15 +298,42 @@ export interface FeatureInfo {
 /** Zustand der Einstiegsdatei der Webseite (Issue #273, eigenständige Version). */
 export type WebsiteEntryState = 'installed' | 'missing' | 'outdated' | 'occupied' | 'not_writable' | 'root';
 
-/** Verwaltung → Webseite: Startseite und Einstiegsdatei (manage_website). */
+/** Seite der Webseite: Adresse, Platz im Menü (Reihenfolge der Liste); public false: nur noch für Mitglieder, fehlt dort */
+export interface WebsitePage {
+  id: number;
+  title: string;
+  slug: string;
+  menu: boolean;
+  public: boolean;
+  home: boolean;
+  url: string;
+}
+/** Zum Speichern (PATCH /admin/website), jeweils optional; ohne slug bildet der Server ihn aus dem Titel */
+export interface WebsiteInput {
+  home_page_id?: number | null;
+  imprint_page_id?: number | null;
+  privacy_page_id?: number | null;
+  pages?: { id: number; slug: string; menu: boolean }[];
+}
+
+/** Verwaltung → Webseite: Seiten, Menü, Impressum und Datenschutz, Einstiegsdatei (manage_website). */
 export interface WebsiteSettings {
   home_page_id: number | null;
   home_page_title: string | null;
   /** Startseite gewählt, aber gelöscht oder nicht mehr für alle sichtbar */
   home_page_missing: boolean;
-  /** Seiten, die Startseite sein können (für alle sichtbar) */
+  /** Eigene Seiten, die für alle sichtbar sind (nur sie können auf die Webseite) */
   pages: { id: number; title: string }[];
   pages_enabled: boolean;
+  /** Seiten der Webseite in der Reihenfolge des Menüs */
+  site_pages: WebsitePage[];
+  /** Seiten für Impressum und Datenschutz; null: der Link aus den Einstellungen gilt */
+  imprint_page_id: number | null;
+  privacy_page_id: number | null;
+  /** online false: Es fehlt etwas (message), die Webseite zeigt nur einen Hinweis */
+  legal: { imprint_url: string | null; privacy_url: string | null; online: boolean; message: string | null };
+  /** Kurze Adressen (…/ueber-uns): short, wenn sie auf dem Server gehen; content: Regeln zum Eintragen von Hand */
+  addresses: { short: boolean; state: 'installed' | 'missing' | 'other' | 'not_writable' | 'root'; content: string };
   /** Adresse der Webseite; null, wenn die App nicht in einem eigenen Ordner liegt */
   url: string | null;
   entry: {

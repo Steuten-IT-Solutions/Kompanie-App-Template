@@ -6061,11 +6061,12 @@ paths:
   /admin/website:
     get:
       tags: [Webseite]
-      summary: Startseite und Einstiegsdatei der Webseite
+      summary: Seiten, Menü und Einstiegsdatei der Webseite
       description: |
         Issue #273. Die Webseite liegt im Ordner über der App (eigenständige Version, Einstiegsdatei index.php) und zeigt
-        als Startseite eine eigene Seite mit audience public, so wie Gäste sie sehen. Unter WordPress und mit Bereich
-        `website` aus → 403 `feature_disabled`.
+        eigene Seiten mit audience public, so wie Gäste sie sehen: eine als Startseite, die anderen unter eigener Adresse.
+        Erst wenn Impressum und Datenschutzerklärung da sind (Seite oder Link aus den Einstellungen), gehen andere Seiten
+        online. Unter WordPress und mit Bereich `website` aus → 403 `feature_disabled`.
       x-capability: manage_website
       responses:
         '200':
@@ -6077,7 +6078,8 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
     patch:
       tags: [Webseite]
-      summary: Startseite wählen
+      summary: Startseite, Seiten mit Adresse und Menü, Impressum und Datenschutz wählen
+      description: Jedes Feld optional. Startseite, Impressum und Datenschutz kommen von selbst zu den Seiten der Webseite dazu.
       x-capability: manage_website
       requestBody:
         required: true
@@ -6089,6 +6091,23 @@ paths:
                 home_page_id:
                   type: [integer, 'null']
                   description: 'Eigene Seite mit audience public; null = keine Startseite (die Webseite zeigt einen Hinweis mit dem Weg zur App)'
+                imprint_page_id: { type: [integer, 'null'], description: 'Seite mit dem Impressum (audience public); null = Link aus den Einstellungen' }
+                privacy_page_id:
+                  { type: [integer, 'null'], description: 'Seite mit der Datenschutzerklärung (audience public); null = Link aus den Einstellungen' }
+                pages:
+                  type: array
+                  maxItems: 100
+                  description: 'Alle Seiten der Webseite in der Reihenfolge des Menüs (ersetzt die bisherige Liste); neue nur mit audience public'
+                  items:
+                    type: object
+                    required: [id]
+                    properties:
+                      id: { type: integer }
+                      slug:
+                        type: string
+                        maxLength: 60
+                        description: 'Teil der Adresse: a–z, 0–9 und einzelne Bindestriche, je Seite ein eigener; leer oder ohne: aus dem Titel'
+                      menu: { type: boolean, default: false, description: Im Menü zeigen }
       responses:
         '200':
           description: Neuer Stand
@@ -6104,7 +6123,8 @@ paths:
       summary: Einstiegsdatei der Webseite anlegen
       description: |
         Legt index.php im Ordner über der App an (nur bei entry.state missing oder outdated). Eine andere Startseite im
-        Ordner (index.php, index.html …) ersetzt die App nie → 409 `conflict`.
+        Ordner (index.php, index.html …) ersetzt die App nie → 409 `conflict`. Richtet danach gleich kurze Adressen ein, soweit
+        der Server es kann (wie POST /admin/website/addresses).
       x-capability: manage_website
       responses:
         '200':
@@ -6115,6 +6135,23 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
+  /admin/website/addresses:
+    post:
+      tags: [Webseite]
+      summary: Kurze Adressen der Webseite einrichten und prüfen
+      description: |
+        Kurz heißt /ueber-uns statt /?page=ueber-uns. Legt die Regeln (.htaccess im Ordner über der App) nur an, wenn es dort
+        noch keine Datei .htaccess gibt, und prüft mit einem Aufruf der eigenen Adresse, ob sie wirken; sonst nimmt die App sie
+        wieder weg und die langen Adressen gelten weiter.
+      x-capability: manage_website
+      responses:
+        '200':
+          description: Neuer Stand (addresses.short)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WebsiteSettings' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
   /sponsors:
     get:
       tags: [Sponsoren]
@@ -15064,14 +15101,28 @@ components:
 
     WebsiteSettings:
       type: object
-      required: [home_page_id, home_page_title, home_page_missing, pages, pages_enabled, url, entry]
+      required:
+        [
+          home_page_id,
+          home_page_title,
+          home_page_missing,
+          pages,
+          pages_enabled,
+          site_pages,
+          imprint_page_id,
+          privacy_page_id,
+          legal,
+          url,
+          addresses,
+          entry,
+        ]
       properties:
         home_page_id: { type: [integer, 'null'] }
         home_page_title: { type: [string, 'null'] }
         home_page_missing: { type: boolean, description: 'Startseite gewählt, aber gelöscht oder nicht mehr für alle sichtbar' }
         pages:
           type: array
-          description: Seiten, die Startseite sein können (audience public), in ihrer Reihenfolge
+          description: Eigene Seiten, die auf die Webseite können (audience public), in ihrer Reihenfolge
           items:
             type: object
             required: [id, title]
@@ -15079,6 +15130,40 @@ components:
               id: { type: integer }
               title: { type: string }
         pages_enabled: { type: boolean, description: Bereich pages an }
+        site_pages:
+          type: array
+          description: Seiten der Webseite in der Reihenfolge des Menüs
+          items:
+            type: object
+            required: [id, title, slug, menu, public, home, url]
+            properties:
+              id: { type: integer }
+              title: { type: string }
+              slug: { type: string, description: 'Teil der Adresse, z. B. ueber-uns; bei der Startseite ohne Wirkung' }
+              menu: { type: boolean, description: Im Menü }
+              public: { type: boolean, description: 'false: nur noch für Mitglieder sichtbar, fehlt deshalb auf der Webseite' }
+              home: { type: boolean }
+              url: { type: string }
+        imprint_page_id: { type: [integer, 'null'], description: 'null: der Link aus den Einstellungen gilt' }
+        privacy_page_id: { type: [integer, 'null'], description: 'null: der Link aus den Einstellungen gilt' }
+        legal:
+          type: object
+          required: [imprint_url, privacy_url, online, message]
+          properties:
+            imprint_url: { type: [string, 'null'] }
+            privacy_url: { type: [string, 'null'] }
+            online: { type: boolean, description: 'Impressum und Datenschutzerklärung sind da; sonst zeigt die Webseite nur einen Hinweis' }
+            message: { type: [string, 'null'], description: 'Was fehlt' }
+        addresses:
+          type: object
+          required: [short, state, content]
+          properties:
+            short: { type: boolean, description: 'Kurze Adressen (/ueber-uns) gehen; sonst /?page=ueber-uns' }
+            state:
+              type: string
+              enum: [installed, missing, other, not_writable, root]
+              description: 'Regeln (.htaccess): installed: da; missing: fehlen, anlegbar; other: andere .htaccess im Ordner, wird nie geändert; not_writable: Ordner nicht beschreibbar; root: App liegt nicht in einem eigenen Ordner'
+            content: { type: string, description: 'Die Regeln (zum Eintragen von Hand)' }
         url: { type: [string, 'null'], description: 'Adresse der Webseite; null, wenn die App nicht in einem eigenen Ordner liegt' }
         entry:
           type: object

@@ -13,19 +13,25 @@ German.
 - Steps: (1) area switch, right, entry file, home page; then drafts and publishing, more pages with addresses, a menu and
   the rule that nothing goes online before imprint and privacy policy.
 
-## Step 1: what exists
+## What exists
 
 - **Area `website`** (`Features::DEFINITIONS`, requires `pages`). It needs a place for the website: `App::$websiteHost`
   (`Port\WebsiteHost`). Without one (WordPress) the area is missing from the list and always off (`Features::HOSTED`).
 - **Right `manage_website`** (needs `member`); switching the area on creates the role „Webseite verwalten“.
-- **Settings** `website` = `{home_page_id}`. The home page must be an own page with audience `public`.
-  `WebsiteService::homePage()` renders its blocks with `Blocks::forViewer($blocks, null, false, false)`: always as a guest,
-  also for someone logged in to the App, so blocks for members never reach the website.
+- **Settings** `website` = `{home_page_id, imprint_page_id, privacy_page_id, pages: [{id, slug, menu}], short}`. All are own
+  pages with audience `public`; `pages` is in the order of the menu and always contains the other three. Slugs are stored,
+  so a new title does not change an address. `WebsiteService::content()` renders blocks with
+  `Blocks::forViewer($blocks, null, false, false)`: always as a guest, also for someone logged in to the App, so blocks
+  for members never reach the website.
 - **Rendering** in the core (`Website/WebsiteRenderer`, `Website/BlockHtml`, `Website/website.css`): plain HTML, one
   stylesheet from the own server, no scripts, no cookies, nothing from other servers. Links into the App (`#/…`) point to
   the App's address. Pages with people (block `contacts`) get `noindex`. Without a home page a short placeholder with the
   way to the App (`noindex`).
-- **Routes** `GET`/`PATCH /admin/website`, `POST /admin/website/entry` (tag `Webseite` in `api/openapi.yaml`).
+- **Imprint and privacy policy first**: each is a page (`imprint_page_id`, `privacy_page_id`) or the link from the settings.
+  Until both are there, `WebsiteService::render()` answers only these pages; the home page is the placeholder, everything
+  else 404.
+- **Links between pages**: `#/seiten/<id>` in a button leads to the page's address on the website if it is there (`BlockHtml`).
+- **Routes** `GET`/`PATCH /admin/website`, `POST /admin/website/entry`, `POST /admin/website/addresses` (tag `Webseite` in `api/openapi.yaml`).
 - **Status page**: `WebsiteService::statusItem()` while the area is on.
 
 ## Standalone version
@@ -41,4 +47,16 @@ The program stays in its folder (usually `/app/`); the website is served from th
 - `Kernel::handleHttp()` answers through `handleWebsite()` when `KOMPANIE_WEBSITE` is defined: the home page with a
   strict CSP (`default-src 'none'; style-src 'self'; img-src 'self' data:`), `Cache-Control: no-cache`, no session. With
   the area off it redirects to the App. The stylesheet is the App route `webseite.css?v=<hash>`.
-- Not yet: `.htaccess` and addresses for further pages (`/ueber-uns`, without rewriting `/?page=…`).
+- **Addresses**: `/?page=ueber-uns` works everywhere; `/ueber-uns` needs rules (`StandaloneWebsiteHost::rules()`, or
+  `try_files … /index.php` on nginx). `setUpShortAddresses()` creates `.htaccess` only where there is none, then requests an
+  unknown address and looks for the header `X-Kompanie-Webseite`; if it is missing, the file is removed again. An existing
+  `.htaccess` is never changed. `short` decides which form links and `rel="canonical"` use; both forms always answer. The
+  status page checks it again once a day. The rules match only names with one part that are neither file nor folder, so other
+  folders next to the App are not affected.
+
+## Next
+
+- Drafts and publishing; pages that are only on the website, not in the navigation of the App.
+- Indexing per page (search engines), header image.
+- Pages in further languages (`/en/…`, hreflang): slugs per language can go next to `slug`.
+- Gutenberg blocks for WordPress.

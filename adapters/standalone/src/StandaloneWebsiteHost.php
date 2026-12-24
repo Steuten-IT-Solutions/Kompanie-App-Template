@@ -6,6 +6,7 @@ namespace KompanieApp\Standalone;
 
 use KompanieApp\Core\Http\ApiError;
 use KompanieApp\Core\I18n\I18n;
+use KompanieApp\Core\Port\HttpClient;
 use KompanieApp\Core\Port\WebsiteHost;
 
 /**
@@ -13,6 +14,10 @@ use KompanieApp\Core\Port\WebsiteHost;
  * /app/, the website then at /). It only defines KOMPANIE_WEBSITE and includes the program's index.php, so it never
  * has to change with an update. The App creates it only where there is no start page yet; another index.php,
  * index.html … (e.g. an older website) is never replaced. Its own entry file it recognises by MARKER.
+ *
+ * Short addresses (…/ueber-uns) need rules for the web server (.htaccess next to the entry file). The App creates that
+ * file only where there is none, and uses short addresses only after a request to the own address has shown that they
+ * arrive (HEADER); otherwise pages are at …/?page=ueber-uns.
  */
 final class StandaloneWebsiteHost implements WebsiteHost
 {
@@ -20,9 +25,13 @@ final class StandaloneWebsiteHost implements WebsiteHost
     /** Other start pages a web server may serve for the folder. */
     private const OTHER_INDEX = ['index.html', 'index.htm', 'index.shtml', 'index.cgi', 'index.pl', 'default.htm', 'default.html'];
 
+    /** Every answer of the website carries it; shows that a short address has reached the entry file. */
+    public const HEADER = 'X-Kompanie-Webseite';
+
     public function __construct(
         private readonly string $root,
         private readonly StandaloneEnvironment $env,
+        private readonly ?HttpClient $http = null,
     ) {
     }
 
@@ -77,6 +86,73 @@ final class StandaloneWebsiteHost implements WebsiteHost
         @chmod($dir . '/index.php', 0644);
     }
 
+    public function pageUrl(string $slug, bool $short): string
+    {
+        $url = $this->websiteUrl() ?? $this->env->appUrl();
+        return $url . ($slug === '' ? '' : ($short ? '' : '?page=') . rawurlencode($slug));
+    }
+
+    public function shortAddressRules(): array
+    {
+        $content = self::rules();
+        if ($this->websiteUrl() === null) {
+            return ['state' => 'root', 'content' => $content];
+        }
+        $dir = dirname($this->root);
+        $file = $dir . '/.htaccess';
+        if (file_exists($file)) {
+            return ['state' => str_contains((string) @file_get_contents($file), self::MARKER) ? 'installed' : 'other', 'content' => $content];
+        }
+        return ['state' => is_writable($dir) ? 'missing' : 'not_writable', 'content' => $content];
+    }
+
+    public function setUpShortAddresses(): bool
+    {
+        $rules = $this->shortAddressRules();
+        if ($rules['state'] !== 'missing') {
+            return $this->shortAddressesWork();
+        }
+        // Without our rules already (e.g. nginx with try_files): then no file is needed.
+        if ($this->shortAddressesWork()) {
+            return true;
+        }
+        $file = dirname($this->root) . '/.htaccess';
+        // 'x': never replace a file that appeared in the meantime.
+        $handle = @fopen($file, 'x');
+        if ($handle === false) {
+            return false;
+        }
+        fwrite($handle, $rules['content']);
+        fclose($handle);
+        @chmod($file, 0644);
+        if ($this->shortAddressesWork()) {
+            return true;
+        }
+        // A server that does not accept the rules would answer everything below with an error, the App included.
+        @unlink($file);
+        return false;
+    }
+
+    public function shortAddressesWork(): bool
+    {
+        $url = $this->websiteUrl();
+        if ($url === null || $this->http === null) {
+            return false;
+        }
+        try {
+            // A name that no page has: the website answers 404, but it is the website that answers.
+            $res = $this->http->request('GET', $url . 'pruefung-' . bin2hex(random_bytes(6)), [], null, 5, false);
+        } catch (\RuntimeException) {
+            return false;
+        }
+        return isset($res['headers'][strtolower(self::HEADER)]);
+    }
+
+    public function nameTaken(string $slug): bool
+    {
+        return $this->websiteUrl() !== null && file_exists(dirname($this->root) . '/' . $slug);
+    }
+
     public function stylesheetUrl(string $version): string
     {
         $url = $this->env->route('webseite.css');
@@ -96,6 +172,21 @@ final class StandaloneWebsiteHost implements WebsiteHost
             . "// Bindet nur die App im Ordner „" . $folder . "“ ein und ändert sich mit Updates nicht.\n"
             . "define('KOMPANIE_WEBSITE', true);\n"
             . 'require __DIR__ . ' . var_export('/' . $folder . '/index.php', true) . ";\n";
+    }
+
+    /**
+     * Rules for short addresses: only names of pages (one part, no dot) that are neither file nor folder, so other
+     * folders and files next to the App (and the App itself) stay as they are.
+     */
+    public static function rules(): string
+    {
+        return '# ' . self::MARKER . ": kurze Adressen der Webseite, angelegt von der Kompanie-App.\n"
+            . "<IfModule mod_rewrite.c>\n"
+            . "  RewriteEngine On\n"
+            . "  RewriteCond %{REQUEST_FILENAME} !-f\n"
+            . "  RewriteCond %{REQUEST_FILENAME} !-d\n"
+            . "  RewriteRule ^[a-z0-9-]+/?$ index.php [L]\n"
+            . "</IfModule>\n";
     }
 
     /** Address of the folder above the program, e.g. https://example.org/ for https://example.org/app/; null at the top. */

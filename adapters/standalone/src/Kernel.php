@@ -254,7 +254,7 @@ final class Kernel
             backup: new StandaloneBackup($this),
             healthChecks: new StandaloneHealthChecks($config, $httpClient, $cache, $settings, $this),
             packageConfig: $this->packageConfig(),
-            websiteHost: new StandaloneWebsiteHost($this->root, $this->env),
+            websiteHost: new StandaloneWebsiteHost($this->root, $this->env, $httpClient),
         );
         $this->app->watchFatals();
         return $this->app;
@@ -430,11 +430,12 @@ final class Kernel
     }
 
     /**
-     * Website (Issue #273), through the entry file in the folder above the program: the home page as plain HTML for
-     * everyone, without session or cookies. While the area is off, visitors go to the App.
+     * Website (Issue #273), through the entry file in the folder above the program: the home page and the other pages as
+     * plain HTML for everyone, without session or cookies. While the area is off, visitors go to the App.
      */
     private function handleWebsite(): void
     {
+        header(StandaloneWebsiteHost::HEADER . ': 1');
         try {
             if (!$this->ready('/')) {
                 return;
@@ -450,8 +451,13 @@ final class Kernel
                 $this->sendPlain(405, I18n::t('Diese Adresse lässt sich nur aufrufen.'));
                 return;
             }
-            $res = $site->renderHome();
+            $res = $site->render($this->websiteSlug());
             http_response_code($res['status']);
+            if ($res['location'] !== null) {
+                header('Cache-Control: no-cache');
+                header('Location: ' . $res['location']);
+                return;
+            }
             header('Content-Type: text/html; charset=utf-8');
             // Always fresh (upcoming events, countdown), but without personal data: no-cache, not no-store.
             header('Cache-Control: no-cache');
@@ -466,6 +472,18 @@ final class Kernel
             return;
         }
         $this->afterResponse();
+    }
+
+    /** Which page of the website: ?page=<name>, or the path below the folder of the entry file; empty for the home page. */
+    private function websiteSlug(): string
+    {
+        if (isset($_GET['page'])) {
+            return is_string($_GET['page']) ? $_GET['page'] : '-';
+        }
+        $path = rawurldecode((string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH));
+        $base = self::basePath($_SERVER);
+        $path = str_starts_with($path, $base) ? substr($path, strlen($base)) : $path;
+        return trim((string) preg_replace('#^index\.php#', '', $path), '/');
     }
 
     /** Stylesheet of the website; with the version from its address a year in the browser cache. */

@@ -29,6 +29,10 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Neu
 
+- **Webseite mit mehreren Seiten und Menü**: In der eigenständigen Version besteht die Webseite für Besucher jetzt aus
+  beliebig vielen eurer Seiten. Unter [Verwaltung → Webseite](app:verwaltung/webseite) bestimmt ihr, welche dort stehen,
+  unter welcher Adresse (z. B. `/ueber-uns`), welche im Menü und in welcher Reihenfolge. Impressum und
+  Datenschutzerklärung können jetzt eigene Seiten sein.
 - **Benachrichtigung nach einem automatischen Update**: Hat die App selbst eine neue Version eingespielt, bekommen alle,
   die Updates einspielen dürfen, die Nachricht „Version … wurde automatisch installiert.“, auf dem Gerät und, wenn nicht
   abgeschaltet, per E-Mail. Sie öffnet [Einstellungen → Was ist neu](app:einstellungen/neuerungen). Auch wenn die App
@@ -38,6 +42,10 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Geändert
 
+- **Webseite geht erst mit Impressum und Datenschutzerklärung online**: Solange eines von beiden fehlt, zeigt die Webseite
+  der eigenständigen Version nur einen kurzen Hinweis mit dem Weg zur App. Es genügt eine Seite unter
+  [Verwaltung → Webseite](app:verwaltung/webseite) oder der Link unter
+  [Einstellungen → Impressum und Datenschutz](app:einstellungen/rechtliches).
 - **Galerie-Meldung unter „Zustand der App“ nennt den Grund**: Konnte die App Bilder oder Videos nicht laden, steht
   unter [Einstellungen → Zustand und Updates](app:einstellungen/zustand) jetzt, woran es liegt, z. B. „3 Videos haben
   ein Format, das die App nicht abspielen kann (nur MP4 und WebM)“, und was zu tun ist. Bisher stand dort immer „z. B.

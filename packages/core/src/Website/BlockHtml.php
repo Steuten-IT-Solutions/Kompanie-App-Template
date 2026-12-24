@@ -14,7 +14,8 @@ use KompanieApp\Core\I18n\I18n;
  */
 final class BlockHtml
 {
-    public function __construct(private readonly App $app)
+    /** @param array<int, string> $pageUrls own pages that are on the website (page ID => address there) */
+    public function __construct(private readonly App $app, private readonly array $pageUrls = [])
     {
     }
 
@@ -292,9 +293,12 @@ final class BlockHtml
             . ($caption !== '' ? '<figcaption>' . self::e($caption) . '</figcaption>' : '') . '</figure>';
     }
 
-    /** Pages of the App (#/…) at the App's address; other links as they are. */
+    /** Own pages that are on the website stay there; other pages of the App (#/…) at the App's address. */
     private function href(string $url): string
     {
+        if (preg_match('~^#/seiten/(\d+)$~D', $url, $m) === 1 && isset($this->pageUrls[(int) $m[1]])) {
+            return $this->pageUrls[(int) $m[1]];
+        }
         return str_starts_with($url, '#/') ? $this->app->env->appUrl() . $url : $url;
     }
 

@@ -49,6 +49,7 @@ import type {
   MaintenanceInfo,
   MaintenanceState,
   NavigationAdmin,
+  WebsiteInput,
   WebsiteSettings,
 } from './api/app';
 import type { WorkDuty, WorkDutyEvent, WorkDutyInput, WorkDutyStatus } from './api/arbeitsdienste';
@@ -1154,8 +1155,9 @@ export const api = {
   reorderPages: (ids: number[]) => request<{ pages: PageSummary[] }>('PUT', '/pages/order', { ids }).then((r) => r.pages),
   // Webseite (Issue #273)
   website: () => request<WebsiteSettings>('GET', '/admin/website'),
-  updateWebsite: (data: { home_page_id: number | null }) => request<WebsiteSettings>('PATCH', '/admin/website', data),
+  updateWebsite: (data: WebsiteInput) => request<WebsiteSettings>('PATCH', '/admin/website', data),
   installWebsiteEntry: () => request<WebsiteSettings>('POST', '/admin/website/entry'),
+  setUpWebsiteAddresses: () => request<WebsiteSettings>('POST', '/admin/website/addresses'),
   // Sponsoren (Issue #279)
   sponsors: () => request<Sponsor[]>('GET', '/sponsors'),
   createSponsor: (data: { name: string; url: string }) => request<Sponsor>('POST', '/sponsors', data),
