@@ -500,6 +500,7 @@ export function MemberDetailView({
               id={m.id}
               personal={m.personal}
               self={self}
+              emailEditable={m.email_editable !== false}
               birthday={
                 birthdayPersonal
                   ? { text: m.birthday ? formatBirthday(m.birthday) : null, onOpen: () => openSheet('geburtstag') }

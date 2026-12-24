@@ -97,11 +97,7 @@ trait AccountRoutes
             }),
             new Route('POST', '/me/password', $L, function (Request $r) use ($a) {
                 $a->members()->changeOwnPassword($this->user(), $r->input('current_password'), $r->input('new_password'));
-                // Ein neues Passwort beendet auch die Zugänge für KI-Assistenten (wie die anderen Sitzungen) und die Adresse des
-                // Kalender-Abos.
-                $a->accessTokens()->revokeAllFor($this->user()->id);
-                $a->calendarFeed()->revokeAll($this->user()->id);
-                $a->passwordResets()->forget($this->user()->id);
+                $a->passwordChanged($this->user()->id);
                 return ['changed' => true];
             }),
             // Kalender-Abo (Issue #571): eigene Adresse ansehen und durch eine neue ersetzen (die alte gilt danach nicht mehr)

@@ -1240,6 +1240,19 @@ $form->set_body_params(['grant_type' => 'refresh_token', 'refresh_token' => $gra
 $renewed = rest_ensure_response(rest_do_request($form));
 $c->ok($renewed->get_status() === 200 && str_starts_with((string) ($renewed->get_data()['access_token'] ?? ''), 'kat_'), 'Token-Anfrage als Formular ohne Anmeldung bei WordPress');
 $app->accessTokens()->revokeAllFor($member);
+// Neues Passwort in WordPress (Link aus der Mail, Profil) beendet die Zugänge wie in der App; ein Profil ohne neues nicht.
+$tokenUser = wp_insert_user(['user_login' => 'token-' . bin2hex(random_bytes(3)), 'user_pass' => 'erstes-passwort', 'role' => 'subscriber']);
+$open = static fn (): int => (int) $app->db->scalar('SELECT COUNT(*) FROM {access_tokens} WHERE user_id = ?', [$tokenUser]);
+$app->accessTokens()->issue($tokenUser, 'Test', 'read');
+wp_update_user(['ID' => $tokenUser, 'first_name' => 'Tim']);
+$c->ok($open() === 1, 'Profil ohne neues Passwort: Zugang bleibt');
+wp_update_user(['ID' => $tokenUser, 'user_pass' => 'zweites-passwort']);
+$c->ok($open() === 0, 'Neues Passwort im Profil beendet den Zugang');
+$app->accessTokens()->issue($tokenUser, 'Test', 'read');
+reset_password(get_userdata($tokenUser), 'drittes-passwort');
+$c->ok($open() === 0, '„Passwort vergessen“ von WordPress beendet den Zugang');
+require_once ABSPATH . 'wp-admin/includes/user.php';
+wp_delete_user($tokenUser);
 $app->accessTokens()->setEnabled(false);
 
 $c->section('Alias-Namensraum (Übernahme einer früheren App)');

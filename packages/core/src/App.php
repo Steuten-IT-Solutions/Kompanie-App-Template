@@ -29,6 +29,7 @@ use KompanieApp\Core\Domain\JubileeService;
 use KompanieApp\Core\Domain\WorkDutyService;
 use KompanieApp\Core\Domain\CalendarService;
 use KompanieApp\Core\Domain\DocumentService;
+use KompanieApp\Core\Domain\EmailChangeNotice;
 use KompanieApp\Core\Domain\DriveClient;
 use KompanieApp\Core\Domain\AdmissionService;
 use KompanieApp\Core\Domain\EventAttachmentService;
@@ -1027,6 +1028,7 @@ final class App
             $this->time(),
             new UserSettings($this->db),
             fn (int $id, string $old, string $new) => $this->admissions()->baseRoleSet($id, $old, $new),
+            fn (int $id, string $oldEmail) => (new EmailChangeNotice($this))->send($id, $oldEmail),
         ));
     }
 
@@ -1040,6 +1042,17 @@ final class App
     public function registrations(): RegistrationService
     {
         return $this->service(RegistrationService::class, fn () => new RegistrationService($this));
+    }
+
+    /**
+     * Das Passwort eines Kontos ist neu, gleich auf welchem Weg (App, Link aus der Mail, Kommandozeile, WordPress): Wie die
+     * Sitzungen enden die Zugänge für KI-Assistenten, die Adresse des Kalender-Abos und ältere Links zum Zurücksetzen.
+     */
+    public function passwordChanged(int $userId): void
+    {
+        $this->accessTokens()->revokeAllFor($userId);
+        $this->calendarFeed()->revokeAll($userId);
+        $this->passwordResets()->forget($userId);
     }
 
     /** „Passwort vergessen“ per E-Mail (nur mit dem Anmeldeformular der App) */
@@ -1188,7 +1201,24 @@ final class App
             $this->cache,
             $this->mediaStore(),
             fn (): ContentTranslations => $this->contentTranslations(),
+            fn (): bool => $this->features()->enabled('gallery') && $this->anonymous()->can(\KompanieApp\Core\Auth\Capability::ViewGallery),
         ));
+    }
+
+    /**
+     * Darf, wer anfragt, ein Bild oder Video der Galerie sehen (GalleryService::deliverPhoto, deliverVideo)? Dieselben
+     * Rechte wie GET /gallery; bei ausgeschaltetem Bereich niemand.
+     *
+     * @return \Closure(bool): array{0: bool, 1: bool} intern → [darf sehen, angemeldet]
+     */
+    public function galleryAccess(): \Closure
+    {
+        return function (bool $intern): array {
+            $may = $this->features()->enabled('gallery')
+                && ($this->can(\KompanieApp\Core\Auth\Capability::ViewGalleryInternal)
+                    || (!$intern && $this->can(\KompanieApp\Core\Auth\Capability::ViewGallery)));
+            return [$may, $this->authContext->currentUser() !== null];
+        };
     }
 
     /** Alben der App und hochgeladene Bilder (Issue #285) */

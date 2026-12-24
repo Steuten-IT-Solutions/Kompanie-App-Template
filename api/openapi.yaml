@@ -7903,8 +7903,9 @@ paths:
       summary: Persönliche Angaben einer Person ändern (E-Mail, Handynummer, Adresse)
       description: |
         Für alle Konten, auch Admins und Ehemalige. Eine andere E-Mail-Adresse nur mit den Grenzen der Kontoverwaltung
-        (`GET /members/{id}/account`), denn über sie lässt sich bei WordPress das Passwort zurücksetzen; die eigene nur
-        mit `current_password`. Felder, die fehlen, bleiben. Erst wird alles geprüft. Das Geburtsdatum über
+        (`GET /members/{id}/account`) und bei Personen, die sich anmelden können, nur mit `create_users` (sonst 403),
+        denn über sie lässt sich das Passwort zurücksetzen; die eigene nur mit `current_password`. In der eigenständigen
+        Version bekommt die bisherige Adresse einen Hinweis. Felder, die fehlen, bleiben. Erst wird alles geprüft. Das Geburtsdatum über
         `PUT /members/{id}/birthday`.
       x-capability: manage_personal
       requestBody:
@@ -13842,6 +13843,9 @@ components:
           type: string
         no_access:
           description: 'Mitglied ohne Zugang (meldet sich noch nicht an, z. B. für Chroniken angelegt); nur mit Recht view_accounts, auch in GET /members/{id}'
+          type: boolean
+        email_editable:
+          description: 'Darf die anfragende Person die E-Mail-Adresse mit `PUT /members/{id}/personal` ändern; nur in GET /members/{id} mit view_personal'
           type: boolean
         second_factor: { type: boolean, description: 'Zweiter Faktor eingerichtet; nur in GET /members/{id} für Admins (eigenständige Version)' }
 

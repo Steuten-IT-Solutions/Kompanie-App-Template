@@ -127,6 +127,21 @@ final class PasswordResetTest extends TestCase
         $this->assertTrue($this->users->verifyPassword($this->anna, 'selbst-geaendert'));
     }
 
+    public function testOldAddressIsToldAboutANewOne(): void
+    {
+        $app = $this->app();
+        $admin = $this->users->add('chef', Roles::ADMIN);
+        $this->users->current = $admin;
+        $patch = fn (array $body): int => $app->api()->handle(new Request('PATCH', "/members/{$this->anna}/account", [], $body))->status;
+        $this->assertSame(200, $patch(['first_name' => 'Anne', 'email' => 'ANNA@example.org']));
+        $this->assertCount(0, $this->mailer->sent, 'nur Groß-/Kleinschreibung');
+        $this->assertSame(200, $patch(['email' => 'neu@example.org']));
+        $this->assertCount(1, $this->mailer->sent);
+        $this->assertSame('ANNA@example.org', $this->mailer->sent[0]->to);
+        $this->assertStringContainsString('anna', $this->mailer->sent[0]->text);
+        $this->assertStringNotContainsString('neu@example.org', $this->mailer->sent[0]->text);
+    }
+
     public function testRequestsAreLimited(): void
     {
         $app = $this->app();

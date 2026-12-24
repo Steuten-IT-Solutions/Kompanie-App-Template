@@ -16,6 +16,7 @@ export function PersonalPanel({
   id,
   personal,
   self,
+  emailEditable = true,
   birthday,
   onChanged,
   onToast,
@@ -23,6 +24,8 @@ export function PersonalPanel({
   id: number;
   personal: PersonalInfo;
   self: boolean;
+  /** Der Server lässt eine andere E-Mail-Adresse zu (sonst nur, wer Mitglieder anlegt) */
+  emailEditable?: boolean;
   /** Geburtstag wie angezeigt (null ohne Eintrag) und was Antippen öffnet; fehlt, wenn er hier nicht steht */
   birthday?: { text: string | null; onOpen: () => void };
   onChanged: () => void;
@@ -80,7 +83,8 @@ export function PersonalPanel({
       <h3 className="section-title">{t('Persönliche Angaben')}</h3>
       {editing ? (
         <form className="form card account-card" onSubmit={save}>
-          <EmailField value={editing.email} onChange={(email) => setEditing({ ...editing, email })} />
+          <EmailField value={editing.email} onChange={(email) => setEditing({ ...editing, email })} disabled={!emailEditable} />
+          {!emailEditable && <p className="muted small">{t('Die E-Mail-Adresse ändert nur, wer Mitglieder anlegen darf.')}</p>}
           <PhoneField value={editing.phone} onChange={(phone) => setEditing({ ...editing, phone })} />
           <AddressFields value={editing.address ?? EMPTY_ADDRESS} onChange={(address) => setEditing({ ...editing, address })} />
           {ownEmailChanged && (

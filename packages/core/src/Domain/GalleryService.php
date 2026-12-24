@@ -137,6 +137,8 @@ final class GalleryService
         private readonly ?MediaStore $media = null,
         /** Namen der Alben je Sprache (Plan „Mehrsprachigkeit“, PR 9e); null in Tests ohne App */
         private readonly ?\Closure $content = null,
+        /** @var (\Closure(): bool)|null Sehen Gäste die öffentlichen Alben (Bereich an, view_gallery)? null in Tests ohne App: ja */
+        private readonly ?\Closure $guestsSee = null,
     ) {
     }
 
@@ -1025,11 +1027,11 @@ final class GalleryService
     }
 
     /**
-     * Wie photoForDelivery, für die Adapter: Wer anfragt, wird nur bei internen Bildern ermittelt
-     * (Sitzung und Konto kosten Abfragen; öffentliche Bilder brauchen sie nicht). Fertige Bilder
+     * Wie photoForDelivery, für die Adapter: Wer anfragt, wird nur ermittelt, wenn nicht ohnehin jeder das Bild sehen darf
+     * (Sitzung und Konto kosten Abfragen): bei internen Bildern und wenn Gäste die Galerie nicht sehen. Fertige Bilder
      * bekommen einen ETag (FileCache), damit der Browser mit If-None-Match nachfragen kann (304).
      *
-     * @param \Closure(): array{0: bool, 1: bool} $access [Mitglied, angemeldet]
+     * @param \Closure(bool): array{0: bool, 1: bool} $access intern → [darf sehen, angemeldet] (App::galleryAccess)
      * @return array{status: int, file?: string, etag?: string|null, intern?: bool, placeholder?: string, retryAfter?: int}
      */
     public function deliverPhoto(int $id, string $size, \Closure $access): array
@@ -1042,9 +1044,11 @@ final class GalleryService
             return ['status' => 404];
         }
         $intern = (bool) (int) $photo['is_intern'];
-        if ($intern) {
-            [$member, $loggedIn] = $access();
-            if (!$member) {
+        // Öffentliche nur ohne Nachfrage, solange Gäste die Alben sehen; sonst wie interne (auch nicht öffentlich speichern).
+        $restricted = $intern || ($this->guestsSee !== null && !($this->guestsSee)());
+        if ($restricted) {
+            [$may, $loggedIn] = $access($intern);
+            if (!$may) {
                 return ['status' => $loggedIn ? 403 : 401];
             }
         }
@@ -1063,7 +1067,7 @@ final class GalleryService
             // Ohne Original zeigt die Großansicht einfach die 1600er weiter (404 statt Platzhalter).
             $file = $photo['status'] === GalleryRepository::READY ? $this->original($photo) : null;
             return $file === null ? ['status' => 404]
-                : ['status' => 200, 'file' => $file, 'etag' => FileCache::etag(self::relativePath($photo, $size), $file), 'intern' => $intern];
+                : ['status' => 200, 'file' => $file, 'etag' => FileCache::etag(self::relativePath($photo, $size), $file), 'intern' => $restricted];
         }
         if ($photo['status'] === GalleryRepository::READY && !is_file($file)) {
             // Datei fehlt (z. B. gelöscht): neu aufbereiten.
@@ -1075,7 +1079,7 @@ final class GalleryService
             $now = $this->generateNow($photo);
             if ($now === null || $now['status'] === GalleryRepository::PENDING) {
                 $this->nudge();
-                return ['status' => 202, 'placeholder' => self::placeholder((int) $photo['width'], (int) $photo['height']), 'retryAfter' => self::RETRY_AFTER, 'intern' => $intern];
+                return ['status' => 202, 'placeholder' => self::placeholder((int) $photo['width'], (int) $photo['height']), 'retryAfter' => self::RETRY_AFTER, 'intern' => $restricted];
             }
             if ($now['status'] !== GalleryRepository::READY) {
                 return ['status' => 404]; // Erzeugung gescheitert (Fehler steht am Bild)
@@ -1083,12 +1087,12 @@ final class GalleryService
             $photo = $now;
             $file = $this->path($photo, $size);
         }
-        return ['status' => 200, 'file' => $file, 'etag' => FileCache::etag(self::relativePath($photo, $size), $file), 'intern' => $intern];
+        return ['status' => 200, 'file' => $file, 'etag' => FileCache::etag(self::relativePath($photo, $size), $file), 'intern' => $restricted];
     }
 
     /**
-     * Ein Ausschnitt eines Videos zum Abspielen, aus Drive durchgereicht (nichts wird gespeichert). Interne Videos nur für
-     * Mitglieder, Rechte wie bei deliverPhoto. Antwort immer 206 mit höchstens VIDEO_CHUNK Bytes (auch ohne Range: dann
+     * Ein Ausschnitt eines Videos zum Abspielen, aus Drive durchgereicht (nichts wird gespeichert). Rechte wie bei
+     * deliverPhoto. Antwort immer 206 mit höchstens VIDEO_CHUNK Bytes (auch ohne Range: dann
      * ab dem Anfang); der Browser fordert den Rest mit Range nach. 416, wenn der Ausschnitt hinter dem Ende beginnt.
      *
      * Mit $begin und $write (Adapter) gehen die Daten weiter, während sie aus Drive kommen: $begin bekommt die
@@ -1097,7 +1101,7 @@ final class GalleryService
      * sent: true und keinen body. Ohne die beiden steht der Ausschnitt in body. Rechte werden vorher geprüft.
      *
      * @param string|null $range Wert der Kopfzeile Range („bytes=0-“)
-     * @param \Closure(): array{0: bool, 1: bool} $access [Mitglied, angemeldet]
+     * @param \Closure(bool): array{0: bool, 1: bool} $access intern → [darf sehen, angemeldet] (App::galleryAccess)
      * @param (\Closure(array{status: int, contentRange: string, length: int, mime: string, etag: string, intern: bool}): void)|null $begin
      * @param (\Closure(string): bool)|null $write
      * @return array{status: int, body?: string, sent?: bool, length?: int, contentRange?: string, mime?: string, etag?: string, intern?: bool, retryAfter?: int}
@@ -1109,9 +1113,11 @@ final class GalleryService
             return ['status' => 404];
         }
         $intern = (bool) (int) $photo['is_intern'];
-        if ($intern) {
-            [$member, $loggedIn] = $access();
-            if (!$member) {
+        // Öffentliche nur ohne Nachfrage, solange Gäste die Alben sehen; sonst wie interne (auch nicht öffentlich speichern).
+        $restricted = $intern || ($this->guestsSee !== null && !($this->guestsSee)());
+        if ($restricted) {
+            [$may, $loggedIn] = $access($intern);
+            if (!$may) {
                 return ['status' => $loggedIn ? 403 : 401];
             }
         }
@@ -1121,9 +1127,9 @@ final class GalleryService
             if ($file === null) {
                 return ['status' => 404];
             }
-            return $this->deliverFile($file, (string) $photo['mime'], '"v' . md5((string) $photo['md5']) . '"', $intern, $range, $begin, $write);
+            return $this->deliverFile($file, (string) $photo['mime'], '"v' . md5((string) $photo['md5']) . '"', $restricted, $range, $begin, $write);
         }
-        return $this->deliverDriveRange((string) $photo['drive_file_id'], (int) $photo['bytes'], (string) $photo['mime'], '"v' . md5((string) $photo['md5']) . '"', $intern, $range, $begin, $write);
+        return $this->deliverDriveRange((string) $photo['drive_file_id'], (int) $photo['bytes'], (string) $photo['mime'], '"v' . md5((string) $photo['md5']) . '"', $restricted, $range, $begin, $write);
     }
 
     /**

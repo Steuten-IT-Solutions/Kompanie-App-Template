@@ -35,6 +35,8 @@ export interface MemberSummary {
   member: boolean;
   /** Mitglied ohne Zugang (meldet sich noch nicht an); nur für wer Mitglieder anlegt, fehlt sonst */
   no_access?: boolean;
+  /** Ob du die E-Mail-Adresse ändern darfst; nur beim einzelnen Mitglied mit view_personal, fehlt bei älteren Servern */
+  email_editable?: boolean;
   /** Zweiter Faktor eingerichtet; nur für Admins und nur beim einzelnen Mitglied */
   second_factor?: boolean;
   /** Gruppe im Zähler wie in der Anwesenheit (Einstellungen → Rollen); null bei Gästen, fehlt bei älteren Servern */

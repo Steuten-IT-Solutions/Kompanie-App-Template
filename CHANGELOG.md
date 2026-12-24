@@ -44,6 +44,22 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   beschädigte Dateien“. **Betroffene Dateien anzeigen** öffnet gleich die Liste unter
   [Einstellungen → Galerie](app:einstellungen/galerie).
 
+### Sicherheit
+
+- **E-Mail-Adresse anderer Personen besser geschützt**: Wer nur **Persönliche Angaben pflegen** darf, ändert die
+  E-Mail-Adresse von Personen mit Zugang nicht mehr; dafür braucht es jetzt zusätzlich das Recht, Mitglieder anzulegen.
+  Handynummer, Adresse und Mitglieder ohne Zugang pflegt die Rolle wie bisher. Die Rechte stehen unter
+  [Einstellungen → Rollen](app:einstellungen/rollen). In der eigenständigen Version bekommt bei einer Änderung außerdem
+  die bisherige Adresse einen Hinweis, wenn der Mailversand eingerichtet ist.
+- **Neues Passwort beendet alle Zugänge**: Zugänge für KI-Assistenten und das Kalender-Abo enden jetzt auch, wenn das
+  Passwort außerhalb der App neu gesetzt wird, z. B. über WordPress oder auf dem Server.
+- **Galerie folgt den Rechten von Gast**: Ist die Galerie aus oder hat die Rolle **Gast** sie nicht, liefert die App auch
+  öffentliche Bilder und Videos nur noch an Personen aus, die sie sehen dürfen.
+- **Benutzername und E-Mail-Adresse eindeutig**: In der eigenständigen Version kann ein Benutzername nicht mehr die
+  E-Mail-Adresse einer anderen Person sein und umgekehrt.
+- **KI-Assistent verbinden zeigt das Ziel deutlicher**: Hat ein Programm seinen Namen selbst angegeben, steht das jetzt
+  dabei, die Adresse, an die der Zugang geht, ist groß zu sehen, und **Nur lesen** ist vorgewählt.
+
 ## [0.18.0] – 2026-12-23
 
 ### Neu

@@ -530,7 +530,8 @@ final class RegistrationService
                 'email' => (string) $r['email'],
                 'username' => (string) $r['login'],
                 // Benutzername bzw. Adresse eines Mitglieds ohne Zugang gilt als frei: Die Anfrage lässt sich mit ihm verbinden.
-                'username_taken' => $this->app->users->loginExists((string) $r['login']) && !isset($free['logins'][mb_strtolower((string) $r['login'])]),
+                'username_taken' => ($this->app->users->loginExists((string) $r['login']) && !isset($free['logins'][mb_strtolower((string) $r['login'])]))
+                    || $members->isEmailOfOther((string) $r['login'], (string) $r['email']),
                 'email_taken' => $this->app->users->emailExists((string) $r['email']) && !isset($free['emails'][mb_strtolower((string) $r['email'])]),
                 'message' => (string) ($r['message'] ?? ''),
                 'created_at' => Time::utcToIso((string) $r['created_at']),

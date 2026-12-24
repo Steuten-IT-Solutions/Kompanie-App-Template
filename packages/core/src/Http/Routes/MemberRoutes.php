@@ -189,10 +189,7 @@ trait MemberRoutes
             }, null, $denyUsers),
             new Route('POST', '/members/{id}/password', Cap::CreateUsers, function (Request $r) use ($a) {
                 $result = $a->members()->resetPassword($this->user(), $r->id());
-                // Startpasswort: Zugänge für KI-Assistenten der Person enden wie ihre Sitzungen, ebenso die Adresse ihres Kalender-Abos.
-                $a->accessTokens()->revokeAllFor($r->id());
-                $a->calendarFeed()->revokeAll($r->id());
-                $a->passwordResets()->forget($r->id());
+                $a->passwordChanged($r->id());
                 return $result;
             }, null, $denyUsers),
             new Route('POST', '/users', Cap::CreateUsers, function (Request $r) use ($a) {
