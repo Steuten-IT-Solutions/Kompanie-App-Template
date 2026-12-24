@@ -347,7 +347,9 @@ test('Anwärter: sieht den internen Kalender, aber keinen Mitgliederbereich, bis
   // Erst neu laden, wenn alles gespeichert ist (das Speichern läuft im Hintergrund nacheinander).
   await expect.poll(saves, { timeout: 15_000 }).toBe(moves);
   await page.reload();
-  await expect.poll(titles).toEqual(['Gast', 'Anwärter', 'Mitglied']);
+  // Kurz nach dem Öffnen lädt die App bei einer neueren Seite einmal selbst neu (pageUpdate.ts): Ein Ablesen mitten darin
+  // bricht mit einem Fehler ab. toPass versucht es dann erneut, expect.poll nicht.
+  await expect(async () => expect(await titles()).toEqual(['Gast', 'Anwärter', 'Mitglied'])).toPass({ timeout: 15_000 });
 
   await adminMenu(page, 'Mitglieder');
   await page.getByRole('button', { name: '+ Mitglied anlegen' }).click();

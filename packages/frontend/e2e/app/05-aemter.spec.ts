@@ -413,6 +413,8 @@ test('Ämter: Foto für eine Person ohne Profil, öffentlich im Zeitstrahl, Übe
   await expect(form.locator('.office-holder-photo img')).toBeVisible();
   await form.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.locator('.toast')).toHaveText('Amtszeit eingetragen');
+  // Die Meldung kann noch die der ersten Amtszeit sein; gespeichert ist erst, wenn das Formular zu ist.
+  await expect(form).toHaveCount(0);
 
   // Zeitstrahl: das Foto bei beiden Amtszeiten (ohne Anmeldung prüft OfficeHolderPhotoTest)
   await page.goto('/app/#/mitglieder/aemter');

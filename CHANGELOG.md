@@ -59,6 +59,12 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   beschädigte Dateien“. **Betroffene Dateien anzeigen** öffnet gleich die Liste unter
   [Einstellungen → Galerie](app:einstellungen/galerie).
 
+### Behoben
+
+- **Umsortieren springt nicht mehr zurück**: Wer Rollen, Titel oder andere Listen mehrmals schnell hintereinander
+  verschob, sah selten wieder eine ältere Reihenfolge. Der nächste Schritt ging dann von dort aus, und eine Verschiebung
+  ging verloren.
+
 ### Sicherheit
 
 - **E-Mail-Adresse anderer Personen besser geschützt**: Wer nur **Persönliche Angaben pflegen** darf, ändert die
