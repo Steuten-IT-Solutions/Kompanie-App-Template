@@ -89,7 +89,8 @@ final class StandaloneWebsiteHost implements WebsiteHost
     public function pageUrl(string $slug, bool $short): string
     {
         $url = $this->websiteUrl() ?? $this->env->appUrl();
-        return $url . ($slug === '' ? '' : ($short ? '' : '?page=') . rawurlencode($slug));
+        // The slash between language and page stays readable, also behind ?page=.
+        return $url . ($slug === '' ? '' : ($short ? '' : '?page=') . implode('/', array_map(rawurlencode(...), explode('/', $slug))));
     }
 
     public function shortAddressRules(): array
@@ -101,7 +102,11 @@ final class StandaloneWebsiteHost implements WebsiteHost
         $dir = dirname($this->root);
         $file = $dir . '/.htaccess';
         if (file_exists($file)) {
-            return ['state' => str_contains((string) @file_get_contents($file), self::MARKER) ? 'installed' : 'other', 'content' => $content];
+            $current = (string) @file_get_contents($file);
+            if ($current === self::rules('') && is_writable($file)) {
+                return ['state' => 'outdated', 'content' => $content];
+            }
+            return ['state' => str_contains($current, self::MARKER) ? 'installed' : 'other', 'content' => $content];
         }
         return ['state' => is_writable($dir) ? 'missing' : 'not_writable', 'content' => $content];
     }
@@ -109,6 +114,10 @@ final class StandaloneWebsiteHost implements WebsiteHost
     public function setUpShortAddresses(): bool
     {
         $rules = $this->shortAddressRules();
+        if ($rules['state'] === 'outdated') {
+            // Only our own rules without languages, nothing added by hand (shortAddressRules()).
+            @file_put_contents(dirname($this->root) . '/.htaccess', $rules['content'], LOCK_EX);
+        }
         if ($rules['state'] !== 'missing') {
             return $this->shortAddressesWork();
         }
@@ -140,8 +149,9 @@ final class StandaloneWebsiteHost implements WebsiteHost
             return false;
         }
         try {
-            // A name that no page has: the website answers 404, but it is the website that answers.
-            $res = $this->http->request('GET', $url . 'pruefung-' . bin2hex(random_bytes(6)), [], null, 5, false);
+            // A name that no page has: the website answers 404, but it is the website that answers. With a language in
+            // front (en/…), because rules that let those through also let the others through.
+            $res = $this->http->request('GET', $url . 'xx/pruefung-' . bin2hex(random_bytes(6)), [], null, 5, false);
         } catch (\RuntimeException) {
             return false;
         }
@@ -175,17 +185,19 @@ final class StandaloneWebsiteHost implements WebsiteHost
     }
 
     /**
-     * Rules for short addresses: only names of pages (one part, no dot) that are neither file nor folder, so other
-     * folders and files next to the App (and the App itself) stay as they are.
+     * Rules for short addresses: only names of pages (one part, no dot, with two letters for the language in front) that
+     * are neither file nor folder, so other folders and files next to the App (and the App itself) stay as they are.
+     *
+     * @param string $language pattern for the language; empty: the rules created before there were languages
      */
-    public static function rules(): string
+    public static function rules(string $language = '([a-z][a-z]/)?'): string
     {
         return '# ' . self::MARKER . ": kurze Adressen der Webseite, angelegt von der Kompanie-App.\n"
             . "<IfModule mod_rewrite.c>\n"
             . "  RewriteEngine On\n"
             . "  RewriteCond %{REQUEST_FILENAME} !-f\n"
             . "  RewriteCond %{REQUEST_FILENAME} !-d\n"
-            . "  RewriteRule ^[a-z0-9-]+/?$ index.php [L]\n"
+            . '  RewriteRule ^' . $language . "[a-z0-9-]+/?$ index.php [L]\n"
             . "</IfModule>\n";
     }
 

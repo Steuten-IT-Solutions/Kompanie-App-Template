@@ -52,6 +52,7 @@ The flag disappears, and everyone sees the app in German again.
 - The choice applies on the device, also for guests who aren’t logged in. Logged-in users keep their language on other devices too, and emails and notifications to them come in this language.
 - Translated are the app’s own texts, i.e. buttons, headings and messages, and the default names of the sections and roles (**Termine** becomes **Events**, **Mitglied** becomes **Member**). Names you have given yourselves, e.g. for sections, roles and ranks, and what you enter, e.g. events or news, stay as you wrote them as long as you don’t enter an English version (see above).
 - The help behind the **?** also appears in English. Pages not yet available in English are shown in German with the note *Only available in German*.
+- If you have a website from the app, it exists in English too: each page as soon as its title is translated.
 - After changing the language, the app reloads once.
 - What you enter under **Translations** doesn’t change the German names.
 - **Base language**: you write names and content in it, and all other languages are translations of it. It is chosen when the company is set up and can’t be changed afterwards. This page describes a company with German as its base language. If your base language is English, it is the other way round: **English** is always on, you add **Deutsch**, and under **Translations** you enter the German names and content. Without a German version, the English text appears with the note *Only available in English*.

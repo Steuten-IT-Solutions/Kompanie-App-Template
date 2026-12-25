@@ -41,7 +41,7 @@ final class FakeWebsiteHost implements WebsiteHost
 
     public function setUpShortAddresses(): bool
     {
-        if ($this->short && $this->rules === 'missing') {
+        if ($this->short && in_array($this->rules, ['missing', 'outdated'], true)) {
             $this->rules = 'installed';
         }
         return $this->short;

@@ -36,15 +36,16 @@ interface WebsiteHost
 
     /**
      * Address of a page. Short (…/ueber-uns) when $short, otherwise with a parameter (…/?page=ueber-uns), which works
-     * on every server. Empty slug: the home page. Without a place for the website (root) the App's address.
+     * on every server. Empty slug: the home page. In a further language the slug is en or en/about-us. Without a place for the website (root) the App's address.
      */
     public function pageUrl(string $slug, bool $short): string;
 
     /**
      * State of the rules (.htaccess) for short addresses in the folder of the entry file.
      *
-     * - state: installed (our rules are there), missing (no .htaccess yet, it can be created), other (there is one
-     *   without our rules; it is never changed), not_writable, root (no folder above the program)
+     * - state: installed (our rules are there), missing (no .htaccess yet, it can be created), outdated (exactly the
+     *   rules an older version created; they can be replaced), other (there is one without our rules; it is never
+     *   changed), not_writable, root (no folder above the program)
      * - content: the rules (for adding them by hand)
      *
      * @return array{state: string, content: string}
@@ -52,7 +53,7 @@ interface WebsiteHost
     public function shortAddressRules(): array;
 
     /**
-     * Creates the rules where there is no .htaccess yet and checks with a request to the own address whether short
+     * Creates the rules where there is no .htaccess yet (or replaces outdated ones) and checks with a request to the own address whether short
      * addresses reach the website. Rules created here that do not work are removed again.
      */
     public function setUpShortAddresses(): bool;

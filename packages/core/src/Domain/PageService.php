@@ -361,6 +361,9 @@ final class PageService
             }
             $this->app->db->update('app_pages', $data + ['published' => $online ? 1 : 0] + $this->stamp($actor), ['id' => $id]);
         });
+        if ($translations !== []) {
+            $this->app->website()->keepAddresses($id);
+        }
         return $this->get($id, $actor, $translations !== [], $toDraft);
     }
 

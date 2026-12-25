@@ -280,6 +280,102 @@ final class WebsiteTest extends TestCase
         $this->assertSame([$home, $about], [$d['home_page_id'], $d['site_pages'][1]['id'] === $about ? $about : $d['site_pages'][0]['id']], 'Seiten bleiben');
     }
 
+    /** Weitere Sprachen: eigene Adresse unter /en/, online erst mit Startseite, Impressum und Datenschutz. */
+    public function testFurtherLanguages(): void
+    {
+        $site = $this->app->website();
+        $home = $this->page('Willkommen', 'Hallo');
+        $about = (int) $this->ok('POST', '/pages', ['title' => 'Über uns', 'audience' => 'public', 'blocks' => [
+            ['type' => 'text', 'html' => '<p>Seit 1900</p>'],
+            ['type' => 'notice', 'title' => 'Hinweis', 'text' => 'Bitte pünktlich'],
+            ['type' => 'text', 'audience' => 'members', 'html' => '<p>Nur intern</p>'],
+            ['type' => 'button', 'label' => 'Zum Fest', 'url' => '#/seiten/' . $home],
+        ]])['id'];
+        $fest = $this->page('Schützenfest', 'Umzug');
+        $imprint = $this->page('Impressum', 'Verantwortlich');
+        $d = $this->ok('PATCH', '/admin/website', ['home_page_id' => $home, 'imprint_page_id' => $imprint, 'pages' => [['id' => $about, 'menu' => true], ['id' => $fest, 'menu' => true]]]);
+        $this->assertSame([], $d['languages'], 'nur die Basissprache: nichts zu tun');
+        $this->assertSame(404, $site->render('en')['status']);
+
+        $this->app->settings->set('languages', 'de,en');
+        $title = fn (int $id, string $title, array $blocks = []): array => $this->ok('PATCH', '/pages/' . $id, ['translations' => ['en' => ['title' => $title, 'blocks' => $blocks]]]);
+        $d = $this->ok('GET', '/admin/website');
+        $this->assertSame([['locale' => 'en', 'online' => false, 'missing' => ['home', 'imprint'], 'url' => 'https://example.org/?page=en']], $d['languages'], 'Datenschutz ist ein Link und gilt für alle Sprachen');
+        $title($imprint, 'Legal notice');
+        $this->assertStringContainsString('<html lang="en">', $site->render('en/legal-notice')['html'], 'Impressum zuerst');
+        $this->assertStringNotContainsString('site-lang', $site->render()['html'], 'noch keine Wahl der Sprache');
+        $title($about, 'About us', [$this->ok('GET', '/pages/' . $about)['blocks'][0]['id'] => ['html' => '<p>Since 1900</p>']]);
+        $this->assertSame(404, $site->render('en/about-us')['status'], 'Startseite fehlt noch');
+        $title($home, 'Welcome');
+        $d = $this->ok('GET', '/admin/website');
+        $this->assertSame([true, []], [$d['languages'][0]['online'], $d['languages'][0]['missing']]);
+        $versions = array_map(static fn (array $p): array => (array) $p['versions'], array_column($d['site_pages'], null, 'id'));
+        $this->assertSame(['title' => 'About us', 'slug' => 'about-us', 'url' => 'https://example.org/?page=en/about-us', 'partly' => true], $versions[$about]['en']);
+        $this->assertSame([], $versions[$fest], 'ohne englischen Titel keine Fassung');
+
+        $html = $site->render('en/about-us')['html'];
+        $this->assertStringContainsString('<h1 class="site-title">About us</h1>', $html);
+        $this->assertStringContainsString('Since 1900', $html);
+        $this->assertStringContainsString('Partly only available in German', $html);
+        $this->assertStringContainsString('Bitte pünktlich', $html, 'was fehlt, in der Basissprache');
+        $this->assertStringNotContainsString('Nur intern', $html);
+        $this->assertStringContainsString('<li><a href="https://example.org/?page=en/about-us" aria-current="page">About us</a></li></ul>', $html, 'Menü nur mit übersetzten Seiten');
+        $this->assertStringContainsString('<a href="https://example.org/?page=en/legal-notice">Legal notice</a>', $html);
+        $this->assertStringContainsString('<a class="site-lang" href="https://example.org/?page=ueber-uns" lang="de" hreflang="de">Deutsch</a>', $html);
+        $this->assertStringContainsString('<link rel="canonical" href="https://example.org/?page=en/about-us">', $html);
+        $alternates = '<link rel="alternate" hreflang="de" href="https://example.org/?page=ueber-uns"><link rel="alternate" hreflang="en" href="https://example.org/?page=en/about-us"><link rel="alternate" hreflang="x-default" href="https://example.org/?page=ueber-uns">';
+        $this->assertStringContainsString($alternates, $html);
+        $this->assertStringNotContainsString('name="description"', $html, 'die Beschreibung gibt es nur in der Basissprache');
+        $this->assertStringContainsString('class="site-btn" href="https://example.org/?page=en"', $html, 'Knöpfe bleiben in der Sprache');
+        $this->assertSame('de', \KompanieApp\Core\I18n\I18n::locale(), 'danach gilt wieder die vorige Sprache');
+
+        $html = $site->render('ueber-uns')['html'];
+        $this->assertStringContainsString('<html lang="de">', $html);
+        $this->assertStringContainsString($alternates, $html);
+        $this->assertStringContainsString('<a class="site-lang" href="https://example.org/?page=en/about-us" lang="en" hreflang="en">English</a>', $html);
+        $html = $site->render('schuetzenfest')['html'];
+        $this->assertStringContainsString('<a class="site-lang" href="https://example.org/?page=en"', $html, 'ohne Fassung zur Startseite der Sprache');
+        $this->assertStringNotContainsString('rel="alternate"', $html);
+        $this->assertStringContainsString('<title>Welcome – Testkompanie</title>', $site->render('en')['html']);
+        $this->assertSame([301, 'https://example.org/?page=en'], [$site->render('en/welcome')['status'], $site->render('en/welcome')['location']]);
+        foreach (['en/ueber-uns', 'en/schuetzenfest', 'en/a/b', 'fr', 'fr/about-us', 'de/ueber-uns'] as $path) {
+            $this->assertSame(404, $site->render($path)['status'], $path);
+        }
+        $this->assertStringContainsString('Page not found', $site->render('en/nothing')['html']);
+
+        // Die Adresse bleibt, wenn sich der Titel ändert; wählen lässt sie sich auch.
+        $title($about, 'Our history');
+        $this->assertSame(200, $site->render('en/about-us')['status']);
+        $d = $this->ok('PATCH', '/admin/website', ['pages' => [['id' => $home], ['id' => $about, 'slug' => 'ueber-uns', 'slugs' => ['en' => 'history']], ['id' => $imprint]]]);
+        $slugs = array_map(static fn (array $p): ?string => ((array) $p['versions'])['en']['slug'] ?? null, array_column($d['site_pages'], null, 'id'));
+        $this->assertSame([$home => 'welcome', $about => 'history', $imprint => 'legal-notice'], $slugs, 'ohne Angabe bleiben sie');
+        $this->assertSame('our-history', ((array) $this->ok('PATCH', '/admin/website', ['pages' => [['id' => $about, 'slugs' => ['en' => '']]]])['site_pages'][0]['versions'])['en']['slug'], 'leer: aus dem Titel');
+        foreach ([
+            'Umlaut' => [['id' => $about, 'slugs' => ['en' => 'über']]],
+            'andere Sprache' => [['id' => $about, 'slugs' => ['fr' => 'a']]],
+            'keine Liste' => [['id' => $about, 'slugs' => 'a']],
+            'doppelt' => [['id' => $about, 'slugs' => ['en' => 'a']], ['id' => $home, 'slugs' => ['en' => 'a']]],
+            'Adresse einer Sprache' => [['id' => $about, 'slug' => 'en']],
+        ] as $why => $pages) {
+            $this->assertSame(400, $this->call('PATCH', '/admin/website', ['pages' => $pages])->status, $why);
+        }
+
+        // Kurze Adressen; Sprache wieder aus: alles nur noch auf Deutsch.
+        $this->ok('POST', '/admin/website/entry');
+        $this->assertStringContainsString('hreflang="en" href="https://example.org/en/our-history"', $site->render('en/our-history')['html']);
+        $this->host->rules = 'outdated';
+        $this->assertStringContainsString('hreflang="en" href="https://example.org/?page=en/our-history"', $site->render('en/our-history')['html'], 'Regeln einer älteren Version kennen keine Sprachen');
+        $this->app->cache->delete('website_short_checked');
+        $site->statusItem();
+        $this->assertSame('installed', $this->host->rules, 'einmal am Tag ersetzt');
+        $this->app->settings->set('languages', 'de');
+        $this->assertSame(404, $site->render('en/our-history')['status']);
+        $this->assertStringNotContainsString('hreflang', $site->render('ueber-uns')['html']);
+        $this->ok('PATCH', '/admin/website', ['pages' => [['id' => $about]]]);
+        $this->app->settings->set('languages', 'de,en');
+        $this->assertSame(200, $site->render('en/our-history')['status'], 'die Adresse bleibt für später');
+    }
+
     public function testSlug(): void
     {
         $this->assertSame('ueber-uns', Slug::from('Über uns'));

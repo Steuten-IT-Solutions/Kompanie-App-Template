@@ -16,6 +16,7 @@ Den Knopf gibt es, sobald unter **Einstellungen → Bereiche** der Bereich **Web
 - **Adresse**: ob die Einstiegsdatei schon da ist und unter welcher Adresse die Webseite erreichbar ist. Je nach Lage gibt es dazu den Knopf **Einstiegsdatei anlegen** oder **Webseite öffnen**.
 - **Startseite**: welche Seite Besucher zuerst sehen, und das **Kopfbild** darüber.
 - **Impressum und Datenschutz**: welche Seiten das sind, oder dass der Link aus den Einstellungen gilt. Fehlt etwas, steht es hier in Rot.
+- **Weitere Sprachen**: ob die Webseite auch auf Englisch online ist oder was dafür noch fehlt. Den Abschnitt gibt es nur, wenn unter **Einstellungen → Sprachen** eine weitere Sprache an ist.
 - **Seiten und Menü**: alle Seiten der Webseite in der Reihenfolge des Menüs, jede mit ihrer **Adresse** und den Häkchen **Im Menü** und **In Suchmaschinen**. Schilder zeigen, welche die Startseite, das Impressum und die Datenschutzerklärung ist.
 - Ganz unten **Speichern** für alles zusammen.
 
@@ -59,12 +60,24 @@ Mit dem Mülleimer nimmst du eine Seite von der Webseite. In der App bleibt sie.
 ### Seiten aus Suchmaschinen heraushalten
 Mit dem Häkchen **In Suchmaschinen** erlaubst du Suchmaschinen wie Google, eine Seite aufzunehmen. Ohne Häkchen bittet die Seite sie, das nicht zu tun. Das wirkt erst, wenn die Suchmaschine die Seite wieder besucht, und nur, wenn sie sich daran hält; lesen kann die Seite weiter jeder. Seiten mit dem Block **Ansprechpartner** haben das Häkchen von selbst nicht, weil dort Personen stehen. Willst du eine solche Seite trotzdem in Suchmaschinen, setze es.
 
+### Die Webseite auf Englisch anbieten
+1. Schalte unter **Einstellungen → Sprachen** **English** ein.
+2. Übersetze dort im Abschnitt **Übersetzungen** unter **{bereich.pages}** den Titel und die Texte der Startseite, des Impressums und der Datenschutzerklärung. Gilt für Impressum oder Datenschutz der Link aus den Einstellungen, zählt er auch für die englische Webseite.
+3. Übersetze die anderen Seiten, die Besucher auf Englisch lesen sollen.
+
+Beides braucht das Recht für die Einstellungen; ohne es siehst du hier unter **Weitere Sprachen**, was noch fehlt.
+
+Eine Seite gibt es auf Englisch, sobald ihr Titel übersetzt ist, auch wenn der englische Titel gleich lautet. Übersetze deshalb zuerst die Texte oder alles zusammen: Was noch fehlt, sehen Besucher auf Deutsch, mit einem Hinweis oben auf der Seite. Seiten ohne englischen Titel fehlen im englischen Menü; ein Knopf mit Link führt dann zur deutschen Seite.
+
+Sobald Startseite, Impressum und Datenschutzerklärung da sind, geht die englische Webseite von selbst online, zum Beispiel unter `eure-webseite.de/en`. In der Kopfzeile jeder Seite steht dann der Wechsel zwischen **Deutsch** und **English**. Die englische Adresse macht die App aus dem englischen Titel, aus „About us“ also `/en/about-us`. Unter **Seiten und Menü** kannst du sie bei **Adresse auf Englisch** ändern.
+
 ### Kurze Adressen einrichten
 Kurze Adressen wie `eure-webseite.de/geschichte` brauchen Regeln für den Webserver. Mit der Einstiegsdatei richtet die App sie von selbst ein und prüft, ob sie wirken. Geht das nicht, haben die Seiten Adressen wie `eure-webseite.de/?page=geschichte`; das klappt auf jedem Server. Unter **Adresse** steht dann ein Hinweis mit dem Knopf **Kurze Adressen prüfen**.
 
 Gibt es im Ordner über der App schon eine Datei `.htaccess`, ändert die App sie nie. Klappe dann **Kurze Adressen von Hand einrichten** auf, trage die gezeigten Zeilen im Dateimanager des Hosters in die Datei ein und tippe auf **Kurze Adressen prüfen**.
 
 ## Gut zu wissen
+- Besucher sehen zuerst die Sprache der Adresse, die sie aufrufen. Die Webseite leitet niemanden nach der Sprache des Browsers um.
 - Die Webseite zeigt die Seiten so, wie Gäste sie in der App sehen. Blöcke nur für Mitglieder fehlen dort, ebenso Umfragen.
 - Entwürfe stehen nie auf der Webseite. Soll eine Seite nur dort stehen und nicht in der App, wähle beim Bearbeiten unter {bereich.pages} bei **Wo steht die Seite?** **Nur auf der Webseite**.
 - Änderst du eine Seite unter {bereich.pages}, zeigt die Webseite die Änderung sofort.

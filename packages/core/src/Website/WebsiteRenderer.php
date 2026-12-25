@@ -14,6 +14,9 @@ use KompanieApp\Core\Port\WebsiteHost;
  */
 final class WebsiteRenderer
 {
+    /** Name of each language in itself, for those who do not read the current one (like the App, language.tsx) */
+    private const LANGUAGES = ['de' => 'Deutsch', 'en' => 'English'];
+
     private readonly SiteFrame $frame;
 
     public function __construct(private readonly App $app, private readonly WebsiteHost $host, ?SiteFrame $frame = null)
@@ -26,11 +29,13 @@ final class WebsiteRenderer
      *
      * @param list<array<string, mixed>> $blocks
      * @param bool $index may search engines list it?
+     * @param bool $partly in a further language: some texts are only there in the base language
      */
-    public function page(string $title, array $blocks, bool $index): string
+    public function page(string $title, array $blocks, bool $index, bool $partly = false): string
     {
         $html = new BlockHtml($this->app, $this->frame->pageUrls);
-        $body = '<h1 class="site-title">' . self::e($title) . '</h1>' . $html->blocks($blocks);
+        $note = $partly ? '<p class="muted">' . self::e(I18n::t('Teilweise nur auf {language} verfügbar', ['language' => I18n::base() === 'de' ? I18n::t('Deutsch') : I18n::t('Englisch')])) . '</p>' : '';
+        $body = '<h1 class="site-title">' . self::e($title) . '</h1>' . $note . $html->blocks($blocks);
         return $this->document($title, $body, !$index);
     }
 
@@ -71,7 +76,8 @@ final class WebsiteRenderer
     private function document(string $title, string $body, bool $noindex): string
     {
         $name = $this->app->config->name();
-        $description = trim($this->app->config->description());
+        // The description of the association exists only in the base language.
+        $description = I18n::locale() === I18n::base() ? trim($this->app->config->description()) : '';
         $links = '';
         foreach ($this->frame->legal as $link) {
             $links .= '<a href="' . self::e($link['url']) . '">' . self::e($link['title']) . '</a>';
@@ -83,12 +89,28 @@ final class WebsiteRenderer
         }
         $image = $this->frame->image;
         $canonical = $noindex ? null : $this->frame->canonical;
-        return '<!doctype html><html lang="' . I18n::base() . '"><head><meta charset="utf-8">'
+        // For search engines: the versions of this page in the other languages; without a suitable one the base language.
+        $versions = array_values(array_filter($this->frame->languages, static fn (array $l): bool => $l['same']));
+        $alternates = '';
+        if ($canonical !== null && count($versions) > 1) {
+            foreach ($versions as $l) {
+                $alternates .= '<link rel="alternate" hreflang="' . $l['locale'] . '" href="' . self::e($l['url']) . '">';
+            }
+            $alternates .= '<link rel="alternate" hreflang="x-default" href="' . self::e($versions[0]['url']) . '">';
+        }
+        $languages = '';
+        foreach ($this->frame->languages as $l) {
+            if (!$l['current']) {
+                $languages .= '<a class="site-lang" href="' . self::e($l['url']) . '" lang="' . $l['locale'] . '" hreflang="' . $l['locale'] . '">' . (self::LANGUAGES[$l['locale']] ?? strtoupper($l['locale'])) . '</a>';
+            }
+        }
+        return '<!doctype html><html lang="' . I18n::locale() . '"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<title>' . self::e($title === '' || $title === $name ? $name : $title . ' – ' . $name) . '</title>'
             . ($description !== '' ? '<meta name="description" content="' . self::e($description) . '">' : '')
             . ($noindex ? '<meta name="robots" content="noindex">' : '')
             . ($canonical !== null ? '<link rel="canonical" href="' . self::e($canonical) . '">' : '')
+            . $alternates
             . '<meta name="theme-color" content="' . self::e($this->app->config->primaryColor()) . '">'
             . '<link rel="stylesheet" href="' . self::e($this->host->stylesheetUrl(self::stylesheetVersion($this->app))) . '">'
             . '<link rel="icon" href="' . self::e($this->host->iconUrl('favicon-32.png')) . '" sizes="32x32">'
@@ -96,7 +118,7 @@ final class WebsiteRenderer
             . '</head><body>'
             . '<header class="site-header"><div class="site-wrap">'
             . '<a class="site-brand" href="' . self::e($this->frame->homeUrl) . '"><img src="' . self::e($this->host->iconUrl('icon-192.png')) . '" alt="" width="40" height="40"><span>' . self::e($name) . '</span></a>'
-            . '<a class="site-app" href="' . self::e($this->app->env->appUrl()) . '">' . self::e(I18n::t('Zur App')) . '</a>'
+            . '<span class="site-actions">' . $languages . '<a class="site-app" href="' . self::e($this->app->env->appUrl()) . '">' . self::e(I18n::t('Zur App')) . '</a></span>'
             . '</div>'
             . ($menu !== '' ? '<nav class="site-menu" aria-label="' . self::e(I18n::t('Menü')) . '"><ul class="site-wrap">' . $menu . '</ul></nav>' : '')
             . '</header>'
