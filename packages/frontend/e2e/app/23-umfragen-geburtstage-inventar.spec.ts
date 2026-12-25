@@ -346,8 +346,9 @@ test('Inventar: anlegen, umlagern, Menge mit Grund ändern, Verlauf zeigt alle S
   await group.getByRole('button', { name: 'Vormerken' }).click();
   const reserve = group.locator('.inventory-reserve-form');
   await reserve.getByLabel('Für').selectOption({ index: 1 });
-  await reserve.getByLabel('Von').fill(today);
-  await reserve.getByLabel('Bis').fill(today);
+  // exact: Zur Beschriftung von „Für“ zählen auch die Namen in der Auswahl; einer davon kann „von“ oder „bis“ enthalten.
+  await reserve.getByLabel('Von', { exact: true }).fill(today);
+  await reserve.getByLabel('Bis', { exact: true }).fill(today);
   await expect(reserve.locator('.inventory-free')).toHaveText('Im Zeitraum frei: 12 Stück');
   await reserve.getByLabel(/Menge/).fill('13');
   await reserve.getByRole('button', { name: 'Vormerken' }).click();

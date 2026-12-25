@@ -306,3 +306,59 @@ test('Vorschau: Admin sieht die App als Mitglied und ohne Anmeldung, nur zum Ans
   await expect(rollen).toBeVisible();
   await expect(page.locator('.tabbar').getByRole('button', { name: 'Meins' })).toBeVisible();
 });
+
+test.describe('ohne Service Worker', () => {
+  // Sonst lädt er die Liste je nach Zeitpunkt von selbst noch einmal und verdeckt den Fehler.
+  test.use({ serviceWorkers: 'block' });
+
+  test('Rollen umsortieren: eine verspätete ältere Antwort setzt die gespeicherte Reihenfolge nicht zurück', async ({ page }) => {
+    await login(page, 'admin', ADMIN_PASSWORD);
+    await page.goto('/app/#/einstellungen/rollen');
+    const titles = page.locator('#einstellungen-rollen .role-item .row-title');
+    await expect(titles.first()).toBeVisible();
+    const start = (await titles.allTextContents()).map((t) => t.trim());
+    const moved = start[0];
+    const position = async () => (await titles.allTextContents()).map((t) => t.trim()).indexOf(moved);
+    const handle = page.getByRole('button', { name: `${moved} verschieben (ziehen oder Pfeiltasten)`, exact: true });
+
+    // Der Server beantwortet das Laden der Liste sofort, die Antwort kommt aber erst mit release() an.
+    const held: (() => void)[] = [];
+    await page.route(/admin(\/|%2F)roles$/, async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const response = await route.fetch();
+      await new Promise<void>((resolve) => held.push(resolve));
+      await route.fulfill({ response });
+    });
+    const release = async () => {
+      await expect.poll(() => held.length).toBe(1);
+      const done = page.waitForEvent('requestfinished', (r) => r.method() === 'GET' && /roles$/.test(r.url()));
+      held.shift()!();
+      await done;
+    };
+    const move = async (key: string) => {
+      const saved = page.waitForResponse((r) => r.request().method() === 'PUT' && /roles(\/|%2F)order$/.test(r.url()));
+      await handle.press(key);
+      await saved;
+    };
+
+    // Neue Daten im Hintergrund: Die Liste lädt neu, währenddessen wird zweimal verschoben.
+    await page.evaluate(() => window.dispatchEvent(new Event('kompanie-data-updated')));
+    await expect.poll(() => held.length).toBe(1);
+    await move('ArrowDown');
+    await release(); // älter als die Änderung: Die App lädt noch einmal.
+    await expect.poll(() => held.length).toBe(1);
+    await move('ArrowDown');
+    await release(); // wieder älter als die letzte Änderung
+    await page.waitForTimeout(300);
+    expect(await position()).toBe(2);
+
+    // Weiter von dort, wo der Eintrag steht, und zurück an den Anfang
+    await page.unrouteAll();
+    for (const expected of [1, 0]) {
+      await move('ArrowUp');
+      await expect.poll(position).toBe(expected);
+    }
+    await page.reload();
+    await expect.poll(async () => (await titles.allTextContents()).map((t) => t.trim())).toEqual(start);
+  });
+});

@@ -57,7 +57,8 @@ export function RowOpen({ children }: { children: ReactNode }) {
  * `revision` zählt hoch, wenn die frischen Daten anders sind als die sofort gezeigten aus dem Speicher: Formulare, die
  * ihre Felder einmal aus den Daten übernehmen, damit als `key` neu aufbauen.
  * Gab es während des Ladens eine eigene Änderung, ist die Antwort vielleicht veraltet und überschriebe den gespeicherten
- * Stand (setData): Dann einmal neu laden.
+ * Stand (setData): Dann einmal neu laden. Kam inzwischen noch eine Änderung samt gespeichertem Stand dazu, gilt dieser,
+ * nicht die ältere Antwort (sonst spränge z. B. eine eben umsortierte Liste zurück).
  * Vorabladen (prefetch.ts, Issue #104): Läuft dafür schon eine Anfrage, wartet die Ansicht auf sie; kam die Antwort gerade
  * erst (dataCache.takeFresh), fragt sie nicht gleich noch einmal.
  */
@@ -69,9 +70,12 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = [], key?: st
   const [loading, setLoading] = useState(true);
   const [tick, setTick] = useState(0);
   const [revision, setRevision] = useState(0);
+  /** Zählt die mit setData übernommenen Stände. */
+  const saved = useRef(0);
 
   const setData = useCallback(
     (d: T | null) => {
+      if (d !== null) saved.current++;
       if (cacheKey !== null && d !== null) dataCache.set(cacheKey, d);
       setDataState(d);
     },
@@ -90,12 +94,17 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = [], key?: st
     }
     const load = (retry: boolean) => {
       const since = dataCache.generation();
+      const savedBefore = saved.current;
       const running = retry && hit === null && cacheKey !== null ? pendingPrefetch(cacheKey) : undefined;
       // Schlug das Vorabladen fehl, fragt die Ansicht selbst (und meldet den Fehler, wenn er bleibt).
       (running ? (running as Promise<T>).catch(() => fn()) : fn())
         .then((d) => {
-          if (alive && retry && since !== dataCache.generation()) return load(false);
-          if (alive) {
+          const changed = since !== dataCache.generation();
+          if (alive && retry && changed) return load(false);
+          if (alive && changed && savedBefore !== saved.current) {
+            setError(null);
+            setLoading(false);
+          } else if (alive) {
             if (hit !== null && JSON.stringify(hit) !== JSON.stringify(d)) setRevision((r) => r + 1);
             setDataState(d);
             setError(null);
