@@ -1265,6 +1265,30 @@ final class ApiScenario
         $c->ok(array_filter((array) $d, static fn (mixed $e): bool => array_keys((array) $e) !== ['group', 'count']) === [], 'Zähler: nur Gruppe und Anzahl');
         $this->d->actAs(null);
         $c->ok($this->req('GET', '/directory/counts')[0] === 200, 'Ohne Anmeldung: GET /directory/counts → 200 (öffentlich wie die Liste)');
+
+        // „Für Gäste ausblenden“: Gäste sehen die Person nicht, die Kompanie schon
+        $inList = function (?int $viewer) use ($m): bool {
+            $this->d->actAs($viewer);
+            return in_array($m, array_column((array) $this->req('GET', '/directory')[1], 'id'), true);
+        };
+        $total = function (): int {
+            $this->d->actAs(null);
+            return (int) array_sum(array_column((array) $this->req('GET', '/directory/counts')[1], 'count'));
+        };
+        $before = $total();
+        $this->d->actAs($m);
+        $c->ok($this->req('PUT', "/members/$m/guest-hidden", ['hidden' => true])[0] === 403, 'Sich selbst für Gäste ausblenden: nur die Verwaltung → 403');
+        $this->d->actAs($admin);
+        $c->ok($this->req('PUT', "/members/$m/guest-hidden", [])[0] === 400, 'Für Gäste ausblenden ohne Angabe → 400');
+        [$s, $d] = $this->req('PUT', "/members/$m/guest-hidden", ['hidden' => true]);
+        $c->ok($s === 200 && $d === ['guest_hidden' => true], 'Verwaltung blendet eine Person für Gäste aus');
+        $c->ok(($this->req('GET', "/members/$m")[1]['guest_hidden'] ?? null) === true && ($listed($this->req('GET', '/members')[1])['guest_hidden'] ?? null) === true, 'Verwaltung sieht den Haken beim Mitglied und in der Liste');
+        $c->ok(!$inList(null) && !$inList($guest), 'Ausgeblendet: ohne Anmeldung und für Gast-Konten nicht in der Liste');
+        $c->ok($inList($m) && $inList($cand) && $inList($admin), 'Mitglieder, Anwärter und Verwaltung sehen die Person weiter');
+        $c->ok($total() === $before - 1, 'Zähler ohne Anmeldung ohne die ausgeblendete Person');
+        $this->d->actAs($admin);
+        [$s, $d] = $this->req('PUT', '/members/guest-hidden', ['ids' => [$m, $cand], 'hidden' => false]);
+        $c->ok($s === 200 && $d === ['updated' => 2] && $inList(null), 'Mehrere auf einmal wieder zeigen');
         $this->d->actAs($admin);
         $this->req('PUT', '/admin/features', ['directory' => false]);
         $this->d->actAs(null);

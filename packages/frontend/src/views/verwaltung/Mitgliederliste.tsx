@@ -20,6 +20,7 @@ import {
   type MemberSort,
 } from '../../memberSort';
 import { MemberAvatar } from '../../memberPhoto';
+import { GuestHiddenBadge, guestHiddenLabel, GuestHiddenSheet } from '../../guestHidden';
 import { localeTag, t } from '../../i18n';
 import { sec, seePoints } from './gemeinsam';
 
@@ -36,7 +37,7 @@ const admitRole = (level: Level) => {
   return r?.promotable ? r.label : undefined;
 };
 
-export function Members() {
+export function Members({ onToast }: { onToast: (msg: string) => void }) {
   // Rollen sehen und danach filtern (auch Gäste): wer Konten sieht
   const canPromote = can('view_accounts');
   // Suche und Filter: beim Zurückkommen aus einem Mitglied wie verlassen (die Stelle in der Liste merkt router.ts);
@@ -51,6 +52,10 @@ export function Members() {
   const { data, error, loading, reload } = useAsync(() => api.members(loadGuests, true), [loadGuests], 'members');
   // Filter nach Titel (nur, wer Titel sieht)
   const [title, setTitle] = useEntryState<number | null>('members-title', null);
+  // Nur Personen, die für Gäste ausgeblendet sind (Angabe nur für wer Konten sieht; ältere Server: fehlt)
+  const [onlyHidden, setOnlyHidden] = useEntryState('members-guest-hidden', false);
+  const knowsHidden = (data ?? []).some((m) => m.guest_hidden !== undefined);
+  const [hiding, setHiding] = useState(false);
   const [query, setQuery] = useEntryState('members-query', '');
   const [stored, setStored] = useState<MemberOrder>(loadMemberOrder);
   const sortOptions = memberSorts();
@@ -62,7 +67,7 @@ export function Members() {
   // Gemerkter Titel, den niemand mehr trägt: nicht still weiterfiltern.
   const activeTitle = title !== null && (data ?? []).some((m) => (m.titles ?? []).some((t) => t.id === title)) ? title : null;
   // Hinweis am eingeklappten Bereich, damit ein gesetzter Filter nicht übersehen wird (die Sortierung zählt nicht).
-  const filtersActive = role !== '' || activeTitle !== null || showGuests;
+  const filtersActive = role !== '' || activeTitle !== null || showGuests || (knowsHidden && onlyHidden);
   const list = useMemo(
     () =>
       sortMembers(
@@ -70,12 +75,13 @@ export function Members() {
           (m) =>
             m.name.toLowerCase().includes(query.trim().toLowerCase()) &&
             (role === '' || m.level === role || (m.extra_roles ?? []).includes(role)) &&
-            (activeTitle === null || (m.titles ?? []).some((t) => t.id === activeTitle)),
+            (activeTitle === null || (m.titles ?? []).some((t) => t.id === activeTitle)) &&
+            (!knowsHidden || !onlyHidden || !!m.guest_hidden),
         ),
         order,
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data, query, role, activeTitle, order.sort, order.dir],
+    [data, query, role, activeTitle, knowsHidden, onlyHidden, order.sort, order.dir],
   );
   // Rollen, die in der Liste vorkommen, dazu (wer Rollen vergibt) Gäste
   const present = new Set((data ?? []).flatMap((m) => [m.level, ...(m.extra_roles ?? [])]));
@@ -115,7 +121,23 @@ export function Members() {
           <button className="btn" onClick={() => navigate('verwaltung/neu')}>
             + {t('Mitglied anlegen')}
           </button>
+          {knowsHidden && (
+            <button className="btn btn-secondary guest-hidden-open" onClick={() => setHiding(true)}>
+              {guestHiddenLabel()}
+            </button>
+          )}
         </div>
+      )}
+      {hiding && data && (
+        <GuestHiddenSheet
+          people={sortMembers(
+            data.filter((m) => m.level !== 'guest'),
+            order,
+          )}
+          onClose={() => setHiding(false)}
+          onChanged={reload}
+          onToast={onToast}
+        />
       )}
       <input
         className="search"
@@ -197,6 +219,12 @@ export function Members() {
             </button>
           </div>
         </div>
+        {knowsHidden && (
+          <label className="toggle">
+            <input type="checkbox" checked={onlyHidden} onChange={(e) => setOnlyHidden(e.target.checked)} />
+            {t('Nur Personen, die für Gäste ausgeblendet sind')}
+          </label>
+        )}
         {canPromote && (
           <label className="toggle">
             <input type="checkbox" checked={showGuests} onChange={(e) => setShowGuests(e.target.checked)} />
@@ -212,6 +240,7 @@ export function Members() {
               <div className="row-title">
                 <RowOpen>{listName(m, order.sort)}</RowOpen> <TitleBadges titles={m.titles} role={admitRole(m.level)} />
                 {m.no_access && <span className="badge badge-no-access">{t('ohne Zugang')}</span>}
+                {m.guest_hidden && <GuestHiddenBadge />}
               </div>
               <div className="row-sub">
                 {/* Eintritt und Punkte nur, wenn danach sortiert ist, damit die Reihenfolge nachvollziehbar ist. */}

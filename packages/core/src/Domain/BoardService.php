@@ -896,7 +896,7 @@ final class BoardService
             'text' => $this->app->richImages()->render($total > 0 ? Blocks::publicBody($blocks) : $m['body']),
             'blocks' => $this->app->blocks()->forViewer($blocks, $viewer, $member, $all),
             'excerpt' => $this->app->blocks()->plain($blocks, $member, $viewer),
-            'author_name' => $names->name($m['author_id']),
+            'author_name' => $this->app->guestHidden()->hiddenFrom($viewer, $m['author_id']) ? GuestHiddenService::label() : $names->name($m['author_id']),
             'created_at' => Time::utcToIso($m['created_at']),
             'updated_at' => Time::utcToIso($m['updated_at']),
             'expires_at' => Time::utcToIso($m['expires_at']),

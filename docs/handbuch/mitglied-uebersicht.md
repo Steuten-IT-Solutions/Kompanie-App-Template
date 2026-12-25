@@ -17,7 +17,7 @@ Du siehst nur, wofür du das Recht hast und was die Kompanie nutzt.
 - **‹** und **›** oben rechts mit der Position (z. B. „3 / 25“): zum vorherigen bzw. nächsten Mitglied.
 - **Name** und darunter das **Abzeichen** mit dem {begriff.rank}. Wer {bereich.ranks} pflegt, tippt darauf, um zu befördern oder zu degradieren; wer nur **Beförderungen sehen** darf, sieht so den Verlauf; ohne {begriff.rank} steht dort ein Kreis mit „+“ und **Kein {begriff.rank}**.
 - **Foto** daneben: Ein Tipp zeigt es groß und ganz. Ohne Foto stehen dort die Anfangsbuchstaben.
-- **Rolle**: die Rolle der Person (bei Zusatzrollen „Rollen: …“), nur wenn du **Konten sehen** darfst. Hat sie Ausnahmen bei den Rechten, steht „mit Ausnahmen bei den Rechten“ dabei. Ohne dieses Recht steht dort nur „Ehemalig“ oder „Ohne Zugang“, wenn das zutrifft.
+- **Rolle**: die Rolle der Person (bei Zusatzrollen „Rollen: …“), nur wenn du **Konten sehen** darfst. Hat sie Ausnahmen bei den Rechten, steht „mit Ausnahmen bei den Rechten“ dabei. Ohne dieses Recht steht dort nur „Ehemalig“ oder „Ohne Zugang“, wenn das zutrifft. Ist die Person für Gäste ausgeblendet, steht hier auch **für Gäste ausgeblendet** (sichtbar für alle, die Konten sehen oder Ehemalige verwalten dürfen).
 - Kacheln **{bereich.points}** und **Offen**: Stand der {bereich.points} und offene {bereich.penalties}. Ein Tipp öffnet die Einträge der Person. Die Kacheln siehst du mit dem Recht, {bereich.points} bzw. {bereich.penalties} aller Mitglieder zu sehen.
 - Kachel **{bereich.titles}**: ihre {bereich.titles} (oder „Keine“); ein Tipp öffnet die Auswahl (mit dem Recht **{bereich.titles} sehen** nur die Liste).
 - Kachel **{bereich.companies}** (mit dem Recht **Zuordnung zu {bereich.companies} sehen**): ihre {bereich.companies} (oder „Keine“). Ein Tipp öffnet mit **{bereich.companies} pflegen** die Auswahl zum Ankreuzen, sonst nur die Liste.
@@ -40,6 +40,19 @@ Das dürfen alle, die Mitglieder anlegen dürfen, bei Ehemaligen auch alle, die 
 1. Tippe auf das Foto (oder auf die Anfangsbuchstaben).
 2. Tippe auf **Foto ersetzen** oder **Foto entfernen**; ohne Foto auf **Foto hochladen**.
 3. Wähle ein Foto aus. Es gilt sofort.
+
+### Eine Person für Gäste ausblenden
+Das dürfen alle, die Mitglieder anlegen dürfen, bei Ehemaligen auch alle, die Ehemalige verwalten dürfen. Die Person selbst kann es nicht einstellen.
+1. Klappe ganz unten **Konto und Rolle** auf.
+2. Setze den Haken bei **Für Gäste ausblenden**. Er gilt sofort; nimmst du ihn weg, sehen Gäste die Person wieder.
+
+Gäste sind alle, die nicht zur Kompanie gehören, auch Besucher ohne Anmeldung. Sie sehen die Person dann nicht mehr:
+- Sie fehlt unter **{bereich.directory}** und **Ehemalige**, in den Zählern dort und bei den {bereich.companies}, und ihr Foto ist nicht mehr abrufbar.
+- Bei {bereich.offices} steht statt des Namens **Nicht öffentlich**, ohne Foto. Das Amt und die Jahre bleiben stehen, auch bei früheren Amtszeiten.
+- Hat sie eine öffentliche Nachricht am {bereich.board} oder eine Umfrage geschrieben, steht auch dort **Nicht öffentlich**. Bei den {bereich.birthdays} fehlt sie für Gäste.
+- Dasselbe gilt für die Webseite, auch mit den WordPress-Shortcodes.
+
+{rolle.member}, Anwärter und die Verwaltung sehen die Person weiter wie bisher.
 
 ### Persönliche Angaben ändern
 Das dürfen alle mit dem Recht **Persönliche Angaben pflegen**.
@@ -68,7 +81,8 @@ Tippe auf **✕**, neben das Fenster oder auf die Zurück-Taste des Geräts.
 - Du blätterst in der Reihenfolge, in der die Liste gerade sortiert und gefiltert ist. In einem offenen Fenster blättert Wischen nicht. Öffnest du die Seite nicht über die Liste (z. B. über einen Link), blätterst du in der ganzen Liste ohne Suche und Filter.
 - Die App lädt nach und nach alle Personen der Liste vor, zuerst die direkten Nachbarn. Wischst du schneller, steht auf einer noch nicht geladenen Seite schon der Name, und du kannst gleich weiterwischen.
 - Erlaubt sind Fotos als JPG, PNG oder WebP. Die App zeigt sie rund und schneidet sie dafür zu; am besten wirkt ein Porträt mit dem Kopf mittig im oberen Teil des Bildes. Bitte lade ein Foto nur mit dem Einverständnis der Person hoch.
-- Nutzt die Kompanie die öffentliche Liste **{bereich.directory}**, sind die Fotos von {rolle.member}n und Anwärtern dort für jeden sichtbar, auch ohne Anmeldung. Die Person selbst sieht ihr Foto unter **Meins**, ändert es aber nicht.
+- Nutzt die Kompanie die öffentliche Liste **{bereich.directory}**, sind die Fotos von {rolle.member}n und Anwärtern dort für jeden sichtbar, auch ohne Anmeldung. Die Person selbst sieht ihr Foto unter **Meins**, ändert es aber nicht. Ausgenommen sind Personen, die **für Gäste ausgeblendet** sind.
+- **Für Gäste ausblenden** wirkt nicht auf Bilder in der {bereich.gallery}, auf Namen in Texten und auf Amtsinhaber, die nur mit ihrem Namen eingetragen sind (ohne Konto). Ein Foto, das ein Browser schon geladen hat, kann dort noch bis zu einen Tag lang gespeichert sein. Suchmaschinen und andere Webseiten, die Name oder Foto schon übernommen haben, ändern sich dadurch nicht.
 - Die E-Mail-Adresse von Personen, die sich anmelden können, ändert nur, wer zusätzlich Mitglieder anlegen darf, die von Admins und von Personen mit mehr Rechten als du nur, wer deren Konto verwalten darf: Über die E-Mail-Adresse lässt sich das Passwort zurücksetzen. Sonst ist das Feld **E-Mail** gesperrt. Handynummer und Adresse pflegst du mit dem Recht bei allen.
 - Jede Person sieht und ändert ihre eigenen Angaben unter **Meins → Konto**.
 - Der Eintritt geht ab dem Jahr 1800 und nicht in der Zukunft. Die Person selbst kann ihn nicht ändern. Er steht für alle, auch ohne Anmeldung, auf ihrer Seite unter **{bereich.directory}**; ausblenden lässt er sich nicht.

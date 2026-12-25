@@ -62,16 +62,19 @@ export function termDuration(term: Pick<OfficeTerm, 'kind' | 'start_year' | 'end
 export type PersonPath = (userId: number) => string;
 const memberPath: PersonPath = (userId) => `mitglieder/${userId}`;
 
+/** Name für das Bild: ohne den Platzhalter „Nicht öffentlich“, sonst stünden dessen Anfangsbuchstaben im Kreis. */
+const avatarName = (h: OfficeHolder): string => (h.hidden ? '' : h.name);
+
 /** Eine Person als Chip mit Foto bzw. Anfangsbuchstaben; Personen mit Konto führen zu ihrer Seite (to). */
 function HolderChip({ h, to }: { h: OfficeHolder; to: PersonPath }) {
   return h.user_id ? (
     <button type="button" className="holder-chip holder-chip-link" onClick={() => navigate(to(h.user_id!))}>
-      <MemberAvatar url={h.photo_url} name={h.name} />
+      <MemberAvatar url={h.photo_url} name={avatarName(h)} />
       <span>{h.name}</span>
     </button>
   ) : (
     <span className="holder-chip">
-      <MemberAvatar url={h.photo_url} name={h.name} />
+      <MemberAvatar url={h.photo_url} name={avatarName(h)} />
       <span>{h.name}</span>
     </span>
   );
@@ -240,7 +243,7 @@ function Spotlight({ terms, link }: { terms: OfficeTerm[]; link: boolean }) {
           const body = (
             <>
               <span className="spotlight-avatar" aria-hidden="true">
-                <MemberAvatar url={h.photo_url} name={h.name} size="medium" />
+                <MemberAvatar url={h.photo_url} name={avatarName(h)} size="medium" />
               </span>
               <span className="spotlight-text">
                 <span className="spotlight-name">{h.name}</span>
@@ -283,7 +286,7 @@ function Summary({ office }: { office: Office }) {
     <span className="office-summary">
       <span className="office-faces" aria-hidden="true">
         {people.slice(0, 3).map((h, i) => (
-          <MemberAvatar key={i} url={h.photo_url} name={h.name} />
+          <MemberAvatar key={i} url={h.photo_url} name={avatarName(h)} />
         ))}
         {extra > 0 && <span className="office-faces-more">+{extra}</span>}
       </span>

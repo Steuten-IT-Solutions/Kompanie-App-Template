@@ -893,7 +893,7 @@ export const api = {
     request<FormerOfficesPreview>('GET', `/members/${id}/former/offices`, undefined, { left_on: leftOn }),
   updateFormer: (id: number, data: FormerInput) => request<FormerInfo>('PATCH', `/members/${id}/former`, data),
   reactivate: (id: number) => request<{ id: number; level: Level; extra_roles: Level[] }>('DELETE', `/members/${id}/former`),
-  createFormer: (data: PersonName & FormerInput & { birthday?: string; photo?: EncodedFile }) =>
+  createFormer: (data: PersonName & FormerInput & { birthday?: string; photo?: EncodedFile; guest_hidden?: boolean }) =>
     request<CreatedFormer>('POST', '/members/former', data),
   importFormer: (csv: string, apply: boolean) => request<FormerImportResult>('POST', '/members/former/import', { csv, apply }),
   importMembers: (csv: string, apply: boolean) => request<MemberImportResult>('POST', '/members/import', { csv, apply }),
@@ -911,6 +911,8 @@ export const api = {
       photo?: EncodedFile;
       /** Ohne Zugang anlegen: kein Startpasswort, später „Zugang einrichten“ oder mit einer Anfrage verbinden */
       no_access?: boolean;
+      /** Für Gäste ausblenden (ohne: sichtbar) */
+      guest_hidden?: boolean;
       /** Zusatzrollen (nur mit promote_users und Rollen, die man vergeben darf) */
       extra_roles?: Level[];
     },
@@ -918,6 +920,10 @@ export const api = {
   /** Foto eines Mitglieds hochladen bzw. ersetzen (vorher mit preparePhoto verkleinert). */
   uploadMemberPhoto: (id: number, file: EncodedFile) => request<{ photo_url: string | null }>('PUT', `/members/${id}/photo`, { file }),
   removeMemberPhoto: (id: number) => request<{ photo_url: null }>('DELETE', `/members/${id}/photo`),
+
+  /** „Für Gäste ausblenden“: hidden true blendet die Person für Gäste aus */
+  setGuestHidden: (id: number, hidden: boolean) => request<{ guest_hidden: boolean }>('PUT', `/members/${id}/guest-hidden`, { hidden }),
+  setGuestHiddenMany: (ids: number[], hidden: boolean) => request<{ updated: number }>('PUT', '/members/guest-hidden', { ids, hidden }),
 
   // Dienstgrade (Issue #9)
   ranks: (all = false) => request<Rank[]>('GET', '/ranks', undefined, all ? { all: '1' } : undefined),
@@ -1518,9 +1524,12 @@ export const api = {
     request<RegistrationStatus>('POST', '/registration/status', { username, password }),
   registrations: () => request<RegistrationList>('GET', '/registrations'),
   /** Freigeben: neues Konto, oder mit user_id das Mitglied ohne Zugang mit der Anfrage verbinden */
-  approveRegistration: (id: number, data: { level?: Level; username?: string; user_id?: number; company_ids?: number[] }) =>
+  approveRegistration: (
+    id: number,
+    data: { level?: Level; username?: string; user_id?: number; company_ids?: number[]; guest_hidden?: boolean },
+  ) =>
     request<{
-      member: { id: number; name: string; username: string; level: Level };
+      member: { id: number; name: string; username: string; level: Level; warning?: string };
       mailed: boolean;
       linked?: boolean;
       /** Kompanien der Person nach der Freigabe; nur mit dem Bereich Kompanien */

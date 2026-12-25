@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KompanieApp\Core\Http\Routes;
 
 use KompanieApp\Core\Auth\Capability as Cap;
+use KompanieApp\Core\Domain\GuestHiddenService;
 use KompanieApp\Core\Domain\Input;
 use KompanieApp\Core\Http\ApiError;
 use KompanieApp\Core\Http\Request;
@@ -34,7 +35,7 @@ trait MemberRoutes
             // Mitgliederliste (Bereich directory, Issue #112; mit view_directory, auch ohne Anmeldung, wenn Gast es hat): nur Namen, Fotos, Dienstgrade und
             // Titel, dazu Geburtstag, soweit die Person ihn dem Betrachter zeigt, und Eintritt
             new Route('GET', '/directory', Cap::ViewDirectory, fn () => $this->directory(), 'directory', $denyView),
-            new Route('GET', '/directory/counts', Cap::ViewDirectory, fn () => $a->members()->directoryCounts($a->attendance()->groupMap()), 'directory', $denyView),
+            new Route('GET', '/directory/counts', Cap::ViewDirectory, fn () => $a->members()->directoryCounts($a->attendance()->groupMap(), GuestHiddenService::seesAll($a->authContext->currentUser()) ? [] : $a->guestHidden()->ids()), 'directory', $denyView),
             // Ehemalige (Tab neben den Ämtern): wie die Liste, dazu nur Gründungsmitglied, Eintritt und Ausscheiden, kein Grund
             new Route('GET', '/directory/former', Cap::ViewFormer, fn () => $this->directory($a->formerMembers()->directory()), 'directory', $denyView),
 
@@ -65,6 +66,11 @@ trait MemberRoutes
                 if ($this->showTitles()) {
                     $titles = $a->titles()->byUser();
                     $list = array_map(static fn (array $m): array => $m + ['titles' => $titles[$m['id']] ?? []], $list);
+                }
+                // „Für Gäste ausblenden“: für alle, die Konten sehen
+                if ($this->can(Cap::ViewAccounts)) {
+                    $hidden = $a->guestHidden()->ids();
+                    $list = array_map(static fn (array $m): array => $m + ['guest_hidden' => isset($hidden[$m['id']])], $list);
                 }
                 // Eintritt (zum Sortieren), für alle wie in der Mitgliederliste
                 $joined = $a->joinYears()->repository()->all();
@@ -122,7 +128,8 @@ trait MemberRoutes
             // Ehemalige Mitglieder: Liste, eintragen (Konto stilllegen, Daten bleiben), ändern, wieder aufnehmen, Import
             new Route('GET', '/members/former', Cap::ManageFormer, function () use ($a) {
                 $photos = $a->memberPhotos()->urls();
-                return array_map(static fn (array $m): array => $m + ['photo_url' => $photos[$m['id']] ?? null], $a->formerMembers()->list($this->user()));
+                $hidden = $a->guestHidden()->ids();
+                return array_map(static fn (array $m): array => $m + ['photo_url' => $photos[$m['id']] ?? null, 'guest_hidden' => isset($hidden[$m['id']])], $a->formerMembers()->list($this->user()));
             }, null, $denyFormer),
             // Eine ehemalige Person neu anlegen (Konto ohne Anmeldung), wie beim Mitglied mit Geburtstag und Foto; den
             // Geburtstag (persönliche Angabe) nur, wer auch Mitglieder anlegt oder persönliche Angaben pflegt
@@ -132,7 +139,9 @@ trait MemberRoutes
                     throw ApiError::forbidden(I18n::t('Den Geburtstag trägt nur ein, wer persönliche Angaben pflegen darf.'));
                 }
                 $photo = $this->photoInput($r->body['photo'] ?? null);
+                $hidden = Input::bool($r->body['guest_hidden'] ?? null);
                 $created = $a->formerMembers()->create($this->user(), $r->body);
+                $this->storeGuestHidden($created['id'], $hidden, $created);
                 $this->storeBirthday($created['id'], $birthday, $created);
                 $this->storePhoto($created['id'], $photo, $created);
                 return Response::created($created);
@@ -182,6 +191,14 @@ trait MemberRoutes
             // Fotos: wer Mitglieder anlegt; bei Ehemaligen auch, wer sie verwaltet (MemberPhotoService::guard)
             new Route('PUT', '/members/{id}/photo', [Cap::CreateUsers, Cap::ManageFormer], fn (Request $r) => $a->memberPhotos()->upload($this->user(), $r->id(), $r->input('file')), null, $denyUsers),
             new Route('DELETE', '/members/{id}/photo', [Cap::CreateUsers, Cap::ManageFormer], fn (Request $r) => $a->memberPhotos()->remove($this->user(), $r->id()), null, $denyUsers),
+            // „Für Gäste ausblenden“ (GuestHiddenService): bei einer Person oder mehreren auf einmal, Rechte wie beim Foto
+            new Route('PUT', '/members/{id}/guest-hidden', [Cap::CreateUsers, Cap::ManageFormer], function (Request $r) use ($a) {
+                $a->guestHidden()->setFor($this->user(), [$r->id()], $r->input('hidden'));
+                return ['guest_hidden' => $a->guestHidden()->isHidden($r->id())];
+            }, null, $denyUsers),
+            new Route('PUT', '/members/guest-hidden', [Cap::CreateUsers, Cap::ManageFormer], fn (Request $r) => [
+                'updated' => $a->guestHidden()->setFor($this->user(), $r->input('ids'), $r->input('hidden')),
+            ], null, $denyUsers),
             // Zweiten Faktor einer anderen Person zurücksetzen, z. B. nach dem Verlust des Handys (nur Admins, SecondFactorService)
             new Route('DELETE', '/members/{id}/second-factor', Cap::CreateUsers, function (Request $r) use ($a) {
                 $a->secondFactor()->reset($this->user(), $r->id());
@@ -200,7 +217,9 @@ trait MemberRoutes
                 }
                 $birthday = $this->birthdayInput($r->body['birthday'] ?? null);
                 $photo = $this->photoInput($r->body['photo'] ?? null);
+                $hidden = Input::bool($r->body['guest_hidden'] ?? null);
                 $created = $a->members()->create($r->body, $this->user());
+                $this->storeGuestHidden((int) $created['id'], $hidden, $created);
                 try {
                     $a->ranks()->applyInitial($this->user(), (int) $created['id'], $initial);
                 } catch (\Throwable $e) {
@@ -213,7 +232,13 @@ trait MemberRoutes
             }, null, $denyUsers),
             // Anfragen auf einen Zugang (Issue #314): freigeben legt das Konto an, mit denselben Grenzen wie POST /users
             new Route('GET', '/registrations', Cap::ViewAccounts, fn () => $a->registrations()->pending(), null, $denyUsers),
-            new Route('POST', '/registrations/{id}/approve', Cap::CreateUsers, fn (Request $r) => $a->registrations()->approve($this->user(), $r->id(), $r->body), null, $denyUsers),
+            new Route('POST', '/registrations/{id}/approve', Cap::CreateUsers, function (Request $r) use ($a) {
+                $hidden = Input::bool($r->body['guest_hidden'] ?? null);
+                $result = $a->registrations()->approve($this->user(), $r->id(), $r->body);
+                // Nur setzen, nie entfernen: Ein verbundenes Mitglied kann schon ausgeblendet sein.
+                $this->storeGuestHidden((int) $result['member']['id'], $hidden, $result['member']);
+                return $result;
+            }, null, $denyUsers),
             new Route('POST', '/registrations/{id}/reject', Cap::CreateUsers, fn (Request $r) => $a->registrations()->reject($r->id(), $r->input('reason')), null, $denyUsers),
             // Mehrere auf einmal (Issue #24): erst alle prüfen; bei einem Fehler wird keiner angelegt.
             new Route('POST', '/users/bulk', Cap::CreateUsers, fn (Request $r) => Response::created($this->createUsers($r->input('level'), $r->input('people'), $r->input('extra_roles'))), null, $denyUsers),

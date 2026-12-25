@@ -193,14 +193,15 @@ final class MemberService
      * (Einstellungen → Rollen), nur die Summen, keine Rolle je Person.
      *
      * @param array<string, string> $groups Rolle => Gruppe (AttendanceService::groupMap)
+     * @param array<int, true> $hidden IDs, die nicht mitzählen (für Gäste ausgeblendet)
      * @return list<array{group: string, count: int}>
      */
-    public function directoryCounts(array $groups): array
+    public function directoryCounts(array $groups, array $hidden = []): array
     {
         $n = [];
         foreach ($this->users->list(false) as $u) {
             $group = $groups[$u->role] ?? null;
-            if ($group !== null && self::inDirectory($u)) {
+            if ($group !== null && self::inDirectory($u) && !isset($hidden[$u->id])) {
                 $n[$group] = ($n[$group] ?? 0) + 1;
             }
         }

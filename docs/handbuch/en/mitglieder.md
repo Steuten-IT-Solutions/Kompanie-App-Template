@@ -44,6 +44,6 @@ Tap **Internal** in the bar at the bottom and then **{bereich.directory}**; **�
 - Everyone sees the joining date, even without logging in. It can’t be hidden. People who may create members enter and change it.
 - When sorted by **Joining date**, anyone without a joining date comes last. The app remembers the sorting on this device.
 - The photos are uploaded by the people responsible in Admin. If you would like a different photo or none, talk to them.
-- As long as the company uses the list, the names, photos, {bereich.titles} and {begriff.rank} of {rolle.member} accounts, candidates and former members are visible to anyone who knows the app’s address, as is who is a candidate.
+- As long as the company uses the list, the names, photos, {bereich.titles} and {begriff.rank} of {rolle.member} accounts, candidates and former members are visible to anyone who knows the app’s address, as is who is a candidate. The exception is people Admin has **hidden from guests**: only {rolle.member} accounts, candidates and those working in Admin see them. If you would like to be hidden, talk to the people responsible.
 
 > **For advanced users:** With WordPress, the shortcode `[kompanie_mitglieder]` also shows the {rolle.member} accounts (without candidates) as a photo gallery on the website.

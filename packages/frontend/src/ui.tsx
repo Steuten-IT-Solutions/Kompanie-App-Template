@@ -365,17 +365,17 @@ export function Sheet({
 }
 
 /** Mehrfachauswahl von Mitgliedern mit Suche. */
-export function MemberPicker({
+export function MemberPicker<M extends { id: number; name: string } = MemberSummary>({
   members,
   selected,
   onChange,
   note,
 }: {
-  members: MemberSummary[];
+  members: M[];
   selected: number[];
   onChange: (ids: number[]) => void;
   /** kurzer Zusatz hinter dem Namen, z. B. der Punktefaktor „×0,5“ */
-  note?: (m: MemberSummary) => string | null;
+  note?: (m: M) => string | null;
 }) {
   const [query, setQuery] = useState('');
   const filtered = useMemo(() => members.filter((m) => m.name.toLowerCase().includes(query.trim().toLowerCase())), [members, query]);

@@ -19,6 +19,7 @@ Du siehst nur die Teile, für die du das Recht hast:
 - **Passwort vergessen? Neues Startpasswort erzeugen** (wer Mitglieder anlegen darf). Bei einem Mitglied ohne Zugang steht hier stattdessen **Zugang einrichten**.
 - **App als … ansehen**: zeigt die App mit den Rechten dieser Person, alle ihre Rollen zusammen (nur für {rolle.admin}s, nicht bei {rolle.admin}s und nicht auf deiner eigenen Seite; mehr dazu im Handbuch unter „App als Rolle ansehen“).
 - **Ehemalig** mit **Als ehemalig eintragen …** (wer Ehemalige verwalten darf).
+- **Für Gäste ausblenden**: der Haken, mit dem Gäste die Person nicht sehen (siehe [Seite eines Mitglieds](seite:mitglied-uebersicht); wer Mitglieder anlegen darf, bei Ehemaligen auch, wer Ehemalige verwalten darf).
 - **Konto** mit Benutzername, E-Mail und Handynummer, **Angaben ändern**, **Daten exportieren (Auskunft)** und **Konto löschen** (wer Mitglieder anlegen darf; wer Konten nur sieht, sieht Benutzername und E-Mail ohne Ändern und Löschen). Auf deiner eigenen Seite fehlt **Konto löschen**.
 
 ## So gehst du vor

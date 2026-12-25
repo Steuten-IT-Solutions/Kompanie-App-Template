@@ -72,6 +72,7 @@ use KompanieApp\Core\Domain\MaintenanceService;
 use KompanieApp\Core\Domain\NavigationService;
 use KompanieApp\Core\Domain\MemberPhotoService;
 use KompanieApp\Core\Domain\InventoryReservationService;
+use KompanieApp\Core\Domain\GuestHiddenService;
 use KompanieApp\Core\Domain\InventoryService;
 use KompanieApp\Core\Domain\OfficeService;
 use KompanieApp\Core\Domain\CompanyService;
@@ -888,6 +889,12 @@ final class App
     public function joinYears(): JoinYearService
     {
         return $this->service(JoinYearService::class, fn () => new JoinYearService($this));
+    }
+
+    /** „Für Gäste ausblenden“ je Person */
+    public function guestHidden(): GuestHiddenService
+    {
+        return $this->service(GuestHiddenService::class, fn () => new GuestHiddenService($this));
     }
 
     /** Eigene Namen je weiterer Sprache (Plan „Mehrsprachigkeit“) */

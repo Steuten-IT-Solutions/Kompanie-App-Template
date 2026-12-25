@@ -84,6 +84,9 @@ PUT /me/locale                    | Sprache ist eine Einstellung der App
 * /admin/update*                  | Updates bleiben der App vorbehalten
 * /admin/backup*                  | Sicherungen bleiben der App vorbehalten
 
+# Mehrere auf einmal: das Werkzeug ändert je Aufruf eine Person
+PUT /members/guest-hidden         | Mehrere Personen auf einmal; einzeln gibt es set_member_guest_hidden
+
 # Gerät und Dateien: braucht den Browser oder eine Datei vom Gerät
 * /push*                          | Push-Abo eines Geräts, entsteht nur im Browser
 * /me/push*                       | Push-Abo eines Geräts, entsteht nur im Browser

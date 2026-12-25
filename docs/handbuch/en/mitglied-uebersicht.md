@@ -14,7 +14,7 @@ You only see what you have the permission for and what the company uses.
 - **‹** and **›** at the top right with the position (e.g. “3 / 25”): to the previous or next member.
 - **Name** and below it the **Badge** with the {begriff.rank}. Those who maintain {bereich.ranks} tap it to promote or demote; those who may only **See promotions** see the history this way; without a {begriff.rank} there is a circle with “+” and **no {begriff.rank}**.
 - **Photo** next to it: a tap shows it large and in full. Without a photo, the initials are shown.
-- **Role**: the person’s role (with additional roles “Roles: …”), only if you may **See accounts**. If they have exceptions in their permissions, “with permission exceptions” is added. Without this permission it only says “Former member” or “No access” if that applies.
+- **Role**: the person’s role (with additional roles “Roles: …”), only if you may **See accounts**. If they have exceptions in their permissions, “with permission exceptions” is added. Without this permission it only says “Former member” or “No access” if that applies. If the person is hidden from guests, **hidden from guests** is also shown here (for everyone who may see accounts or manage former members).
 - **{bereich.points}** and **Open** tiles: the {bereich.points} total and open {bereich.penalties}. A tap opens the person’s entries. You see the tiles with the permission to see {bereich.points} or {bereich.penalties} of all members.
 - **{bereich.titles}** tile: their {bereich.titles} (or “None”); a tap opens the selection (with the permission **See {bereich.titles}** only the list).
 - **{bereich.companies}** tile (with the permission **See assignment to {bereich.companies}**): their {bereich.companies} (or “None”). With **Maintain {bereich.companies}** a tap opens the selection to tick, otherwise only the list.
@@ -37,6 +37,19 @@ Everyone who may create members may do this, for former members also everyone wh
 1. Tap the photo (or the initials).
 2. Tap **Replace photo** or **Remove photo**; without a photo, **Upload photo**.
 3. Choose a photo. It applies immediately.
+
+### Hide a person from guests
+Everyone who may create members may do this, for former members also everyone who may manage former members. The person can’t set it themselves.
+1. Open **Account and role** at the very bottom.
+2. Tick **Hide from guests**. It applies immediately; if you untick it, guests see the person again.
+
+Guests are all those who don’t belong to the company, including visitors who aren’t logged in. They then no longer see the person:
+- The person is missing under **{bereich.directory}** and **Former members**, in the counters there and in the {bereich.companies}, and their photo can no longer be opened.
+- In the {bereich.offices}, **Not public** appears instead of the name, without a photo. The office and the years remain, also for earlier terms.
+- If they wrote a public message on the {bereich.board} or a poll, **Not public** appears there too. In the {bereich.birthdays} they are missing for guests.
+- The same applies to the website, also with the WordPress shortcodes.
+
+{rolle.member} accounts, candidates and those working in Admin still see the person as before.
 
 ### Change personal details
 Everyone with the permission **Maintain personal details** may do this.
@@ -65,7 +78,8 @@ Tap **✕**, next to the window or the device’s back key.
 - You browse in the order in which the list is currently sorted and filtered. Swiping doesn’t browse in an open window. If you don’t open the page via the list (e.g. via a link), you browse the whole list without search and filters.
 - The app gradually preloads all people in the list, the direct neighbours first. If you swipe faster, a page not yet loaded already shows the name, and you can keep swiping.
 - Photos are allowed as JPG, PNG or WebP. The app shows them round and crops them for this; a portrait with the head centred in the upper part of the picture works best. Please only upload a photo with the person’s consent.
-- If the company uses the public **{bereich.directory}** list, the photos of {rolle.member} accounts and candidates are visible there to anyone, even without logging in. The person sees their photo under **My area** but doesn’t change it.
+- If the company uses the public **{bereich.directory}** list, the photos of {rolle.member} accounts and candidates are visible there to anyone, even without logging in. The person sees their photo under **My area** but doesn’t change it. The exception is people who are **hidden from guests**.
+- **Hide from guests** has no effect on pictures in the {bereich.gallery}, on names in texts and on office holders entered only by name (without an account). A photo that a browser has already loaded may still be stored there for up to one day. Search engines and other websites that have already taken over the name or photo don’t change because of it.
 - The email address of people who can log in can only be changed by those who may also create members, that of admins and of people with more permissions than you only by those who may manage their account: the password can be reset via the email address. Otherwise the **Email** field is locked. You maintain mobile number and address for everyone with the right.
 - Everyone sees and changes their own details under **My area → Account**.
 - The joining date can be from the year 1800 and not in the future. The person can’t change it themselves. Everyone sees it, even without logging in, on the person’s page under **{bereich.directory}**; it can’t be hidden.

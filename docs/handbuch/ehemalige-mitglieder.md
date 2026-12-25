@@ -13,6 +13,7 @@ Tippe unten auf **Verwaltung** und dann auf **Ehemalige**.
 ## Was du hier siehst
 - **Zähler** oben: wie viele ausgetreten, verstorben und sonst ausgeschieden sind.
 - **+ Ehemalige Person anlegen**: jemanden eintragen, der schon vor der App ausgeschieden ist (siehe [Ehemalige Person anlegen](seite:ehemalige-anlegen)). Dort geht es auch zum Import vieler auf einmal.
+- **Für Gäste ausblenden**: blendet mehrere Ehemalige auf einmal für Gäste aus, wie in der [Mitgliederliste](seite:mitgliederliste). Sie tragen dann die Marke **für Gäste ausgeblendet**; unter **Filter und Sortierung** kannst du nur sie zeigen.
 - **Suchen …**: filtert die Liste nach dem Namen.
 - **Filter und Sortierung**: zunächst eingeklappt. Darin filterst du bei **Alle Gründe** nach dem Grund und sortierst nach **Nachname**, **Vorname**, **Eintritt** oder **Austritt**, mit **Reihenfolge** daneben. Ist ein Filter gesetzt, steht **aktiv** daneben.
 - **Die Liste**: je Person der Name, darunter „Gründungsmitglied“, Eintritt und Ausscheiden, soweit eingetragen, und offene {bereich.penalties}, wenn du sie siehst.
@@ -56,6 +57,7 @@ Gelöscht werden die persönlichen Angaben: Adresse, Handynummer, E-Mail-Adresse
 ## Gut zu wissen
 - Hat die Person noch Ausrüstung aus dem {bereich.inventory}, steht beim Eintragen ein Hinweis, z. B. „Hat noch 4 Teile Ausrüstung.“ Eintragen geht trotzdem; zurücknehmen kannst du sie im {bereich.inventory}.
 - Bei Verstorbenen ist **ausgeschieden** bzw. **Verstorben am** der Todestag.
+- War die Person für Gäste ausgeblendet, bleibt sie es auch als ehemalige, nach dem Wiederaufnehmen und wenn die Aufbewahrungsfrist ihre Angaben löscht. Für eine einzelne Person änderst du das auf ihrer Seite unter **Konto und Rolle**.
 - Danach hat die Person keine Rolle mehr: Sie steht nicht mehr in der Mitgliederliste, nicht in der öffentlichen Liste der {rolle.member}, bekommt keine Benachrichtigungen, nimmt nicht an {bereich.polls} teil und taucht bei den {bereich.birthdays} nicht mehr auf. Sie wird auf allen Geräten abgemeldet und kann sich nicht mehr anmelden.
 - Sind noch {bereich.penalties} offen, weist die App vorher darauf hin. Sie bleiben offen und stehen auch in der Liste der Ehemaligen.
 - Laufende {bereich.offices} enden mit dem Ausscheiden, auch solche mit dem Haken **Ehrung**. Ende ist das Jahr von **Ausgeschieden am**; ist es leer, das aktuelle Jahr. Liegt das Ausscheiden vor dem Beginn einer Amtszeit, endet sie im Jahr ihres Beginns. Einzelne Jahre und schon beendete Amtszeiten bleiben, wie sie sind. Nichts wird gelöscht: Die Amtszeiten bleiben mit der Person im Zeitstrahl.

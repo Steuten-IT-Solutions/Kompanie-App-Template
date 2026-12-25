@@ -18,6 +18,7 @@ Tippe auf einen Namen, um die Anfrage zu öffnen. Oben kommst du mit **‹ Alle 
 - **Mitglied ohne Zugang verbinden?**: nur, wenn es Mitglieder ohne Zugang gibt. Die App schlägt vor, wer passen könnte, mit dem Grund (**gleiche E-Mail-Adresse**, **gleicher Name** oder **ähnlicher Name**). Darunter kannst du jedes andere Mitglied ohne Zugang wählen.
 - **Kompanie zuordnen**: nur mit dem Bereich {bereich.companies} und dem Recht **Kompanien verwalten**. Vorausgewählt ist die Kompanie aus der Anfrage. Der Abschnitt ist eingeklappt und zeigt nur die ausgewählten Kompanien; hat die Person **Keine Kompanie** oder **Passiv** gewählt, steht dort **keine ausgewählt** mit ihrer Wahl. Tippe auf **Kompanie zuordnen**, um alle Kompanien zu sehen und die Auswahl zu ändern. Ohne dieses Recht steht unter **Freigabe** nur, dass die Person der gewählten Kompanie zugeordnet wird.
 - **Freigabe**: der **Benutzername** (du kannst ihn ändern), die **Rolle** (die Rollen, die du beim Anlegen vergeben darfst, wie beim Anlegen eines Mitglieds; vorausgewählt ist die Rolle, die ein {rolle.admin} dafür eingestellt hat; {rolle.admin} lässt sich hier nie vergeben), **Freigeben** und **Ablehnen …**.
+- **Für Gäste ausblenden**: anfangs ohne Haken. Mit Haken sehen Gäste und Besucher ohne Anmeldung die Person nach der Freigabe nicht (siehe [Seite eines Mitglieds](seite:mitglied-uebersicht)). Verbindest du die Anfrage mit einem Mitglied, das schon ausgeblendet ist, bleibt es das auch ohne Haken.
 
 ## So gehst du vor
 ### Eine Anfrage freigeben

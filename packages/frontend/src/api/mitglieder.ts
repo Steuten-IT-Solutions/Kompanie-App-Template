@@ -35,6 +35,8 @@ export interface MemberSummary {
   member: boolean;
   /** Mitglied ohne Zugang (meldet sich noch nicht an); nur für wer Mitglieder anlegt, fehlt sonst */
   no_access?: boolean;
+  /** Für Gäste ausgeblendet; nur für wer Konten sieht (bei Ehemaligen auch, wer sie verwaltet), fehlt bei älteren Servern */
+  guest_hidden?: boolean;
   /** Ob du die E-Mail-Adresse ändern darfst; nur beim einzelnen Mitglied mit view_personal, fehlt bei älteren Servern */
   email_editable?: boolean;
   /** Zweiter Faktor eingerichtet; nur für Admins und nur beim einzelnen Mitglied */
@@ -182,6 +184,8 @@ export interface FormerMember extends FormerInfo {
   first_name: string;
   last_name: string;
   photo_url: string | null;
+  /** Für Gäste ausgeblendet; fehlt bei älteren Servern */
+  guest_hidden?: boolean;
   /** null: nur wer Punkte bzw. Strafen vergibt */
   points: number | null;
   open_cents: number | null;
@@ -383,6 +387,8 @@ export interface NewPerson extends PersonName {
   photo?: EncodedFile;
   /** Ohne Zugang anlegen: kein Startpasswort */
   no_access?: boolean;
+  /** Für Gäste ausblenden */
+  guest_hidden?: boolean;
   /** Zusatzrollen (nur mit promote_users) */
   extra_roles?: Level[];
 }

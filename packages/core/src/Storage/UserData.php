@@ -46,6 +46,8 @@ final class UserData
         'birthdays' => 'user_id',
         'join_years' => 'user_id',
         'member_photos' => 'user_id',
+        // „Für Gäste ausblenden“ (GuestHiddenService)
+        'guest_hidden' => 'user_id',
         // Eintrag als ehemaliges Mitglied (Grund, Eintritt, Ausscheiden)
         'former_members' => 'user_id',
         'member_contacts' => 'user_id',
@@ -71,9 +73,9 @@ final class UserData
     /**
      * Was bei der Aufbewahrungsfrist für Ehemalige bleibt (Chronik, purge mit $keepChronicle): Punkte, Dienstgrad mit
      * Verlauf, Titel, Foto, Eintrittsjahr und der Eintrag als ehemaliges Mitglied; dazu Ämter und Zeilen in Listen mit
-     * ihrer Verknüpfung.
+     * ihrer Verknüpfung. Auch „Für Gäste ausblenden“ bleibt, sonst würde die Person durch die Frist wieder öffentlich.
      */
-    public const CHRONICLE = ['points', 'rank_history', 'member_ranks', 'member_titles', 'member_photos', 'join_years', 'former_members'];
+    public const CHRONICLE = ['points', 'rank_history', 'member_ranks', 'member_titles', 'member_photos', 'join_years', 'former_members', 'guest_hidden'];
 
     /**
      * Tabelle => Spalte mit der Person; auch für die Auskunft (Domain\PersonalDataExport), damit Löschen und Auskunft

@@ -38,6 +38,7 @@ Tap **Internal** in the bar at the bottom, then **{bereich.directory}** and at t
 - The newest term is at the top. In long lists, markers such as **2000s** divide the decades. An honour has a star and the note **Honour**. A single year without an honour, e.g. a king’s year, appears like any other term.
 - If “with …” appears separately under a person, that is their companion (e.g. their partner), who doesn’t hold the office themselves.
 - Only people who are in the member list can be tapped. People without an account appear with their name and, if the company has entered one, with a photo.
+- If an office shows **Not public**, Admin has hidden the person from guests. {rolle.member} accounts and candidates see the name when logged in.
 - On a phone the chronicle is in one column, on wide screens alternately left and right of the line.
 - As a {rolle.member}, you’ll also find your own offices under **My area**.
 

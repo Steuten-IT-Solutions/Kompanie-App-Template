@@ -29,6 +29,12 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Neu
 
+- **Einzelne Personen für Gäste ausblenden**: Möchte jemand nicht öffentlich zu sehen sein, setzt ihr bei der Person unter
+  „Konto und Rolle“ den Haken **Für Gäste ausblenden**. Für mehrere auf einmal gibt es den Knopf in
+  [Verwaltung → Mitglieder](app:verwaltung/mitglieder) und [Verwaltung → Ehemalige](app:verwaltung/ehemalige), den Haken
+  auch beim Anlegen und Freigeben. Wer nicht zur Kompanie gehört, sieht die Person dann weder in den Listen noch ihr Foto,
+  auch nicht auf der Webseite; bei Ämtern steht „Nicht öffentlich“ statt des Namens. Mitglieder, Anwärter und die Verwaltung
+  sehen sie weiter. Ohne Haken ändert sich nichts.
 - **Webseite mit mehreren Seiten und Menü**: In der eigenständigen Version besteht die Webseite für Besucher jetzt aus
   beliebig vielen eurer Seiten. Unter [Verwaltung → Webseite](app:verwaltung/webseite) bestimmt ihr, welche dort stehen,
   unter welcher Adresse (z. B. `/ueber-uns`), welche im Menü und in welcher Reihenfolge. Impressum und

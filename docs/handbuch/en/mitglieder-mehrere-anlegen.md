@@ -13,6 +13,7 @@ Tap **Admin** at the bottom, then **Members**, **+ Create member** and at the to
 - **Role for everyone**: the roles you may assign, as when [creating one member](seite:mitglieder-anlegen). The role applies to each person.
 - **Additional roles (optional)**: only if you may assign roles and the chosen role belongs to the company. They apply to each person.
 - **Person 1**, **Person 2** …: per person **First name**, **Surname**, **No access (doesn’t log in yet)** (then without a username), **Username (optional)**, **Email (optional)**, **Mobile number (optional)**, **Address (optional)** to expand, **Birthday (optional)** and **Photo (optional)**. For {rolle.member} there is also **{bereich.points} (starting balance, optional)** if you may manage {bereich.points}.
+- **Hide from guests** for each person: if ticked, guests don’t see them from the start (see [A member’s page](seite:mitglied-uebersicht)).
 - **+ Another person**: adds a row.
 - **Date of the starting points**: the date for all starting balances.
 - **Create all**.

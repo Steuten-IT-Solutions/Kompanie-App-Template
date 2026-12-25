@@ -44,6 +44,7 @@ import { PenaltyEntries, PointEntries } from './Eintraege';
 import { ResetPassword, ResetSecondFactor, RoleControl } from './Konto';
 import { memberSorts } from './Mitgliederliste';
 import { GivePenalty, GivePoints } from './Vergeben';
+import { GuestHiddenBadge, GuestHiddenPanel } from '../../guestHidden';
 import { MemberPeek, MemberPreviewHead, previewFromLists, rankEditable, roleLine } from './Vorschau';
 import { canPenalties, canPoints, canRanks, sec, seePenalties, seePoints } from './gemeinsam';
 
@@ -384,7 +385,12 @@ export function MemberDetailView({
           )}
         </div>
       )}
-      {roleLine(m) && <p className="muted small member-level">{roleLine(m)}</p>}
+      {(roleLine(m) || m.guest_hidden) && (
+        <p className="muted small member-level">
+          {roleLine(m)}
+          {m.guest_hidden && <GuestHiddenBadge />}
+        </p>
+      )}
 
       {/* Am Computer zwei Spalten (styles.css „Breite Ansicht“): links Kacheln, Titel, Kompanien und Daten, rechts
           Anwesenheit, Ämter, persönliche Angaben und Konto. Auf dem Handy untereinander (display: contents). */}
@@ -518,6 +524,17 @@ export function MemberDetailView({
             open={accountOpen}
             onToggle={() => setAccountOpen((o) => !o)}
           >
+            {/* Gäste stehen in keiner Liste, die andere Gäste sehen */}
+            {m.guest_hidden !== undefined && (!!m.former || m.level !== 'guest') && (
+              <GuestHiddenPanel
+                id={m.id}
+                name={m.name}
+                hidden={m.guest_hidden}
+                editable={!!m.photo_editable}
+                onChanged={reload}
+                onToast={onToast}
+              />
+            )}
             {/* Ehemalige: Rolle, Rechte und Passwort erst nach „Wieder aufnehmen“ */}
             {!m.former && (
               <RoleControl id={m.id} level={m.level} extra={m.extra_roles ?? []} member={m.member} onChanged={reload} onToast={onToast} />

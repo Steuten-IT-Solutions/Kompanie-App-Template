@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { test, ADMIN_PASSWORD, adminMenu, login, shot } from './helpers';
+import { test, ADMIN_PASSWORD, adminMenu, login, memberAccount, quietPage, shot } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -353,4 +353,107 @@ test('Ämter: Jahresübersicht, eine Spalte je Amt, auch auf dem Handy, gemerkt 
     ).status;
   }, officeId);
   expect(status).toBeLessThan(300);
+});
+
+test('Für Gäste ausblenden: einzeln und mehrere auf einmal, Gäste sehen die Person nicht, bei Ämtern „Nicht öffentlich“', async ({
+  page,
+  browser,
+}) => {
+  const id = Date.now() % 1000000;
+  const anna = `Anna Verborgen${id}`;
+  // Nach Nachname sortiert steht in den Listen „Nachname, Vorname“
+  const [annaRow, bertRow] = [`Verborgen${id}, Anna`, `Verborgen${id}, Bert`];
+  const office = `Schreiber ${id}`;
+  await login(page, 'admin', ADMIN_PASSWORD);
+
+  // Haken schon beim Anlegen
+  await page.goto('/app/#/verwaltung/mitglieder');
+  await page.getByRole('button', { name: '+ Mitglied anlegen' }).click();
+  await page.getByLabel('Vorname').fill('Anna');
+  await page.getByLabel('Nachname').fill(`Verborgen${id}`);
+  await page.getByLabel('Für Gäste ausblenden').check();
+  await shot(page, 'gaeste-1-anlegen');
+  await page.getByRole('button', { name: 'Mitglied anlegen', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Weiteres Mitglied' })).toBeVisible();
+
+  const ids = await page.evaluate(
+    async ({ id, anna, office }) => {
+      const cfg = window.KOMPANIE_CONFIG!;
+      const post = async (path: string, body: unknown) =>
+        (
+          await fetch(cfg.apiBase + path, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', [cfg.csrf.header]: cfg.csrf.token },
+            body: JSON.stringify(body),
+          })
+        ).json();
+      const members = (await (await fetch(cfg.apiBase + 'members', { credentials: 'same-origin' })).json()) as {
+        id: number;
+        name: string;
+      }[];
+      const first = members.find((m) => m.name === anna)!.id;
+      const second = (await post('users', { first_name: 'Bert', last_name: `Verborgen${id}` })).id as number;
+      const o = (await post('offices', { title: office })).id as number;
+      await post(`offices/${o}/terms`, { start_year: 2020, holders: [{ user_id: first }] });
+      return { users: [first, second], office: o };
+    },
+    { id, anna, office },
+  );
+
+  // Gast in einem eigenen Browser, ohne Anmeldung
+  const guest = await quietPage(browser);
+  const search = async (name: string) => {
+    await guest.goto('/app/#/mitglieder');
+    await guest.reload();
+    await guest.getByPlaceholder('Mitglied suchen …').fill(name);
+  };
+  await search(`Verborgen${id}`);
+  await expect(guest.getByText(bertRow)).toBeVisible();
+  await expect(guest.getByText(annaRow)).toHaveCount(0);
+  await guest.goto('/app/#/mitglieder/aemter');
+  const card = guest.locator('.office-card', { hasText: office });
+  await expect(card.locator('.office-summary-text')).toHaveText('Nicht öffentlich · seit 2020');
+  await card.locator('.office-head').click();
+  await shot(guest, 'gaeste-2-amt');
+
+  // Beim Mitglied: Marke, Haken wegnehmen und wieder setzen
+  await page.goto(`/app/#/verwaltung/mitglied/${ids.users[0]}`);
+  await expect(page.locator('.member-level .badge-guest-hidden')).toHaveText('für Gäste ausgeblendet');
+  await memberAccount(page);
+  const tick = page.getByLabel('Für Gäste ausblenden');
+  await expect(tick).toBeChecked();
+  await tick.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await shot(page, 'gaeste-3-mitglied');
+  await tick.click();
+  await expect(page.locator('.toast')).toContainText('ist für Gäste sichtbar');
+  await expect(page.locator('.badge-guest-hidden')).toHaveCount(0);
+
+  // Mehrere auf einmal in der Liste
+  await page.goto('/app/#/verwaltung/mitglieder');
+  await page.getByRole('button', { name: 'Für Gäste ausblenden' }).click();
+  const sheet = page.getByRole('dialog');
+  for (const name of [anna, `Bert Verborgen${id}`]) await sheet.getByLabel(name).check();
+  await shot(page, 'gaeste-4-mehrere');
+  await sheet.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.locator('.toast')).toHaveText('Bei 2 Personen geändert');
+  await expect(sheet).toBeHidden();
+  await page.getByText('Filter und Sortierung').click();
+  await page.getByLabel('Nur Personen, die für Gäste ausgeblendet sind').check();
+  await expect(page.locator('.badge-guest-hidden')).toHaveCount(2);
+  await shot(page, 'gaeste-5-liste');
+  await search(`Verborgen${id}`);
+  await expect(guest.getByText(bertRow)).toHaveCount(0);
+  await guest.context().close();
+
+  // Aufräumen (WordPress behält die Daten zwischen den Läufen)
+  const status = await page.evaluate(async (ids) => {
+    const cfg = window.KOMPANIE_CONFIG!;
+    const del = (path: string) =>
+      fetch(cfg.apiBase + path, { method: 'DELETE', credentials: 'same-origin', headers: { [cfg.csrf.header]: cfg.csrf.token } }).then(
+        (r) => r.status,
+      );
+    return [await del(`offices/${ids.office}`), await del(`members/${ids.users[0]}`), await del(`members/${ids.users[1]}`)];
+  }, ids);
+  expect(status.every((s) => s < 300)).toBe(true);
 });
