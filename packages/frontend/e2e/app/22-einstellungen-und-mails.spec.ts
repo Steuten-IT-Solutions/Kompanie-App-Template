@@ -46,8 +46,10 @@ test('Konto: angemeldete Geräte, zweiter Faktor einrichten, damit anmelden, aus
   await shot(page, '33g-konto-zweiter-faktor');
   await factor.getByLabel('2. Code aus der Authenticator-App').fill(totp(secret));
   await factor.getByRole('button', { name: 'Einschalten' }).click();
-  const codes = await factor.getByTestId('recovery-codes').locator('li').allInnerTexts();
-  expect(codes).toHaveLength(10);
+  // Die Codes kommen erst mit der Antwort des Servers; allInnerTexts wartet nicht darauf.
+  const codeItems = factor.getByTestId('recovery-codes').locator('li');
+  await expect(codeItems).toHaveCount(10);
+  const codes = await codeItems.allInnerTexts();
   await factor.getByRole('button', { name: 'Ich habe sie gespeichert' }).click();
   await expect(factor).toContainText('Du hast noch 10 Ersatzcodes.');
 
