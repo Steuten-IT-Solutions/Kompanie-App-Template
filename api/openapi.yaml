@@ -15622,7 +15622,7 @@ components:
               items:
                 type: object
                 properties:
-                  id: { type: string, description: Für GET /news/{id} }
+                  id: { type: string, description: 'Für GET /news/{id}' }
                   title: { type: string }
                   date: { type: string, format: date-time }
                   excerpt: { type: string }
