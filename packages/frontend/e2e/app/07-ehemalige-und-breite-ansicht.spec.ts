@@ -388,7 +388,10 @@ test('Für Gäste ausblenden: einzeln und mehrere auf einmal, Gäste sehen die P
             body: JSON.stringify(body),
           })
         ).json();
-      const members = (await (await fetch(cfg.apiBase + 'members', { credentials: 'same-origin' })).json()) as {
+      // WordPress erkennt die Anmeldung auch beim Lesen nur mit dem Token
+      const members = (await (
+        await fetch(cfg.apiBase + 'members', { credentials: 'same-origin', headers: { [cfg.csrf.header]: cfg.csrf.token } })
+      ).json()) as {
         id: number;
         name: string;
       }[];
