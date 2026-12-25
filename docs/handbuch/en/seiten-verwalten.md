@@ -40,7 +40,7 @@ Only people who manage {bereich.pages} see a draft. So you can write at your own
 This choice is only there if the **Website** section is switched on, and only for pages for everyone. Under **Where is the page shown?**, choose **Only on the website**, for example for a legal notice. The page then has no item in the app’s navigation. You add it to the website itself under **Admin → Website**.
 
 ### Insert, move and remove blocks
-- Tap **+ Insert block**. The window lists the types of block in groups, each with an icon and a short explanation; tap the one you want: under **Text and media** **Text**, **Image**, **Album** and **Document**, under **Events and schedule** **Countdown**, **Upcoming events** and **Schedule**, under **People and figures** **Contacts**, **Facts and figures** and **{bereich.sponsors}**, under **Take part and links** **Poll**, **Button with link** and **Map for directions**, under **Layout** **Notice box** and **Divider**. With **+ Insert block below** the new block goes directly below an existing one.
+- Tap **+ Insert block**. The window lists the types of block in groups, each with an icon and a short explanation; tap the one you want: under **Text and media** **Text**, **Image**, **Album**, **Document** and **Latest posts**, under **Events and schedule** **Countdown**, **Upcoming events** and **Schedule**, under **People and figures** **Contacts**, **Facts and figures** and **{bereich.sponsors}**, under **Take part and links** **Poll**, **Button with link** and **Map for directions**, under **Layout** **Notice box** and **Divider**. With **+ Insert block below** the new block goes directly below an existing one.
 - With **↑** and **↓** you move a block up or down, with **Remove** you take it out.
 - For each block you choose who it is for: **For everyone who sees the page** or **Members only**. This way a public page can contain individual parts only for members, for example an internal meeting point. Without logging in and for guests, these blocks and their pictures are missing.
 - Changes only take effect with **Save**, **Publish** or **Create**.
@@ -69,6 +69,12 @@ Websites open in a new window, pages of the app in the same one.
 2. If needed, enter a **Heading** and choose under **How many events** how many appear (1 to 20).
 
 The block always shows the next events from today from the {bereich.events}, with date, time and location, and below them **All events**. You never have to adjust it. Those who may not see the {bereich.events} see “Nothing coming up at the moment.” there. If the {bereich.events} are switched off, the block is missing.
+
+### Show the latest posts
+1. Insert a **Latest posts** block.
+2. If needed, enter a **Heading** and, at **How many posts**, choose how many appear (1 to 10).
+
+The block always shows the latest posts from {bereich.news} with date and title, with **All posts** below. Tapping a title opens the post. Anyone who may not see {bereich.news} sees “No posts yet.” there. If the section is switched off, the block is missing.
 
 ### Show contacts
 1. Insert a **Contacts** block.

@@ -8,6 +8,7 @@ import type {
   FactsBlock,
   ImageBlock,
   MapBlock,
+  NewsBlock,
   NoticeBlock,
   PollBlock,
   ScheduleBlock,
@@ -19,7 +20,7 @@ import { safeFileName } from '../downloadFiles';
 import { formatBytes, formatDate, formatUntil } from '../format';
 import { saveFile } from '../saveFile';
 import { MemberAvatar } from '../memberPhoto';
-import { formatEventWhen } from '../format';
+import { formatEventWhen, newsDate } from '../format';
 import { officeSingular } from '../officeName';
 import RichTextView from '../richtext/RichTextView';
 import Countdown from './Countdown';
@@ -48,6 +49,9 @@ export default function BlocksView({ blocks, manager, textClassName }: { blocks:
             break;
           case 'events':
             view = <NextEvents block={b} />;
+            break;
+          case 'news':
+            view = <LatestNews block={b} />;
             break;
           case 'contacts':
             view = <Contacts block={b} />;
@@ -133,6 +137,32 @@ function NextEvents({ block }: { block: EventsBlock }) {
       )}
       <a className="btn btn-link block-events-all" href="#/termine">
         {t('Alle Termine')}
+      </a>
+    </section>
+  );
+}
+
+/** Neueste Beiträge (vom Server, immer aktuell), jeder mit Link zum Beitrag, dazu einer zu allen. */
+function LatestNews({ block }: { block: NewsBlock }) {
+  return (
+    <section className="block-events block-news">
+      {block.title && <h3>{block.title}</h3>}
+      {block.news.length === 0 ? (
+        <p className="muted">{t('Noch keine Beiträge.')}</p>
+      ) : (
+        <ul className="block-events-list">
+          {block.news.map((n) => (
+            <li key={n.id}>
+              <span className="block-events-when">{newsDate(n.date)}</span>
+              <a className="block-events-title" href={`#/news/${encodeURIComponent(n.id)}`}>
+                {n.title}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+      <a className="btn btn-link block-events-all" href="#/news">
+        {t('Alle Beiträge')}
       </a>
     </section>
   );

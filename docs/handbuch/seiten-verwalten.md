@@ -43,7 +43,7 @@ Einen Entwurf sehen nur Personen, die {bereich.pages} verwalten. So kannst du in
 Diese Auswahl gibt es nur, wenn der Bereich **Webseite** eingeschaltet ist, und nur bei Seiten für alle. Wähle bei **Wo steht die Seite?** **Nur auf der Webseite**, zum Beispiel für ein Impressum. Die Seite hat dann keinen Punkt in der Navigation der App. Auf die Webseite selbst nimmst du sie unter **Verwaltung → Webseite** auf.
 
 ### Blöcke einfügen, verschieben und entfernen
-- Tippe auf **+ Block einfügen**. Im Fenster stehen die Arten des Blocks in Gruppen, jede mit Symbol und kurzer Erklärung; tippe die gewünschte an: unter **Text und Medien** **Text**, **Bild**, **Album** und **Dokument**, unter **Termine und Ablauf** **Countdown**, **Nächste Termine** und **Ablauf**, unter **Personen und Zahlen** **Ansprechpartner**, **Zahlen und Fakten** und **{bereich.sponsors}**, unter **Mitmachen und Links** **Umfrage**, **Knopf mit Link** und **Karte zur Anfahrt**, unter **Gestaltung** **Hinweis-Kasten** und **Trennlinie**. Mit **+ Block darunter einfügen** kommt der neue Block direkt unter einen bestehenden.
+- Tippe auf **+ Block einfügen**. Im Fenster stehen die Arten des Blocks in Gruppen, jede mit Symbol und kurzer Erklärung; tippe die gewünschte an: unter **Text und Medien** **Text**, **Bild**, **Album**, **Dokument** und **Neueste Beiträge**, unter **Termine und Ablauf** **Countdown**, **Nächste Termine** und **Ablauf**, unter **Personen und Zahlen** **Ansprechpartner**, **Zahlen und Fakten** und **{bereich.sponsors}**, unter **Mitmachen und Links** **Umfrage**, **Knopf mit Link** und **Karte zur Anfahrt**, unter **Gestaltung** **Hinweis-Kasten** und **Trennlinie**. Mit **+ Block darunter einfügen** kommt der neue Block direkt unter einen bestehenden.
 - Mit **↑** und **↓** verschiebst du einen Block nach oben oder unten, mit **Entfernen** nimmst du ihn heraus.
 - Bei jedem Block wählst du, für wen er ist: **Für alle, die die Seite sehen** oder **Nur Mitglieder**. So kann eine öffentliche Seite einzelne Teile nur für Mitglieder enthalten, zum Beispiel einen internen Treffpunkt. Ohne Anmeldung und für Gäste fehlen diese Blöcke samt ihren Bildern.
 - Erst **Speichern**, **Veröffentlichen** oder **Anlegen** übernimmt die Änderungen.
@@ -72,6 +72,12 @@ Webseiten öffnen sich in einem neuen Fenster, Seiten der App im selben.
 2. Trage bei Bedarf eine **Überschrift** ein und wähle bei **Wie viele Termine**, wie viele erscheinen (1 bis 20).
 
 Der Block zeigt immer die nächsten Termine ab heute aus den {bereich.events}, mit Datum, Uhrzeit und Ort, darunter **Alle Termine**. Du musst ihn nie anpassen. Wer die {bereich.events} nicht sehen darf, sieht dort „Zurzeit steht nichts an.“ Sind die {bereich.events} ausgeschaltet, fehlt der Block.
+
+### Die neuesten Beiträge zeigen
+1. Füge einen Block **Neueste Beiträge** ein.
+2. Trage bei Bedarf eine **Überschrift** ein und wähle bei **Wie viele Beiträge**, wie viele erscheinen (1 bis 10).
+
+Der Block zeigt immer die neuesten Beiträge aus {bereich.news} mit Datum und Titel, darunter **Alle Beiträge**. Ein Tipp auf den Titel öffnet den Beitrag. Wer {bereich.news} nicht sehen darf, sieht dort „Noch keine Beiträge.“ Ist der Bereich ausgeschaltet, fehlt der Block.
 
 ### Ansprechpartner zeigen
 1. Füge einen Block **Ansprechpartner** ein.

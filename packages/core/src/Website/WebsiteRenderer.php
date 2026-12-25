@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KompanieApp\Core\Website;
 
 use KompanieApp\Core\App;
+use KompanieApp\Core\Domain\ContentTranslations;
 use KompanieApp\Core\I18n\I18n;
 use KompanieApp\Core\Port\WebsiteHost;
 
@@ -33,10 +34,29 @@ final class WebsiteRenderer
      */
     public function page(string $title, array $blocks, bool $index, bool $partly = false): string
     {
-        $html = new BlockHtml($this->app, $this->frame->pageUrls);
-        $note = $partly ? '<p class="muted">' . self::e(I18n::t('Teilweise nur auf {language} verfügbar', ['language' => I18n::base() === 'de' ? I18n::t('Deutsch') : I18n::t('Englisch')])) . '</p>' : '';
-        $body = '<h1 class="site-title">' . self::e($title) . '</h1>' . $note . $html->blocks($blocks);
+        return $this->html($title, $this->blockHtml()->blocks($blocks), $index, $partly ? ContentTranslations::PARTLY : null);
+    }
+
+    /**
+     * A page with content that is HTML already (news and events, SiteAreas).
+     *
+     * @param string|null $untranslated in a further language: what is only there in the base language (ContentTranslations NONE, PARTLY)
+     */
+    public function html(string $title, string $content, bool $index, ?string $untranslated = null): string
+    {
+        $base = ['language' => I18n::base() === 'de' ? I18n::t('Deutsch') : I18n::t('Englisch')];
+        $note = match ($untranslated) {
+            null => '',
+            ContentTranslations::NONE => I18n::t('Nur auf {language} verfügbar', $base),
+            default => I18n::t('Teilweise nur auf {language} verfügbar', $base),
+        };
+        $body = '<h1 class="site-title">' . self::e($title) . '</h1>' . ($note !== '' ? '<p class="muted">' . self::e($note) . '</p>' : '') . $content;
         return $this->document($title, $body, !$index);
+    }
+
+    public function blockHtml(): BlockHtml
+    {
+        return new BlockHtml($this->app, $this->frame->pageUrls);
     }
 
     /** While there is no home page: a short note with the way to the App, not indexed. */

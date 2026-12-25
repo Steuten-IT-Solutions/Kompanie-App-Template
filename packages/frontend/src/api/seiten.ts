@@ -125,6 +125,13 @@ export interface EventsBlock extends BlockBase {
   count: number;
   events: BlockEvent[];
 }
+/** Neueste Beiträge: die letzten count (vom Server, immer aktuell; leer ohne Recht auf News oder wenn die Quelle nicht antwortet) */
+export interface NewsBlock extends BlockBase {
+  type: 'news';
+  title: string;
+  count: number;
+  news: { id: string; title: string; date: string; excerpt: string; image: string | null; link: string }[];
+}
 /** Person im Block „Ansprechpartner“: E-Mail und Handynummer nur mit view_personal */
 export interface BlockContact {
   name: string;
@@ -169,6 +176,7 @@ export type Block =
   | CountdownBlock
   | ButtonBlock
   | EventsBlock
+  | NewsBlock
   | ContactsBlock
   | NoticeBlock
   | DividerBlock
@@ -234,6 +242,7 @@ export type BlockInput =
   | (Omit<CountdownBlock, 'id' | 'starts_at' | 'ends_at' | 'event_title' | 'from_at' | 'image_url'> & { id?: string })
   | (Omit<ButtonBlock, 'id'> & { id?: string })
   | (Omit<EventsBlock, 'id' | 'events'> & { id?: string })
+  | (Omit<NewsBlock, 'id' | 'news'> & { id?: string })
   | (Omit<ContactsBlock, 'id' | 'offices'> & { id?: string })
   | (Omit<NoticeBlock, 'id'> & { id?: string })
   | (Omit<DividerBlock, 'id'> & { id?: string })

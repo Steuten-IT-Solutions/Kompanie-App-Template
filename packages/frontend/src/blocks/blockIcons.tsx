@@ -21,6 +21,12 @@ const BLOCK_ICONS: Record<BlockKind, ReactNode> = {
       <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M8 13.5h2M8 16.5h2M12.5 13.5h3.5" />
     </>
   ),
+  news: (
+    <>
+      <path d="M4 5.5h12.5V18a1.5 1.5 0 0 0 1.5 1.5H5.5A1.5 1.5 0 0 1 4 18z" />
+      <path d="M16.5 9H20v9a1.5 1.5 0 0 1-3 0M7 9h6.5M7 12.5h6.5M7 16h4" />
+    </>
+  ),
   contacts: (
     <>
       <circle cx="12" cy="8.5" r="3.5" />

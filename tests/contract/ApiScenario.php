@@ -1702,8 +1702,8 @@ final class ApiScenario
         $c->ok(($d['blocks'][1]['starts_at'] ?? '') === '2099-06-12T12:00:00Z', 'Countdown: Ortszeit der Installation als UTC');
         $c->ok($this->req('PATCH', '/pages/' . ($pub['id'] ?? 0), ['blocks' => [['type' => 'video']]])[0] === 400, 'Unbekannter Block → 400');
         $c->ok($this->req('PATCH', '/pages/' . ($pub['id'] ?? 0), ['blocks' => [['type' => 'button', 'label' => 'X', 'url' => 'javascript:alert(1)']]])[0] === 400, 'Knopf mit unsicherem Ziel → 400');
-        [$s, $k] = $this->req('POST', '/pages', ['title' => 'Kptest Knopf', 'blocks' => [['type' => 'button', 'label' => 'Termine', 'url' => '#/termine'], ['type' => 'events', 'count' => 2]]]);
-        $c->ok($s === 201 && ($k['blocks'][0]['url'] ?? '') === '#/termine' && is_array($k['blocks'][1]['events'] ?? null) && count($k['blocks'][1]['events']) <= 2, 'Knopf und Nächste Termine');
+        [$s, $k] = $this->req('POST', '/pages', ['title' => 'Kptest Knopf', 'blocks' => [['type' => 'button', 'label' => 'Termine', 'url' => '#/termine'], ['type' => 'events', 'count' => 2], ['type' => 'news', 'title' => 'Neues', 'count' => 2]]]);
+        $c->ok($s === 201 && is_array($k['blocks'][2]['news'] ?? null) && count($k['blocks'][2]['news']) <= 2 && ($k['blocks'][0]['url'] ?? '') === '#/termine' && is_array($k['blocks'][1]['events'] ?? null) && count($k['blocks'][1]['events']) <= 2, 'Knopf, Nächste Termine und Neueste Beiträge');
         $this->req('DELETE', '/pages/' . ($k['id'] ?? 0));
         $this->d->actAs(null);
         [, $d] = $this->req('GET', '/pages/' . ($pub['id'] ?? 0));

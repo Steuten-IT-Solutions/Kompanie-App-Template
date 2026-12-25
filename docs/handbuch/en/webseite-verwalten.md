@@ -1,7 +1,7 @@
 ---
 titel: Manage the website
 ---
-Here you set up the website for visitors. It sits at the address of your web space, for example `your-website.com`, while the app stays in the folder below it, for example `your-website.com/app/`. The website needs no login, sets no cookies and loads nothing from other servers. It consists of your own pages from {bereich.pages} that are visible to everyone: one as the start page, the others with their own address and, if you like, in the menu.
+Here you set up the website for visitors. It sits at the address of your web space, for example `your-website.com`, while the app stays in the folder below it, for example `your-website.com/app/`. The website needs no login, sets no cookies and loads nothing from other servers. It consists of your own pages from {bereich.pages} that are visible to everyone: one as the start page, the others with their own address and, if you like, in the menu. Your news and public events can be added as well.
 
 ## How to open this page
 Tap **Admin** at the bottom, then **Setup** and the **Website** button. **‹ Setup** takes you back.
@@ -53,6 +53,17 @@ The picture is shown across the full width at the top of the start page, not on 
 
 The bin takes a page off the website. It stays in the app. The start page, legal notice and privacy policy cannot be removed while they are chosen above.
 
+### Show news and events on the website
+1. Under **Pages and menu**, at **Add page**, choose **News (list of news)** or **Events (list of public events)**.
+2. Set address, checkboxes and order as for any other page. Without an entry of your own, they are at `/aktuelles` and `/termine`.
+3. Tap **Save** at the bottom.
+
+Both lists stay up to date by themselves. The news page shows the posts from {bereich.news}, latest first, ten per page. The events page shows the upcoming events from {bereich.events}. Every post and every event has its own page with its own address that you can send to others. The page of an event has the time, the place with a map, the description and attachments; with **Add to calendar**, visitors copy it to their own calendar.
+
+Visitors only see what guests see in the app, too. Internal events and members-only blocks are missing. If guests are not allowed to see {bereich.news} or {bereich.events}, or the section is off, it can’t be chosen. If that changes later, the page disappears from the website and there is a note here.
+
+For the start page, {bereich.pages} has the blocks **Latest posts** and **Upcoming events**.
+
 ### Keep pages out of search engines
 With **In search engines** ticked, you allow search engines such as Google to list a page. Without the tick, the page asks them not to. This only takes effect once the search engine visits the page again, and only if it respects the request; anyone can still read the page. Pages with the **Contacts** block don’t have the tick by default because they show people. If you want such a page in search engines anyway, tick it.
 
@@ -80,6 +91,10 @@ If there is already a file `.htaccess` in the folder above the app, the app neve
 - If you set the start page to **Members only** or delete it, the website only shows a short note with the way to the app. This page then tells you to choose another page.
 - If you set another page of the website to **Members only** or withdraw it, it disappears from the website and the menu. It stays in the list here, with a note. A deleted page drops out by itself.
 - A **Button with link** to one of your own pages, for example `#/seiten/3`, leads to the address of that page on the website if it is there, otherwise to the app.
+- If the posts in {bereich.news} come from another website or a feed, the news page only shows the list without pictures. Each entry then leads to the original.
+- On the English website the lists are called **News** and **Events**. Whatever is not translated appears in German, on its own page with a note.
+- If the title of a post or event changes, the old address forwards to the new one. The page of a past event can still be opened, with a note; it is no longer in the list.
+- Buttons to `#/news` and `#/termine` lead to these lists on the website if they are there, otherwise to the app.
 - If you change the address of a page, the old one no longer works. Links from outside then lead nowhere.
 - Pages with the **Contacts** block show people. By default, search engines are therefore asked not to index them, see above.
 - The footer of every page has the legal notice, the privacy policy and the way to the app.

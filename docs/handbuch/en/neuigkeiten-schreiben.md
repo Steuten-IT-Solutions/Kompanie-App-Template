@@ -23,6 +23,7 @@ Tap **{bereich.news}** at the bottom. The **New post** button is at the top. To 
 ### Insert more blocks
 - **Button with link**: enter a **Label** and a **Target**: a website with https://, an email address with mailto:, a phone number with tel: or a page of the app such as #/termine. Under **Style** choose **Highlighted** or **Subtle**.
 - **Upcoming events**: choose a **Heading** and **How many events** (1 to 20). The block always shows the next events from today from {bereich.events}.
+- **Latest posts**: choose a **Heading** and **How many posts** (1 to 10). The block always shows the latest posts from {bereich.news}.
 - **Contacts**: under **Offices**, tick the offices whose holders should appear. Email address and mobile number are only seen by people allowed to see personal details.
 - **Notice box**: a short **Note**, coloured as **Info**, **Warning** or **Success**.
 - **Divider**: a **Line** or **Space only** between two blocks.

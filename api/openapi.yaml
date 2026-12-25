@@ -6086,7 +6086,8 @@ paths:
         Erst wenn Impressum und Datenschutzerklärung da sind (Seite oder Link aus den Einstellungen), gehen andere Seiten
         online. In einer weiteren Sprache der App gibt es eine Seite, sobald ihr Titel übersetzt ist (`translations` der Seite),
         unter `/en/<slug>`; die Sprache geht online, wenn Startseite, Impressum und Datenschutzerklärung dort eine Fassung haben
-        (oder der Link aus den Einstellungen gilt). Unter WordPress und mit Bereich `website` aus → 403 `feature_disabled`.
+        (oder der Link aus den Einstellungen gilt). Auch die Neuigkeiten und die öffentlichen Termine können auf die Webseite
+        (`areas`), wenn Gäste sie sehen dürfen: als Liste unter `/<slug>` und je Eintrag unter `/<slug>/<id>-<titel>`. Unter WordPress und mit Bereich `website` aus → 403 `feature_disabled`.
       x-capability: manage_website
       responses:
         '200':
@@ -6122,7 +6123,7 @@ paths:
                     type: object
                     required: [id]
                     properties:
-                      id: { type: integer }
+                      id: { type: integer, description: 'Eigene Seite, -1 für die Neuigkeiten oder -2 für die Termine der App' }
                       slug:
                         type: string
                         maxLength: 60
@@ -15220,6 +15221,7 @@ components:
           home_page_title,
           home_page_missing,
           pages,
+          areas,
           pages_enabled,
           site_pages,
           languages,
@@ -15245,6 +15247,17 @@ components:
               id: { type: integer }
               title: { type: string }
               indexed: { type: boolean, description: 'Nähmen Suchmaschinen sie ohne eigene Wahl auf? false bei Ansprechpartnern' }
+        areas:
+          type: array
+          description: Neuigkeiten und öffentliche Termine der App, die ebenfalls als Seite auf die Webseite können (Liste und je Eintrag eine Seite)
+          items:
+            type: object
+            required: [id, kind, title, visible]
+            properties:
+              id: { type: integer, enum: [-1, -2], description: 'Feste Kennung in pages: -1 Neuigkeiten, -2 Termine' }
+              kind: { type: string, enum: [news, events] }
+              title: { type: string }
+              visible: { type: boolean, description: 'Bereich an und für Gäste sichtbar; sonst fehlt die Seite auf der Webseite' }
         header_image:
           type: [object, 'null']
           description: Kopfbild der Startseite
@@ -15260,15 +15273,16 @@ components:
           description: Seiten der Webseite in der Reihenfolge des Menüs
           items:
             type: object
-            required: [id, title, slug, menu, index, indexed, public, published, home, url, versions]
+            required: [kind, id, title, slug, menu, index, indexed, public, published, home, url, versions]
             properties:
+              kind: { type: string, enum: [page, news, events], description: 'page: eigene Seite; sonst eine Liste der App (areas)' }
               id: { type: integer }
               title: { type: string }
               slug: { type: string, description: 'Teil der Adresse, z. B. ueber-uns; bei der Startseite ohne Wirkung' }
               menu: { type: boolean, description: Im Menü }
               index: { type: [boolean, 'null'], description: 'Eigene Wahl für Suchmaschinen; null: von selbst' }
               indexed: { type: boolean, description: 'false: die Seite trägt noindex' }
-              public: { type: boolean, description: 'false: nur für Mitglieder oder nicht veröffentlicht, fehlt deshalb auf der Webseite' }
+              public: { type: boolean, description: 'false: nur für Mitglieder, nicht veröffentlicht oder (bei areas) für Gäste nicht sichtbar, fehlt deshalb auf der Webseite' }
               published: { type: boolean, description: 'false: ein Entwurf' }
               home: { type: boolean }
               url: { type: string }
@@ -15399,6 +15413,7 @@ components:
         - $ref: '#/components/schemas/BlockCountdown'
         - $ref: '#/components/schemas/BlockButton'
         - $ref: '#/components/schemas/BlockEvents'
+        - $ref: '#/components/schemas/BlockNews'
         - $ref: '#/components/schemas/BlockContacts'
         - $ref: '#/components/schemas/BlockNotice'
         - $ref: '#/components/schemas/BlockDivider'
@@ -15417,6 +15432,7 @@ components:
           countdown: '#/components/schemas/BlockCountdown'
           button: '#/components/schemas/BlockButton'
           events: '#/components/schemas/BlockEvents'
+          news: '#/components/schemas/BlockNews'
           contacts: '#/components/schemas/BlockContacts'
           notice: '#/components/schemas/BlockNotice'
           divider: '#/components/schemas/BlockDivider'
@@ -15591,6 +15607,27 @@ components:
                   start: { type: string, description: 'Wie bei GET /events (ganztägig: Datum; Ende exklusiv)' }
                   end: { type: string }
                   location: { type: string }
+    BlockNews:
+      allOf:
+        - $ref: '#/components/schemas/BlockBase'
+        - type: object
+          properties:
+            type: { type: string, const: news }
+            title: { type: string, maxLength: 100, description: Überschrift (optional) }
+            count: { type: integer, minimum: 1, maximum: 10, default: 3, description: Wie viele der neuesten Beiträge }
+            news:
+              type: array
+              readOnly: true
+              description: 'Nur in Antworten: die neuesten count Beiträge; leer, wenn die Person keine News sehen darf (view_news) oder eine fremde Quelle gerade nicht erreichbar ist. Ist der Bereich News aus, fehlt der Block (außer für die Pflege).'
+              items:
+                type: object
+                properties:
+                  id: { type: string, description: Für GET /news/{id} }
+                  title: { type: string }
+                  date: { type: string, format: date-time }
+                  excerpt: { type: string }
+                  image: { type: [string, 'null'] }
+                  link: { type: string, description: 'Original auf der fremden Webseite, leer bei Beiträgen aus der App' }
     BlockContacts:
       allOf:
         - $ref: '#/components/schemas/BlockBase'

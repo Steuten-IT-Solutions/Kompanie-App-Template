@@ -256,6 +256,55 @@ hr {
   padding: 10px 0;
   border-bottom: 1px solid #e3e5e0;
 }
+/* Aktuelles: posts with picture, date and beginning */
+.site-news {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+}
+.site-news li {
+  background: #fff;
+  border: 1px solid #dcdfd9;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.site-news img {
+  display: block;
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+}
+.site-news li > div {
+  padding: 14px 16px;
+}
+.site-news h2 {
+  margin: 0 0 4px;
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+.site-news p {
+  margin: 0;
+}
+.site-news p + p {
+  margin-top: 8px;
+}
+.site-date {
+  margin: 0 0 16px;
+  color: #5d6168;
+  font-size: 0.95rem;
+}
+.site-pages,
+.site-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.site-event-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
 .block-events-when {
   color: #5d6168;
   font-size: 0.95rem;
@@ -419,6 +468,15 @@ hr {
   .block-album-grid {
     grid-template-columns: repeat(4, 1fr);
   }
+  .site-news li {
+    display: flex;
+  }
+  .site-news img {
+    flex: none;
+    width: 240px;
+    height: auto;
+    min-height: 160px;
+  }
   .site-footer .site-wrap {
     flex-direction: row;
     justify-content: space-between;
@@ -434,12 +492,14 @@ hr {
   }
   .muted,
   .block-events-when,
+  .site-date,
   .site-footer {
     color: #a4a9b0;
   }
   .block-countdown-part,
   .block-facts-list li,
   .block-document,
+  .site-news li,
   .site-footer,
   .site-btn-secondary {
     background: #1f2226;

@@ -5,7 +5,7 @@ rechte: [manage_website]
 bereiche: [website]
 variante: standalone
 ---
-Hier richtest du die Webseite für Besucher ein. Sie liegt unter der Adresse eures Webspace, zum Beispiel `eure-webseite.de`, während die App im Ordner darunter bleibt, zum Beispiel `eure-webseite.de/app/`. Die Webseite braucht keine Anmeldung, setzt keine Cookies und lädt nichts von fremden Servern. Sie besteht aus euren eigenen Seiten aus {bereich.pages}, die für alle sichtbar sind: eine als Startseite, die anderen mit eigener Adresse und, wenn ihr wollt, im Menü.
+Hier richtest du die Webseite für Besucher ein. Sie liegt unter der Adresse eures Webspace, zum Beispiel `eure-webseite.de`, während die App im Ordner darunter bleibt, zum Beispiel `eure-webseite.de/app/`. Die Webseite braucht keine Anmeldung, setzt keine Cookies und lädt nichts von fremden Servern. Sie besteht aus euren eigenen Seiten aus {bereich.pages}, die für alle sichtbar sind: eine als Startseite, die anderen mit eigener Adresse und, wenn ihr wollt, im Menü. Dazu können eure Neuigkeiten und öffentlichen Termine kommen.
 
 ## So öffnest du die Seite
 Tippe unten auf **Verwaltung**, dann auf **Einrichtungen** und auf den Knopf **Webseite**. Mit **‹ Einrichtungen** kommst du zurück.
@@ -57,6 +57,17 @@ Das Bild steht über die ganze Breite oben auf der Startseite, auf anderen Seite
 
 Mit dem Mülleimer nimmst du eine Seite von der Webseite. In der App bleibt sie. Startseite, Impressum und Datenschutz lassen sich nicht wegnehmen, solange sie oben gewählt sind.
 
+### Neuigkeiten und Termine auf der Webseite zeigen
+1. Wähle unter **Seiten und Menü** bei **Seite hinzufügen** **Aktuelles (Liste der Neuigkeiten)** oder **Termine (Liste der öffentlichen Termine)**.
+2. Stelle Adresse, Häkchen und Reihenfolge ein wie bei jeder anderen Seite. Ohne eigene Eingabe heißen sie `/aktuelles` und `/termine`.
+3. Tippe unten auf **Speichern**.
+
+Beide Listen halten sich von selbst aktuell. **Aktuelles** zeigt die Beiträge aus {bereich.news}, die neuesten zuerst, zehn je Seite. **Termine** zeigt die kommenden Termine aus {bereich.events}. Jeder Beitrag und jeder Termin hat eine eigene Seite mit eigener Adresse, die ihr verschicken könnt. Auf der Seite eines Termins stehen Zeit, Ort mit Karte, Beschreibung und Anhänge; mit **In den Kalender eintragen** übernehmen Besucher ihn in ihren eigenen Kalender.
+
+Besucher sehen dort nur, was auch Gäste in der App sehen. Interne Termine und Blöcke nur für Mitglieder fehlen. Dürfen Gäste {bereich.news} oder {bereich.events} nicht sehen oder ist der Bereich aus, steht er nicht zur Auswahl. Ändert sich das später, verschwindet die Seite von der Webseite, und hier steht ein Hinweis.
+
+Für die Startseite gibt es in {bereich.pages} die Blöcke **Neueste Beiträge** und **Nächste Termine**.
+
 ### Seiten aus Suchmaschinen heraushalten
 Mit dem Häkchen **In Suchmaschinen** erlaubst du Suchmaschinen wie Google, eine Seite aufzunehmen. Ohne Häkchen bittet die Seite sie, das nicht zu tun. Das wirkt erst, wenn die Suchmaschine die Seite wieder besucht, und nur, wenn sie sich daran hält; lesen kann die Seite weiter jeder. Seiten mit dem Block **Ansprechpartner** haben das Häkchen von selbst nicht, weil dort Personen stehen. Willst du eine solche Seite trotzdem in Suchmaschinen, setze es.
 
@@ -84,6 +95,10 @@ Gibt es im Ordner über der App schon eine Datei `.htaccess`, ändert die App si
 - Stellst du die Startseite auf **Nur Mitglieder** oder löschst du sie, zeigt die Webseite nur noch einen kurzen Hinweis mit dem Weg zur App. Hier steht dann, dass du eine andere Seite wählen sollst.
 - Stellst du eine andere Seite der Webseite auf **Nur Mitglieder** oder ziehst du sie zurück, verschwindet sie von der Webseite und aus dem Menü. Hier steht sie weiter in der Liste, mit einem Hinweis. Eine gelöschte Seite fällt von selbst heraus.
 - Ein **Knopf mit Link** zu einer eigenen Seite, zum Beispiel `#/seiten/3`, führt auf der Webseite zur Adresse dieser Seite, wenn sie dort steht, sonst in die App.
+- Kommen die Beiträge in {bereich.news} von einer anderen Webseite oder aus einem Feed, zeigt **Aktuelles** nur die Liste ohne Bilder. Jeder Eintrag führt dann zum Original.
+- Auf der englischen Webseite heißen die Listen **News** und **Events**. Was dort nicht übersetzt ist, erscheint auf Deutsch, auf der eigenen Seite mit einem Hinweis.
+- Ändert sich der Titel eines Beitrags oder Termins, leitet die alte Adresse zur neuen weiter. Die Seite eines vergangenen Termins bleibt erreichbar, mit einem Hinweis; in der Liste steht er nicht mehr.
+- Knöpfe zu `#/news` und `#/termine` führen auf der Webseite zu diesen Listen, wenn sie dort stehen, sonst in die App.
 - Änderst du die Adresse einer Seite, gilt die alte nicht mehr. Links von außen gehen dann ins Leere.
 - Seiten mit dem Block **Ansprechpartner** zeigen Personen. Suchmaschinen sollen sie deshalb von selbst nicht aufnehmen, siehe oben.
 - Im Fuß jeder Seite stehen Impressum, Datenschutz und der Weg zur App.

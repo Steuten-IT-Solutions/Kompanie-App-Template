@@ -11,6 +11,7 @@ use KompanieApp\Core\Domain\Blocks\Blocks;
 use KompanieApp\Core\Domain\Blocks\ContactsBlock;
 use KompanieApp\Core\Http\ApiError;
 use KompanieApp\Core\I18n\I18n;
+use KompanieApp\Core\Website\SiteAreas;
 use KompanieApp\Core\Website\SiteFrame;
 use KompanieApp\Core\Website\Slug;
 use KompanieApp\Core\Website\WebsiteRenderer;
@@ -34,6 +35,8 @@ use KompanieApp\Core\Website\WebsiteRenderer;
  * title is translated (ContentTranslations, Einstellungen → Sprachen). It is at /en/<slug>, the slug stored per language
  * in slugs of the page. A language goes online by itself once home page, imprint and privacy policy have a version (or
  * the link from the settings); pages without one are just missing there.
+ *
+ * News and events of the App can be pages of the website as well (SiteAreas): in pages with a fixed negative id.
  *
  * @phpstan-type Entry array{id: int, slug: string, menu: bool, index: bool|null, slugs: array<string, string>}
  * @phpstan-type SitePage array{id: int, slug: string, menu: bool, index: bool|null, slugs: array<string, string>, title: string, versions: array<string, array{title: string, slug: string}>, public: bool, published: bool}
@@ -103,6 +106,10 @@ final class WebsiteService
         foreach ($this->app->db->select('SELECT id, title, audience, published FROM {app_pages}') as $p) {
             $rows[(int) $p['id']] = $p;
         }
+        $areas = new SiteAreas($this->app);
+        foreach (array_keys(SiteAreas::IDS) as $id) {
+            $rows[$id] = ['id' => $id, 'title' => self::areaTitle($id, I18n::base()), 'audience' => $areas->visible($id) ? 'public' : 'members', 'published' => 1];
+        }
         $entries = [];
         foreach ((array) ($this->saved()['pages'] ?? []) as $entry) {
             $id = is_array($entry) ? (int) ($entry['id'] ?? 0) : 0;
@@ -140,7 +147,12 @@ final class WebsiteService
         $out = [];
         $content = $this->app->contentTranslations();
         if ($ids !== [] && $content->locales() !== []) {
-            foreach ($content->ofMany(PageService::KIND, $ids) as $id => $byLocale) {
+            foreach (array_filter($ids, SiteAreas::isArea(...)) as $id) {
+                foreach ($content->locales() as $locale) {
+                    $out[$id][$locale] = self::areaTitle($id, $locale);
+                }
+            }
+            foreach ($content->ofMany(PageService::KIND, array_values(array_filter($ids, static fn (int $id): bool => $id > 0))) as $id => $byLocale) {
                 foreach ($byLocale as $locale => $fields) {
                     if (($fields['title'] ?? '') !== '') {
                         $out[$id][$locale] = $fields['title'];
@@ -149,6 +161,11 @@ final class WebsiteService
             }
         }
         return $out;
+    }
+
+    private static function areaTitle(int $id, string $locale): string
+    {
+        return I18n::in($locale, static fn (): string => SiteAreas::title($id));
     }
 
     /**
@@ -211,9 +228,14 @@ final class WebsiteService
      * Address of a page, in a further language only for pages with a version there.
      *
      * @param SitePage $page
+     * @param string $path last part of the address of a post or event (SiteAreas)
      */
-    private function urlOf(array $page, ?string $locale = null): string
+    private function urlOf(array $page, ?string $locale = null, string $path = ''): string
     {
+        if ($path !== '') {
+            $slug = $locale === null ? $page['slug'] : ($page['versions'][$locale]['slug'] ?? '');
+            return $locale === null ? $this->host()->pageUrl($slug . '/' . $path, $this->currentRules()) : $this->localeUrl($locale, $slug . '/' . $path);
+        }
         $home = $page['id'] === $this->homePageId();
         if ($locale === null) {
             return $this->host()->pageUrl($home ? '' : $page['slug'], $this->short());
@@ -221,11 +243,19 @@ final class WebsiteService
         return $this->localeUrl($locale, $home ? '' : ($page['versions'][$locale]['slug'] ?? ''));
     }
 
+    /**
+     * Short addresses with a language in front or an entry behind: rules of an older version do not know them yet
+     * (statusItem() replaces them once a day).
+     */
+    private function currentRules(): bool
+    {
+        return $this->short() && $this->host()->shortAddressRules()['state'] !== 'outdated';
+    }
+
     private function localeUrl(string $locale, string $slug = ''): string
     {
-        // Rules of an older version do not know languages yet (statusItem() replaces them once a day). And a folder of that
-        // name next to the App (e.g. /en/ of another website) would answer instead of the website.
-        $short = $this->short() && $this->host()->shortAddressRules()['state'] !== 'outdated' && !$this->host()->nameTaken($locale);
+        // A folder of that name next to the App (e.g. /en/ of another website) would answer instead of the website.
+        $short = $this->currentRules() && !$this->host()->nameTaken($locale);
         return $this->host()->pageUrl($locale . ($slug === '' ? '' : '/' . $slug), $short);
     }
 
@@ -330,11 +360,11 @@ final class WebsiteService
         $titles = array_column($site, 'title', 'id');
         $legal = $this->legal($site);
         $missing = $this->legalMissing();
-        $fields = $this->app->contentTranslations()->ofMany(PageService::KIND, array_column($site, 'id'));
+        $fields = $this->app->contentTranslations()->ofMany(PageService::KIND, array_values(array_filter(array_column($site, 'id'), static fn (int $id): bool => $id > 0)));
         $versions = function (array $p) use ($rows, $fields): object {
             $out = [];
             foreach ($p['versions'] as $l => $v) {
-                $out[$l] = $v + ['url' => $this->urlOf($p, $l), 'partly' => self::textsOf($rows[$p['id']], $fields[$p['id']][$l] ?? [])[2]];
+                $out[$l] = $v + ['url' => $this->urlOf($p, $l), 'partly' => isset($rows[$p['id']]) && self::textsOf($rows[$p['id']], $fields[$p['id']][$l] ?? [])[2]];
             }
             return (object) $out;
         };
@@ -344,8 +374,10 @@ final class WebsiteService
             // Home page set, but deleted or no longer public: the website shows a placeholder.
             'home_page_missing' => $home !== null && !in_array($home, array_column($pages, 'id'), true),
             'pages' => $pages,
+            // News and events of the App: also possible as pages of the website, visible as soon as guests see them
+            'areas' => (new SiteAreas($this->app))->describe(),
             'pages_enabled' => $this->app->features()->enabled(PageService::FEATURE),
-            'site_pages' => array_map(fn (array $p): array => ['versions' => $versions($p)] + array_diff_key($p, ['slugs' => 1]) + ['indexed' => $p['index'] ?? !$people[$p['id']], 'home' => $p['id'] === $home, 'url' => $this->urlOf($p)], $site),
+            'site_pages' => array_map(fn (array $p): array => ['versions' => $versions($p)] + array_diff_key($p, ['slugs' => 1]) + ['kind' => SiteAreas::IDS[$p['id']] ?? 'page', 'indexed' => $p['index'] ?? !($people[$p['id']] ?? false), 'home' => $p['id'] === $home, 'url' => $this->urlOf($p)], $site),
             'languages' => array_map(function (string $l) use ($site, $legal): array {
                 $without = $this->missingIn($l, $site, $legal);
                 return ['locale' => $l, 'online' => $without === [], 'missing' => $without, 'url' => $this->localeUrl($l)];
@@ -368,7 +400,7 @@ final class WebsiteService
 
     /**
      * @param array<string, mixed> $in each optional: home_page_id, imprint_page_id, privacy_page_id (id of a page with
-     *     audience public or null), pages (all pages of the website in the order of the menu: id, slug, menu, index, slugs
+     *     audience public or null), pages (all pages of the website in the order of the menu: id (or SiteAreas::IDS), slug, menu, index, slugs
      *     (language => slug); without slug it comes from the title), header_image (uid of an uploaded image or null)
      * @return array<string, mixed> like describe()
      */
@@ -461,6 +493,14 @@ final class WebsiteService
         return (string) $page['title'];
     }
 
+    private function requireVisible(int $area): string
+    {
+        if (!(new SiteAreas($this->app))->visible($area)) {
+            throw ApiError::invalid(I18n::t('„{title}“ geht noch nicht: Der Bereich ist aus, oder Gäste dürfen ihn nicht sehen.', ['title' => SiteAreas::title($area)]));
+        }
+        return self::areaTitle($area, I18n::base());
+    }
+
     /** @return list<Entry> */
     private function validPages(mixed $in): array
     {
@@ -474,10 +514,10 @@ final class WebsiteService
         $titles = [];
         foreach ($in as $entry) {
             $id = is_array($entry) ? Input::integer($entry['id'] ?? null) : null;
-            if (!is_array($entry) || $id === null || $id <= 0 || isset($titles[$id])) {
+            if (!is_array($entry) || $id === null || ($id <= 0 && !SiteAreas::isArea($id)) || isset($titles[$id])) {
                 throw ApiError::invalid(I18n::t('Ungültige Seiten.'));
             }
-            $titles[$id] = $known[$id] ?? $this->requirePublic($id);
+            $titles[$id] = $known[$id] ?? (SiteAreas::isArea($id) ? $this->requireVisible($id) : $this->requirePublic($id));
             $slug = $this->validSlug($entry['slug'] ?? null, array_column($out, 'slug'));
             if (I18n::isLocale($slug)) {
                 throw ApiError::invalid(I18n::t('Die Adresse „{slug}“ geht nicht: Unter ihr steht die Webseite in einer anderen Sprache.', ['slug' => $slug]));
@@ -617,23 +657,29 @@ final class WebsiteService
     }
 
     /**
-     * The website's answer for an address: status and HTML, or location for a permanent redirect. $path is empty for the
-     * home page, the slug of a page, or in a further language en or en/<slug>. While no home page is set (or it is gone), and before imprint and privacy policy are online, the home
+     * The website's answer for an address: status and HTML (or another type, then with file, the name for downloading), or
+     * location for a permanent redirect. $path is empty for the home page, the slug of a page (for news and events with
+     * /<id>-<title> behind it for one entry), or in a further language en or en/<slug>. While no home page is set (or it is gone), and before imprint and privacy policy are online, the home
      * page is a short note that points to the App, not indexed.
      *
-     * @return array{status: int, html: string, location: string|null}
+     * @param array<mixed> $query parameters of the address: seite (page of the news), ics (event as calendar file)
+     * @return array{status: int, html: string, location: string|null, type?: string, file?: string}
      */
-    public function render(string $path = ''): array
+    public function render(string $path = '', array $query = []): array
     {
         [$first, $rest] = explode('/', $path, 2) + [1 => ''];
         $locale = in_array($first, $this->app->contentTranslations()->locales(), true) ? $first : null;
         // Everything below in the language of the page: own texts, dates, names of offices, albums …
-        return I18n::in($locale ?? I18n::base(), fn (): array => $this->answer($locale === null ? $path : $rest, $locale));
+        return I18n::in($locale ?? I18n::base(), fn (): array => $this->answer($locale === null ? $path : $rest, $locale, $query));
     }
 
-    /** @return array{status: int, html: string, location: string|null} */
-    private function answer(string $slug, ?string $locale): array
+    /**
+     * @param array<mixed> $query
+     * @return array{status: int, html: string, location: string|null, type?: string, file?: string}
+     */
+    private function answer(string $slug, ?string $locale, array $query): array
     {
+        [$slug, $path] = explode('/', $slug, 2) + [1 => ''];
         $pages = $this->sitePages();
         $legal = $this->legal($pages, $locale);
         $online = $legal['imprint']['url'] !== null && $legal['privacy']['url'] !== null;
@@ -649,6 +695,19 @@ final class WebsiteService
                 $current = $p;
             }
         }
+        if ($current !== null && SiteAreas::isArea($current['id'])) {
+            $answer = !$this->app->features()->enabled(PageService::FEATURE) ? null : $this->areaAnswer($current, $path, $query, $locale, fn (string $canonical, array $languages): WebsiteRenderer => new WebsiteRenderer(
+                $this->app,
+                $this->host(),
+                $this->frame($pages, $legal, $online, $current, $locale, $locales, $canonical, $languages),
+            ), $locales);
+            if ($answer !== null) {
+                return $answer;
+            }
+            $current = null;
+        } elseif ($path !== '') {
+            $current = null;
+        }
         if ($current !== null && $slug !== '' && $current['id'] === $home) {
             return ['status' => 301, 'html' => '', 'location' => $this->urlOf($current, $locale)];
         }
@@ -657,9 +716,58 @@ final class WebsiteService
         if ($content !== null && $current !== null) {
             return ['status' => 200, 'html' => $renderer->page($content['title'], $content['blocks'], $current['index'] ?? !$content['people'], $content['partly']), 'location' => null];
         }
-        return $slug === '' && $locale === null
+        return $slug === '' && $path === '' && $locale === null
             ? ['status' => 200, 'html' => $renderer->placeholder(), 'location' => null]
             : ['status' => 404, 'html' => $renderer->notFound(), 'location' => null];
+    }
+
+    /**
+     * News or events: the list, one entry, or an entry as calendar file; null when there is nothing at this address.
+     *
+     * @param SitePage $area
+     * @param array<mixed> $query
+     * @param \Closure(string, list<array{locale: string, url: string, current: bool, same: bool}>): WebsiteRenderer $renderer with the canonical address and the languages
+     * @param list<string> $locales further languages that are online
+     * @return array{status: int, html: string, location: string|null, type?: string, file?: string}|null
+     */
+    private function areaAnswer(array $area, string $path, array $query, ?string $locale, \Closure $renderer, array $locales): ?array
+    {
+        $areas = new SiteAreas($this->app);
+        $list = $this->urlOf($area, $locale);
+        $index = $area['index'] ?? true;
+        if ($path === '') {
+            $page = isset($query['seite']) ? Input::integer($query['seite']) : 1;
+            $html = $page !== null && $page >= 1 && $page <= 10000 ? $areas->listHtml($area['id'], $list, $page) : null;
+            if ($page === null || $html === null) {
+                return null;
+            }
+            // Further pages of the list differ per language, so they are not versions of each other.
+            $languages = array_map(static fn (array $l): array => ['same' => $l['same'] && $page === 1] + $l, $this->languageLinks($area, $locale, $locales));
+            return ['status' => 200, 'html' => $renderer(SiteAreas::pageUrl($list, $page), $languages)->html(SiteAreas::title($area['id']), $html, $index), 'location' => null];
+        }
+        $entry = $areas->entry($area['id'], $path);
+        if ($entry === null) {
+            return null;
+        }
+        $base = $entry['paths'][I18n::base()];
+        $right = $entry['paths'][$locale ?? I18n::base()] ?? $base;
+        $url = $this->urlOf($area, $locale, $right);
+        if ($path !== $right) {
+            return ['status' => 301, 'html' => '', 'location' => $url];
+        }
+        if (isset($query['ics']) && $entry['kind'] === 'events') {
+            return ['status' => 200, 'html' => $areas->ics($entry, $url), 'location' => null, 'type' => 'text/calendar; charset=utf-8', 'file' => $right . '.ics'];
+        }
+        $languages = [];
+        foreach ($locales === [] ? [] : [null, ...$locales] as $l) {
+            $own = $entry['paths'][$l ?? I18n::base()] ?? null;
+            $languages[] = ['locale' => $l ?? I18n::base(), 'url' => $this->urlOf($area, $l, $own ?? $base), 'current' => $l === $locale, 'same' => $own !== null];
+        }
+        // Without a translation it is the same text as in the base language: that address counts for search engines.
+        $canonical = $locale === null || isset($entry['paths'][$locale]) ? $url : $this->urlOf($area, null, $base);
+        $site = $renderer($canonical, $languages);
+        $untranslated = is_string($entry['data']['untranslated'] ?? null) ? $entry['data']['untranslated'] : null;
+        return ['status' => 200, 'html' => $site->html($entry['title'], $areas->entryHtml($entry, $site->blockHtml(), $list, $url), $index && $entry['index'], $untranslated), 'location' => null];
     }
 
     /**
@@ -667,8 +775,10 @@ final class WebsiteService
      * @param Legal $legal
      * @param SitePage|null $current
      * @param list<string> $locales further languages that are online
+     * @param string|null $canonical address of this page if it is not the one of $current
+     * @param list<array{locale: string, url: string, current: bool, same: bool}>|null $languages like languageLinks(), if it is not $current
      */
-    private function frame(array $pages, array $legal, bool $online, ?array $current, ?string $locale, array $locales): SiteFrame
+    private function frame(array $pages, array $legal, bool $online, ?array $current, ?string $locale, array $locales, ?string $canonical = null, ?array $languages = null): SiteFrame
     {
         $menu = [];
         $urls = [];
@@ -696,9 +806,9 @@ final class WebsiteService
             $menu,
             $links,
             $urls,
-            $current !== null ? $this->urlOf($current, $locale) : null,
+            $canonical ?? ($current !== null ? $this->urlOf($current, $locale) : null),
             $current !== null && $current['id'] === $this->homePageId() ? $this->headerImage() : null,
-            $this->languageLinks($current, $locale, $locales),
+            $languages ?? $this->languageLinks($current, $locale, $locales),
         );
     }
 
