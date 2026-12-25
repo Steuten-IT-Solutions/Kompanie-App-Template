@@ -983,8 +983,15 @@ final class Subjects
         $pages = is_array($data['site_pages'] ?? null) ? $data['site_pages'] : [];
         $names = static fn (array $list): ?string => implode(', ', array_map(static fn (array $p): string => $p['title'] . ' (' . $p['slug'] . ')', $list)) ?: null;
         $titles = array_column($pages, 'title', 'id');
+        $versions = [];
+        foreach ($pages as $p) {
+            foreach ((array) $p['versions'] as $locale => $v) {
+                $versions[] = ['title' => $v['title'], 'slug' => $locale . '/' . $v['slug']];
+            }
+        }
         return [
             'Seiten der Webseite' => $names($pages),
+            'Weitere Sprachen der Webseite' => $names($versions),
             'Menü der Webseite' => $names(array_filter($pages, static fn (array $p): bool => $p['menu'])),
             'Nicht in Suchmaschinen' => $names(array_filter($pages, static fn (array $p): bool => !$p['indexed'])),
             'Kopfbild der Webseite' => isset($data['header_image']) ? 'vorhanden (' . substr((string) $data['header_image']['uid'], 0, 6) . ')' : null,
@@ -1017,7 +1024,7 @@ final class Subjects
             '/admin/backup/server' => ['available', 'can_restore', 'last_ok', 'last_try', 'error', 'every_days', 'keep', 'files'],
             '/admin/former/retention' => ['due', 'soon'],
             // Startseite als Titel (home_page_title), Seiten, Impressum und Datenschutz lesbar in websiteFields()
-            '/admin/website' => ['home_page_id', 'home_page_missing', 'pages', 'pages_enabled', 'site_pages', 'header_image', 'header_image.', 'imprint_page_id', 'privacy_page_id', 'legal.', 'addresses.state', 'addresses.content', 'url', 'entry.file', 'entry.folder', 'entry.content', 'entry.message'],
+            '/admin/website' => ['home_page_id', 'home_page_missing', 'pages', 'pages_enabled', 'site_pages', 'languages', 'header_image', 'header_image.', 'imprint_page_id', 'privacy_page_id', 'legal.', 'addresses.state', 'addresses.content', 'url', 'entry.file', 'entry.folder', 'entry.content', 'entry.message'],
         ];
     }
 

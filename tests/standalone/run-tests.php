@@ -1254,10 +1254,12 @@ try {
         }
     };
     $short = static fn (bool $works) => new \KompanieApp\Standalone\StandaloneWebsiteHost($site . '/app', $siteEnv, $answers($works));
-    $c->ok($host->pageUrl('ueber-uns', true) === 'https://example.org/verein/ueber-uns' && $host->pageUrl('ueber-uns', false) === 'https://example.org/verein/?page=ueber-uns' && $host->pageUrl('', false) === 'https://example.org/verein/', 'Adressen der Seiten, kurz und mit ?page=');
+    $c->ok($host->pageUrl('ueber-uns', true) === 'https://example.org/verein/ueber-uns' && $host->pageUrl('ueber-uns', false) === 'https://example.org/verein/?page=ueber-uns' && $host->pageUrl('', false) === 'https://example.org/verein/' && $host->pageUrl('en/about-us', false) === 'https://example.org/verein/?page=en/about-us', 'Adressen der Seiten, kurz und mit ?page=');
     $c->ok($host->nameTaken('app') && !$host->nameTaken('ueber-uns'), 'Ordner der App als Adresse belegt');
     $c->ok($short(false)->shortAddressRules()['state'] === 'missing' && !$short(false)->setUpShortAddresses() && !file_exists($site . '/.htaccess'), 'Regeln wirken nicht: .htaccess wieder entfernt');
     $c->ok($short(true)->setUpShortAddresses() && $short(true)->shortAddressRules()['state'] === 'installed', 'Regeln wirken: .htaccess angelegt');
+    file_put_contents($site . '/.htaccess', \KompanieApp\Standalone\StandaloneWebsiteHost::rules(''));
+    $c->ok($short(true)->shortAddressRules()['state'] === 'outdated' && $short(true)->setUpShortAddresses() && $short(true)->shortAddressRules()['state'] === 'installed' && str_contains((string) file_get_contents($site . '/.htaccess'), '^([a-z][a-z]/)?[a-z0-9-]+/?$'), 'Regeln ohne Sprachen (ältere Version) ersetzt');
     file_put_contents($site . '/.htaccess', "# eigene Regeln\n");
     $c->ok($short(false)->shortAddressRules()['state'] === 'other' && !$short(false)->setUpShortAddresses() && (string) file_get_contents($site . '/.htaccess') === "# eigene Regeln\n", 'Andere .htaccess nie ändern');
     unlink($site . '/.htaccess');
@@ -1287,6 +1289,18 @@ try {
             [$s, $html] = $fetch("http://127.0.0.1:$sitePort/$address");
             $c->ok($s === 200 && str_contains($html, 'Seit 1900') && str_contains($html, 'aria-current="page">Über uns</a>'), "Seite unter /$address" . ($s !== 200 ? " ($s)" : ''));
         }
+        // Zweite Sprache unter /en/
+        $languagesBefore = $d->request('GET', '/admin/settings')[1]['languages']['enabled'] ?? ['de'];
+        $d->request('PATCH', '/admin/settings', ['languages' => 'de,en']);
+        $d->request('PATCH', '/pages/' . ($page['id'] ?? 0), ['translations' => ['en' => ['title' => 'Welcome']]]);
+        $d->request('PATCH', '/pages/' . ($about['id'] ?? 0), ['translations' => ['en' => ['title' => 'About us']]]);
+        foreach (['?page=en/about-us', 'en/about-us', 'en/about-us/'] as $address) {
+            [$s, $html] = $fetch("http://127.0.0.1:$sitePort/$address");
+            $c->ok($s === 200 && str_contains($html, '<html lang="en">') && str_contains($html, 'aria-current="page">About us</a>'), "Englische Seite unter /$address" . ($s !== 200 ? " ($s)" : ''));
+        }
+        [$s, $html] = $fetch("http://127.0.0.1:$sitePort/en/");
+        $c->ok($s === 200 && str_contains($html, '<h1 class="site-title">Welcome</h1>') && str_contains($html, 'lang="de" hreflang="de">Deutsch</a>'), 'Englische Startseite unter /en/ mit Weg zur deutschen');
+        $d->request('PATCH', '/admin/settings', ['languages' => implode(',', $languagesBefore)]);
         [$s, $html, $h] = $fetch("http://127.0.0.1:$sitePort/gibt-es-nicht");
         $c->ok($s === 404 && str_contains($html, 'Seite nicht gefunden') && isset($h['x-kompanie-webseite']), 'Unbekannte Adresse: 404 der Webseite');
         [$s, , $h] = $fetch("http://127.0.0.1:$sitePort/willkommen");

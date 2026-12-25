@@ -62,6 +62,19 @@ a {
 .site-brand span {
   overflow-wrap: anywhere;
 }
+.site-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 14px;
+  padding: 6px 0;
+}
+.site-lang {
+  color: #fff;
+  padding: 6px 0;
+  font-size: 0.95rem;
+}
 .site-app {
   color: #fff;
   border: 1px solid rgba(255, 255, 255, 0.7);

@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { api, type WebsiteInput, type WebsitePage, type WebsiteSettings } from '../api';
 import { useDragSort } from '../dragSort';
-import { t } from '../i18n';
+import { isLocale, t } from '../i18n';
 import { IconButton } from '../icons';
+import { languageLabel } from '../language';
 
 /** Eintrag im Formular: neue Seiten haben noch keine Adresse, der Server bildet sie aus dem Titel. */
-type Entry = Pick<WebsitePage, 'id' | 'title' | 'slug' | 'menu' | 'public' | 'published' | 'index' | 'indexed'>;
+type Entry = Pick<WebsitePage, 'id' | 'title' | 'slug' | 'menu' | 'public' | 'published' | 'index' | 'indexed'> &
+  Partial<Pick<WebsitePage, 'versions'>>;
 interface Draft {
   home: number | null;
   imprint: number | null;
@@ -28,9 +30,47 @@ export function websiteInput(d: Draft): Required<WebsiteInput> {
     home_page_id: d.home,
     imprint_page_id: d.imprint,
     privacy_page_id: d.privacy,
-    pages: d.pages.map((p) => ({ id: p.id, slug: p.slug.trim(), menu: p.menu, index: p.index })),
+    pages: d.pages.map((p) => ({
+      id: p.id,
+      slug: p.slug.trim(),
+      menu: p.menu,
+      index: p.index,
+      slugs: Object.fromEntries(Object.entries(p.versions ?? {}).map(([lang, v]) => [lang, v.slug.trim()])),
+    })),
     header_image: d.image?.uid ?? null,
   };
+}
+
+const label = (lang: string): string => (isLocale(lang) ? languageLabel(lang) : lang);
+
+/** Stand der weiteren Sprachen: online, oder welche Fassungen dort noch fehlen. */
+function WebsiteLanguages({ site }: { site: WebsiteSettings }) {
+  const names = { home: t('Startseite'), imprint: t('Impressum'), privacy: t('Datenschutzerklärung') };
+  return (
+    <section className="card settings-section">
+      <h3>{t('Weitere Sprachen')}</h3>
+      {site.languages.map((l) => (
+        <p key={l.locale}>
+          {l.online ? (
+            <>
+              {t('Auf {language} ist die Webseite online:', { language: label(l.locale) })}{' '}
+              <a href={l.url} target="_blank" rel="noopener noreferrer">
+                {l.url.replace(/^https?:\/\//, '')}
+              </a>
+            </>
+          ) : (
+            t('Auf {language} ist die Webseite noch nicht online. Dort fehlt: {missing}.', {
+              language: label(l.locale),
+              missing: l.missing.map((m) => names[m]).join(', '),
+            })
+          )}
+        </p>
+      ))}
+      <p className="muted small">
+        {t('Eine Seite gibt es in einer weiteren Sprache, sobald ihr Titel übersetzt ist. Übersetzt wird unter Einstellungen → Sprachen.')}
+      </p>
+    </section>
+  );
 }
 
 /**
@@ -57,6 +97,12 @@ export function WebsitePagesForm({
   const fixed = [draft.home, draft.imprint, draft.privacy];
   const addable = site.pages.filter((p) => !draft.pages.some((e) => e.id === p.id));
   const prefix = (site.url ?? '').replace(/^https?:\/\//, '') + (site.addresses.short ? '' : '?page=');
+  const setSlug = (id: number, lang: string, slug: string) =>
+    setPages((list) =>
+      list.map((x) =>
+        x.id === id && x.versions?.[lang] ? { ...x, versions: { ...x.versions, [lang]: { ...x.versions[lang], slug } } } : x,
+      ),
+    );
 
   /** Gewählte Startseite und Rechtliches gleich in der Liste zeigen (auf der Webseite sind sie immer). */
   function choose(key: 'home' | 'imprint' | 'privacy', value: string) {
@@ -165,6 +211,8 @@ export function WebsitePagesForm({
         </p>
       </section>
 
+      {site.languages.length > 0 && <WebsiteLanguages site={site} />}
+
       <section className="card settings-section">
         <h3>{t('Seiten und Menü')}</h3>
         <p className="muted small">
@@ -211,6 +259,48 @@ export function WebsitePagesForm({
                       </div>
                     </label>
                   )}
+                  {p.versions &&
+                    site.languages.map(({ locale: lang }) => {
+                      const v = p.versions?.[lang];
+                      const language = label(lang);
+                      if (!v) {
+                        return (
+                          <p key={lang} className="muted small">
+                            {t('Noch nicht auf {language}', { language })}
+                          </p>
+                        );
+                      }
+                      return (
+                        <div key={lang} className="stack">
+                          {p.id !== draft.home && (
+                            <label className="field">
+                              <span>{t('Adresse auf {language}', { language })}</span>
+                              <div className="website-address">
+                                <span className="muted small">
+                                  {prefix}
+                                  {lang}/
+                                </span>
+                                <input
+                                  type="text"
+                                  value={v.slug}
+                                  maxLength={60}
+                                  autoCapitalize="none"
+                                  autoCorrect="off"
+                                  spellCheck={false}
+                                  placeholder={t('von selbst aus dem Titel')}
+                                  onChange={(e) => setSlug(p.id, lang, e.target.value)}
+                                />
+                              </div>
+                            </label>
+                          )}
+                          {v.partly && (
+                            <p className="muted small">
+                              {t('Auf {language} fehlen noch Texte. Besucher sehen sie in der Basissprache.', { language })}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
                   <div className="row-actions website-page-actions">
                     <label className="toggle">
                       <input

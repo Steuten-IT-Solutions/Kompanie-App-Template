@@ -6084,7 +6084,9 @@ paths:
         Issue #273. Die Webseite liegt im Ordner über der App (eigenständige Version, Einstiegsdatei index.php) und zeigt
         eigene Seiten mit audience public, so wie Gäste sie sehen: eine als Startseite, die anderen unter eigener Adresse.
         Erst wenn Impressum und Datenschutzerklärung da sind (Seite oder Link aus den Einstellungen), gehen andere Seiten
-        online. Unter WordPress und mit Bereich `website` aus → 403 `feature_disabled`.
+        online. In einer weiteren Sprache der App gibt es eine Seite, sobald ihr Titel übersetzt ist (`translations` der Seite),
+        unter `/en/<slug>`; die Sprache geht online, wenn Startseite, Impressum und Datenschutzerklärung dort eine Fassung haben
+        (oder der Link aus den Einstellungen gilt). Unter WordPress und mit Bereich `website` aus → 403 `feature_disabled`.
       x-capability: manage_website
       responses:
         '200':
@@ -6127,6 +6129,10 @@ paths:
                         description: 'Teil der Adresse: a–z, 0–9 und einzelne Bindestriche, je Seite ein eigener; leer oder ohne: aus dem Titel'
                       menu: { type: boolean, default: false, description: Im Menü zeigen }
                       index: { type: [boolean, 'null'], default: null, description: 'Dürfen Suchmaschinen die Seite aufnehmen? null: ja, außer sie zeigt Ansprechpartner' }
+                      slugs:
+                        type: object
+                        additionalProperties: { type: string, maxLength: 60 }
+                        description: 'Adresse je eingeschalteter weiterer Sprache, z. B. {"en": "about-us"} für /en/about-us; leer: aus dem übersetzten Titel; ohne Angabe bleibt sie'
                 header_image: { type: [string, 'null'], description: 'Kopfbild der Startseite: uid aus POST /rich-images; null entfernt es' }
       responses:
         '200':
@@ -15216,6 +15222,7 @@ components:
           pages,
           pages_enabled,
           site_pages,
+          languages,
           header_image,
           imprint_page_id,
           privacy_page_id,
@@ -15253,7 +15260,7 @@ components:
           description: Seiten der Webseite in der Reihenfolge des Menüs
           items:
             type: object
-            required: [id, title, slug, menu, index, indexed, public, published, home, url]
+            required: [id, title, slug, menu, index, indexed, public, published, home, url, versions]
             properties:
               id: { type: integer }
               title: { type: string }
@@ -15265,6 +15272,31 @@ components:
               published: { type: boolean, description: 'false: ein Entwurf' }
               home: { type: boolean }
               url: { type: string }
+              versions:
+                type: object
+                description: Fassungen in weiteren Sprachen (Sprache => Fassung), sobald der Titel übersetzt ist
+                additionalProperties:
+                  type: object
+                  required: [title, slug, url, partly]
+                  properties:
+                    title: { type: string }
+                    slug: { type: string, description: 'Teil der Adresse hinter der Sprache, z. B. about-us für /en/about-us' }
+                    url: { type: string }
+                    partly: { type: boolean, description: 'Es fehlen noch Texte; die Webseite zeigt sie in der Basissprache' }
+        languages:
+          type: array
+          description: Eingeschaltete weitere Sprachen der App und ob die Webseite dort online ist
+          items:
+            type: object
+            required: [locale, online, missing, url]
+            properties:
+              locale: { type: string, examples: [en] }
+              online: { type: boolean }
+              missing:
+                type: array
+                description: 'Was dort noch keine Fassung hat; solange es etwas gibt, ist die Sprache nicht online'
+                items: { type: string, enum: [home, imprint, privacy] }
+              url: { type: string, description: Startseite in dieser Sprache }
         imprint_page_id: { type: [integer, 'null'], description: 'null: der Link aus den Einstellungen gilt' }
         privacy_page_id: { type: [integer, 'null'], description: 'null: der Link aus den Einstellungen gilt' }
         legal:
@@ -15282,8 +15314,8 @@ components:
             short: { type: boolean, description: 'Kurze Adressen (/ueber-uns) gehen; sonst /?page=ueber-uns' }
             state:
               type: string
-              enum: [installed, missing, other, not_writable, root]
-              description: 'Regeln (.htaccess): installed: da; missing: fehlen, anlegbar; other: andere .htaccess im Ordner, wird nie geändert; not_writable: Ordner nicht beschreibbar; root: App liegt nicht in einem eigenen Ordner'
+              enum: [installed, missing, outdated, other, not_writable, root]
+              description: 'Regeln (.htaccess): installed: da; missing: fehlen, anlegbar; outdated: von einer älteren Version angelegt, werden ersetzt; other: andere .htaccess im Ordner, wird nie geändert; not_writable: Ordner nicht beschreibbar; root: App liegt nicht in einem eigenen Ordner'
             content: { type: string, description: 'Die Regeln (zum Eintragen von Hand)' }
         url: { type: [string, 'null'], description: 'Adresse der Webseite; null, wenn die App nicht in einem eigenen Ordner liegt' }
         entry:

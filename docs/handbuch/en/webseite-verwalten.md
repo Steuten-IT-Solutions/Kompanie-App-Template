@@ -12,6 +12,7 @@ The button exists as soon as the **Website** section is switched on under **Sett
 - **Address**: whether the entry file is already there and at which address the website can be reached. Depending on the situation there is also the **Create entry file** or **Open website** button.
 - **Start page**: which page visitors see first, and the **Header image** above it.
 - **Legal notice and privacy**: which pages these are, or that the link from the settings applies. If something is missing, it says so here in red.
+- **Other languages**: whether the website is also online in English or what is still missing for that. This section only exists if another language is switched on under **Settings → Languages**.
 - **Pages and menu**: all pages of the website in the order of the menu, each with its **Address** and the **In the menu** and **In search engines** checkboxes. Labels show which one is the start page, the legal notice and the privacy policy.
 - At the very bottom **Save** for everything together.
 
@@ -55,12 +56,24 @@ The bin takes a page off the website. It stays in the app. The start page, legal
 ### Keep pages out of search engines
 With **In search engines** ticked, you allow search engines such as Google to list a page. Without the tick, the page asks them not to. This only takes effect once the search engine visits the page again, and only if it respects the request; anyone can still read the page. Pages with the **Contacts** block don’t have the tick by default because they show people. If you want such a page in search engines anyway, tick it.
 
+### Offer the website in English
+1. Under **Settings → Languages**, switch on **English**.
+2. There, in the **Translations** section under **{bereich.pages}**, translate the title and the texts of the start page, the legal notice and the privacy policy. If the link from the settings applies for the legal notice or privacy policy, it also counts for the English website.
+3. Translate the other pages that visitors should be able to read in English.
+
+Both need the permission for the settings; without it, you can see here under **Other languages** what is still missing.
+
+A page exists in English as soon as its title is translated, even if the English title is the same. So translate the texts first or everything together: visitors see whatever is still missing in German, with a note at the top of the page. Pages without an English title are missing from the English menu; a button with a link then leads to the German page.
+
+As soon as the start page, legal notice and privacy policy are there, the English website goes online by itself, for example at `your-website.com/en`. The header of every page then has the switch between **Deutsch** and **English**. The app makes the English address from the English title, so “About us” becomes `/en/about-us`. Under **Pages and menu** you can change it at **Address in English**.
+
 ### Set up short addresses
 Short addresses such as `your-website.com/history` need rules for the web server. Together with the entry file, the app sets them up by itself and checks whether they work. If they don’t, the pages have addresses such as `your-website.com/?page=history`; that works on every server. Under **Address** there is then a note with the **Check short addresses** button.
 
 If there is already a file `.htaccess` in the folder above the app, the app never changes it. In that case open **Set up short addresses by hand**, add the lines shown to the file using your host’s file manager and tap **Check short addresses**.
 
 ## Good to know
+- Visitors first see the language of the address they open. The website doesn’t redirect anyone based on their browser’s language.
 - The website shows the pages as guests see them in the app. Members-only blocks are missing there, as are polls.
 - Drafts are never on the website. If a page should only be there and not in the app, choose **Only on the website** under **Where is the page shown?** when editing it under {bereich.pages}.
 - If you change a page under {bereich.pages}, the website shows the change immediately.

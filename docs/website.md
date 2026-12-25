@@ -18,7 +18,7 @@ German.
 - **Area `website`** (`Features::DEFINITIONS`, requires `pages`). It needs a place for the website: `App::$websiteHost`
   (`Port\WebsiteHost`). Without one (WordPress) the area is missing from the list and always off (`Features::HOSTED`).
 - **Right `manage_website`** (needs `member`); switching the area on creates the role „Webseite verwalten“.
-- **Settings** `website` = `{home_page_id, imprint_page_id, privacy_page_id, pages: [{id, slug, menu, index}],
+- **Settings** `website` = `{home_page_id, imprint_page_id, privacy_page_id, pages: [{id, slug, menu, index, slugs}],
   header_image, short}`. All are own pages, published and with audience `public` (drafts and `in_app`: see `PageService`);
   `pages` is in the order of the menu and always contains the other three. Slugs are stored, so a new title does not
   change an address. `WebsiteService::content()` renders blocks with
@@ -32,6 +32,14 @@ German.
 - **Imprint and privacy policy first**: each is a page (`imprint_page_id`, `privacy_page_id`) or the link from the settings.
   Until both are there, `WebsiteService::render()` answers only these pages; the home page is the placeholder, everything
   else 404.
+- **Further languages**: those switched on in the App (`ContentTranslations::locales()`). A page has a version there as soon as
+  its title is translated (table `translations`, kind `page`); missing texts are shown in the base language with a note. The
+  address is `/en/<slug>` (`/?page=en/<slug>`), the slug per language is in `slugs` and is stored when the translation is
+  saved (`keepAddresses()`), so a new title does not change it. A language is online once home page, imprint and privacy
+  policy have a version there; the link from the settings counts for every language (`missingIn()`). Then every page has the
+  links to the other languages in the header and `hreflang` (with `x-default`: the base language). The menu shows only pages
+  with a version; buttons to other pages lead to the base language. `I18n::in()` renders own texts, dates and names in the
+  language of the page. Visitors are never redirected by the language of their browser.
 - **Links between pages**: `#/seiten/<id>` in a button leads to the page's address on the website if it is there (`BlockHtml`).
 - **Routes** `GET`/`PATCH /admin/website`, `POST /admin/website/entry`, `POST /admin/website/addresses` (tag `Webseite` in `api/openapi.yaml`).
 - **Status page**: `WebsiteService::statusItem()` while the area is on.
@@ -53,10 +61,11 @@ The program stays in its folder (usually `/app/`); the website is served from th
   `try_files … /index.php` on nginx). `setUpShortAddresses()` creates `.htaccess` only where there is none, then requests an
   unknown address and looks for the header `X-Kompanie-Webseite`; if it is missing, the file is removed again. An existing
   `.htaccess` is never changed. `short` decides which form links and `rel="canonical"` use; both forms always answer. The
-  status page checks it again once a day. The rules match only names with one part that are neither file nor folder, so other
-  folders next to the App are not affected.
+  status page checks it again once a day. The rules match only names with one part (and two letters for the language in
+  front) that are neither file nor folder, so other folders next to the App are not affected. Rules exactly as an older version
+  created them (`outdated`, without languages) are replaced. If there is a folder named like a language, its pages use the long
+  form.
 
 ## Next
 
-- Pages in further languages (`/en/…`, hreflang): slugs per language can go next to `slug`.
 - Gutenberg blocks for WordPress.

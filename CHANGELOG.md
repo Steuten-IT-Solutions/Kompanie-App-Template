@@ -39,6 +39,11 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   beliebig vielen eurer Seiten. Unter [Verwaltung → Webseite](app:verwaltung/webseite) bestimmt ihr, welche dort stehen,
   unter welcher Adresse (z. B. `/ueber-uns`), welche im Menü und in welcher Reihenfolge. Impressum und
   Datenschutzerklärung können jetzt eigene Seiten sein.
+- **Webseite auf Englisch**: Ist Englisch in der App eingeschaltet, gibt es auch die Webseite auf Englisch, mit eigenen
+  Adressen (z. B. `/en/about-us`) und einem Wechsel der Sprache in der Kopfzeile. Eine Seite erscheint dort, sobald ihr Titel
+  unter [Einstellungen → Sprachen](app:einstellungen/sprachen) übersetzt ist. Online geht die englische Webseite, wenn es
+  Startseite, Impressum und Datenschutzerklärung auf Englisch gibt; [Verwaltung → Webseite](app:verwaltung/webseite) zeigt,
+  was noch fehlt.
 - **Webseite mit Kopfbild und Wahl für Suchmaschinen**: Unter [Verwaltung → Webseite](app:verwaltung/webseite) könnt ihr
   ein Bild für den Kopf der Startseite hochladen und je Seite festlegen, ob Suchmaschinen sie aufnehmen sollen. Seiten mit
   Ansprechpartnern bleiben von selbst draußen.

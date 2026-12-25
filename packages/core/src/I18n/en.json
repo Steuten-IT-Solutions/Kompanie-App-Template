@@ -5597,6 +5597,7 @@
     "other": "{count} linked documents"
   },
   "Achtung: Eingeschränkte {documents} sieht am Termin jeder mit dem internen Kalender.": "Note: restricted {documents} can be seen at the event by anyone with the internal calendar.",
+  "Adresse auf {language}": "Address in {language}",
   "Als Entwurf anlegen": "Create as draft",
   "Als Entwurf speichern": "Save as draft",
   "Wird öffentlich:": "Becomes public:",
@@ -5694,6 +5695,9 @@
   "Seiten mit Ansprechpartnern stehen von selbst nicht in Suchmaschinen wie Google, bis ihr das Häkchen „In Suchmaschinen“ setzt.": "By default, pages with contacts are not listed in search engines such as Google until you tick “In search engines”.",
   "Die letzte Sicherung außerhalb des Servers ist über {days} Tage alt. Bitte eine neue herunterladen oder Google Drive einschalten.": "The last backup outside the server is more than {days} days old. Please download a new one or switch on Google Drive.",
   "Angehakte Personen sind für Gäste ausgeblendet.": "Ticked people are hidden from guests.",
+  "Auf {language} fehlen noch Texte. Besucher sehen sie in der Basissprache.": "Some texts are still missing in {language}. Visitors see them in the base language.",
+  "Auf {language} ist die Webseite noch nicht online. Dort fehlt: {missing}.": "The website isn’t online in {language} yet. Still missing there: {missing}.",
+  "Auf {language} ist die Webseite online:": "The website is online in {language}:",
   "Bei {count} Personen geändert": {
     "one": "Changed for {count} person",
     "other": "Changed for {count} people"
@@ -5701,11 +5705,15 @@
   "Bei {name} darfst du „Für Gäste ausblenden“ nicht ändern.": "You may not change “Hide from guests” for {name}.",
   "Bitte 1 bis {max} Personen auswählen.": "Please select 1 to {max} people.",
   "Bitte angeben, ob die Person für Gäste ausgeblendet ist.": "Please state whether the person is hidden from guests.",
+  "Die Adresse „{slug}“ geht nicht: Unter ihr steht die Webseite in einer anderen Sprache.": "The address “{slug}” can’t be used: the website in another language is there.",
+  "Eine Seite gibt es in einer weiteren Sprache, sobald ihr Titel übersetzt ist. Übersetzt wird unter Einstellungen → Sprachen.": "A page exists in another language as soon as its title is translated. You translate under Settings → Languages.",
   "Für Gäste ausblenden": "Hide from guests",
   "Nicht öffentlich": "Not public",
   "Nur Personen, die für Gäste ausgeblendet sind": "Only people hidden from guests",
   "Wer nicht zur Kompanie gehört, sieht die Person dann nicht: weder in Listen noch mit Foto, auch nicht auf der Webseite. Bei Ämtern steht „Nicht öffentlich“ statt des Namens.": "Anyone who does not belong to the company then doesn’t see the person: neither in lists nor with a photo, and not on the website either. For offices, “Not public” appears instead of the name.",
   "für Gäste ausgeblendet": "hidden from guests",
+  "Noch nicht auf {language}": "Not in {language} yet",
+  "Weitere Sprachen": "Other languages",
   "{name} ist für Gäste ausgeblendet": "{name} is hidden from guests",
   "{name} ist für Gäste sichtbar": "{name} is visible to guests",
   "„Für Gäste ausblenden“ konnte nicht gespeichert werden, Gäste sehen die Person. Bitte in den Mitgliedsdetails nachtragen.": "“Hide from guests” could not be saved, guests can see the person. Please add it in the member details."

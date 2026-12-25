@@ -313,13 +313,15 @@ export interface WebsitePage {
   public: boolean;
   home: boolean;
   url: string;
+  /** Fassungen in weiteren Sprachen (sobald der Titel übersetzt ist); partly: es fehlen noch Texte */
+  versions: Record<string, { title: string; slug: string; url: string; partly: boolean }>;
 }
 /** Zum Speichern (PATCH /admin/website), jeweils optional; ohne slug bildet der Server ihn aus dem Titel */
 export interface WebsiteInput {
   home_page_id?: number | null;
   imprint_page_id?: number | null;
   privacy_page_id?: number | null;
-  pages?: { id: number; slug: string; menu: boolean; index: boolean | null }[];
+  pages?: { id: number; slug: string; menu: boolean; index: boolean | null; slugs?: Record<string, string> }[];
   /** Kennung eines hochgeladenen Bildes (POST /rich-images); null: ohne */
   header_image?: string | null;
 }
@@ -337,13 +339,15 @@ export interface WebsiteSettings {
   pages_enabled: boolean;
   /** Seiten der Webseite in der Reihenfolge des Menüs */
   site_pages: WebsitePage[];
+  /** Weitere Sprachen der App; missing: was dort noch keine Fassung hat und der Webseite in dieser Sprache fehlt */
+  languages: { locale: string; online: boolean; missing: ('home' | 'imprint' | 'privacy')[]; url: string }[];
   /** Seiten für Impressum und Datenschutz; null: der Link aus den Einstellungen gilt */
   imprint_page_id: number | null;
   privacy_page_id: number | null;
   /** online false: Es fehlt etwas (message), die Webseite zeigt nur einen Hinweis */
   legal: { imprint_url: string | null; privacy_url: string | null; online: boolean; message: string | null };
   /** Kurze Adressen (…/ueber-uns): short, wenn sie auf dem Server gehen; content: Regeln zum Eintragen von Hand */
-  addresses: { short: boolean; state: 'installed' | 'missing' | 'other' | 'not_writable' | 'root'; content: string };
+  addresses: { short: boolean; state: 'installed' | 'missing' | 'outdated' | 'other' | 'not_writable' | 'root'; content: string };
   /** Adresse der Webseite; null, wenn die App nicht in einem eigenen Ordner liegt */
   url: string | null;
   entry: {
