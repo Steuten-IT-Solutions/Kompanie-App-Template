@@ -354,6 +354,74 @@ try {
         usleep(100000);
     }
     $c->ok((int) $kdb->scalar('SELECT COUNT(*) FROM {board_messages} WHERE body = ?', ['Kpsa abgelaufen']) === 0, 'Cron löscht Nachrichten am Brett 30 Tage nach ihrem Ende');
+    // Zwei Aufrufe legen dieselbe Einstellung im selben Augenblick an: Keiner darf abbrechen (Deadlock in MySQL).
+    if (function_exists('pcntl_fork') && function_exists('posix_kill')) {
+        $setLog = $data . '-settings.log';
+        file_put_contents($setLog, '');
+        $setStart = microtime(true) + 0.3;
+        $setChildren = [];
+        for ($k = 0; $k < 3; $k++) {
+            $pid = pcntl_fork();
+            if ($pid === 0) {
+                try {
+                    // Eigener Kernel: Die Verbindung zur Datenbank gehört dem Elternprozess
+                    $own = new Kernel($app, new HttpContext([], ['HTTP_HOST' => "127.0.0.1:$port"], '/'));
+                    $settings = $own->settings();
+                    for ($i = 0; $i < 200; $i++) {
+                        usleep(max(0, (int) (($setStart + $i * 0.005 - microtime(true)) * 1e6)));
+                        $settings->set("test_gleichzeitig_$i", $k);
+                    }
+                    file_put_contents($setLog, "fertig\n", FILE_APPEND | LOCK_EX);
+                } catch (Throwable $e) {
+                    file_put_contents($setLog, $e->getMessage() . "\n", FILE_APPEND | LOCK_EX);
+                } finally {
+                    posix_kill((int) getmypid(), SIGKILL); // ohne Aufräumen: Server und Daten gehören dem Elternprozess
+                }
+            }
+            $setChildren[] = $pid;
+        }
+        foreach ($setChildren as $pid) {
+            pcntl_waitpid($pid, $status);
+        }
+        $setResult = (string) file_get_contents($setLog);
+        @unlink($setLog);
+        if (str_contains($setResult, 'SQLSTATE')) {
+            echo $setResult; // Ursache im Protokoll der CI
+        }
+        $c->ok($setResult === "fertig\nfertig\nfertig\n", 'Einstellung gleichzeitig angelegt: kein Aufruf bricht ab');
+        $c->ok((int) $kdb->scalar("SELECT COUNT(*) FROM {settings} WHERE name LIKE 'test_gleichzeitig_%'") === 200, 'Einstellung gleichzeitig angelegt: jede einmal da');
+        $kdb->execute("DELETE FROM {settings} WHERE name LIKE 'test_gleichzeitig_%'");
+    }
+    // Lässt sich der nächste Lauf nicht merken, laufen die schon reservierten Aufgaben trotzdem.
+    $noWrite = new class () implements \KompanieApp\Core\Port\Settings {
+        public function get(string $key, mixed $default = null): mixed
+        {
+            return $default;
+        }
+
+        public function fresh(string $key, mixed $default = null): mixed
+        {
+            return $default;
+        }
+
+        public function set(string $key, mixed $value): void
+        {
+            throw new RuntimeException('Test: Einstellung nicht schreibbar');
+        }
+
+        public function delete(string $key): void
+        {
+        }
+    };
+    $kdb->insert('tasks', ['name' => 'test_reserviert', 'interval_seconds' => 3600, 'next_run' => time() - 1]);
+    $kdb->execute('DELETE FROM {settings} WHERE name = ?', [KompanieApp\Standalone\PseudoScheduler::NEXT_SETTING]);
+    try {
+        $claimed = (new KompanieApp\Standalone\PseudoScheduler($kdb, $noWrite))->claimDue();
+    } catch (Throwable) {
+        $claimed = [];
+    }
+    $c->ok(in_array('test_reserviert', $claimed, true), 'Nächster Lauf nicht zu merken: reservierte Aufgabe läuft trotzdem');
+    $kdb->execute("DELETE FROM {tasks} WHERE name = 'test_reserviert'");
     // Umfragen (Issue #4): Der Cron führt die Erinnerung aus (bald endende Umfrage wird einmal als erinnert vermerkt).
     $pollTask = \KompanieApp\Core\Domain\PollService::TASK;
     $c->ok((int) $kdb->scalar('SELECT COUNT(*) FROM {tasks} WHERE name = ?', [$pollTask]) === 1, 'Umfragen: Erinnerung eingeplant');

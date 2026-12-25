@@ -64,6 +64,9 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 - **Umsortieren springt nicht mehr zurück**: Wer Rollen, Titel oder andere Listen mehrmals schnell hintereinander
   verschob, sah selten wieder eine ältere Reihenfolge. Der nächste Schritt ging dann von dort aus, und eine Verschiebung
   ging verloren.
+- **Geplante Aufgaben fallen nicht mehr aus**: In der eigenständigen Version mit MySQL oder MariaDB konnte eine geplante
+  Aufgabe, z. B. das Aufräumen am Schwarzen Brett, in seltenen Fällen ausfallen und kam erst beim nächsten Mal wieder
+  dran.
 - **Gleichzeitige Zu- und Absagen gehen nicht mehr verloren**: Antworteten zwei Personen im selben Augenblick auf
   Termine, konnte unter WordPress (und sonst mit MySQL oder MariaDB) selten eine Antwort mit „Es ist ein Fehler
   aufgetreten“ scheitern. Zu viele Zusagen für begrenzte Plätze gab es dadurch nicht.

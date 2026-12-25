@@ -37,12 +37,11 @@ final class SqlSettings implements Settings
     public function set(string $key, mixed $value): void
     {
         $json = (string) json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        $this->db->transaction(function () use ($key, $json): void {
-            if ($this->db->update('settings', ['value' => $json], ['name' => $key]) === 0
-                && $this->db->scalar('SELECT COUNT(*) FROM {settings} WHERE name = ?', [$key]) == 0) {
-                $this->db->insert('settings', ['name' => $key, 'value' => $json]);
-            }
-        });
+        // Eine Anweisung statt UPDATE und INSERT: Legen zwei Aufrufe denselben Wert zugleich an, bräche MySQL sonst einen
+        // davon ab (Deadlock).
+        $this->db->execute('INSERT INTO {settings} (name, value) VALUES (?, ?) ' . ($this->db->driver() === 'mysql'
+            ? 'ON DUPLICATE KEY UPDATE value = VALUES(value)'
+            : 'ON CONFLICT(name) DO UPDATE SET value = excluded.value'), [$key, $json]);
         $this->all ??= $this->load();
         $this->all[$key] = $value;
     }
