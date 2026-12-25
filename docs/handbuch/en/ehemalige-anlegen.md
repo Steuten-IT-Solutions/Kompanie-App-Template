@@ -13,6 +13,7 @@ Tap **Admin** at the bottom, then **Former members** and **+ Add former member**
 - **First name** and **Surname**.
 - **Reason for leaving**, **Left on** (for deceased members **Died on**), **Joining date** and **Founding member**.
 - **Birthday (optional)**, if your company uses {bereich.birthdays} and you may create members or maintain personal details, and **Photo (optional)**.
+- **Hide from guests**: not ticked at first. If ticked, guests and visitors who aren’t logged in don’t see the person; in the {bereich.offices}, **Not public** then appears instead of the name.
 - The **Add former member** button.
 
 ## Step by step

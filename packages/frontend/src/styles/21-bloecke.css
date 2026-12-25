@@ -868,3 +868,8 @@ fieldset.countdown-banner-photo > :not(legend, .toggle) {
 .settings-section > p.nav-order-title {
   margin-top: var(--space-4);
 }
+
+/* „Für Gäste ausblenden“ beim Mitglied: Abstand zur Rolle darunter */
+.guest-hidden-panel {
+  margin-bottom: 20px;
+}

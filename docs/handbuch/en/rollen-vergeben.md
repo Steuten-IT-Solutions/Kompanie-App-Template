@@ -16,6 +16,7 @@ You only see the parts you have the permission for:
 - **Forgotten password? Create a new initial password** (for those who may create members). For a member without access, **Set up access** is shown here instead.
 - **View the app as …**: shows the app with this person’s permissions, all their roles combined (only for {rolle.admin} accounts, not for {rolle.admin} accounts and not on your own page; more in the handbook under “View the app as a role”).
 - **Former member** with **Enter as former member …** (for those who may manage former members).
+- **Hide from guests**: the tick that keeps guests from seeing the person (see [A member’s page](seite:mitglied-uebersicht); for those who may create members, for former members also for those who may manage former members).
 - **Account** with username, email and mobile number, **Edit details**, **Export data (access request)** and **Delete account** (for those who may create members; those who only see accounts see username and email without editing and deleting). On your own page **Delete account** is missing.
 
 ## Step by step

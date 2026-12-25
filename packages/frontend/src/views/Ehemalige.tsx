@@ -34,6 +34,7 @@ import {
 } from '../memberSort';
 import { sources } from '../viewData';
 import { confirmAsk } from '../ask';
+import { GuestHiddenBadge, GuestHiddenField, guestHiddenLabel, GuestHiddenSheet } from '../guestHidden';
 import { t, tn } from '../i18n';
 
 const sec = brand.labels.sections;
@@ -60,11 +61,15 @@ export function formerSummary(f: Pick<FormerInfo, 'reason' | 'joined_on' | 'foun
  * Verwaltung → Ehemalige (manage_former): ausgetretene, verstorbene und sonst ausgeschiedene Personen mit ihren Daten.
  * Antippen öffnet die Seite der Person wie in der Mitgliederliste.
  */
-export function FormerList() {
+export function FormerList({ onToast }: { onToast: (msg: string) => void }) {
   const { data, error, loading, reload } = useAsync(sources.formerMembers.load, sources.formerMembers.deps, sources.formerMembers.key);
   // Suche und Filter: beim Zurückkommen aus einer Person wie verlassen, wie in der Mitgliederliste.
   const [query, setQuery] = useEntryState('former-admin-query', '');
   const [reason, setReason] = useEntryState<FormerReason | ''>('former-admin-reason', '');
+  // Nur Personen, die für Gäste ausgeblendet sind (ältere Server: Angabe fehlt)
+  const [onlyHidden, setOnlyHidden] = useEntryState('former-admin-guest-hidden', false);
+  const knowsHidden = (data ?? []).some((f) => f.guest_hidden !== undefined);
+  const [hiding, setHiding] = useState(false);
   // Filter und Sortierung zunächst eingeklappt, wie in der Mitgliederliste.
   const [filtersOpen, setFiltersOpen] = useEntryState('former-admin-filters', false);
   // Wie die Mitgliederliste (gemerkt je Gerät); gemerkt nach Punkten gilt hier der Nachname.
@@ -77,11 +82,16 @@ export function FormerList() {
   const list = useMemo(
     () =>
       sortMembers(
-        (data ?? []).filter((f) => f.name.toLowerCase().includes(query.trim().toLowerCase()) && (reason === '' || f.reason === reason)),
+        (data ?? []).filter(
+          (f) =>
+            f.name.toLowerCase().includes(query.trim().toLowerCase()) &&
+            (reason === '' || f.reason === reason) &&
+            (!knowsHidden || !onlyHidden || !!f.guest_hidden),
+        ),
         order,
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data, query, reason, order.sort, order.dir],
+    [data, query, reason, knowsHidden, onlyHidden, order.sort, order.dir],
   );
   const withPhotos = (data ?? []).some((f) => f.photo_url);
 
@@ -106,7 +116,15 @@ export function FormerList() {
         <button className="btn" onClick={() => navigate('verwaltung/ehemalige/neu')}>
           {t('+ Ehemalige Person anlegen')}
         </button>
+        {knowsHidden && (
+          <button className="btn btn-secondary guest-hidden-open" onClick={() => setHiding(true)}>
+            {guestHiddenLabel()}
+          </button>
+        )}
       </div>
+      {hiding && data && (
+        <GuestHiddenSheet people={sortMembers(data, order)} onClose={() => setHiding(false)} onChanged={reload} onToast={onToast} />
+      )}
       <input
         className="search"
         type="search"
@@ -124,7 +142,7 @@ export function FormerList() {
       >
         {t('Filter und Sortierung')}
         {/* Hinweis am eingeklappten Bereich, damit ein gesetzter Filter nicht übersehen wird (die Sortierung zählt nicht). */}
-        {reason !== '' && <span className="badge badge-role">{t('aktiv')}</span>}
+        {(reason !== '' || (knowsHidden && onlyHidden)) && <span className="badge badge-role">{t('aktiv')}</span>}
         <span className="member-filters-arrow" aria-hidden="true">
           ›
         </span>
@@ -175,6 +193,12 @@ export function FormerList() {
             </button>
           </div>
         </div>
+        {knowsHidden && (
+          <label className="toggle">
+            <input type="checkbox" checked={onlyHidden} onChange={(e) => setOnlyHidden(e.target.checked)} />
+            {t('Nur Personen, die für Gäste ausgeblendet sind')}
+          </label>
+        )}
       </div>
       <ul className="card-list">
         {list.map((f) => (
@@ -183,6 +207,7 @@ export function FormerList() {
             <div className="row-main">
               <div className="row-title">
                 <RowOpen>{listName(f, order.sort)}</RowOpen>
+                {f.guest_hidden && <GuestHiddenBadge />}
               </div>
               <div className="row-sub">
                 {formerSummary(f)}
@@ -361,6 +386,7 @@ export function NewFormer() {
   const [former, setFormer] = useState<FormerInput>(emptyFormer);
   const [birthday, setBirthday] = useState(emptyBirthday());
   const [photo, setPhoto] = useState<PreparedPhoto | null>(null);
+  const [guestHidden, setGuestHidden] = useState(false);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [created, setCreated] = useState<CreatedFormer | null>(null);
@@ -381,6 +407,7 @@ export function NewFormer() {
           left_on: former.left_on.trim(),
           ...(bday ? { birthday: birthdayString(bday) } : {}),
           ...(photo ? { photo: photo.file } : {}),
+          ...(guestHidden ? { guest_hidden: true } : {}),
         }),
       );
     } catch (err) {
@@ -423,6 +450,7 @@ export function NewFormer() {
             setFormer(emptyFormer());
             setBirthday(emptyBirthday());
             setPhoto(null);
+            setGuestHidden(false);
           }}
         >
           {t('Weitere Person')}
@@ -441,6 +469,7 @@ export function NewFormer() {
       </button>
       <NameFields value={name} onChange={setName} />
       <FormerFields value={former} onChange={setFormer} />
+      <GuestHiddenField checked={guestHidden} onChange={setGuestHidden} />
       {canEnterFormerBirthdays() && (
         <fieldset className="fieldset new-member-birthday">
           <legend>{t('Geburtstag (optional)')}</legend>

@@ -35,7 +35,7 @@ trait InventoryRoutes
                         throw ApiError::invalid(I18n::t('days: Zahl der Tage von 0 bis 366.'));
                     }
                 }
-                return $a->birthdays()->list($days);
+                return $a->guestHidden()->filter($a->authContext->currentUser(), $a->birthdays()->list($days), 'user_id');
             }, 'birthdays', $denyView),
             // Geburtsdatum anderer: gehört zu den persönlichen Angaben (manage_personal)
             new Route('PUT', '/members/{id}/birthday', Cap::ManagePersonal, fn (Request $r) => ['birthday' => $a->birthdays()->saveFor($this->user(), $r->id(), $r->body)], 'birthdays', $denyPersonal),

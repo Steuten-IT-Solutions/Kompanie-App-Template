@@ -11,6 +11,7 @@ Tap **Admin** at the bottom and then **Former members**.
 ## What you see here
 - **Counter** at the top: how many have left, died or departed for another reason.
 - **+ Add former member**: enter someone who left before the app existed (see [Add former member](seite:ehemalige-anlegen)). From there you can also import many at once.
+- **Hide from guests**: hides several former members from guests at once, as in the [member list](seite:mitgliederliste). They then carry the badge **hidden from guests**; under **Filter and sorting** you can show only them.
 - **Search …**: filters the list by name.
 - **Filter and sorting**: collapsed at first. In it you filter by reason under **All reasons** and sort by **Surname**, **First name**, **Joining date** or **Leaving date**, with **Order** next to it. If a filter is set, **active** is shown next to it.
 - **The list**: per person the name, below it “Founding member”, joining and leaving, as far as entered, and open {bereich.penalties} if you can see them.
@@ -54,6 +55,7 @@ The personal details deleted are: address, mobile number, email address, login (
 ## Good to know
 - If the person still has equipment from the {bereich.inventory}, a note appears when marking them, e.g. “Still has 4 pieces of equipment.” You can still mark them; take the equipment back in the {bereich.inventory}.
 - For deceased members, **left** or **Died on** is the date of death.
+- If the person was hidden from guests, they stay hidden as a former member, after being readmitted and when the retention period deletes their details. For a single person you change this on their page under **Account and role**.
 - Afterwards the person no longer has a role: they are no longer in the member list or in the public list of {rolle.member} accounts, get no notifications, don’t take part in {bereich.polls} and no longer appear in the {bereich.birthdays}. They are logged out on all devices and can no longer log in.
 - If {bereich.penalties} are still open, the app points this out first. They stay open and are also shown in the list of former members.
 - Current {bereich.offices} end with the departure, including those with the **Honour** tick. The end is the year of **Left on**; if it is empty, the current year. If the departure is before the start of a term, it ends in the year it started. Single years and terms that have already ended stay as they are. Nothing is deleted: the terms stay with the person in the timeline.

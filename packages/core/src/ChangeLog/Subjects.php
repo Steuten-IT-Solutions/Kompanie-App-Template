@@ -211,6 +211,8 @@ final class Subjects
             'POST /members/{id}/password' => $password,
             'PUT /members/{id}/join-year' => $member,
             'DELETE /members/{id}/join-year' => $member,
+            'PUT /members/{id}/guest-hidden' => $member,
+            'PUT /members/guest-hidden' => new Subject($member->load, Subject::fromBody('ids')),
             'PUT /members/{id}/birthday' => $member,
             'DELETE /members/{id}/birthday' => $member,
             'PUT /members/{id}/rank' => $member,
@@ -788,6 +790,7 @@ final class Subjects
         $fields['Geburtsdatum'] = $birthday === null ? null : sprintf('%02d.%02d.%s', $birthday['day'], $birthday['month'], $birthday['year'] ?? '');
         $join = $this->app->joinYears()->repository()->find($id);
         $fields['Eintritt'] = $join === null ? null : ($join['joined_on'] !== '' ? $join['joined_on'] : (string) $join['year']);
+        $fields['Für Gäste ausgeblendet'] = $this->app->guestHidden()->isHidden($id);
         $admission = $this->app->admissions()->statusOf($id);
         $fields['Anwärter seit'] = $admission['since'] ?? null;
         $former = $this->app->formerMembers()->repository()->find($id);

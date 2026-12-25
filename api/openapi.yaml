@@ -4248,7 +4248,7 @@ paths:
         Nur für Mitglieder (Recht `member`; Gäste und Anwärter → 403) und nur die Geburtstage von Mitgliedern, die
         „Anderen Mitgliedern zeigen“ eingeschaltet haben. Sortiert nach `days_until` (heute = 0, „heute“ in der Zeitzone
         der Kompanie), dann Name. Das Geburtsjahr steht nie in der Antwort; `age` nur mit Jahr und „Alter anzeigen“.
-        Der 29.02. gilt in Jahren ohne Schalttag am 28.02.
+        Der 29.02. gilt in Jahren ohne Schalttag am 28.02. Für Gäste ausgeblendete Personen fehlen bei Gästen.
       x-capability: view_birthdays
       parameters:
         - name: days
@@ -5724,6 +5724,7 @@ paths:
       description: |
         Bereich `companies` aus → 403 `feature_disabled`. Ohne Anmeldung die Rechte der Rolle guest. `members` und
         `member_count` nur mit Bereich Mitgliederliste und Recht view_directory, `member_ids` nur mit view_company_members (`manage_companies` setzt es voraus).
+        Für Gäste ausgeblendete Personen fehlen bei Gästen, auch in `member_count`.
       x-capability: 'view_companies oder view_company_members'
       responses:
         '200':
@@ -6559,7 +6560,8 @@ paths:
         eigenen Rollen nur mit dem internen Kalender), keine Gast-Konten. Nur Namen und Foto, mit Bereich Dienstgrade auch
         den Dienstgrad, mit Bereich Titel die Titel; nie Rollen, Punkte, Strafen oder Kontodaten. Geburtstag (mit Bereich
         Geburtstage) nur, soweit die Person ihn dem Betrachter zeigt (`ProfileVisibility`), sonst null. Eintritt für alle.
-        Sortiert nach Anzeigename. Bereich aus → 403 `feature_disabled`.
+        Sortiert nach Anzeigename. Für Gäste ausgeblendete Personen (`PUT /members/{id}/guest-hidden`) fehlen bei Gästen.
+        Bereich aus → 403 `feature_disabled`.
       security: []
       responses:
         '200':
@@ -6579,7 +6581,7 @@ paths:
       description: |
         Gleiche Rechte wie `GET /directory` (öffentlich, Issue #112). Anzahl der Personen dieser Liste je Gruppe wie im
         Zähler der Anwesenheit (Einstellungen → Rollen, `GET /attendance/groups`), ohne Gäste. Nur die Summen, keine Rolle
-        je Person; Gruppen ohne Personen fehlen.
+        je Person; Gruppen ohne Personen fehlen. Für Gäste ohne die für sie ausgeblendeten Personen.
       security: []
       responses:
         '200':
@@ -6606,7 +6608,7 @@ paths:
         Gleiche Rechte wie `GET /directory` (öffentlich, mit dem Bereich directory). Alle als ehemalig eingetragenen
         Personen (`GET /members/former`) mit denselben Angaben wie in der Mitgliederliste, dazu nur Gründungsmitglied,
         Eintritt und Ausscheiden (wie eingetragen: ganzes Datum oder nur das Jahr); nie der Grund, Punkte oder Strafen.
-        Ohne feste Reihenfolge.
+        Ohne feste Reihenfolge. Für Gäste ausgeblendete Personen fehlen bei Gästen.
         Bereich aus → 403 `feature_disabled`.
       security: []
       responses:
@@ -6628,7 +6630,8 @@ paths:
         Für alle, auch ohne Anmeldung. Ämter in der Reihenfolge ihrer Gruppen (ohne Gruppe zuletzt); Amtszeiten laufende
         zuerst, dann nach Beginn absteigend. Inhaber mit `user_id` und `photo_url` nur, wenn sie in der Mitgliederliste
         stehen oder ehemalig sind (Bereich directory); wer `manage_offices` hat, sieht alle Konten, jede Person ihr eigenes. `title_id` und
-        `linked_title` nur mit `manage_offices`. Bereich aus → 403 `feature_disabled`.
+        `linked_title` nur mit `manage_offices`. Für Gäste ausgeblendete Personen heißen bei Gästen „Nicht öffentlich“
+        (`hidden`). Bereich aus → 403 `feature_disabled`.
       security: []
       responses:
         '200':
@@ -7684,6 +7687,7 @@ paths:
                   description: Foto (optional), vorab geprüft wie bei `PUT /members/{id}/photo`
                   allOf:
                     - $ref: '#/components/schemas/PhotoFile'
+                guest_hidden: { type: boolean, description: 'Für Gäste ausblenden (wie `PUT /members/{id}/guest-hidden`)' }
       responses:
         '201':
           description: Angelegt
@@ -8122,6 +8126,73 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
 
+  /members/{id}/guest-hidden:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      tags: [Verwaltung]
+      summary: Eine Person für Gäste ausblenden oder wieder zeigen
+      description: |
+        Gäste (ohne Anmeldung oder mit einem Konto, das weder Mitglied noch Anwärter ist und kein Recht der Verwaltung hat)
+        sehen eine ausgeblendete Person nicht: nicht in `/directory`, `/directory/former`, `/directory/counts` und
+        `/companies`, nicht mit Foto. Bei Ämtern, Brett und Umfragen steht „Nicht öffentlich“ statt des Namens. Ohne Eintrag
+        ist jede Person zu sehen. Wer kein Admin ist, nur bei Konten, die er verwalten darf (wie `PUT /members/{id}/photo`).
+      x-capability: create_users (bei Ehemaligen auch manage_former)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hidden]
+              properties:
+                hidden: { type: boolean, description: 'true: für Gäste ausblenden' }
+      responses:
+        '200':
+          description: Gespeichert
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [guest_hidden]
+                properties:
+                  guest_hidden: { type: boolean }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /members/guest-hidden:
+    put:
+      tags: [Verwaltung]
+      summary: Mehrere Personen auf einmal für Gäste ausblenden oder wieder zeigen
+      description: |
+        Wie `PUT /members/{id}/guest-hidden` für höchstens 500 Personen. Erst werden alle geprüft; darf die Person eine davon
+        nicht ändern, wird keine geändert.
+      x-capability: create_users (bei Ehemaligen auch manage_former)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids, hidden]
+              properties:
+                ids: { type: array, minItems: 1, maxItems: 500, items: { type: integer } }
+                hidden: { type: boolean, description: 'true: für Gäste ausblenden' }
+      responses:
+        '200':
+          description: Gespeichert
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [updated]
+                properties:
+                  updated: { type: integer, description: Anzahl der Personen }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
   /members/{id}/birthday:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -8228,6 +8299,7 @@ paths:
                     Ohne Zugang anlegen (z. B. für Chroniken): gewöhnliches Konto mit einem Passwort, das niemand erfährt; kein
                     Startpasswort in der Antwort. Zugang später mit `POST /members/{id}/password` oder beim Freigeben einer
                     Anfrage (`POST /registrations/{id}/approve` mit `user_id`).
+                guest_hidden: { type: boolean, description: 'Für Gäste ausblenden (wie `PUT /members/{id}/guest-hidden`)' }
       responses:
         '201':
           description: Angelegt
@@ -8348,6 +8420,8 @@ paths:
                   description: Kompanien statt der aus der Anfrage (alle der Liste, auch ehemalige); anders als in der Anfrage nur mit manage_companies
                   type: array
                   items: { type: integer }
+                guest_hidden:
+                  { type: boolean, description: 'true: für Gäste ausblenden; false ändert nichts (auch nicht bei user_id)' }
       responses:
         '200':
           description: Freigegeben
@@ -8460,6 +8534,7 @@ paths:
                       birthday: { $ref: '#/components/schemas/BirthdayString' }
                       photo: { $ref: '#/components/schemas/PhotoFile' }
                       no_access: { type: boolean, description: 'Ohne Zugang anlegen wie bei `POST /users`; kein Startpasswort' }
+                      guest_hidden: { type: boolean, description: 'Für Gäste ausblenden wie bei `POST /users`' }
       responses:
         '201':
           description: Ergebnis je Person (angelegt mit Startpasswort bzw. ohne Zugang oder mit Grund nicht)
@@ -11462,7 +11537,7 @@ components:
             description: 'Inhalt aus Blöcken, nur die für die Person sichtbaren (members-Blöcke nur mit view_board bzw. view_board_history). Ältere Nachrichten: ein Textblock aus text.',
           }
         excerpt: { type: string, description: 'Reiner Textauszug aller sichtbaren Blöcke' }
-        author_name: { type: [string, 'null'], description: '„gelöschtes Konto“, wenn das Konto des Verfassers gelöscht wurde' }
+        author_name: { type: [string, 'null'], description: '„gelöschtes Konto“, wenn das Konto des Verfassers gelöscht wurde; „Nicht öffentlich“ für Gäste, wenn er für sie ausgeblendet ist' }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time, description: 'Wechselt, wenn sich Titel, Inhalt oder Anhänge ändern' }
         expires_at: { type: string, format: date-time, description: 'Sichtbar bis (UTC); standardmäßig 24 Stunden nach created_at' }
@@ -13900,6 +13975,9 @@ components:
         no_access:
           description: 'Mitglied ohne Zugang (meldet sich noch nicht an, z. B. für Chroniken angelegt); nur mit Recht view_accounts, auch in GET /members/{id}'
           type: boolean
+        guest_hidden:
+          description: 'Für Gäste ausgeblendet; nur mit Recht view_accounts, in GET /members/{id} auch mit manage_former'
+          type: boolean
         email_editable:
           description: 'Darf die anfragende Person die E-Mail-Adresse mit `PUT /members/{id}/personal` ändern; nur in GET /members/{id} mit view_personal'
           type: boolean
@@ -14130,6 +14208,7 @@ components:
             photo_url: { type: [string, 'null'] }
             points: { type: [number, 'null'] }
             open_cents: { type: [integer, 'null'] }
+            guest_hidden: { type: boolean, description: 'Für Gäste ausgeblendet; nur in GET /members/former' }
 
     FormerImportResult:
       type: object
@@ -14933,6 +15012,11 @@ components:
       required: [name]
       properties:
         name: { type: string, description: 'Anzeigename des Kontos, sonst der gespeicherte Name (auch nach dem Löschen des Kontos)' }
+        hidden:
+          type: boolean
+          description: >-
+            Nur für Gäste und nur, wenn die Person für Gäste ausgeblendet ist: `name` ist dann „Nicht öffentlich“, die übrigen
+            Angaben zur Person fehlen
         user_id: { type: integer, description: 'Nur bei Personen der Mitgliederliste, für manage_offices und das eigene Konto' }
         photo_url: { $ref: '#/components/schemas/PhotoUrl' }
         image_uid:

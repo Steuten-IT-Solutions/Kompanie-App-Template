@@ -57,6 +57,8 @@ export interface OfficeGroupTermInput {
 export interface OfficeHolder {
   name: string;
   user_id?: number | null;
+  /** Für Gäste ausgeblendet: name ist „Nicht öffentlich“, ohne Konto und Foto (nur für Gäste gesetzt) */
+  hidden?: boolean;
   /** Foto des Kontos bzw. bei freien Namen das eigene Foto (Issue #283) */
   photo_url?: string | null;
   /** Nur für die Pflege: Kennung des Fotos eines freien Namens */

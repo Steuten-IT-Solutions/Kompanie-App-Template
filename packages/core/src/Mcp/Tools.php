@@ -166,14 +166,14 @@ final class Tools
             self::tool('get_my_equipment', 'Get my equipment', 'Inventory items currently issued to the person.', 'GET', '/me/equipment', false, true, $listOnly),
             self::tool('list_my_passive_members', 'List my passive members', 'Passive members the person looks after.', 'GET', '/me/passive-members', false, true, $listOnly),
             self::tool('list_my_bug_reports', 'List my bug reports', 'Bug reports the person sent from the app and their state.', 'GET', '/reports/mine', false, true, $listOnly, Areas::GENERAL),
-            self::tool('list_members_admin', 'List members (administration)', 'Members as in the administration with role, rank, titles and the join date. all true adds accounts without member role; candidates true lists candidates. E-mail addresses come with get_member or get_account.', 'GET', '/members', false, true, self::object($limit + [
+            self::tool('list_members_admin', 'List members (administration)', 'Members as in the administration with role, rank, titles, the join date and whether the person is hidden from guests (guest_hidden). all true adds accounts without member role; candidates true lists candidates. E-mail addresses come with get_member or get_account.', 'GET', '/members', false, true, self::object($limit + [
                 'all' => ['type' => 'boolean', 'description' => 'Also accounts without member role (needs the permission to see accounts).'],
                 'candidates' => ['type' => 'boolean', 'description' => 'Candidates instead of members.'],
             ]), Areas::ACCOUNTS),
             self::tool('get_member', 'Get member', 'Details of one member as in the administration; e-mail, phone and address only with the permission for personal data.', 'GET', '/members/{id}', false, false, self::object($id('Account id (from list_members_admin).'), ['id']), Areas::ACCOUNTS),
             self::tool('get_members', 'Get several members', 'Details of up to 25 members at once, like get_member.', 'GET', '/members/details', false, false, self::object(['ids' => ['type' => 'string', 'pattern' => '^\d+(,\d+)*$', 'description' => 'Account ids separated by commas, at most 25.']], ['ids']), Areas::ACCOUNTS),
             self::tool('get_account', 'Get account', 'Account of a person: name, login and the e-mail address of the login; phone only with the permission for personal data.', 'GET', '/members/{id}/account', false, false, self::object($id('Account id.'), ['id']), Areas::ACCOUNTS),
-            self::tool('list_former_members_admin', 'List former members (administration)', 'Former members with dates as in the administration.', 'GET', '/members/former', false, true, $listOnly, Areas::ACCOUNTS),
+            self::tool('list_former_members_admin', 'List former members (administration)', 'Former members with dates and whether they are hidden from guests (guest_hidden), as in the administration.', 'GET', '/members/former', false, true, $listOnly, Areas::ACCOUNTS),
             self::tool('get_jubilee_settings', 'Get jubilee settings', 'Which membership years count as jubilees and their honors.', 'GET', '/jubilees/settings', false, false, $none, 'directory'),
             self::tool('get_directory_counts', 'Get member counts', 'Number of members per group in the member directory.', 'GET', '/directory/counts', false, false, $none),
             self::tool('list_calendar_entries', 'List calendar entries kept in the app', 'Upcoming entries of the internal calendar kept in the app with their numeric ids (for update_calendar_entry).', 'GET', '/calendar/entries', false, true, $listOnly),
@@ -339,6 +339,9 @@ final class Tools
                 'paid_on' => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$', 'description' => 'Payment date YYYY-MM-DD.'],
                 'method' => ['type' => 'string', 'description' => 'Payment method as set up in the app (e.g. Bar, SEPA).'],
             ], ['id', 'year', 'amount_cents', 'paid_on', 'method'])),
+            self::tool('set_member_guest_hidden', 'Hide or show person for guests', 'Hides one person from guests (people without login or without membership) or shows the person to them again. Hidden: missing in the public member lists, companies and birthdays, no photo, and "not public" instead of the name in the offices, also on the website. Members still see the person. Only change it when the person who runs the administration asks for it; showing a person again needs their consent to be public.', 'PUT', '/members/{id}/guest-hidden', true, false, self::object($id('Account id (from list_members_admin or list_former_members_admin).') + [
+                'hidden' => ['type' => 'boolean', 'description' => 'true hides the person from guests, false shows the person.'],
+            ], ['id', 'hidden']), Areas::ACCOUNTS),
             self::tool('approve_registration', 'Approve access request', 'Approves an open access request with the default role (never admin). With user_id the request is joined to an existing member without access.', 'POST', '/registrations/{id}/approve', true, false, self::object($id('Id of the request (from list_registrations).') + [
                 'user_id' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Existing member without access to connect.'],
             ], ['id']), Areas::ACCOUNTS),

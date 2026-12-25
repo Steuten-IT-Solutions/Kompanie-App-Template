@@ -15,6 +15,7 @@ import { BrowseCard, BrowseList } from '../browseCard';
 import { navigate } from '../router';
 import { NewAccountRole } from './Konten';
 import { confirmAsk } from '../ask';
+import { GuestHiddenField } from '../guestHidden';
 import { t, tn } from '../i18n';
 
 /** Suche und Filter der Liste, gemerkt bis zum Neuladen (zurück von der Karte steht die Liste wie zuvor). */
@@ -228,6 +229,7 @@ function RequestCard({
   const linkName = noAccess.find((p) => String(p.id) === linkTo)?.name ?? matches.find((m) => String(m.id) === linkTo)?.name;
   // Admin nie über eine Anfrage (wie der Server)
   const roles = newAccountRoles().filter((x) => x.key !== 'admin');
+  const [guestHidden, setGuestHidden] = useState(false);
   const [level, setLevel] = useState<Level>(roles.some((x) => x.key === defaultRole) ? defaultRole : 'member');
   const [username, setUsername] = useState(r.username);
   const chosen = (r.companies ?? []).map((c) => c.id);
@@ -269,6 +271,7 @@ function RequestCard({
       const changed = {
         ...(username.trim() !== r.username ? { username: username.trim() } : {}),
         ...(companyChoices && companiesChanged ? { company_ids: companyIds } : {}),
+        ...(guestHidden ? { guest_hidden: true } : {}),
       };
       const res = await api.approveRegistration(r.id, linkTo ? { user_id: Number(linkTo), ...changed } : { level, ...changed });
       const name = res.member.name;
@@ -277,7 +280,7 @@ function RequestCard({
         parts.push(t('{companies} zugeordnet', { companies: res.companies.map((c) => c.name).join(', ') }));
       }
       if (res.mailed) parts.push(t('per Mail informiert'));
-      return parts.join(', ');
+      return parts.join(', ') + (res.member.warning ? `. ${res.member.warning}` : '');
     });
   };
   const reject = () =>
@@ -406,6 +409,7 @@ function RequestCard({
         ) : (
           <NewAccountRole label={t('Rolle')} value={level} onChange={setLevel} roles={roles} />
         )}
+        <GuestHiddenField checked={guestHidden} onChange={setGuestHidden} />
         {rejecting && (
           <label className="field">
             <span>{withMail ? t('Begründung (freiwillig, steht in der Mail)') : t('Begründung (freiwillig)')}</span>

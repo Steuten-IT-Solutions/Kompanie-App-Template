@@ -1172,6 +1172,21 @@ $body = (string) preg_replace('#<(style|script)\b.*?</\1>#s', '', do_shortcode('
 $c->ok(str_contains($body, 'class="ka-mitglied-leer"') && !str_contains($body, 'ka-mitglied-platzhalter'), 'Bild aus der Mediathek gelöscht: wieder die Anfangsbuchstaben');
 $c->ok(KompanieApp\WordPress\SettingsPage::applyMembersPlaceholder($app, ['remove' => '1'])[1] === false
     && $app->settings->get(KompanieApp\WordPress\Shortcodes::MEMBERS_PLACEHOLDER) === null, 'Platzhalterbild entfernt');
+// „Für Gäste ausblenden“: auf der Webseite fehlt die Person auch dann, wenn ein Mitglied oder Admin die Seite ansieht (Seiten
+// können zwischengespeichert werden).
+$photoUrl = esc_url((string) $app->memberPhotos()->urls(480)[$member]);
+$adminUser = $app->users->find($admin);
+$app->guestHidden()->setFor($adminUser, [$member], true);
+foreach ([0 => 'ohne Anmeldung', $admin => 'als Admin'] as $viewer => $label) {
+    wp_set_current_user($viewer);
+    $html = do_shortcode('[kompanie_mitglieder]');
+    $c->ok(str_contains($html, 'class="ka ka-mitglieder"') && !str_contains($html, esc_html($memberName)) && !str_contains($html, $photoUrl), "[kompanie_mitglieder] $label: ausgeblendete Person fehlt mit Name und Foto");
+    $html = do_shortcode('[kompanie_aemter]');
+    $c->ok(str_contains($html, 'Kpwp Kapitän') && str_contains($html, 'Nicht öffentlich') && str_contains($html, 'seit 2020 · Kpwp Zusatz') && !str_contains($html, esc_html($memberName)) && !str_contains($html, $photoUrl), "[kompanie_aemter] $label: Amt und Jahre bleiben, statt des Namens „Nicht öffentlich“");
+}
+$app->guestHidden()->setFor($adminUser, [$member], false);
+wp_set_current_user(0);
+$c->ok(str_contains(do_shortcode('[kompanie_mitglieder]'), esc_html($memberName)), 'Haken weg: Person wieder auf der Webseite');
 $app->features()->update(['offices' => false, 'directory' => false]);
 $c->ok(do_shortcode('[kompanie_aemter]') === '' && do_shortcode('[kompanie_mitglieder]') === '', 'Bereich aus: keine Ausgabe');
 $app->features()->update(['offices' => true, 'directory' => true]);

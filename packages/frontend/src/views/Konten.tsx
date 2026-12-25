@@ -24,6 +24,7 @@ import { BirthdayFields, birthdayString, canEnterBirthdays, emptyBirthday, readB
 import { PhotoPicker, type PreparedPhoto } from '../memberPhoto';
 import { downloadPersonalData } from '../personalData';
 import { confirmAsk } from '../ask';
+import { GuestHiddenField } from '../guestHidden';
 import { t, tn } from '../i18n';
 
 /** Zugangsdaten als Text zum Weitergeben, mit dem Link zur Installationsanleitung (Issue #24). */
@@ -129,7 +130,14 @@ export function Credentials({
   );
 }
 
-type Row = NewPerson & { points: string; bday: BirthdayValue; picture: PreparedPhoto | null; postal: Address; noAccess: boolean };
+type Row = NewPerson & {
+  points: string;
+  bday: BirthdayValue;
+  picture: PreparedPhoto | null;
+  postal: Address;
+  noAccess: boolean;
+  guestHidden: boolean;
+};
 
 /**
  * Rolle neuer Konten: die Rollen, die der Anlegende vergeben darf (newAccountRoles: Mitglied, die Rollen „für neue Konten“,
@@ -210,6 +218,7 @@ const emptyRow = (): Row => ({
   bday: emptyBirthday(),
   picture: null,
   noAccess: false,
+  guestHidden: false,
 });
 
 /**
@@ -253,6 +262,7 @@ export function BulkNewMembers({ canPoints }: { canPoints: boolean }) {
         ...(points && Number(r.points) > 0 ? { initial_points: Number(r.points), initial_points_date: date } : {}),
         ...(bday ? { birthday: birthdayString(bday) } : {}),
         ...(r.noAccess ? { no_access: true } : {}),
+        ...(r.guestHidden ? { guest_hidden: true } : {}),
       });
     }
     if (people.length === 0) return setFormError(t('Bitte mindestens einen Namen eintragen.'));
@@ -343,6 +353,7 @@ export function BulkNewMembers({ canPoints }: { canPoints: boolean }) {
             <input type="checkbox" checked={r.noAccess} onChange={(e) => update(i, { noAccess: e.target.checked })} />
             {t('Ohne Zugang (meldet sich noch nicht an)')}
           </label>
+          <GuestHiddenField checked={r.guestHidden} onChange={(guestHidden) => update(i, { guestHidden })} />
           <div className="field-row">
             {!r.noAccess && (
               <label className="field">

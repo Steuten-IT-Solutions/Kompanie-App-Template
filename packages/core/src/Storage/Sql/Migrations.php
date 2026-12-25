@@ -2928,6 +2928,24 @@ WHERE title IS NULL",
                     'ALTER TABLE {app_pages} ADD COLUMN draft TEXT DEFAULT NULL',
                 ],
             ],
+            // „Für Gäste ausblenden“ je Person (Domain\GuestHiddenService): ein Eintrag = ausgeblendet.
+            97 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {guest_hidden} (
+  user_id bigint(20) unsigned NOT NULL,
+  updated_by bigint(20) unsigned NOT NULL DEFAULT 0,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY  (user_id)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {guest_hidden} (
+  user_id INTEGER PRIMARY KEY,
+  updated_by INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL
+)',
+                ],
+            ],
         ];
     }
 

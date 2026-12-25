@@ -15,6 +15,7 @@ Tap a name to open the request. At the top, **‹ All requests** takes you back 
 - **Link to a member without access?**: only if there are members without access. The app suggests who might match, with the reason (**same email address**, **same name** or **similar name**). Below it you can choose any other member without access.
 - **Assign company**: only with the {bereich.companies} section and the permission **Manage {bereich.companies}**. The company from the request is preselected. The section is closed and only shows the selected companies; if the person chose **No company** or **Passive**, it says **none selected** with their choice. Tap **Assign company** to see all companies and change the selection. Without this permission, **Approval** only says that the person will be assigned to the chosen company.
 - **Approval**: the **Username** (you can change it), the **Role** (the roles you may give when creating, as when creating a member; preselected is the role an {rolle.admin} has set for this; {rolle.admin} can never be given here), **Approve** and **Decline …**.
+- **Hide from guests**: not ticked at first. If ticked, guests and visitors who aren’t logged in don’t see the person after approval (see [A member’s page](seite:mitglied-uebersicht)). If you link the request to a member who is already hidden, they stay hidden even without the tick.
 
 ## Step by step
 ### Approve a request

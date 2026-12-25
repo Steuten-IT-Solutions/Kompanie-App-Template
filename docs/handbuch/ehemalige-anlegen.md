@@ -15,6 +15,7 @@ Tippe unten auf **Verwaltung**, dann auf **Ehemalige** und auf **+ Ehemalige Per
 - **Vorname** und **Nachname**.
 - **Grund des Ausscheidens**, **Ausgeschieden am** (bei Verstorbenen **Verstorben am**), **Eintritt** und **Gründungsmitglied**.
 - **Geburtstag (optional)**, wenn eure Kompanie {bereich.birthdays} nutzt und du Mitglieder anlegen oder persönliche Angaben pflegen darfst, und **Foto (optional)**.
+- **Für Gäste ausblenden**: anfangs ohne Haken. Mit Haken sehen Gäste und Besucher ohne Anmeldung die Person nicht; bei {bereich.offices} steht dann **Nicht öffentlich** statt des Namens.
 - Den Knopf **Ehemalige Person anlegen**.
 
 ## So gehst du vor

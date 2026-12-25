@@ -20,6 +20,7 @@ Tap **Admin** at the bottom, then **Members** and above the list **+ Create memb
 - **{bereich.points} (starting balance, optional)** with **As of** and **{begriff.rank} (optional)**: only for {rolle.member} and only if you may also manage {bereich.points} or {bereich.ranks}. Meant for taking over existing members.
 - **Birthday (optional)** with day, month and year: only if the company uses {bereich.birthdays}.
 - **Photo (optional)** with **Choose photo**.
+- **Hide from guests**: not ticked at first. If ticked, guests and visitors who aren’t logged in don’t see the person from the start (see [A member’s page](seite:mitglied-uebersicht)).
 - **Create member**: creates the account.
 
 ## Step by step
