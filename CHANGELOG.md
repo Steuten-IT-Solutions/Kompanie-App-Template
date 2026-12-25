@@ -44,6 +44,12 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   unter [Einstellungen → Sprachen](app:einstellungen/sprachen) übersetzt ist. Online geht die englische Webseite, wenn es
   Startseite, Impressum und Datenschutzerklärung auf Englisch gibt; [Verwaltung → Webseite](app:verwaltung/webseite) zeigt,
   was noch fehlt.
+- **Neuigkeiten und Termine auf der Webseite**: Unter [Verwaltung → Webseite](app:verwaltung/webseite) lassen sich jetzt auch
+  „Aktuelles“ und „Termine“ als Seiten hinzufügen. Sie bleiben von selbst aktuell und zeigen nur, was auch Gäste in der App
+  sehen. Jeder Beitrag und jeder Termin hat eine eigene Seite, deren Adresse ihr verschicken könnt; einen Termin übernehmen
+  Besucher mit einem Knopf in ihren Kalender.
+- **Block „Neueste Beiträge“**: Eigene Seiten, Neuigkeiten und Nachrichten am Brett können die letzten Beiträge aus den
+  Neuigkeiten zeigen, z. B. auf der Startseite der Webseite. Er steht beim Einfügen eines Blocks unter „Text und Medien“.
 - **Webseite mit Kopfbild und Wahl für Suchmaschinen**: Unter [Verwaltung → Webseite](app:verwaltung/webseite) könnt ihr
   ein Bild für den Kopf der Startseite hochladen und je Seite festlegen, ob Suchmaschinen sie aufnehmen sollen. Seiten mit
   Ansprechpartnern bleiben von selbst draußen.

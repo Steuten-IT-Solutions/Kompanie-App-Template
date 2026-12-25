@@ -298,6 +298,13 @@ export interface FeatureInfo {
 /** Zustand der Einstiegsdatei der Webseite (Issue #273, eigenständige Version). */
 export type WebsiteEntryState = 'installed' | 'missing' | 'outdated' | 'occupied' | 'not_writable' | 'root';
 
+/** News oder Termine der App als Seite der Webseite, mit fester negativer id; visible: Gäste sehen den Bereich */
+export interface WebsiteArea {
+  id: number;
+  kind: 'news' | 'events';
+  title: string;
+  visible: boolean;
+}
 /** Seite der Webseite: Adresse, Platz im Menü (Reihenfolge der Liste); public false: nur noch für Mitglieder, fehlt dort */
 export interface WebsitePage {
   /** false: noch ein Entwurf (dann ist public auch false) */
@@ -306,6 +313,8 @@ export interface WebsitePage {
   index: boolean | null;
   /** Was daraus folgt */
   indexed: boolean;
+  /** Eigene Seite, sonst eine Liste der App (WebsiteArea, id negativ) */
+  kind: 'page' | WebsiteArea['kind'];
   id: number;
   title: string;
   slug: string;
@@ -334,6 +343,8 @@ export interface WebsiteSettings {
   home_page_missing: boolean;
   /** Eigene Seiten, die für alle sichtbar sind (nur sie können auf die Webseite) */
   pages: { id: number; title: string; indexed: boolean }[];
+  /** News und Termine, die ebenfalls auf die Webseite können */
+  areas: WebsiteArea[];
   /** Kopfbild der Startseite */
   header_image: { uid: string; url: string; width: number; height: number } | null;
   pages_enabled: boolean;

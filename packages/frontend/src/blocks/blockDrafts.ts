@@ -12,6 +12,7 @@ import type {
   FactsBlock,
   ImageBlock,
   MapBlock,
+  NewsBlock,
   NoticeBlock,
   PollBlock,
   AlbumBlock,
@@ -27,6 +28,7 @@ export type CountdownDraft = Omit<CountdownBlock, 'starts_at' | 'ends_at' | 'tim
 };
 export type ButtonDraft = ButtonBlock;
 export type EventsDraft = Omit<EventsBlock, 'events'>;
+export type NewsDraft = Omit<NewsBlock, 'news'>;
 export type ContactsDraft = Omit<ContactsBlock, 'offices'>;
 export type NoticeDraft = NoticeBlock;
 export type DividerDraft = DividerBlock;
@@ -43,6 +45,7 @@ export type BlockDraft =
   | CountdownDraft
   | ButtonDraft
   | EventsDraft
+  | NewsDraft
   | ContactsDraft
   | NoticeDraft
   | DividerDraft
@@ -72,6 +75,7 @@ export const BLOCK_KINDS: { type: BlockKind; group: BlockGroup; label: string; h
   { type: 'image', group: 'media', label: t('Bild'), hint: t('Eigenes Bild hochladen, mit Bildunterschrift') },
   { type: 'album', group: 'media', label: t('Album'), hint: t('Einige Bilder aus einem Album') },
   { type: 'document', group: 'media', label: t('Dokument'), hint: t('Eine Datei aus den Dokumenten zum Herunterladen') },
+  { type: 'news', group: 'media', label: t('Neueste Beiträge'), hint: t('Die letzten Neuigkeiten, immer aktuell') },
   { type: 'countdown', group: 'dates', label: t('Countdown'), hint: t('Zählt bis zu einem Datum oder Termin herunter') },
   { type: 'events', group: 'dates', label: t('Nächste Termine'), hint: t('Was als Nächstes ansteht, immer aktuell') },
   { type: 'schedule', group: 'dates', label: t('Ablauf'), hint: t('Uhrzeit und Programmpunkt untereinander') },
@@ -123,7 +127,7 @@ export function newBlock(type: BlockKind, audience: BlockAudience = 'all'): Bloc
     };
   }
   if (type === 'button') return { id, type, audience, label: '', url: 'https://', style: 'primary' };
-  if (type === 'events') return { id, type, audience, title: '', count: 3 };
+  if (type === 'events' || type === 'news') return { id, type, audience, title: '', count: 3 };
   if (type === 'contacts') return { id, type, audience, title: '', office_ids: [] };
   if (type === 'notice') return { id, type, audience, title: '', text: '', tone: 'info' };
   if (type === 'divider') return { id, type, audience, style: 'line' };
@@ -144,6 +148,10 @@ export function draftsFrom(blocks: Block[] | undefined, body: string): BlockDraf
   return blocks.map((b): BlockDraft => {
     if (b.type === 'events') {
       const { events: _e, ...rest } = b;
+      return rest;
+    }
+    if (b.type === 'news') {
+      const { news: _n, ...rest } = b;
       return rest;
     }
     if (b.type === 'contacts') {

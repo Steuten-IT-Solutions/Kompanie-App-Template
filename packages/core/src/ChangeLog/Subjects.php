@@ -1024,7 +1024,7 @@ final class Subjects
             '/admin/backup/server' => ['available', 'can_restore', 'last_ok', 'last_try', 'error', 'every_days', 'keep', 'files'],
             '/admin/former/retention' => ['due', 'soon'],
             // Startseite als Titel (home_page_title), Seiten, Impressum und Datenschutz lesbar in websiteFields()
-            '/admin/website' => ['home_page_id', 'home_page_missing', 'pages', 'pages_enabled', 'site_pages', 'languages', 'header_image', 'header_image.', 'imprint_page_id', 'privacy_page_id', 'legal.', 'addresses.state', 'addresses.content', 'url', 'entry.file', 'entry.folder', 'entry.content', 'entry.message'],
+            '/admin/website' => ['home_page_id', 'home_page_missing', 'pages', 'areas', 'pages_enabled', 'site_pages', 'languages', 'header_image', 'header_image.', 'imprint_page_id', 'privacy_page_id', 'legal.', 'addresses.state', 'addresses.content', 'url', 'entry.file', 'entry.folder', 'entry.content', 'entry.message'],
         ];
     }
 

@@ -1258,8 +1258,10 @@ try {
     $c->ok($host->nameTaken('app') && !$host->nameTaken('ueber-uns'), 'Ordner der App als Adresse belegt');
     $c->ok($short(false)->shortAddressRules()['state'] === 'missing' && !$short(false)->setUpShortAddresses() && !file_exists($site . '/.htaccess'), 'Regeln wirken nicht: .htaccess wieder entfernt');
     $c->ok($short(true)->setUpShortAddresses() && $short(true)->shortAddressRules()['state'] === 'installed', 'Regeln wirken: .htaccess angelegt');
-    file_put_contents($site . '/.htaccess', \KompanieApp\Standalone\StandaloneWebsiteHost::rules(''));
-    $c->ok($short(true)->shortAddressRules()['state'] === 'outdated' && $short(true)->setUpShortAddresses() && $short(true)->shortAddressRules()['state'] === 'installed' && str_contains((string) file_get_contents($site . '/.htaccess'), '^([a-z][a-z]/)?[a-z0-9-]+/?$'), 'Regeln ohne Sprachen (ältere Version) ersetzt');
+    foreach (\KompanieApp\Standalone\StandaloneWebsiteHost::OLD_NAMES as $old) {
+        file_put_contents($site . '/.htaccess', \KompanieApp\Standalone\StandaloneWebsiteHost::rules($old));
+        $c->ok($short(true)->shortAddressRules()['state'] === 'outdated' && $short(true)->setUpShortAddresses() && $short(true)->shortAddressRules()['state'] === 'installed' && str_contains((string) file_get_contents($site . '/.htaccess'), '^([a-z][a-z]/)?[a-z0-9-]+(/[0-9][a-z0-9-]*)?/?$'), 'Regeln einer älteren Version ersetzt: ' . $old);
+    }
     file_put_contents($site . '/.htaccess', "# eigene Regeln\n");
     $c->ok($short(false)->shortAddressRules()['state'] === 'other' && !$short(false)->setUpShortAddresses() && (string) file_get_contents($site . '/.htaccess') === "# eigene Regeln\n", 'Andere .htaccess nie ändern');
     unlink($site . '/.htaccess');
@@ -1300,6 +1302,24 @@ try {
         }
         [$s, $html] = $fetch("http://127.0.0.1:$sitePort/en/");
         $c->ok($s === 200 && str_contains($html, '<h1 class="site-title">Welcome</h1>') && str_contains($html, 'lang="de" hreflang="de">Deutsch</a>'), 'Englische Startseite unter /en/ mit Weg zur deutschen');
+        // Neuigkeiten und Termine als Seiten der Webseite
+        $sourceBefore = $d->request('GET', '/admin/settings')[1]['news']['source'] ?? 'app';
+        $d->request('PATCH', '/admin/settings', ['news_source' => 'app']);
+        $d->request('PUT', '/admin/features', ['news' => true, 'events' => true]);
+        $c->ok($d->request('PATCH', '/admin/website', ['pages' => [['id' => $about['id'] ?? 0, 'menu' => true], ['id' => -1, 'menu' => true], ['id' => -2, 'menu' => true]]])[0] === 200, 'Aktuelles und Termine auf der Webseite');
+        $post = $d->request('POST', '/news', ['title' => 'Neues Zelt', 'body' => '<p>Es steht.</p>'])[1]['id'] ?? 0;
+        $event = $d->request('POST', '/events', ['title' => 'Sommerfest', 'start_date' => (gmdate('Y') + 1) . '-07-01'])[1]['id'] ?? 0;
+        foreach (["aktuelles" => 'Neues Zelt</a>', "?page=aktuelles/$post-neues-zelt" => 'Es steht.', "aktuelles/$post-neues-zelt" => 'Es steht.', "termine/$event-sommerfest" => 'In den Kalender eintragen', 'en/events' => 'Sommerfest</a>'] as $address => $text) {
+            [$s, $html] = $fetch("http://127.0.0.1:$sitePort/$address");
+            $c->ok($s === 200 && str_contains($html, $text), "Webseite unter /$address" . ($s !== 200 ? " ($s)" : ''));
+        }
+        [$s, , $h] = $fetch("http://127.0.0.1:$sitePort/aktuelles/$post-alter-titel");
+        $c->ok($s === 301 && str_ends_with($h['location'] ?? '', "aktuelles/$post-neues-zelt"), 'Alter Titel führt zur Adresse des Beitrags');
+        [$s, $ics, $h] = $fetch("http://127.0.0.1:$sitePort/termine/$event-sommerfest?ics=1");
+        $c->ok($s === 200 && str_starts_with($h['content-type'] ?? '', 'text/calendar') && str_contains($h['content-disposition'] ?? '', "$event-sommerfest.ics") && str_contains($ics, 'SUMMARY:Sommerfest'), 'Termin als Kalenderdatei');
+        $d->request('DELETE', "/news/$post");
+        $d->request('DELETE', "/events/$event");
+        $d->request('PATCH', '/admin/settings', ['news_source' => $sourceBefore]);
         $d->request('PATCH', '/admin/settings', ['languages' => implode(',', $languagesBefore)]);
         [$s, $html, $h] = $fetch("http://127.0.0.1:$sitePort/gibt-es-nicht");
         $c->ok($s === 404 && str_contains($html, 'Seite nicht gefunden') && isset($h['x-kompanie-webseite']), 'Unbekannte Adresse: 404 der Webseite');

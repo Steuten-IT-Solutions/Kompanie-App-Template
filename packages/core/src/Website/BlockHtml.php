@@ -14,7 +14,7 @@ use KompanieApp\Core\I18n\I18n;
  */
 final class BlockHtml
 {
-    /** @param array<int, string> $pageUrls own pages that are on the website (page ID => address there) */
+    /** @param array<int, string> $pageUrls own pages and areas (SiteAreas) that are on the website (page ID => address there) */
     public function __construct(private readonly App $app, private readonly array $pageUrls = [])
     {
     }
@@ -40,6 +40,7 @@ final class BlockHtml
             'countdown' => $this->countdown($b),
             'button' => $this->button($b),
             'events' => $this->events($b),
+            'news' => $this->news($b),
             'contacts' => $this->contacts($b),
             'notice' => $this->notice($b),
             'schedule' => $this->schedule($b),
@@ -144,19 +145,18 @@ final class BlockHtml
     /** @param array<string, mixed> $b */
     private function events(array $b): string
     {
-        $out = self::heading($b);
-        $events = is_array($b['events'] ?? null) ? $b['events'] : [];
-        if ($events === []) {
-            $out .= '<p class="muted">' . self::e(I18n::t('Zurzeit steht nichts an.')) . '</p>';
-        } else {
-            $out .= '<ul class="block-events-list">';
-            foreach ($events as $e) {
-                $out .= '<li><span class="block-events-when">' . self::e(self::eventWhen($e)) . '</span><span><strong>' . self::e((string) $e['title']) . '</strong>'
-                    . ((string) ($e['location'] ?? '') !== '' ? '<span class="muted"> · ' . self::e((string) $e['location']) . '</span>' : '') . '</span></li>';
-            }
-            $out .= '</ul>';
-        }
-        return $out . '<p><a href="' . self::e($this->href('#/termine')) . '">' . self::e(I18n::t('Alle Termine')) . '</a></p>';
+        $events = is_array($b['events'] ?? null) ? array_values($b['events']) : [];
+        return self::heading($b) . SiteAreas::eventList($events, $this->pageUrls[SiteAreas::EVENTS] ?? null)
+            . '<p><a href="' . self::e($this->href('#/termine')) . '">' . self::e(I18n::t('Alle Termine')) . '</a></p>';
+    }
+
+    /** @param array<string, mixed> $b */
+    private function news(array $b): string
+    {
+        $news = is_array($b['news'] ?? null) ? array_values($b['news']) : [];
+        return self::heading($b)
+            . ($news === [] ? '<p class="muted">' . self::e(I18n::t('Noch keine Beiträge.')) . '</p>' : (new SiteAreas($this->app))->newsList($news, $this->pageUrls[SiteAreas::NEWS] ?? null))
+            . '<p><a href="' . self::e($this->href('#/news')) . '">' . self::e(I18n::t('Alle Beiträge')) . '</a></p>';
     }
 
     /** @param array<string, mixed> $b */
@@ -272,7 +272,7 @@ final class BlockHtml
             return '';
         }
         return self::heading($b) . '<p>' . self::e($place) . '</p><p><a class="site-btn site-btn-secondary" href="'
-            . self::e('https://www.openstreetmap.org/search?query=' . rawurlencode($place)) . '" target="_blank" rel="noopener noreferrer">' . self::e(I18n::t('Karte')) . '</a></p>';
+            . self::e(self::mapUrl($place)) . '" target="_blank" rel="noopener noreferrer">' . self::e(I18n::t('Karte')) . '</a></p>';
     }
 
     /**
@@ -293,9 +293,22 @@ final class BlockHtml
             . ($caption !== '' ? '<figcaption>' . self::e($caption) . '</figcaption>' : '') . '</figure>';
     }
 
-    /** Own pages that are on the website stay there; other pages of the App (#/…) at the App's address. */
+    public static function mapUrl(string $place): string
+    {
+        return 'https://www.openstreetmap.org/search?query=' . rawurlencode($place);
+    }
+
+    /** Own pages, news and events that are on the website stay there; other pages of the App (#/…) at the App's address. */
     private function href(string $url): string
     {
+        // One post or event: only its ID, the website then redirects to the full address.
+        if (preg_match('~^#/(?:(news)|termine)(?:/(?:termin/)?(\d+))?$~D', $url, $m) === 1) {
+            $area = ($m[1] ?? '') === 'news' ? SiteAreas::NEWS : SiteAreas::EVENTS;
+            $id = $m[2] ?? '';
+            if (isset($this->pageUrls[$area]) && ($id === '' || $area === SiteAreas::EVENTS || $this->app->newsService()->inApp())) {
+                return $this->pageUrls[$area] . ($id === '' ? '' : '/' . $id);
+            }
+        }
         if (preg_match('~^#/seiten/(\d+)$~D', $url, $m) === 1 && isset($this->pageUrls[(int) $m[1]])) {
             return $this->pageUrls[(int) $m[1]];
         }
@@ -338,6 +351,12 @@ final class BlockHtml
     public static function date(\DateTimeImmutable $d): string
     {
         return I18n::t('{weekday}, {day}. {month} {year}', ['weekday' => self::weekday($d), 'day' => $d->format('j'), 'month' => self::month($d), 'year' => $d->format('Y')]);
+    }
+
+    /** „27. Juni 2027“ */
+    public static function day(\DateTimeImmutable $d): string
+    {
+        return I18n::t('{day}. {month} {year}', ['day' => $d->format('j'), 'month' => self::month($d), 'year' => $d->format('Y')]);
     }
 
     /** „Sa.“ */

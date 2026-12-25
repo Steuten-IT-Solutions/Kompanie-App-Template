@@ -7,7 +7,7 @@ import { languageLabel } from '../language';
 
 /** Eintrag im Formular: neue Seiten haben noch keine Adresse, der Server bildet sie aus dem Titel. */
 type Entry = Pick<WebsitePage, 'id' | 'title' | 'slug' | 'menu' | 'public' | 'published' | 'index' | 'indexed'> &
-  Partial<Pick<WebsitePage, 'versions'>>;
+  Partial<Pick<WebsitePage, 'versions' | 'kind'>>;
 interface Draft {
   home: number | null;
   imprint: number | null;
@@ -23,6 +23,9 @@ const draftOf = (site: WebsiteSettings): Draft => ({
   image: site.header_image,
   pages: site.site_pages,
 });
+
+/** Neuigkeiten oder Termine der App statt einer eigenen Seite */
+const isArea = (p: Entry): boolean => p.kind !== undefined && p.kind !== 'page';
 
 /** Was gespeichert wird (PATCH /admin/website). */
 export function websiteInput(d: Draft): Required<WebsiteInput> {
@@ -96,6 +99,7 @@ export function WebsitePagesForm({
   const changed = JSON.stringify(websiteInput(draft)) !== JSON.stringify(websiteInput(draftOf(site)));
   const fixed = [draft.home, draft.imprint, draft.privacy];
   const addable = site.pages.filter((p) => !draft.pages.some((e) => e.id === p.id));
+  const areas = site.areas.filter((a) => a.visible && !draft.pages.some((e) => e.id === a.id));
   const prefix = (site.url ?? '').replace(/^https?:\/\//, '') + (site.addresses.short ? '' : '?page=');
   const setSlug = (id: number, lang: string, slug: string) =>
     setPages((list) =>
@@ -232,13 +236,16 @@ export function WebsitePagesForm({
                   <div className="row-title">
                     {p.title} {p.id === draft.home && <span className="badge">{t('Startseite')}</span>}{' '}
                     {p.id === draft.imprint && <span className="badge">{t('Impressum')}</span>}{' '}
-                    {p.id === draft.privacy && <span className="badge">{t('Datenschutz')}</span>}
+                    {p.id === draft.privacy && <span className="badge">{t('Datenschutz')}</span>}{' '}
+                    {isArea(p) && <span className="badge">{t('Liste aus der App')}</span>}
                   </div>
                   {!p.public && (
                     <p className="form-error">
-                      {p.published
-                        ? t('Diese Seite ist nur noch für Mitglieder und fehlt deshalb auf der Webseite.')
-                        : t('Diese Seite ist ein Entwurf. Auf der Webseite erscheint sie, sobald sie veröffentlicht ist.')}
+                      {isArea(p)
+                        ? t('Fehlt auf der Webseite: Der Bereich ist aus, oder Gäste dürfen ihn nicht sehen.')
+                        : p.published
+                          ? t('Diese Seite ist nur noch für Mitglieder und fehlt deshalb auf der Webseite.')
+                          : t('Diese Seite ist ein Entwurf. Auf der Webseite erscheint sie, sobald sie veröffentlicht ist.')}
                     </p>
                   )}
                   {p.id !== draft.home && (
@@ -332,7 +339,7 @@ export function WebsitePagesForm({
             ))}
           </ul>
         )}
-        {addable.length > 0 && (
+        {addable.length + areas.length > 0 && (
           <label className="field">
             <span>{t('Seite hinzufügen')}</span>
             <select
@@ -341,15 +348,35 @@ export function WebsitePagesForm({
               onChange={(e) => {
                 const page = addable.find((p) => String(p.id) === e.target.value);
                 if (page) setPages((list) => [...list, { ...page, slug: '', menu: true, public: true, published: true, index: null }]);
+                const area = areas.find((a) => String(a.id) === e.target.value);
+                if (area)
+                  setPages((list) => [
+                    ...list,
+                    { ...area, slug: '', menu: true, public: true, published: true, index: null, indexed: true },
+                  ]);
               }}
             >
               <option value="">{t('Bitte wählen')}</option>
+              {areas.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.kind === 'news'
+                    ? t('{title} (Liste der Neuigkeiten)', { title: a.title })
+                    : t('{title} (Liste der öffentlichen Termine)', { title: a.title })}
+                </option>
+              ))}
               {addable.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.title}
                 </option>
               ))}
             </select>
+            {areas.length > 0 && (
+              <small className="muted">
+                {t(
+                  'Die Listen der Neuigkeiten und Termine bleiben von selbst aktuell. Besucher sehen dort, was Gäste auch in der App sehen.',
+                )}
+              </small>
+            )}
           </label>
         )}
       </section>

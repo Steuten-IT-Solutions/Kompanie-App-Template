@@ -451,14 +451,18 @@ final class Kernel
                 $this->sendPlain(405, I18n::t('Diese Adresse lässt sich nur aufrufen.'));
                 return;
             }
-            $res = $site->render($this->websiteSlug());
+            $res = $site->render($this->websiteSlug(), $_GET);
             http_response_code($res['status']);
             if ($res['location'] !== null) {
                 header('Cache-Control: no-cache');
                 header('Location: ' . $res['location']);
                 return;
             }
-            header('Content-Type: text/html; charset=utf-8');
+            header('Content-Type: ' . ($res['type'] ?? 'text/html; charset=utf-8'));
+            if (isset($res['file'])) {
+                // Only a–z, 0–9 and hyphens (Slug), so no quoting is needed.
+                header('Content-Disposition: attachment; filename="' . $res['file'] . '"');
+            }
             // Always fresh (upcoming events, countdown), but without personal data: no-cache, not no-store.
             header('Cache-Control: no-cache');
             $this->securityHeaders();

@@ -40,7 +40,16 @@ German.
   links to the other languages in the header and `hreflang` (with `x-default`: the base language). The menu shows only pages
   with a version; buttons to other pages lead to the base language. `I18n::in()` renders own texts, dates and names in the
   language of the page. Visitors are never redirected by the language of their browser.
-- **Links between pages**: `#/seiten/<id>` in a button leads to the page's address on the website if it is there (`BlockHtml`).
+- **News and events** (`Website/SiteAreas`): both can stand among the `pages`, with the fixed IDs -1 (news) and -2 (events); an
+  older version of the App skips them. They show what a guest sees: the area is on and guests have `view_news` or
+  `view_events`, otherwise the page is missing like one that is only for members. `/<slug>` is the list (news: ten per page,
+  `?seite=2`), `/<slug>/<id>-<title>` one entry. Only the ID counts, another title redirects (301) to the current address.
+  `?ics=1` at an event answers with a calendar file (`Domain/Ics`). News from another website or a feed are only listed, without
+  pictures, and link to the original. The titles are translated by the App; an entry without a translation is shown in the
+  base language with a note, and its `rel="canonical"` is the address there. They cannot be home page, imprint or privacy
+  policy.
+- **Links between pages**: `#/news`, `#/news/<id>`, `#/termine` and `#/termine/termin/<id>` lead to these pages if they are there;
+  `#/seiten/<id>` in a button leads to the page's address on the website if it is there (`BlockHtml`).
 - **Routes** `GET`/`PATCH /admin/website`, `POST /admin/website/entry`, `POST /admin/website/addresses` (tag `Webseite` in `api/openapi.yaml`).
 - **Status page**: `WebsiteService::statusItem()` while the area is on.
 
@@ -61,9 +70,9 @@ The program stays in its folder (usually `/app/`); the website is served from th
   `try_files … /index.php` on nginx). `setUpShortAddresses()` creates `.htaccess` only where there is none, then requests an
   unknown address and looks for the header `X-Kompanie-Webseite`; if it is missing, the file is removed again. An existing
   `.htaccess` is never changed. `short` decides which form links and `rel="canonical"` use; both forms always answer. The
-  status page checks it again once a day. The rules match only names with one part (and two letters for the language in
-  front) that are neither file nor folder, so other folders next to the App are not affected. Rules exactly as an older version
-  created them (`outdated`, without languages) are replaced. If there is a folder named like a language, its pages use the long
+  status page checks it again once a day. The rules match only names with one part (with two letters for the language in
+  front and an entry `/<id>-<title>` behind) that are neither file nor folder, so other folders next to the App are not affected. Rules exactly as an older version
+  created them (`outdated`, `OLD_NAMES`) are replaced; until then such addresses use the long form. If there is a folder named like a language, its pages use the long
   form.
 
 ## Next

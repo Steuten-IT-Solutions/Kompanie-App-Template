@@ -35,6 +35,7 @@ final class Blocks
         'countdown' => ['title', 'running_text', 'after_text'],
         'button' => ['label'],
         'events' => ['title'],
+        'news' => ['title'],
         'contacts' => ['title'],
         'notice' => ['title', 'text'],
         'schedule' => ['title', 'items'],
@@ -56,7 +57,7 @@ final class Blocks
     {
         if ($this->types === null) {
             $this->types = [];
-            foreach ([new TextBlock($this->app), new CountdownBlock($this->app), new ButtonBlock($this->app), new EventsBlock($this->app), new ContactsBlock($this->app), new NoticeBlock(), new DividerBlock(), new ScheduleBlock(), new FactsBlock(), new PollBlock($this->app), new AlbumBlock($this->app), new DocumentBlock($this->app), new SponsorsBlock($this->app), new MapBlock(), new ImageBlock($this->app)] as $type) {
+            foreach ([new TextBlock($this->app), new CountdownBlock($this->app), new ButtonBlock($this->app), new EventsBlock($this->app), new NewsBlock($this->app), new ContactsBlock($this->app), new NoticeBlock(), new DividerBlock(), new ScheduleBlock(), new FactsBlock(), new PollBlock($this->app), new AlbumBlock($this->app), new DocumentBlock($this->app), new SponsorsBlock($this->app), new MapBlock(), new ImageBlock($this->app)] as $type) {
                 $this->types[$type->type()] = $type;
             }
         }

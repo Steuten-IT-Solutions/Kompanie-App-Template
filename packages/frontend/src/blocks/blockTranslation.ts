@@ -8,6 +8,7 @@ export const TRANSLATABLE: Readonly<Partial<Record<BlockDraft['type'], readonly 
   countdown: ['title', 'running_text', 'after_text'],
   button: ['label'],
   events: ['title'],
+  news: ['title'],
   contacts: ['title'],
   notice: ['title', 'text'],
   schedule: ['title', 'items'],

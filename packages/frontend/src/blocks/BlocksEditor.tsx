@@ -26,6 +26,7 @@ import {
   type CountdownDraft,
   type DividerDraft,
   type EventsDraft,
+  type NewsDraft,
   type FactsDraft,
   type NoticeDraft,
   type ScheduleDraft,
@@ -54,6 +55,7 @@ const TITLE_MAX = 100;
 const TEXT_MAX = 200;
 const LABEL_MAX = 60;
 const EVENTS_MAX = 20;
+const NEWS_MAX = 10;
 const NOTICE_MAX = 1000;
 const OFFICES_MAX = 20;
 
@@ -634,6 +636,35 @@ function EventsFields({ block, onChange }: { block: EventsDraft; onChange: (b: E
   );
 }
 
+function NewsFields({ block, onChange }: { block: NewsDraft; onChange: (b: NewsDraft) => void }) {
+  const set = (patch: Partial<NewsDraft>) => onChange({ ...block, ...patch });
+  return (
+    <div className="block-events-fields">
+      <label className="field">
+        <span>{t('Überschrift (optional)')}</span>
+        <input
+          type="text"
+          maxLength={TITLE_MAX}
+          value={block.title}
+          placeholder={t('z. B. Neues aus der Kompanie')}
+          onChange={(e) => set({ title: e.target.value })}
+        />
+      </label>
+      <label className="field">
+        <span>{t('Wie viele Beiträge')}</span>
+        <input
+          type="number"
+          min={1}
+          max={NEWS_MAX}
+          value={block.count}
+          onChange={(e) => set({ count: Math.max(1, Math.min(NEWS_MAX, Number(e.target.value) || 1)) })}
+        />
+        <span className="muted small">{t('Die App zeigt immer die neuesten Beiträge.')}</span>
+      </label>
+    </div>
+  );
+}
+
 /**
  * Knopf „+ Block einfügen“ an einer Stelle der Liste. Er öffnet ein Fenster mit allen Blockarten, je mit Symbol, Name
  * und kurzer Erklärung; Tippen fügt den Block ein und schließt das Fenster („Zurück“ schließt es ebenso, Sheet).
@@ -1162,6 +1193,8 @@ export default function BlocksEditor({
               <ButtonFields block={b} onChange={(c) => update(i, c)} />
             ) : b.type === 'events' ? (
               <EventsFields block={b} onChange={(c) => update(i, c)} />
+            ) : b.type === 'news' ? (
+              <NewsFields block={b} onChange={(c) => update(i, c)} />
             ) : b.type === 'contacts' ? (
               <ContactsFields block={b} onChange={(c) => update(i, c)} />
             ) : b.type === 'notice' ? (

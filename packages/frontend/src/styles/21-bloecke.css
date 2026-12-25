@@ -633,6 +633,10 @@ fieldset.countdown-banner-photo > :not(legend, .toggle) {
   font-size: 0.875rem;
   color: var(--muted);
 }
+a.block-events-title {
+  color: var(--accent-text);
+  font-weight: 600;
+}
 
 /* Blöcke „Ansprechpartner“, „Hinweis-Kasten“ und „Trennlinie“ */
 .block-contacts h3 {
