@@ -14,7 +14,6 @@ Tippe unten auf **Verwaltung** und dann auf **Änderungen**.
 - Die Einträge nach Tagen, die neuesten oben. Jeder Eintrag nennt, was es ist (z. B. **Mitglied „Max Muster“ geändert**), die Uhrzeit, wer es war und den Bereich.
 - Was auf einmal geändert wurde, steht in einer Zeile, z. B. **3 × Punkte angelegt**, wenn du Punkte für drei Mitglieder vergeben hast. Tippst du darauf, siehst du jede einzelne Änderung mit ihren Werten.
 - Tippst du auf einen Eintrag, siehst du je Feld den alten und den neuen Wert, z. B. **Rolle: Mitglied → Kassierer**. Beim Anlegen steht nur der neue Wert da, beim Löschen nur der alte.
-- **Einstellungen** (nur für {rolle.admin}s): der Schalter für das Protokoll und die Frist, nach der Einträge gelöscht werden.
 
 ## Was aufgezeichnet wird
 - **Mitglieder und Konten**: anlegen (auch mehrere, per Import oder durch Freigabe einer Anfrage), Angaben und persönliche Angaben ändern, Rolle, Zusatzrollen und Rechte, Dienstgrad, Titel, Kompanien, Foto, Eintritt, Geburtsdatum, als ehemalig eintragen und wieder aufnehmen, Passwort neu erzeugen, löschen. Auch was jemand am eigenen Konto ändert.
@@ -41,9 +40,10 @@ Nicht aufgezeichnet werden das Anmelden, Abstimmungen in Umfragen, Benachrichtig
 2. Suche den Eintrag **Benachrichtigungen von … auf einem Gerät entfernt** und tippe darauf. Unter **Grund** steht, warum.
 3. Danach muss die Person die Benachrichtigungen auf dem Gerät neu einschalten: unter **Meins → Benachrichtigungen**.
 
-### Das Protokoll ausschalten oder die Frist ändern
-1. Ganz unten bei **Einstellungen** nimmst du das Häkchen bei **Änderungen protokollieren** heraus und bestätigst die Rückfrage. Alle bisherigen Einträge werden sofort gelöscht.
-2. Bei **Einträge löschen nach** trägst du die Frist in Tagen ein (30 bis 730) und tippst auf **Frist speichern**. Eine kürzere Frist löscht ältere Einträge sofort.
+### Das Protokoll ausschalten oder die Frist ändern ({rolle.admin}s)
+1. Öffne **Verwaltung** → **Einstellungen** → **Änderungsprotokoll** (unter **Betrieb**).
+2. Zum Ausschalten nimmst du das Häkchen bei **Änderungen protokollieren** heraus und bestätigst die Rückfrage. Alle bisherigen Einträge werden sofort gelöscht.
+3. Bei **Einträge löschen nach** trägst du die Frist in Tagen ein (30 bis 730) und tippst auf **Frist speichern**. Eine kürzere Frist löscht ältere Einträge sofort.
 
 ## Gut zu wissen
 - Das Protokoll ist zu Beginn eingeschaltet, die Frist beträgt 365 Tage. Es enthält persönliche Angaben. Informiert eure Mitglieder darüber, z. B. in der Datenschutzerklärung.

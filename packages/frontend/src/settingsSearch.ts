@@ -40,6 +40,11 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   { page: 'datensicherung', label: t('Passwort für Sicherungen'), words: t('Backup verschlüsseln') },
   { page: 'datensicherung', label: t('Sicherungen in Google Drive'), words: 'Backup' },
   { page: 'datensicherung', label: t('Sicherungen auf dem Server'), words: 'Backup' },
+  {
+    page: 'aenderungsprotokoll',
+    label: t('Änderungen protokollieren (wer, wann, was, mit alten und neuen Werten)'),
+    words: t('Löschfrist Datenschutz DSGVO'),
+  },
   { page: 'nutzung', label: t('Erfassung je Person') },
 ];
 

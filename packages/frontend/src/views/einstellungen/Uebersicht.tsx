@@ -48,6 +48,7 @@ export const PAGES = [
   { id: 'zustand', group: 'Betrieb', title: t('Zustand und Updates') },
   { id: 'datensicherung', group: 'Betrieb', title: t('Datensicherung') },
   { id: 'wartung', group: 'Betrieb', title: t('Wartungsmodus') },
+  { id: 'aenderungsprotokoll', group: 'Betrieb', title: t('Änderungsprotokoll') },
   { id: 'nutzung', group: 'Betrieb', title: t('Nutzung') },
   { id: 'neuerungen', group: 'Betrieb', title: t('Was ist neu') },
 ] as const;

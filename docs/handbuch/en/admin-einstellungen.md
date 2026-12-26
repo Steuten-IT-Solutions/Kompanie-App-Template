@@ -34,6 +34,7 @@ If you don’t know which page something is on, type it into **Search settings �
   - **Status and updates**: traffic light per section, installed version, updates and error log. See [Status and updates](seite:admin-zustand).
   - **Backup**: download or restore a backup. See [Backup](seite:admin-updates-und-sicherung).
   - **Maintenance mode**: open the app temporarily only for {rolle.admin} accounts. See [Maintenance mode](seite:admin-wartungsmodus).
+  - **Change log**: whether the app records changes and after how many days it deletes the entries. See [Changes](seite:admin-aenderungen).
   - **Usage**: who uses the app when and which sections. See [Usage](seite:admin-nutzung).
   - **What’s new**: changes from version to version. See [What’s new](seite:admin-neuerungen).
 

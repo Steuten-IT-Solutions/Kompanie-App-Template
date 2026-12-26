@@ -36,6 +36,7 @@ Weißt du nicht, auf welcher Seite etwas steht, gib es oben unter **Einstellunge
   - **Zustand und Updates**: Ampel je Bereich, installierte Version, Updates und Fehlerprotokoll. Siehe [Zustand und Updates](seite:admin-zustand).
   - **Datensicherung**: Sicherung herunterladen oder einspielen. Siehe [Datensicherung](seite:admin-updates-und-sicherung).
   - **Wartungsmodus**: die App vorübergehend nur für {rolle.admin}s öffnen. Siehe [Wartungsmodus](seite:admin-wartungsmodus).
+  - **Änderungsprotokoll**: ob die App Änderungen aufzeichnet und nach wie vielen Tagen sie die Einträge löscht. Siehe [Änderungen](seite:admin-aenderungen).
   - **Nutzung**: wer die App wann nutzt und welche Bereiche. Siehe [Nutzung](seite:admin-nutzung).
   - **Was ist neu**: Änderungen von Version zu Version. Siehe [Was ist neu](seite:admin-neuerungen).
 

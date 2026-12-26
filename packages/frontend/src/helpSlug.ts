@@ -120,6 +120,7 @@ export function helpSlug(path: string[], ctx: HelpContext): string | null {
           galerie: 'admin-galerie',
           kalender: 'admin-kalender',
           news: 'admin-neuigkeiten',
+          aenderungsprotokoll: 'admin-aenderungen',
           nutzung: 'admin-nutzung',
           zustand: 'admin-zustand',
           datensicherung: 'admin-updates-und-sicherung',

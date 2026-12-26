@@ -490,3 +490,24 @@ test('Aufbewahrungsfrist für Ehemalige steht in den Einstellungen, nicht mehr i
   await page.reload();
   await expect(years).toHaveValue('');
 });
+
+test('Änderungsprotokoll: Schalter und Frist stehen in den Einstellungen, die Liste bleibt in der Verwaltung', async ({ page }) => {
+  await login(page, 'admin', ADMIN_PASSWORD);
+  await page.goto('/app/#/verwaltung/aenderungen');
+  await expect(page.getByRole('heading', { name: 'Auswahl' })).toBeVisible();
+  await expect(page.getByLabel(/^Änderungen protokollieren/)).toHaveCount(0);
+
+  await page.goto('/app/#/einstellungen');
+  await page.getByRole('button', { name: 'Änderungsprotokoll', exact: true }).click();
+  await expect(page.getByLabel(/^Änderungen protokollieren/)).toBeChecked();
+  const days = page.getByLabel(/^Einträge löschen nach/);
+  // Länger als die Vorgabe, damit nichts gelöscht wird
+  for (const value of ['400', '365']) {
+    await days.fill(value);
+    await page.getByRole('button', { name: 'Frist speichern' }).click();
+    await expect(page.locator('.toast')).toHaveText(`Einträge werden nach ${value} Tagen gelöscht`);
+    await page.reload();
+    await expect(days).toHaveValue(value);
+    if (value === '400') await shot(page, 'aenderungsprotokoll');
+  }
+});

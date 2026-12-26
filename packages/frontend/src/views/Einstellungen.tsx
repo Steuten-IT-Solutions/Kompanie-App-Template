@@ -14,6 +14,7 @@ import { MaintenanceCard } from '../maintenance';
 import { usePageTitle } from '../pageTitle';
 import { goBack, redirect } from '../router';
 import { sources } from '../viewData';
+import { ChangeLogSection } from './einstellungen/Aenderungsprotokoll';
 import { FormerRetentionSection } from './einstellungen/Aufbewahrung';
 import { Bereiche } from './einstellungen/Bereiche';
 import { Gallery } from './einstellungen/Galerie';
@@ -62,6 +63,7 @@ export default function Einstellungen({ path, onToast }: { path: string[]; onToa
       {page.id === 'aufbewahrung' && <FormerRetentionSection onToast={onToast} />}
       {page.id === 'benachrichtigungen' && <PushSettings onToast={onToast} />}
       {page.id === 'email' && <MailSection onToast={onToast} />}
+      {page.id === 'aenderungsprotokoll' && <ChangeLogSection onToast={onToast} />}
       {page.id === 'nutzung' && <Nutzung onToast={onToast} />}
       {page.id === 'zustand' && <Wartung part="zustand" onToast={onToast} />}
       {page.id === 'wartung' && <MaintenanceCard onToast={onToast} />}

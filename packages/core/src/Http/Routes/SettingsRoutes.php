@@ -37,6 +37,7 @@ trait SettingsRoutes
             new Route('GET', '/admin/report/sections', ReportService::access(), fn () => $a->reports()->sections($this->user()), null, $denyRights),
             new Route('GET', '/admin/report', ReportService::access(), fn (Request $r) => $a->reports()->build($this->user(), $r->query['from'] ?? null, $r->query['to'] ?? null, $r->query['sections'] ?? null), null, $denyRights),
             new Route('GET', '/admin/changes', Cap::ViewChanges, fn (Request $r) => $a->changeLog()->entries($this->user(), $r->query['from'] ?? null, $r->query['to'] ?? null, $r->query['user_id'] ?? null, $r->query['subject_id'] ?? null, $r->query['area'] ?? null), null, $denyRights),
+            new Route('GET', '/admin/changes/settings', Cap::ManageSettings, fn () => $a->changeLog()->settings(), null, $denySettings),
             new Route('PUT', '/admin/changes/settings', Cap::ManageSettings, fn (Request $r) => $a->changeLog()->updateSettings($r->body), null, $denySettings),
             new Route('GET', '/admin/maintenance', Cap::ManageSettings, fn () => $a->maintenance()->state() + ['log' => $a->maintenance()->log()], null, $denySettings),
             new Route('POST', '/admin/maintenance', Cap::ManageSettings, fn (Request $r) => $a->maintenance()->set($r->input('on'), $r->body['reason'] ?? null, $this->user()) + ['log' => $a->maintenance()->log()], null, $denySettings),

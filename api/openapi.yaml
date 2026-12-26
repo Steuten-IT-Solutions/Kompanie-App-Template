@@ -9085,6 +9085,18 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
   /admin/changes/settings:
+    get:
+      tags: [Einstellungen]
+      summary: Änderungsprotokoll – ein oder aus und Frist
+      x-capability: manage_settings
+      responses:
+        '200':
+          description: Stand
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChangeLogSettings' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
     put:
       tags: [Einstellungen]
       summary: Änderungsprotokoll ein- oder ausschalten, Frist ändern

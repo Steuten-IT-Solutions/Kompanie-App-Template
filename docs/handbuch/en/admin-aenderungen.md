@@ -12,7 +12,6 @@ Tap **Admin** at the bottom and then **Changes**.
 - The entries by day, newest at the top. Each entry says what it is, the time, who it was and the area.
 - What was changed in one go is shown on one line, e.g. **3 × Punkte created** when you gave points to three members. Tap it to see each individual change with its values.
 - Tap an entry to see the old and the new value for each field, e.g. under **Rolle** the old and the new role, separated by →. When something is created, only the new value is shown, when it is deleted only the old one.
-- **Settings** (only for {rolle.admin} accounts): the switch for the log and the period after which entries are deleted.
 
 The log records the type of entry, the field names and texts such as **System (automatisch)** in German, so they also appear in German in the English app, e.g. **Mitglied “Max Muster” changed**. Only the action (created, changed, deleted) is in English.
 
@@ -41,9 +40,10 @@ Not recorded are logging in, votes in polls, notifications of guests without an 
 2. Look for the entry **Benachrichtigungen von … auf einem Gerät entfernt** and tap it. **Grund** shows the reason.
 3. The person then has to turn notifications on again on the device: under **My area → Notifications**.
 
-### Turn the log off or change the period
-1. Right at the bottom under **Settings**, untick **Log changes** and confirm the question. All existing entries are deleted immediately.
-2. Under **Delete entries after**, enter the period in days (30 to 730) and tap **Save retention period**. A shorter period deletes older entries immediately.
+### Turn the log off or change the period ({rolle.admin} accounts)
+1. Open **Admin** → **Settings** → **Change log** (under **Operation**).
+2. To switch it off, untick **Log changes** and confirm the question. All existing entries are deleted immediately.
+3. Under **Delete entries after**, enter the period in days (30 to 730) and tap **Save retention period**. A shorter period deletes older entries immediately.
 
 ## Good to know
 - The log is switched on at first and the period is 365 days. It contains personal data. Inform your members about it, e.g. in the privacy policy.

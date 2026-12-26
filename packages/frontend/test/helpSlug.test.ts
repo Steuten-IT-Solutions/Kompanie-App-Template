@@ -146,6 +146,7 @@ const PATHS = [
     'rollen',
     'zugang',
     'aufbewahrung',
+    'aenderungsprotokoll',
     'google',
     'kalender',
     'galerie',
