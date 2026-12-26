@@ -46,6 +46,8 @@ final class Subjects
         'DELETE /me/ai-access/{id}',
         // Zweiter Faktor: hält SecondFactorService selbst fest (ohne Schlüssel und Codes)
         'POST /me/second-factor', 'POST /me/second-factor/confirm', 'POST /me/second-factor/disable', 'DELETE /members/{id}/second-factor',
+        // Eigenes Konto löschen: hält FormerMemberService::deleteOwn selbst fest (danach gibt es die Person nicht mehr)
+        'POST /me/account/delete',
         // Eigene Geräte abmelden (wie sich dort abzumelden)
         'DELETE /me/devices', 'DELETE /me/devices/{id}',
         // Neue Adresse für das eigene Kalender-Abo (wie ein Gerät abmelden; der Inhalt der Adresse ist geheim)

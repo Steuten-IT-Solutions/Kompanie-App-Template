@@ -660,16 +660,17 @@ final class App
      * bleiben (dort steht nur, wer etwas geändert hat; angezeigt dann als „gelöschtes Konto“). Aus der Nutzungsauswertung
      * (Issue #175) verschwinden ihre Einträge, „zuletzt aktiv“ und ihr Pseudonym; die Tageszahlen ohne Personenbezug bleiben.
      */
-    public function userDeleted(int $userId, bool $keepChronicle = false): bool
+    public function userDeleted(int $userId, bool $keepChronicle = false, bool $keepAccount = false): bool
     {
-        // $keepChronicle: nur die persönlichen Angaben (Aufbewahrungsfrist für Ehemalige; UserData::CHRONICLE und das Konto bleiben).
+        // $keepChronicle: nur die persönlichen Angaben (UserData::CHRONICLE bleibt); $keepAccount: auch das Konto bleibt
+        // (Aufbewahrungsfrist für Ehemalige).
         // Dateien offener Einreichungen der Galerie (Issue #286); die Zeilen löscht UserData::purge.
         try {
             $this->gallerySubmissions()->userDeleted($userId);
         } catch (\Throwable $e) {
             error_log('Kompanie-App: Einreichungen der Galerie nicht gelöscht: ' . $e->getMessage());
         }
-        $ok = UserData::purge($this->db, $userId, PollService::existingSecret($this->settings), $keepChronicle);
+        $ok = UserData::purge($this->db, $userId, PollService::existingSecret($this->settings), $keepChronicle, $keepAccount);
         // Noch nicht gespeicherte Dateianhänge samt Dateien (Anhänge gespeicherter Nachrichten und Mails bleiben bei ihnen).
         try {
             $this->attachments()->deleteDraftsOf($userId);

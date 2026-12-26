@@ -13,7 +13,7 @@ Tap **Admin** at the bottom, then **Settings** and, under **Members and access**
 ## What is deleted and what stays
 The personal details deleted are: address, mobile number, birthday, penalties, attendance, answers in {bereich.polls}, signature, drafts and the usage statistics. This cannot be undone. For the chronicle, the name, the entry as a former member (reason, joining, leaving, founding member), offices, points, rank with history, titles, photo and year of joining remain.
 
-The **account** stays too: username, password, email address, settings and notifications. This way the person can keep using the app as a guest. The app never deletes accounts by itself.
+The **account** stays too: username, password, email address, settings and notifications. This way the person can keep using the app as a guest. The app never deletes accounts by itself; everyone can delete their own under **My area** → **Account** → **Delete account** (see [My account](seite:anmelden-und-konto)).
 
 ## Good to know
 - The period applies equally to all former members, including founding members and deceased members.

@@ -2028,6 +2028,20 @@ final class ApiScenario
         $c->ok($s === 200 && ($d['level'] ?? '') === 'member', 'Wieder aufnehmen: Rolle von vorher');
         $c->ok(in_array($m, array_column((array) $this->req('GET', '/members')[1], 'id'), true), 'Wieder in der Mitgliederliste');
 
+        // Eigenes Konto löschen (ADR 0009): Austritt eingetragen, persönliche Angaben weg, die Chronik bleibt
+        $own = $this->user('kptest_ehem_selbst', 'member');
+        $this->d->setPassword($own, 'kptest-passwort-1');
+        $this->req('POST', '/points', ['user_ids' => [$own], 'points' => 2, 'reason' => 'Kptest Ehemalig']);
+        $this->d->actAs($own);
+        $c->ok($this->req('POST', '/me/account/delete', ['current_password' => 'falsch'])[0] === 400, 'Eigenes Konto löschen: falsches Passwort → 400');
+        $c->ok($this->req('POST', '/me/account/delete', ['current_password' => 'kptest-passwort-1'])[0] === 200, 'Eigenes Konto löschen');
+        $this->d->actAs($admin);
+        [, $d] = $this->req('GET', "/members/$own");
+        $c->ok(($d['former']['reason'] ?? '') === 'left' && ($d['former']['personal_deleted'] ?? false) === true && (float) ($d['points'] ?? 0) === 2.0, 'Als ausgetreten eingetragen, Punkte bleiben');
+        if ($this->d->canAssignAdmin()) {
+            $c->ok(!$this->d->checkPassword($own, 'kptest-passwort-1'), 'Anmeldung gelöscht');
+        }
+
         $sfx = substr(bin2hex(random_bytes(3)), 0, 6);
         $csv = "Vorname;Nachname;Eintritt;Ausgeschieden;Grund\nKptest$sfx;Altmann;Gründer;01.06.1977;\nKptest$sfx;Seemann;1990;2001;verstorben\n";
         [$s, $d] = $this->req('POST', '/members/former/import', ['csv' => $csv]);

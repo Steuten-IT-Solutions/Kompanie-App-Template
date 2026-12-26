@@ -67,6 +67,12 @@ final class MemberService
         return array_map(static fn (): bool => true, array_filter($this->settings->all(self::NO_ACCESS), static fn (string $v): bool => $v === '1'));
     }
 
+    /** Anmeldung vergessen (eigenes Konto gelöscht): Nach „Wieder aufnehmen“ richtet die Verwaltung den Zugang neu ein. */
+    public function withdrawAccess(int $id): void
+    {
+        $this->settings?->set($id, self::NO_ACCESS, '1');
+    }
+
     private function grantAccess(int $id): void
     {
         $this->settings?->delete($id, self::NO_ACCESS);

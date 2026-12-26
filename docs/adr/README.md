@@ -16,6 +16,7 @@ das alte still zu übergehen.
 | [0006](0006-changelog-fuer-admins.md) | Changelog für jede Änderung, die Nutzer merken | angenommen | `tests/changelog/run-tests.sh`, Pull-Request-Vorlage |
 | [0007](0007-mcp-server-aktuell-halten.md) | MCP-Server mit den Funktionen der App aktuell halten | angenommen | `packages/core/tests/McpCoverageTest.php`, `scripts/check-mcp-backlog.sh` |
 | [0008](0008-ki-zugang-liest-alles-in-angehakten-bereichen.md) | KI-Zugang liest alles, was die Person sieht, nur in angehakten Bereichen | angenommen | `packages/core/tests/McpServerTest.php`, `packages/core/tests/OAuthTest.php` |
+| [0009](0009-konten-loescht-nur-die-person-selbst.md) | Konten löscht nur die Person selbst | angenommen | `packages/core/tests/FormerMembersTest.php` |
 
 ## Ein neues ADR anlegen
 

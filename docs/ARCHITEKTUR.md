@@ -256,6 +256,11 @@ Unabhängig vom Adapter kann der Admin als Quelle „In der App schreiben“ wä
   löscht er nur noch wieder eingetragene Angaben zur Mitgliedschaft (`UserData::purgeMembership`), nicht was beim Benutzen
   des Kontos als Gast entsteht.
   Ins Protokoll kommt nur die Anzahl.
+- **Eigenes Konto löschen** (`POST /me/account/delete`, `FormerMemberService::deleteOwn`, ADR 0009): mit dem aktuellen
+  Passwort, nicht für den letzten Admin. Mitglieder werden mit heutigem Datum als ausgetreten eingetragen (Ämter enden), dann
+  `UserData::purge` mit `keepChronicle` ohne `keepAccount`, `UserDirectory::forgetLogin` (Standalone: E-Mail, Benutzername,
+  Passwort; WordPress: nur Sitzungen), `no_access` und `purged_at`. Die Anmeldung fällt zuletzt weg: Scheitert etwas (500
+  `delete_incomplete`), kann die Person es wiederholen. Gäste ohne Eintrag als ehemalig: `removeAccount` und alles löschen.
 
 #### Fotos der Mitglieder
 
