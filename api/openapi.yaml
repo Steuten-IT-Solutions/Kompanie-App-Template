@@ -10780,9 +10780,9 @@ paths:
       summary: Aufbewahrungsfrist für Ehemalige – Stand mit Vorschau
       description: |
         Mit Frist (years > 0) löscht eine tägliche Aufgabe bei Ehemaligen so viele Jahre nach dem Ausscheiden die
-        persönlichen Angaben (Kontaktdaten, Anmeldung, Geburtstag, Strafen, Anwesenheiten, Umfragen, Push, Signatur,
-        Einstellungen, Nutzungsauswertung); Name, Eintrag als ehemalig, Ämter, Punkte, Dienstgrad, Titel, Foto und
-        Eintrittsjahr bleiben als Chronik. Stichtag: Datum des Ausscheidens (nur Jahr: 31.12.), ohne Datum der Tag des
+        persönlichen Angaben (Anschrift, Handynummer, Geburtstag, Strafen, Anwesenheiten, Umfragen, Signatur,
+        Nutzungsauswertung); Name, Eintrag als ehemalig, Ämter, Punkte, Dienstgrad, Titel, Foto und Eintrittsjahr
+        bleiben als Chronik. Das Konto (Anmeldung, E-Mail-Adresse, Einstellungen, Benachrichtigungen) bleibt. Stichtag: Datum des Ausscheidens (nur Jahr: 31.12.), ohne Datum der Tag des
         Eintragens.
         `due`: beim nächsten Lauf fällig, `soon`: in den nächsten 30 Tagen.
       x-capability: manage_settings
@@ -14203,7 +14203,7 @@ components:
         personal_deleted:
           {
             type: boolean,
-            description: 'Persönliche Angaben nach Ablauf der Aufbewahrungsfrist gelöscht (eigenständige Version: auch Benutzername und E-Mail-Adresse; WordPress: der Benutzer der Webseite bleibt)',
+            description: 'Persönliche Angaben nach Ablauf der Aufbewahrungsfrist gelöscht; das Konto (Anmeldung, E-Mail-Adresse, Einstellungen) bleibt',
           }
 
     FormerRetentionPerson:

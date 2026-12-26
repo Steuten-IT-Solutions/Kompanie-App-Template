@@ -37,7 +37,7 @@ Tippe unten auf **Verwaltung** und dann auf **Ehemalige**.
 ### Angaben ändern oder wieder aufnehmen
 1. Tippe auf der Seite der Person auf **Eintritt** oder **Austritt**, ändere Grund, Daten oder **Gründungsmitglied** und tippe auf **Speichern**.
 2. Zum Wiederaufnehmen (z. B. bei einem Wiedereintritt) klappe **Konto und Rolle** auf und tippe unter **Ehemalig** auf **Wieder aufnehmen**.
-3. Erzeuge danach unter **Konto und Rolle** ein neues Startpasswort, damit sie sich wieder anmelden kann.
+3. Die bisherige Anmeldung gilt weiter. Hat die Person ihr Passwort vergessen oder noch keins, erzeuge unter **Konto und Rolle** ein neues Startpasswort.
 
 ### Ehemalige aus einer Tabelle übernehmen
 1. Tippe auf **+ Ehemalige Person anlegen** und dann oben auf **Tabelle importieren (z. B. Chronik)**. **‹ Einzeln anlegen** führt zurück zum Formular.
@@ -48,13 +48,13 @@ Tippe unten auf **Verwaltung** und dann auf **Ehemalige**.
 ![Vorschau beim Import der Ehemaligen](bild:ehemalige-mitglieder-import)
 
 ### Persönliche Angaben nach einer Frist löschen ({rolle.admin}s)
-Nach wie vielen Jahren die App die persönlichen Angaben von Ehemaligen löscht, stellt ein {rolle.admin} unter **Verwaltung** → **Einstellungen** → **Aufbewahrungsfrist** ein. Die Chronik bleibt.
+Nach wie vielen Jahren die App die persönlichen Angaben von Ehemaligen löscht, stellt ein {rolle.admin} unter **Verwaltung** → **Einstellungen** → **Aufbewahrungsfrist** ein. Die Chronik und das Konto (Anmeldung, E-Mail-Adresse, Einstellungen) bleiben.
 
 ## Gut zu wissen
 - Hat die Person noch Ausrüstung aus dem {bereich.inventory}, steht beim Eintragen ein Hinweis, z. B. „Hat noch 4 Teile Ausrüstung.“ Eintragen geht trotzdem; zurücknehmen kannst du sie im {bereich.inventory}.
 - Bei Verstorbenen ist **ausgeschieden** bzw. **Verstorben am** der Todestag.
 - War die Person für Gäste ausgeblendet, bleibt sie es auch als ehemalige, nach dem Wiederaufnehmen und wenn die Aufbewahrungsfrist ihre Angaben löscht. Für eine einzelne Person änderst du das auf ihrer Seite unter **Konto und Rolle**.
-- Danach hat die Person keine Rolle mehr: Sie steht nicht mehr in der Mitgliederliste, nicht in der öffentlichen Liste der {rolle.member}, bekommt keine Benachrichtigungen, nimmt nicht an {bereich.polls} teil und taucht bei den {bereich.birthdays} nicht mehr auf. Sie wird auf allen Geräten abgemeldet und kann sich nicht mehr anmelden.
+- Danach hat die Person keine Rolle mehr: Sie steht nicht mehr in der Mitgliederliste, nicht in der öffentlichen Liste der {rolle.member}, bekommt keine Benachrichtigungen für {rolle.member} mehr, nimmt nicht an {bereich.polls} teil und taucht bei den {bereich.birthdays} nicht mehr auf. Sie wird auf allen Geräten abgemeldet, kann sich aber wieder anmelden und sieht dann, was Gäste sehen. Ein neues Startpasswort erzeugst du bei Bedarf auf ihrer Seite unter **Konto und Rolle** (mit dem Recht **Mitglieder anlegen**).
 - Sind noch {bereich.penalties} offen, weist die App vorher darauf hin. Sie bleiben offen und stehen auch in der Liste der Ehemaligen.
 - Laufende {bereich.offices} enden mit dem Ausscheiden, auch solche mit dem Haken **Ehrung**. Ende ist das Jahr von **Ausgeschieden am**; ist es leer, das aktuelle Jahr. Liegt das Ausscheiden vor dem Beginn einer Amtszeit, endet sie im Jahr ihres Beginns. Einzelne Jahre und schon beendete Amtszeiten bleiben, wie sie sind. Nichts wird gelöscht: Die Amtszeiten bleiben mit der Person im Zeitstrahl.
 - Teilt die Person eine laufende Amtszeit mit anderen (z. B. Fahne), bekommt sie einen eigenen, beendeten Eintrag; die anderen bleiben im Amt.
@@ -70,7 +70,7 @@ Nach wie vielen Jahren die App die persönlichen Angaben von Ehemaligen löscht,
 - Steht eine importierte Person in den {bereich.offices} bisher nur mit ihrem Namen, verknüpft der Import diesen Eintrag mit ihrem neuen Konto, wenn der Name genau passt (Groß- und Kleinschreibung egal). Die Vorschau sagt vorher, wie viele Einträge verknüpft werden.
 - Aktive und Ehemalige aus einer gemeinsamen Liste übernimmst du unter **Mitglieder importieren** (mit dem Recht **Mitglieder anlegen**).
 
-> **Für Fortgeschrittene:** In der WordPress-Version bleibt der Benutzer der Webseite bestehen, hat in der App aber keine Rolle mehr. Das gilt auch, wenn die Aufbewahrungsfrist die Person löscht: Name und E-Mail-Adresse löscht ein Administrator der Webseite im WordPress-Backend unter **Benutzer**.
+> **Für Fortgeschrittene:** In der WordPress-Version bleibt der Benutzer der Webseite bestehen, hat in der App aber keine Rolle mehr. Löschen kann ihn nur ein Administrator der Webseite im WordPress-Backend unter **Benutzer**.
 
 ## Siehe auch
 - [Seite eines Mitglieds](seite:mitglied-uebersicht)

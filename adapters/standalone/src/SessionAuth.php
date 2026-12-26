@@ -149,10 +149,6 @@ final class SessionAuth implements Authenticator, AuthContext
         if (!password_verify($password, $hash) || !$row) {
             throw new ApiError(400, 'login_failed', I18n::t('Benutzername oder Passwort ist falsch.'));
         }
-        // Erst nach dem Passwort prüfen: Sonst verriete die Meldung ohne Passwort, dass es das Konto gibt.
-        if (PdoUsers::isDisabled($row)) {
-            throw new ApiError(403, 'account_disabled', I18n::t('Dieses Konto ist nicht mehr aktiv. Bitte wende dich an die Kompanie.'));
-        }
         $this->throttle->success($account, $ip, $knownDevice);
         $this->checkSecondFactor($id, $ip, trim($code));
         $this->users->rehashIfNeeded($id, $password, $hash);

@@ -535,7 +535,7 @@ export function MemberDetailView({
                 onToast={onToast}
               />
             )}
-            {/* Ehemalige: Rolle, Rechte und Passwort erst nach „Wieder aufnehmen“ */}
+            {/* Ehemalige: Rolle und Rechte erst nach „Wieder aufnehmen“ */}
             {!m.former && (
               <RoleControl id={m.id} level={m.level} extra={m.extra_roles ?? []} member={m.member} onChanged={reload} onToast={onToast} />
             )}
@@ -575,7 +575,8 @@ export function MemberDetailView({
                 {t('App als {name} ansehen', { name: m.name })}
               </button>
             )}
-            {!m.former && <ResetPassword id={m.id} name={m.name} level={m.level} noAccess={!!m.no_access} onToast={onToast} />}
+            {/* Ehemalige melden sich weiter an (als Gast); ihre Rolle von vorher unterscheidet sie von fremden Gästen */}
+            <ResetPassword id={m.id} name={m.name} level={m.former?.previous_level ?? m.level} noAccess={!!m.no_access} onToast={onToast} />
             {m.second_factor && m.id !== config?.user?.id && <ResetSecondFactor id={m.id} name={m.name} onToast={onToast} />}
             {/* Gäste gehören nicht zur Kompanie. */}
             {formerEditable && formerPanel(false)}

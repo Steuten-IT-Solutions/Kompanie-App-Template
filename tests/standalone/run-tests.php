@@ -94,7 +94,7 @@ try {
     $anna = $users->add('Anna Admin', 'anna', 'anna@example.org', 'anna-passwort', Roles::ADMIN);
     $max = $users->add('Max Mitglied', 'max', 'max@example.org', 'max-passwort', Roles::MEMBER);
     $json = ['Content-Type' => 'application/json', 'Accept' => 'application/json'];
-    // Aufbewahrungsfrist: Anmeldedaten vergessen, Name bleibt
+    // Anmeldedaten vergessen (auf Wunsch der Person), Name bleibt
     $gone = $users->add('Ehe Malig', 'ehemalig', 'ehemalig@example.org', 'ehemalig-passwort', Roles::MEMBER);
     $users->deactivate($gone);
     $users->forgetLogin($gone);

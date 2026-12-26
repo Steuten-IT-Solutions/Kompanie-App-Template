@@ -662,7 +662,7 @@ final class App
      */
     public function userDeleted(int $userId, bool $keepChronicle = false): bool
     {
-        // $keepChronicle: nur die persönlichen Angaben (Aufbewahrungsfrist für Ehemalige, UserData::CHRONICLE bleibt).
+        // $keepChronicle: nur die persönlichen Angaben (Aufbewahrungsfrist für Ehemalige; UserData::CHRONICLE und das Konto bleiben).
         // Dateien offener Einreichungen der Galerie (Issue #286); die Zeilen löscht UserData::purge.
         try {
             $this->gallerySubmissions()->userDeleted($userId);
@@ -692,6 +692,14 @@ final class App
             $ok = false;
             error_log('Kompanie-App: Werte im Änderungsprotokoll nicht gelöscht: ' . $e->getMessage());
         }
+        return $ok;
+    }
+
+    /** Aufbewahrungsfrist schon abgelaufen: wieder eingetragene Angaben zur Mitgliedschaft löschen (FormerMemberService). */
+    public function purgeMembershipAgain(int $userId): bool
+    {
+        $ok = UserData::purgeMembership($this->db, $userId);
+        $this->changeLog()->forgetSubject($userId, true);
         return $ok;
     }
 

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   api,
-  config,
   levelLabel,
   type CreatedFormer,
   type FormerImportResult,
@@ -459,14 +458,7 @@ export function FormerPanel({
   }
 
   async function reactivate() {
-    // Benutzername und E-Mail-Adresse löscht die Frist nur in der eigenständigen Version (WordPress: Benutzer der Webseite).
-    const loginDeleted = former?.personal_deleted && config?.variant !== 'wordpress';
-    const deleted = former?.personal_deleted
-      ? ' ' +
-        (loginDeleted
-          ? t('Die persönlichen Angaben wurden nach Ablauf der Aufbewahrungsfrist gelöscht, auch Benutzername und E-Mail-Adresse.')
-          : t('Die persönlichen Angaben wurden nach Ablauf der Aufbewahrungsfrist gelöscht.'))
-      : '';
+    const deleted = former?.personal_deleted ? ' ' + t('Die persönlichen Angaben wurden nach Ablauf der Aufbewahrungsfrist gelöscht.') : '';
     if (
       !former ||
       !(await confirmAsk(t('{name} wieder aufnehmen (als {level})?', { name, level: levelLabel(former.previous_level) }) + deleted))
@@ -475,14 +467,7 @@ export function FormerPanel({
     setBusy(true);
     try {
       await api.reactivate(id);
-      onToast(
-        loginDeleted
-          ? t(
-              '{name} ist wieder aufgenommen. Bitte unter „Angaben ändern“ Benutzername und E-Mail-Adresse neu eintragen, dann ein neues Startpasswort erzeugen.',
-              { name },
-            )
-          : t('{name} ist wieder aufgenommen. Für die Anmeldung bitte ein neues Startpasswort erzeugen.', { name }),
-      );
+      onToast(t('{name} ist wieder aufgenommen. Bei Bedarf unter „Konto und Rolle“ ein neues Startpasswort erzeugen.', { name }));
       onChanged();
     } catch (err) {
       onToast((err as Error).message);
@@ -499,7 +484,7 @@ export function FormerPanel({
           {!former && (
             <p className="small">
               {t(
-                'Das Konto bleibt mit allen Daten ({points}, {penalties}, {rank}, Titel, {offices}) erhalten. {name} hat danach keine Rolle mehr, steht in keiner Liste, bekommt keine Benachrichtigungen und kann sich nicht mehr in der App anmelden.',
+                'Das Konto bleibt mit allen Daten ({points}, {penalties}, {rank}, Titel, {offices}) erhalten. {name} hat danach keine Rolle mehr, steht in keiner Mitgliederliste und wird auf allen Geräten abgemeldet. Anmelden geht weiter; die Person sieht dann, was Gäste sehen.',
                 { points: sec.points, penalties: sec.penalties, rank: brand.labels.rank, offices: sec.offices, name },
               )}
             </p>

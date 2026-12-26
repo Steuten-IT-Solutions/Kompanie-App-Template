@@ -49,7 +49,6 @@ Hat dir jemand einen Link auf einen Bildschirm geschickt, der nur für Angemelde
 - Nach mehreren falschen Versuchen sperrt die App die Anmeldung für eine Weile. Dann steht dort „Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen.“
 - Steht im Anmeldeformular kein **Passwort vergessen?** oder kommt keine Mail an: Ein {rolle.admin} der {kompanie.name} (oder wer Mitglieder anlegen darf) kann dir ein neues Startpasswort geben. Läuft die App über die Webseite (WordPress), nutzt du „Passwort vergessen“ auf deren Anmeldeseite.
 - Hast du einen Zugang beantragt und ist er noch nicht freigegeben, sagt dir die App das bei der Anmeldung, z. B. „Deine Anfrage auf einen Zugang wartet noch auf Freigabe.“
-- Ist dein Konto nicht mehr aktiv, meldet die App „Dieses Konto ist nicht mehr aktiv. Bitte wende dich an die Kompanie.“
 - Abmelden und dein Passwort ändern kannst du unter [Mein Konto](seite:anmelden-und-konto).
 
 ## Siehe auch
