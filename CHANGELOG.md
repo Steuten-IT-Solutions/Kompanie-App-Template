@@ -91,6 +91,10 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   ein Format, das die App nicht abspielen kann (nur MP4 und WebM)“, und was zu tun ist. Bisher stand dort immer „z. B.
   beschädigte Dateien“. **Betroffene Dateien anzeigen** öffnet gleich die Liste unter
   [Einstellungen → Galerie](app:einstellungen/galerie).
+- **Neue Fehlermeldungen werden nicht mehr bei GitHub gespeichert**: Leitet ihr eine Meldung unter
+  [Verwaltung → Fehlermeldungen](app:verwaltung/meldungen) an die Betreuer der App weiter, speichern sie die Meldung nur noch
+  auf ihrem Server und löschen sie spätestens 30 Tage, nachdem sie erledigt ist. Die Zustimmung unter „Fehler melden“ sagt das
+  jetzt auch so. Nennt eure Datenschutzerklärung dafür noch GitHub, passt sie bitte an.
 
 ### Behoben
 

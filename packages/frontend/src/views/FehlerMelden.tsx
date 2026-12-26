@@ -247,10 +247,10 @@ export default function FehlerMelden() {
             {f.forward !== false
               ? file
                 ? t(
-                    'Ich bin einverstanden, dass diese Meldung mit den oben gezeigten Angaben und dem Bildschirmfoto an die Admins dieser App geht und dass sie sie an die Betreuer der App (Steuten IT Solutions) weiterleiten dürfen, die sie in einem privaten GitHub-Repository speichern.',
+                    'Ich bin einverstanden, dass diese Meldung mit den oben gezeigten Angaben und dem Bildschirmfoto an die Admins dieser App geht und dass sie sie an die Betreuer der App (Steuten IT Solutions) weiterleiten dürfen, die sie auf ihrem Server speichern.',
                   )
                 : t(
-                    'Ich bin einverstanden, dass diese Meldung mit den oben gezeigten Angaben an die Admins dieser App geht und dass sie sie an die Betreuer der App (Steuten IT Solutions) weiterleiten dürfen, die sie in einem privaten GitHub-Repository speichern.',
+                    'Ich bin einverstanden, dass diese Meldung mit den oben gezeigten Angaben an die Admins dieser App geht und dass sie sie an die Betreuer der App (Steuten IT Solutions) weiterleiten dürfen, die sie auf ihrem Server speichern.',
                   )
               : file
                 ? t(
