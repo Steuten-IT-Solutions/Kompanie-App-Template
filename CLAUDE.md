@@ -15,6 +15,7 @@ Vor jeder Änderung `docs/adr/README.md` lesen und die dort genannten Entscheidu
   anpassen oder die Route mit Grund in `api/mcp-coverage.txt` ausnehmen (ADR 0007).
 - KI-Zugang: Lesen von allem, was die Person sieht, nur in den beim Verbinden angehakten Bereichen; der Bereich eines
   Werkzeugs kommt von seiner Route (ADR 0008).
+- Konten löscht nur die Person selbst; die App löscht oder sperrt keines von allein, auch nicht bei Ehemaligen (ADR 0009).
 
 Schlägt eine dieser Prüfungen fehl, die Ursache beheben, nicht die Prüfung abschwächen. Soll eine Entscheidung nicht
 mehr gelten, ein neues ADR vorschlagen, das sie ablöst (ADR 0001).

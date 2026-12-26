@@ -166,7 +166,15 @@ function SignatureCard({ onToast }: { onToast: (msg: string) => void }) {
   );
 }
 
-export default function Konto({ onToast, onLogout }: { onToast: (msg: string) => void; onLogout: () => void }) {
+export default function Konto({
+  onToast,
+  onLogout,
+  onDeleteAccount,
+}: {
+  onToast: (msg: string) => void;
+  onLogout: () => void;
+  onDeleteAccount: (password: string) => Promise<void>;
+}) {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [repeat, setRepeat] = useState('');
@@ -298,6 +306,8 @@ export default function Konto({ onToast, onLogout }: { onToast: (msg: string) =>
         </form>
       </AccountCard>
 
+      {!previewRole() && <DeleteAccountCard onDelete={onDeleteAccount} />}
+
       <button className="btn btn-danger btn-block logout" onClick={onLogout}>
         {t('Abmelden')}
       </button>
@@ -329,6 +339,64 @@ function AiAccessCard({ onToast }: { onToast: (msg: string) => void }) {
           setData({ ...data, tokens: data.tokens.filter((x) => x.id !== id) });
         }}
       />
+    </AccountCard>
+  );
+}
+
+/** Eigenes Konto löschen (ADR 0009): nur die Person selbst, mit Passwort und Rückfrage; die Chronik bleibt. */
+function DeleteAccountCard({ onDelete }: { onDelete: (password: string) => Promise<void> }) {
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (!(await confirmAsk(t('Dein Konto endgültig löschen? Das lässt sich nicht rückgängig machen.'), { okLabel: t('Konto löschen') })))
+      return;
+    setBusy(true);
+    try {
+      await onDelete(password);
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <AccountCard title={t('Konto löschen')} className="delete-account-card" bodyClassName="stack">
+      <p className="small">
+        {t(
+          'Gelöscht werden deine Einstellungen und deine persönlichen Angaben, z. B. Anschrift, Handynummer, Geburtstag, Strafen und Anwesenheiten. Bist du Mitglied, trägt dich die App als ausgetreten ein.',
+        )}
+      </p>
+      <p className="small">
+        {config?.variant === 'wordpress'
+          ? t(
+              'Dein Benutzer auf der Webseite (Anmeldung und E-Mail-Adresse) bleibt bestehen. Ihn löscht ein Administrator der Webseite; bitte melde dich dafür dort.',
+            )
+          : t('Auch Benutzername, Passwort und E-Mail-Adresse werden gelöscht. Anmelden kannst du dich danach nicht mehr.')}
+      </p>
+      <p className="small">
+        {t(
+          'Für die Chronik bleiben bei Mitgliedern und Ehemaligen Name, Foto, Ein- und Austritt, Ämter, Punkte, Dienstgrad und Titel. Möchtest du auch das nicht, wende dich an die Verwaltung.',
+        )}
+      </p>
+      <form className="form" onSubmit={submit}>
+        <input type="text" name="username" autoComplete="username" value={config?.user?.login ?? ''} readOnly hidden />
+        <label className="field">
+          <span>{t('Aktuelles Passwort')}</span>
+          <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        </label>
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+        <button className="btn btn-danger btn-block" type="submit" disabled={busy}>
+          {busy ? t('Löscht …') : t('Konto löschen')}
+        </button>
+      </form>
     </AccountCard>
   );
 }

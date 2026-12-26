@@ -100,6 +100,11 @@ trait AccountRoutes
                 $a->passwordChanged($this->user()->id);
                 return ['changed' => true];
             }),
+            // Eigenes Konto löschen (ADR 0009): nur die Person selbst, mit ihrem Passwort; die Chronik bleibt
+            new Route('POST', '/me/account/delete', $L, function (Request $r) use ($a) {
+                $a->formerMembers()->deleteOwn($this->user(), $r->input('current_password'));
+                return ['deleted' => true];
+            }),
             // Kalender-Abo (Issue #571): eigene Adresse ansehen und durch eine neue ersetzen (die alte gilt danach nicht mehr)
             new Route('GET', '/me/calendar-feed', $L, fn () => $a->calendarFeed()->mine($this->user())),
             new Route('POST', '/me/calendar-feed', $L, fn () => $a->calendarFeed()->renew($this->user())),

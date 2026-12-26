@@ -25,6 +25,7 @@ GET /.well-known/*                | Metadaten für die Anmeldung des KI-Assisten
 
 # Löschen (Entscheidung MCP-Plan, 22.11.2026)
 DELETE *                          | Löschen bleibt der App vorbehalten
+POST /me/account/delete           | Das eigene Konto löscht nur die Person selbst in der App, nie ein KI-Assistent
 POST /gallery/photos/delete       | Löschen bleibt der App vorbehalten
 POST /admin/backup/server/delete  | Löschen bleibt der App vorbehalten
 

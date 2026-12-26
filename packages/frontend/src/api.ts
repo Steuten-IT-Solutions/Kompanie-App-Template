@@ -865,6 +865,8 @@ export const api = {
   account: (id: number) => request<AccountProfile>('GET', `/members/${id}/account`),
   /** Eigene E-Mail-Adresse, Handynummer und Adresse; eine neue E-Mail-Adresse nur mit dem aktuellen Passwort. */
   ownAccount: () => request<OwnAccount>('GET', '/me/account'),
+  /** Eigenes Konto löschen; danach ist die Sitzung beendet. */
+  deleteOwnAccount: (current_password: string) => request<{ deleted: boolean }>('POST', '/me/account/delete', { current_password }),
   updateOwnAccount: (data: { email: string; phone: string; address: Address | null; current_password?: string }) =>
     request<OwnAccount>('PATCH', '/me/account', data),
   /** Persönliche Angaben einer anderen Person ändern (manage_personal); was fehlt, bleibt. */

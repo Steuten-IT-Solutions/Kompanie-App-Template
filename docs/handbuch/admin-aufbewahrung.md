@@ -15,7 +15,7 @@ Tippe unten auf **Verwaltung**, dann auf **Einstellungen** und unter **Mitgliede
 ## Was gelöscht wird und was bleibt
 Gelöscht werden die persönlichen Angaben: Adresse, Handynummer, Geburtstag, Strafen, Anwesenheiten, Antworten in {bereich.polls}, Signatur, Entwürfe und die Nutzungsauswertung. Das lässt sich nicht rückgängig machen. Für die Chronik bleiben Name, der Eintrag als ehemalig (Grund, Eintritt, Ausscheiden, Gründungsmitglied), Ämter, Punkte, Dienstgrad mit Verlauf, Titel, Foto und Eintrittsjahr.
 
-Auch das **Konto** bleibt: Benutzername, Passwort, E-Mail-Adresse, Einstellungen und Benachrichtigungen. So kann die Person die App als Gast weiter nutzen. Die App löscht Konten nie von selbst.
+Auch das **Konto** bleibt: Benutzername, Passwort, E-Mail-Adresse, Einstellungen und Benachrichtigungen. So kann die Person die App als Gast weiter nutzen. Die App löscht Konten nie von selbst; jede Person kann ihres unter **Meins** → **Konto** → **Konto löschen** selbst löschen (siehe [Mein Konto](seite:anmelden-und-konto)).
 
 ## Gut zu wissen
 - Die Frist gilt für alle Ehemaligen gleich, auch für Gründungsmitglieder und Verstorbene.

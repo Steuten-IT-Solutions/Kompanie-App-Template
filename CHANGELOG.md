@@ -29,6 +29,11 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Neu
 
+- **Eigenes Konto selbst löschen**: Jede Person kann ihr Konto unter [Meins → Konto](app:meins/konto) im Bereich „Konto
+  löschen“ mit ihrem Passwort endgültig löschen. Anmeldung, E-Mail-Adresse, Einstellungen und persönliche Angaben fallen weg,
+  Mitglieder stehen danach als ausgetreten bei den Ehemaligen. Für die Chronik bleiben Name, Foto, Ein- und Austritt, Ämter,
+  Punkte, Dienstgrad und Titel. Der letzte Admin kann sein Konto nicht löschen. In der WordPress-Version bleibt der Benutzer
+  der Webseite; ihn löscht ein Administrator der Webseite.
 - **Einzelne Personen für Gäste ausblenden**: Möchte jemand nicht öffentlich zu sehen sein, setzt ihr bei der Person unter
   „Konto und Rolle“ den Haken **Für Gäste ausblenden**. Für mehrere auf einmal gibt es den Knopf in
   [Verwaltung → Mitglieder](app:verwaltung/mitglieder) und [Verwaltung → Ehemalige](app:verwaltung/ehemalige), den Haken

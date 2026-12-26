@@ -6,6 +6,7 @@ namespace KompanieApp\Core\Tests;
 
 use KompanieApp\Core\App;
 use KompanieApp\Core\Auth\Roles;
+use KompanieApp\Core\Domain\MemberService;
 use KompanieApp\Core\Http\Request;
 use KompanieApp\Core\Http\Response;
 use KompanieApp\Core\Storage\Backup;
@@ -488,6 +489,88 @@ final class FormerMembersTest extends TestCase
         $this->app->formerMembers()->purgeExpired();
         $this->assertSame(0, (int) $db->scalar('SELECT COUNT(*) FROM {penalties} WHERE user_id = ?', [$this->m]), 'nächster Lauf räumt nach');
         $this->assertTrue($this->app->formerMembers()->of($this->m)['personal_deleted'] ?? false);
+    }
+
+    /** Eigenes Konto löschen (ADR 0009): Anmeldung und persönliche Angaben weg, Austritt eingetragen, die Chronik bleibt. */
+    public function testMemberDeletesOwnAccount(): void
+    {
+        $db = $this->app->db;
+        $this->officeTerm('Fahne', 2006, [['user_id' => $this->m]]);
+        $this->call('POST', '/points', ['user_ids' => [$this->m], 'points' => 5, 'reason' => 'Fest']);
+        $this->users->updateProfile($this->m, 'Mit', 'Glied', 'm@example.org', null);
+        $db->insert('birthdays', ['user_id' => $this->m, 'month' => 3, 'day' => 4, 'updated_by' => $this->admin, 'updated_at' => '2020-01-01 00:00:00']);
+        $db->insert('user_settings', ['user_id' => $this->m, 'name' => 'language', 'value' => 'en']);
+
+        $this->users->current = $this->m;
+        $this->assertSame(400, $this->call('POST', '/me/account/delete')->status, 'ohne Passwort');
+        $this->assertSame(400, $this->call('POST', '/me/account/delete', ['current_password' => 'falsch'])->status);
+        $this->assertSame(Roles::MEMBER, $this->users->find($this->m)?->role, 'nichts passiert');
+        $res = $this->call('POST', '/me/account/delete', ['current_password' => 'passwort123']);
+        $this->assertSame([200, ['deleted' => true]], [$res->status, $res->data], (string) json_encode($res->data));
+
+        $this->users->current = null;
+        $login = $this->app->api()->handle(new Request('POST', '/auth/login', [], ['username' => 'mitglied', 'password' => 'passwort123']));
+        $this->assertSame(400, $login->status, 'Anmeldung weg');
+        $this->assertSame('', $this->users->emails([$this->m])[$this->m] ?? '');
+        foreach (['birthdays', 'user_settings'] as $table) {
+            $left = $db->select("SELECT * FROM {{$table}} WHERE user_id = ?", [$this->m]);
+            $this->assertSame([], array_filter($left, static fn (array $r): bool => ($r['name'] ?? '') !== MemberService::NO_ACCESS), $table);
+        }
+
+        $this->users->current = $this->admin;
+        $detail = $this->call('GET', "/members/{$this->m}")->data;
+        $this->assertSame(['left', '2026-10-22', true], [$detail['former']['reason'], $detail['former']['left_on'], $detail['former']['personal_deleted']]);
+        $this->assertSame('Mit Glied', $detail['name'], 'Name bleibt für die Chronik');
+        $this->assertSame(5.0, (float) $detail['points'], 'Punkte bleiben');
+        $this->assertSame(2026, (int) $db->scalar('SELECT end_year FROM {office_terms}'), 'Amt endet');
+        $changes = (string) json_encode($this->call('GET', '/admin/changes')->data, JSON_UNESCAPED_UNICODE);
+        $this->assertStringContainsString('Eigenes Konto gelöscht', $changes);
+    }
+
+    public function testFormerMemberAndGuestDeleteOwnAccount(): void
+    {
+        $this->assertSame(200, $this->call('PUT', "/members/{$this->m}/former", ['reason' => 'left', 'left_on' => '2016-06-30'])->status);
+        $this->users->current = $this->m;
+        $this->assertSame(200, $this->call('POST', '/me/account/delete', ['current_password' => 'passwort123'])->status);
+        $former = $this->app->formerMembers()->of($this->m);
+        $this->assertSame(['2016-06-30', true], [$former['left_on'] ?? null, $former['personal_deleted'] ?? null], 'Eintrag bleibt, wie er war');
+
+        // Nie Mitglied gewesen: keine Chronik, das Konto verschwindet ganz
+        $guest = $this->users->add('gast', Roles::GUEST, 'passwort123');
+        $this->users->current = $guest;
+        $this->assertSame(200, $this->call('POST', '/me/account/delete', ['current_password' => 'passwort123'])->status);
+        $this->assertNull($this->users->find($guest));
+        $this->assertNull($this->app->formerMembers()->repository()->find($guest));
+    }
+
+    public function testLastAdminCannotDeleteOwnAccount(): void
+    {
+        $second = $this->users->add('admin2', Roles::ADMIN, 'passwort123');
+        $this->users->current = $second;
+        $this->assertSame(200, $this->call('POST', '/me/account/delete', ['current_password' => 'passwort123'])->status, 'es gibt noch einen');
+        $this->users->current = $this->admin;
+        $res = $this->call('POST', '/me/account/delete', ['current_password' => 'egal']);
+        $this->assertSame(400, $res->status);
+        $this->assertStringContainsString('letzte Admin', (string) json_encode($res->data, JSON_UNESCAPED_UNICODE));
+        $this->assertSame(Roles::ADMIN, $this->users->find($this->admin)?->role);
+    }
+
+    /** Scheitert das Löschen, bleibt die Anmeldung: Die Person kann es wiederholen. */
+    public function testDeletingOwnAccountCanBeRepeated(): void
+    {
+        $db = $this->app->db;
+        $this->users->current = $this->m;
+        $db->execute('ALTER TABLE {penalties} RENAME TO {penalties_weg}');
+        try {
+            $res = @$this->call('POST', '/me/account/delete', ['current_password' => 'passwort123']);
+        } finally {
+            $db->execute('ALTER TABLE {penalties_weg} RENAME TO {penalties}');
+        }
+        $this->assertSame([500, 'delete_incomplete'], [$res->status, $res->data['code'] ?? null]);
+        $this->assertTrue($this->users->verifyPassword($this->m, 'passwort123'), 'Anmeldung noch da');
+        $this->users->current = $this->m;
+        $this->assertSame(200, $this->call('POST', '/me/account/delete', ['current_password' => 'passwort123'])->status);
+        $this->assertFalse($this->users->verifyPassword($this->m, 'passwort123'));
     }
 
     /**

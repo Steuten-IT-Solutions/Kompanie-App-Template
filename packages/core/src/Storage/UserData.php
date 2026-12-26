@@ -155,11 +155,11 @@ final class UserData
 
     /**
      * @param string|null $pollSecret Geheimnis der Umfragen (PollService::SECRET_SETTING) dieser Seite, falls vorhanden
-     * @param bool $keepChronicle nur die persönlichen Angaben (Aufbewahrungsfrist für Ehemalige): CHRONICLE und das Konto (ACCOUNT, Push-Abos, zweiter
-     *                            Faktor) bleiben
+     * @param bool $keepChronicle nur die persönlichen Angaben: CHRONICLE bleibt
+     * @param bool $keepAccount auch das Konto bleibt (Aufbewahrungsfrist für Ehemalige): ACCOUNT, Push-Abos, zweiter Faktor
      * @return bool ob alles geklappt hat (sonst steht es im Fehlerprotokoll)
      */
-    public static function purge(Connection $db, int $userId, ?string $pollSecret = null, bool $keepChronicle = false): bool
+    public static function purge(Connection $db, int $userId, ?string $pollSecret = null, bool $keepChronicle = false, bool $keepAccount = false): bool
     {
         $ok = true;
         if ($pollSecret !== null) {
@@ -169,7 +169,7 @@ final class UserData
                 $ok = false;
             }
         }
-        if (!$keepChronicle) {
+        if (!$keepAccount) {
             $ok = self::purgeLogin($db, $userId) && $ok;
         }
         try {
@@ -218,7 +218,7 @@ final class UserData
             $ok = false;
         }
         foreach (self::TABLES as $table => $column) {
-            if ($keepChronicle && in_array($table, [...self::CHRONICLE, ...self::ACCOUNT], true)) {
+            if (($keepChronicle && in_array($table, self::CHRONICLE, true)) || ($keepAccount && in_array($table, self::ACCOUNT, true))) {
                 continue;
             }
             try {

@@ -23,6 +23,7 @@ Oben stehen dein Name und deine Rolle. Alle Bereiche darunter sind zunächst ein
 - **Kalender abonnieren**: die Termine der App in deinem eigenen Kalender, siehe [Kalender abonnieren](seite:kalender-abonnieren). Die Karte fehlt, wenn das Kalender-Abo ausgeschaltet ist oder du weder Termine noch Arbeitsdienste siehst.
 - **App installieren**: die Anleitung, wie du die App aufs Handy holst. Die Karte fehlt, wenn du die App schon installiert geöffnet hast.
 - **Passwort ändern**: dein Passwort neu festlegen.
+- **Konto löschen**: dein Konto selbst endgültig löschen.
 - **Abmelden**: dich auf diesem Gerät abmelden.
 
 ## So gehst du vor
@@ -76,6 +77,16 @@ Kennst du ein Gerät nicht, melde es ab und ändere danach dein Passwort. IP-Adr
 ### Deine Daten herunterladen
 1. Tippe in der Karte **Meine Daten** auf **Meine Daten herunterladen**.
 2. Der Browser speichert eine Datei `meine-daten-<Datum>.json` mit allem, was die App über dich gespeichert hat: Konto, Rollen, Geburtstag, Foto und deine Einträge (z. B. {bereich.points}, Anwesenheit, Antworten in Umfragen). Das ist deine Auskunft nach der DSGVO (Art. 15).
+
+### Dein Konto löschen
+Dein Konto löschst nur du selbst; die App löscht es nie von allein, auch nicht nach einem Austritt.
+1. Klappe den Bereich **Konto löschen** auf und lies, was gelöscht wird und was bleibt.
+2. Willst du vorher eine Kopie deiner Daten, lade sie unter **Meine Daten** herunter.
+3. Gib dein **Aktuelles Passwort** ein und tippe auf **Konto löschen**. Bestätige die Rückfrage. Das lässt sich nicht rückgängig machen.
+
+Gelöscht werden Benutzername, Passwort, E-Mail-Adresse, Einstellungen, Benachrichtigungen und deine persönlichen Angaben, z. B. Adresse, Handynummer, Geburtstag, {bereich.penalties} und Anwesenheit. Bist du {rolle.member}, trägt dich die App mit dem heutigen Tag als ausgetreten ein, und deine laufenden Ämter enden. Für die Chronik bleiben Name, Foto, Ein- und Austritt, Ämter, {bereich.points}, {begriff.rank} und {bereich.titles}. Möchtest du auch das nicht, wende dich an die {kompanie.name}. Warst du nie {rolle.member}, verschwindet dein Konto ganz.
+
+> **Für Fortgeschrittene:** In der WordPress-Version bleibt dein Benutzer der Webseite (Anmeldung und E-Mail-Adresse) bestehen. Ihn löscht ein Administrator der Webseite. Administratoren der Webseite können ihr Konto nicht in der App löschen.
 
 ### Dich abmelden
 1. Tippe ganz unten auf **Abmelden**.

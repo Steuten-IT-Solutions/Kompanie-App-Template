@@ -35,7 +35,7 @@ use KompanieApp\Core\Telemetry\Detail;
  *   tägliche Aufgabe RETENTION_TASK bei allen Ehemaligen, deren Ausscheiden länger als so viele Jahre zurückliegt, die
  *   persönlichen Angaben (forgetPersonal); die Chronik bleibt (Name, Eintrag als ehemalig, Ämter, Punkte, Dienstgrad,
  *   Titel, Foto, Eintrittsjahr: UserData::CHRONICLE), ebenso das Konto selbst (Anmeldung, E-Mail-Adresse, Einstellungen,
- *   Benachrichtigungen: UserData::ACCOUNT): Es gehört der Person und wird nie von selbst gelöscht. Stichtag ist das Datum des Ausscheidens (nur ein Jahr: der 31.12.),
+ *   Benachrichtigungen: UserData::ACCOUNT): Es gehört der Person und wird nie von selbst gelöscht (ADR 0009, deleteOwn). Stichtag ist das Datum des Ausscheidens (nur ein Jahr: der 31.12.),
  *   ohne Datum der Tag des Eintragens.
  */
 final class FormerMemberService
@@ -607,14 +607,55 @@ final class FormerMemberService
     }
 
     /**
+     * Eigenes Konto löschen (Meins → Konto, ADR 0009): Wer Mitglied ist, wird als ausgetreten eingetragen (heute). Anmeldung,
+     * Einstellungen und alle persönlichen Angaben fallen weg, die Chronik bleibt (UserData::CHRONICLE, Ämter, Listen,
+     * Ausrüstung). Gäste, die nie Mitglied waren, haben keine Chronik: Ihr Konto verschwindet ganz.
+     */
+    public function deleteOwn(User $user, mixed $password): void
+    {
+        if ($user->isAdmin() && $this->app->users->countAdmins() <= 1) {
+            throw ApiError::invalid(I18n::t('Du bist der letzte Admin. Bestimme erst eine andere Person als Admin, dann kannst du dein Konto löschen.'));
+        }
+        $this->app->members()->checkPassword($user, $password);
+        $id = $user->id;
+        $former = $this->previousRole($user) !== null;
+        if ($user->role === Roles::GUEST && !$former) {
+            try {
+                $this->app->users->removeAccount($id);
+            } catch (\DomainException $e) {
+                throw ApiError::forbidden($e->getMessage());
+            }
+            $this->app->userDeleted($id);
+            return;
+        }
+        // Erst austragen (das kann noch abgelehnt werden, z. B. bei Administratoren in WordPress), dann löschen und erst zuletzt
+        // die Anmeldung vergessen: Scheitert etwas, meldet sich die Person noch einmal an und wiederholt es.
+        if (!$former) {
+            $data = ['reason' => self::REASON_LEFT, 'joined_on' => (string) ($this->app->joinYears()->of($id)['date'] ?? ''), 'founder' => false, 'left_on' => $this->app->time()->today()->format('Y-m-d')];
+            $this->app->db->transaction(function () use ($user, $data): void {
+                $this->deactivate($user, $user, $data);
+                $this->app->offices()->endFor($user->id, $this->leftYear($data['left_on']), true);
+            });
+        }
+        if (!$this->app->userDeleted($id, keepChronicle: true)) {
+            throw new ApiError(500, 'delete_incomplete', I18n::t('Es ließ sich nicht alles löschen. Bitte melde dich noch einmal an und lösche dein Konto erneut.'));
+        }
+        $this->app->users->forgetLogin($id);
+        $this->app->members()->withdrawAccess($id);
+        $this->repository()->markPurged($id, $this->app->time()->nowUtc());
+        $this->all = null;
+        $this->app->changeLog()->event($user, 'Eigenes Konto gelöscht', 'app', 'Mitglied', $id);
+    }
+
+    /**
      * Persönliche Angaben einer oder eines Ehemaligen löschen: Kontaktdaten, Geburtstag, Strafen, Anwesenheiten, Umfragen,
      * Signatur, Entwürfe, Mail-Protokolle, Fehlermeldungen, Nutzungsauswertung und eigene Rechte. Es bleiben die Chronik
-     * (UserData::CHRONICLE, Ämter, Listen) und das Konto (UserData::ACCOUNT). Erledigt ist die Person erst, wenn alles
+     * (UserData::CHRONICLE, Ämter, Listen) und das Konto (UserData::ACCOUNT, ADR 0009). Erledigt ist die Person erst, wenn alles
      * geklappt hat; sonst versucht es der nächste Lauf ganz neu.
      */
     private function forgetPersonal(int $userId): void
     {
-        if (!$this->app->userDeleted($userId, keepChronicle: true)) {
+        if (!$this->app->userDeleted($userId, keepChronicle: true, keepAccount: true)) {
             throw new \RuntimeException('nicht alle Angaben gelöscht (siehe Fehlerprotokoll); nächster Versuch beim nächsten Lauf');
         }
         $this->repository()->markPurged($userId, $this->app->time()->nowUtc());
