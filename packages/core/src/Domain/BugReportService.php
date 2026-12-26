@@ -22,7 +22,7 @@ use KompanieApp\Core\Update\StatusReporter;
  * (POST /reports) → Eingang in der App (Tabelle report_inbox, nicht in Sicherungen); alle mit review_reports bekommen
  * eine Benachrichtigung → die Admins schließen die Meldung mit Begründung oder leiten sie weiter. Erst Weiterleiten reiht
  * sie in die Warteschlange (Tabelle bug_reports) ein; die Aufgabe bug_reports (stündlich, nach dem Weiterleiten
- * vorgezogen) sendet sie signiert an das Cockpit, das daraus ein Issue in einem privaten Repository macht. Ohne Adresse
+ * vorgezogen) sendet sie signiert an das Cockpit, das sie auf seinem Server speichert. Ohne Adresse
  * des Empfängers (reportUrl in update.json) landen Meldungen nur bei den Admins, Weiterleiten geht dann nicht.
  *
  * Wer angemeldet meldet, sieht seine Meldungen mit Stand und Begründung (GET /reports/mine) und bekommt eine
@@ -251,8 +251,8 @@ final class BugReportService
     }
 
     /**
-     * An die Betreuer weiterleiten: reiht die Meldung in bug_reports ein (der Versand wie bisher); daraus wird beim
-     * Cockpit ein Issue. Der Name geht nur mit, wenn die Person es beim Melden wollte.
+     * An die Betreuer weiterleiten: reiht die Meldung in bug_reports ein (der Versand wie bisher); das Cockpit
+     * speichert sie auf seinem Server. Der Name geht nur mit, wenn die Person es beim Melden wollte.
      *
      * @return array<string, mixed> die Meldung wie in review()
      */

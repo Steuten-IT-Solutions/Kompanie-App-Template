@@ -3,9 +3,8 @@
 Über **? → Fehler melden** kann jede Person, auch ohne Anmeldung, einen Fehler melden (Issue #64). Die Meldung landet
 zuerst im **Eingang der Admins** (Verwaltung → Fehlermeldungen, Recht `review_reports`). Sie schließen sie mit
 Begründung oder leiten sie weiter; erst dann schickt die Installation die Meldung signiert an das **Steuten IT Solutions Cockpit**
-(Repo `Steuten-IT-Solutions/project-cockpit`); das Cockpit legt daraus mit seiner GitHub App ein Issue in **einem
-privaten Repository für Meldungen** an (Vorschlag `Steuten-IT-Solutions/kompanie-meldungen`, Label
-`kompanie:<repo>` je Kompanie). Die Installationen haben keinen GitHub-Zugang.
+(Repo `Steuten-IT-Solutions/project-cockpit`); das Cockpit speichert sie **nur auf seinem Server** und
+zeigt sie dort auf der Seite „Fehlermeldungen“. An GitHub geht nichts, weder von der Installation noch vom Cockpit.
 
 Der Empfänger steht in der Repo-Variable `KOMPANIE_REPORT_URL` (nur `https://`, z. B.
 `https://status.steuten-it-solutions.de/reports`) und kommt als `reportUrl` in die `update.json` des Pakets
@@ -49,7 +48,7 @@ Schließen bzw. Weiterleiten; erledigte Meldungen werden nach 30 Tagen gelöscht
   "sent": 1790000300,
   "nonce": "a1b2c3d4e5f60718",
   "report": {
-    "id": "5b0e…(32 Hex-Zeichen, je Meldung; gegen doppelte Issues)",
+    "id": "5b0e…(32 Hex-Zeichen, je Meldung; gegen doppelte Meldungen)",
     "description": "Der Knopf „Speichern“ reagiert nicht.",
     "expected": "Dass der Termin gespeichert wird.",
     "page": "#/termine/verwalten",
@@ -92,13 +91,14 @@ oder Fehlermeldungen), prüft es nur mit dem gespeicherten Geheimnis; ein `key` 
 | 400, 403 `unknown_company`, 413, sonstige 4xx | so nie annehmbar | Meldung verwerfen |
 | 429, 5xx, keine Antwort | zu viele, Fehler beim Empfänger | erneut beim nächsten Lauf; dieser Lauf hört auf |
 
-Das Cockpit antwortet 2xx erst, wenn es die Meldung gespeichert hat; das Issue legt es danach an (sofort bzw. im
-Cron, bei Ausfall von GitHub später erneut).
+Das Cockpit antwortet 2xx erst, wenn es die Meldung gespeichert hat.
 
 ## Datenschutz
 
 Beschreibung, Erwartung, Bildschirmfoto und ggf. Name sind personenbezogen bzw. können es sein. Deshalb:
-Einwilligung je Meldung mit Hinweis auf die Admins, die Betreuer und das private Repository, Name an die Betreuer nur auf Wunsch (die Admins sehen angemeldete Personen), alles vor
+Einwilligung je Meldung mit Hinweis auf die Admins, die Betreuer und deren Server, Name an die Betreuer nur auf Wunsch (die Admins sehen angemeldete Personen), alles vor
 dem Absenden sichtbar, IP-Adressen nur gehasht und nur für die Begrenzung (im Zwischenspeicher, höchstens eine
-Stunde), keine Sicherungskopien, Löschen nach Zustellung bzw. 7 Tagen bzw. mit dem Konto. Hinweis für die
+Stunde), keine Sicherungskopien, Löschen nach Zustellung bzw. 7 Tagen bzw. mit dem Konto. Im Cockpit lässt sich
+jede Meldung sofort löschen, erledigte löscht es nach 30 Tagen; in dessen verschlüsselten Sicherungen verschwinden sie
+nach spätestens 13 Monaten. Hinweis für die
 Datenschutzerklärung: [Offene Punkte, Abschnitt 3](OFFENE-PUNKTE.md#3-rechtstexte-und-datenschutz).
