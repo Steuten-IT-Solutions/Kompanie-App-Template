@@ -78,6 +78,18 @@ final class UserData
     public const CHRONICLE = ['points', 'rank_history', 'member_ranks', 'member_titles', 'member_photos', 'join_years', 'former_members', 'guest_hidden'];
 
     /**
+     * Was bei der Aufbewahrungsfrist außerdem bleibt: das Konto, das die Person als Gast weiter nutzt. Einstellungen und
+     * Benachrichtigungen per E-Mail; dazu Push-Abos, zweiter Faktor und die Anmeldung selbst (purge, Port\UserDirectory).
+     */
+    public const ACCOUNT = ['user_settings', 'notification_mails'];
+
+    /**
+     * Was beim Benutzen des Kontos als Gast neu entstehen kann. Die Frist löscht es einmal; danach nicht jeden Tag wieder,
+     * sonst verlöre die Person z. B. eine gerade eingereichte Aufnahme.
+     */
+    private const USAGE = ['gallery_submissions', 'event_responses', 'poll_votes', 'poll_answers', 'bug_reports', 'report_inbox', 'user_signatures', 'board_mails', 'board_reads', 'mailing_recipients', 'activity', 'activity_last'];
+
+    /**
      * Tabelle => Spalte mit der Person; auch für die Auskunft (Domain\PersonalDataExport), damit Löschen und Auskunft
      * dieselben Tabellen kennen.
      *
@@ -88,27 +100,25 @@ final class UserData
         return self::TABLES;
     }
 
+    /** @return array<string, string> Angaben zur Mitgliedschaft, die nach der Frist nicht wieder auftauchen sollen */
+    private static function membershipTables(): array
+    {
+        return array_diff_key(self::TABLES, array_flip([...self::CHRONICLE, ...self::ACCOUNT, ...self::USAGE]));
+    }
+
     /**
-     * Wer von $userIds hat noch persönliche Angaben (Tabellen außer CHRONICLE, Push-Abos, eigene Bilder, Entwürfe)? Für
-     * die Aufbewahrungsfrist: nur bei ihnen erneut löschen. Eine Abfrage je Tabelle, nicht je Person.
+     * Bei wem von $userIds stehen (wieder) Angaben zur Mitgliedschaft, z. B. neu eingetragene Kontaktdaten? Für die
+     * Aufbewahrungsfrist: nur bei ihnen erneut löschen (purgeMembership). Eine Abfrage je Tabelle, nicht je Person.
      *
      * @param list<int> $userIds
-     * @param string|null $pollSecret wie bei purge(): auch anonyme Antworten in Umfragen (über das Pseudonym)
-     * @param string|null $activitySecret auch „zuletzt gesehen“ der Nutzungsauswertung (activity_seen, über das Pseudonym)
      * @return list<int>
      */
-    public static function withPersonalData(Connection $db, array $userIds, ?string $pollSecret = null, ?string $activitySecret = null): array
+    public static function withMembershipData(Connection $db, array $userIds): array
     {
         $queries = [];
-        foreach (self::TABLES as $table => $column) {
-            if (!in_array($table, self::CHRONICLE, true)) {
-                $queries[] = 'SELECT DISTINCT ' . $column . ' AS id FROM {' . $table . '} WHERE ' . $column . ' IN (%s)';
-            }
+        foreach (self::membershipTables() as $table => $column) {
+            $queries[] = 'SELECT DISTINCT ' . $column . ' AS id FROM {' . $table . '} WHERE ' . $column . ' IN (%s)';
         }
-        // Dieselben Stellen außerhalb von TABLES wie in purge() (dort ändern, dann auch hier)
-        $queries[] = 'SELECT DISTINCT user_id AS id FROM {push_subscriptions} WHERE user_id IN (%s)';
-        $queries[] = "SELECT DISTINCT owner_id AS id FROM {rich_images} WHERE owner_type IN ('signature', 'draft') AND owner_id IN (%s)";
-        $queries[] = "SELECT DISTINCT owner_id AS id FROM {attachments} WHERE owner_type = 'draft' AND owner_id IN (%s)";
         // Änderungsprotokoll: Werte persönlicher Angaben über die Person (ChangeLogService::forgetSubject entfernt sie)
         $queries[] = 'SELECT DISTINCT subject_user_id AS id FROM {change_log} WHERE personal = 1 AND subject_user_id IN (%s)';
         $found = [];
@@ -125,35 +135,28 @@ final class UserData
                 }
             }
         }
-        // Über Pseudonyme: anonyme Antworten in Umfragen, „zuletzt gesehen“ der Nutzungsauswertung
-        $pseudonymous = [];
-        if ($pollSecret !== null) {
-            $pseudonymous[] = ['SELECT DISTINCT vote_ref AS ref FROM {poll_answers} WHERE user_id IS NULL AND vote_ref IN (%s)', static fn (int $id): string => PollService::pseudonym($pollSecret, $id)];
-        }
-        if ($activitySecret !== null) {
-            $pseudonymous[] = ['SELECT DISTINCT token AS ref FROM {activity_seen} WHERE token IN (%s)', static fn (int $id): string => ActivityService::token($activitySecret, $id)];
-        }
-        foreach ($pseudonymous as [$sql, $ref]) {
-            $refs = [];
-            foreach ($userIds as $id) {
-                $refs[$ref($id)] = $id;
-            }
-            foreach (array_chunk(array_keys($refs), 500) as $chunk) {
-                try {
-                    foreach ($db->select(sprintf($sql, implode(', ', array_fill(0, count($chunk), '?'))), $chunk) as $r) {
-                        $found[$refs[(string) $r['ref']]] = true;
-                    }
-                } catch (\RuntimeException $e) {
-                    error_log('Kompanie-App: Prüfung auf persönliche Angaben unvollständig: ' . $e->getMessage());
-                }
-            }
-        }
         return array_keys($found);
+    }
+
+    /** Angaben zur Mitgliedschaft erneut löschen (nach purge mit $keepChronicle); true, wenn alles geklappt hat. */
+    public static function purgeMembership(Connection $db, int $userId): bool
+    {
+        $ok = true;
+        foreach (self::membershipTables() as $table => $column) {
+            try {
+                $db->execute('DELETE FROM {' . $table . '} WHERE ' . $column . ' = ?', [$userId]);
+            } catch (\RuntimeException $e) {
+                $ok = false;
+                error_log('Kompanie-App: Persönliche Angaben nicht gelöscht: ' . $e->getMessage());
+            }
+        }
+        return $ok;
     }
 
     /**
      * @param string|null $pollSecret Geheimnis der Umfragen (PollService::SECRET_SETTING) dieser Seite, falls vorhanden
-     * @param bool $keepChronicle nur die persönlichen Angaben (Aufbewahrungsfrist für Ehemalige): CHRONICLE bleibt
+     * @param bool $keepChronicle nur die persönlichen Angaben (Aufbewahrungsfrist für Ehemalige): CHRONICLE und das Konto (ACCOUNT, Push-Abos, zweiter
+     *                            Faktor) bleiben
      * @return bool ob alles geklappt hat (sonst steht es im Fehlerprotokoll)
      */
     public static function purge(Connection $db, int $userId, ?string $pollSecret = null, bool $keepChronicle = false): bool
@@ -166,30 +169,16 @@ final class UserData
                 $ok = false;
             }
         }
-        try {
-            $db->execute('DELETE FROM {push_queue} WHERE subscription_id IN (SELECT id FROM {push_subscriptions} WHERE user_id = ?)', [$userId]);
-            $db->execute('DELETE FROM {push_subscriptions} WHERE user_id = ?', [$userId]);
-        } catch (\RuntimeException) {
-            $ok = false; // Tabelle fehlt (ältere Version oder Seite ohne die App)
+        if (!$keepChronicle) {
+            $ok = self::purgeLogin($db, $userId) && $ok;
         }
         try {
-            // Zugänge für KI-Assistenten (AccessTokenService): nur Hashes, nicht in der Auskunft, aber mit dem Konto weg
+            // Zugänge für KI-Assistenten (AccessTokenService): nur Hashes, nicht in der Auskunft, aber mit dem Konto weg;
+            // bei Ehemaligen gelten sie ohnehin nicht mehr (mayUse)
             $db->execute('DELETE FROM {access_tokens} WHERE user_id = ?', [$userId]);
             $db->execute('DELETE FROM {oauth_grants} WHERE user_id = ?', [$userId]);
         } catch (\RuntimeException) {
             // Tabelle fehlt (ältere Version auf einer anderen Seite des Netzwerks): dort gibt es auch keine Zugänge
-        }
-        try {
-            // Zweiter Faktor (SecondFactorService): Schlüssel und Ersatzcodes, deshalb nicht in der Auskunft
-            $db->execute('DELETE FROM {second_factors} WHERE user_id = ?', [$userId]);
-        } catch (\RuntimeException) {
-            // Tabelle fehlt (ältere Version auf einer anderen Seite des Netzwerks)
-        }
-        try {
-            // Links zu „Passwort vergessen“: nur Hashes, gelten höchstens eine Stunde, nicht in der Auskunft
-            $db->execute('DELETE FROM {password_resets} WHERE user_id = ?', [$userId]);
-        } catch (\RuntimeException) {
-            // Tabelle fehlt (ältere Version auf einer anderen Seite des Netzwerks)
         }
         try {
             if (!$keepChronicle) {
@@ -229,7 +218,7 @@ final class UserData
             $ok = false;
         }
         foreach (self::TABLES as $table => $column) {
-            if ($keepChronicle && in_array($table, self::CHRONICLE, true)) {
+            if ($keepChronicle && in_array($table, [...self::CHRONICLE, ...self::ACCOUNT], true)) {
                 continue;
             }
             try {
@@ -240,6 +229,31 @@ final class UserData
         }
         if (!$ok) {
             error_log('Kompanie-App: Nicht alle Tabellen gefunden beim Löschen der Daten von Benutzer ' . $userId . '.');
+        }
+        return $ok;
+    }
+
+    /** Push-Abos, zweiter Faktor und Links zu „Passwort vergessen“: gehören zum Konto und bleiben, solange es besteht. */
+    private static function purgeLogin(Connection $db, int $userId): bool
+    {
+        $ok = true;
+        try {
+            $db->execute('DELETE FROM {push_queue} WHERE subscription_id IN (SELECT id FROM {push_subscriptions} WHERE user_id = ?)', [$userId]);
+            $db->execute('DELETE FROM {push_subscriptions} WHERE user_id = ?', [$userId]);
+        } catch (\RuntimeException) {
+            $ok = false; // Tabelle fehlt (ältere Version oder Seite ohne die App)
+        }
+        try {
+            // Zweiter Faktor (SecondFactorService): Schlüssel und Ersatzcodes, deshalb nicht in der Auskunft
+            $db->execute('DELETE FROM {second_factors} WHERE user_id = ?', [$userId]);
+        } catch (\RuntimeException) {
+            // Tabelle fehlt (ältere Version auf einer anderen Seite des Netzwerks)
+        }
+        try {
+            // Links zu „Passwort vergessen“: nur Hashes, gelten höchstens eine Stunde, nicht in der Auskunft
+            $db->execute('DELETE FROM {password_resets} WHERE user_id = ?', [$userId]);
+        } catch (\RuntimeException) {
+            // Tabelle fehlt (ältere Version auf einer anderen Seite des Netzwerks)
         }
         return $ok;
     }

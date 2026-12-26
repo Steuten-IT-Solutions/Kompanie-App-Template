@@ -35,7 +35,7 @@ Tap **Admin** at the bottom and then **Former members**.
 ### Change details or readmit
 1. On the person’s page, tap **Joining date** or **Leaving date**, change the reason, dates or **Founding member** and tap **Save**.
 2. To readmit someone (e.g. when they rejoin), expand **Account and role** and tap **Readmit** under **Former member**.
-3. Then generate a new starting password under **Account and role** so that they can log in again.
+3. The previous login still works. If the person has forgotten their password or never had one, generate a new starting password under **Account and role**.
 
 ### Take over former members from a table
 1. Tap **+ Add former member** and then at the top **Import table (e.g. chronicle)**. **‹ Create one by one** takes you back to the form.
@@ -46,13 +46,13 @@ Tap **Admin** at the bottom and then **Former members**.
 ![Preview when importing former members](bild:ehemalige-mitglieder-import)
 
 ### Delete personal details after a period ({rolle.admin} accounts)
-An {rolle.admin} sets after how many years the app deletes the personal details of former members under **Admin** → **Settings** → **Retention period**. The chronicle stays.
+An {rolle.admin} sets after how many years the app deletes the personal details of former members under **Admin** → **Settings** → **Retention period**. The chronicle and the account (login, email address, settings) stay.
 
 ## Good to know
 - If the person still has equipment from the {bereich.inventory}, a note appears when marking them, e.g. “Still has 4 pieces of equipment.” You can still mark them; take the equipment back in the {bereich.inventory}.
 - For deceased members, **left** or **Died on** is the date of death.
 - If the person was hidden from guests, they stay hidden as a former member, after being readmitted and when the retention period deletes their details. For a single person you change this on their page under **Account and role**.
-- Afterwards the person no longer has a role: they are no longer in the member list or in the public list of {rolle.member} accounts, get no notifications, don’t take part in {bereich.polls} and no longer appear in the {bereich.birthdays}. They are logged out on all devices and can no longer log in.
+- Afterwards the person no longer has a role: they are no longer in the member list or in the public list of {rolle.member} accounts, no longer get notifications for {rolle.member} accounts, don’t take part in {bereich.polls} and no longer appear in the {bereich.birthdays}. They are logged out on all devices but can log in again and then see what guests see. If needed, you generate a new starting password on their page under **Account and role** (with the permission **Create members**).
 - If {bereich.penalties} are still open, the app points this out first. They stay open and are also shown in the list of former members.
 - Current {bereich.offices} end with the departure, including those with the **Honour** tick. The end is the year of **Left on**; if it is empty, the current year. If the departure is before the start of a term, it ends in the year it started. Single years and terms that have already ended stay as they are. Nothing is deleted: the terms stay with the person in the timeline.
 - If the person shares a current term with others (e.g. flag), they get their own ended entry; the others stay in office.
@@ -68,7 +68,7 @@ An {rolle.admin} sets after how many years the app deletes the personal details 
 - If an imported person has so far appeared in the {bereich.offices} only by name, the import links this entry to their new account if the name matches exactly (upper or lower case doesn’t matter). The preview says beforehand how many entries will be linked.
 - You take over active and former members from a joint list under **Import members** (with the permission **Create members**).
 
-> **For advanced users:** In the WordPress version the website’s user remains but no longer has a role in the app. This also applies if the retention period deletes the person: a website administrator deletes the name and email address in the WordPress back end under **Users**.
+> **For advanced users:** In the WordPress version the website’s user remains but no longer has a role in the app. Only a website administrator can delete it, in the WordPress back end under **Users**.
 
 ## See also
 - [A member’s page](seite:mitglied-uebersicht)

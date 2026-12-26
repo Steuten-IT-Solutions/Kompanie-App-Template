@@ -62,12 +62,14 @@ final class FormerMembersTest extends TestCase
         $this->assertSame(5.0, (float) $detail['points'], 'Punkte bleiben');
 
         $this->users->current = null;
-        $this->assertSame(400, $this->app->api()->handle(new Request('POST', '/auth/login', [], ['username' => 'mitglied', 'password' => 'passwort123']))->status, 'Anmeldung gesperrt');
+        $login = $this->app->api()->handle(new Request('POST', '/auth/login', [], ['username' => 'mitglied', 'password' => 'passwort123']));
+        $this->assertSame(200, $login->status, 'Anmeldung bleibt, als Gast');
+        $this->assertSame(403, $this->call('GET', '/members')->status, 'sieht nur, was Gäste sehen');
         $this->users->current = $this->admin;
 
         $this->assertSame(400, $this->call('PUT', "/members/{$this->m}/former", ['reason' => 'left'])->status, 'schon ehemalig');
         $this->assertSame(400, $this->call('PATCH', "/members/{$this->m}/role", ['level' => Roles::MEMBER])->status, 'erst wieder aufnehmen');
-        $this->assertSame(400, $this->call('POST', "/members/{$this->m}/password")->status, 'kein Startpasswort für Ehemalige');
+        $this->assertSame(200, $this->call('POST', "/members/{$this->m}/password")->status, 'Startpasswort auch für Ehemalige');
 
         $res = $this->call('PATCH', "/members/{$this->m}/former", ['reason' => 'deceased', 'left_on' => '2020']);
         $this->assertSame(['deceased', '1993-05-03', '2020'], [$res->data['reason'], $res->data['joined_on'], $res->data['left_on']], 'fehlende Angaben bleiben');
@@ -105,8 +107,6 @@ final class FormerMembersTest extends TestCase
         $this->assertSame([], $this->call('GET', '/members/former')->data);
         $this->assertNull($this->call('GET', "/members/{$this->m}")->data['former']);
         $this->assertSame(404, $this->call('DELETE', "/members/{$this->m}/former")->status, 'nicht ehemalig');
-        // Wieder anmelden geht mit neuem Startpasswort.
-        $this->assertSame(200, $this->call('POST', "/members/{$this->m}/password")->status);
     }
 
     public function testLimitsForNonAdmins(): void
@@ -465,8 +465,8 @@ final class FormerMembersTest extends TestCase
     }
 
     /**
-     * Scheitert ein Teil, ist die Anmeldung trotzdem weg; das Fehlerprotokoll nennt es, und das tägliche Nachräumen löscht
-     * den Rest, sobald es geht.
+     * Scheitert ein Teil, gilt die Person nicht als erledigt; das Fehlerprotokoll nennt es, und der nächste Lauf löscht den
+     * Rest, sobald es geht.
      */
     public function testRetentionRetriesAfterAFailure(): void
     {
@@ -483,11 +483,11 @@ final class FormerMembersTest extends TestCase
         }
         $this->assertStringContainsString('Aufbewahrungsfrist', implode(' ', array_column($this->app->telemetry()->log(), 'message')), 'im Fehlerprotokoll der App');
         $this->assertSame(0, (int) $db->scalar('SELECT COUNT(*) FROM {birthdays} WHERE user_id = ?', [$this->m]), 'was ging, ist schon weg');
-        $this->assertMatchesRegularExpression('/^ehemalig-/', $this->users->profile($this->m)['login'], 'Anmeldung trotzdem weg');
-        $this->assertTrue($this->app->formerMembers()->of($this->m)['personal_deleted'] ?? false);
+        $this->assertFalse($this->app->formerMembers()->of($this->m)['personal_deleted'] ?? true, 'noch nicht erledigt');
         $this->assertSame(1, (int) $db->scalar('SELECT COUNT(*) FROM {penalties} WHERE user_id = ?', [$this->m]), 'Rest noch da');
         $this->app->formerMembers()->purgeExpired();
         $this->assertSame(0, (int) $db->scalar('SELECT COUNT(*) FROM {penalties} WHERE user_id = ?', [$this->m]), 'nächster Lauf räumt nach');
+        $this->assertTrue($this->app->formerMembers()->of($this->m)['personal_deleted'] ?? false);
     }
 
     /**
@@ -505,7 +505,8 @@ final class FormerMembersTest extends TestCase
 
     /**
      * Aufbewahrungsfrist: Standard aus; danach persönliche Angaben weg, die Chronik bleibt (Name, Eintrag als ehemalig,
-     * Ämter, Punkte, Dienstgrad, Titel, Foto, Eintrittsjahr), für alle Ehemaligen gleich.
+     * Ämter, Punkte, Dienstgrad, Titel, Foto, Eintrittsjahr), für alle Ehemaligen gleich. Das Konto bleibt immer: Es löscht
+     * nur die Person selbst.
      */
     public function testRetentionForgetsPersonalDataAfterTheDeadline(): void
     {
@@ -547,6 +548,11 @@ final class FormerMembersTest extends TestCase
         $this->assertSame(0, $this->app->formerMembers()->retention()['years'], 'nicht gespeichert');
         $this->assertArrayNotHasKey(\KompanieApp\Core\Domain\FormerMemberService::RETENTION_TASK, $scheduler->scheduled);
 
+        // Als Gast weiter genutztes Konto: Einstellungen, Benachrichtigungen und zweiter Faktor
+        $db->insert('user_settings', ['user_id' => $old, 'name' => 'locale', 'value' => 'en']);
+        $db->insert('push_subscriptions', ['user_id' => $old, 'endpoint' => 'https://push.example.org/alt', 'endpoint_hash' => hash('sha256', 'alt'), 'p256dh' => 'x', 'auth' => 'y', 'created_at' => $now, 'updated_at' => $now]);
+        $db->insert('second_factors', ['user_id' => $old, 'secret' => 'geheim', 'recovery' => '[]', 'created_at' => $now]);
+
         // 5 Jahre: 2020 (31.12.2020 + 5 = 31.12.2025) und 2010 sind fällig, 2024 nicht.
         $res = $this->call('PUT', '/admin/former/retention', ['years' => 5]);
         $this->assertSame(200, $res->status, (string) json_encode($res->data));
@@ -559,9 +565,11 @@ final class FormerMembersTest extends TestCase
             $this->assertSame(0, $count($table), "$table gelöscht");
         }
         $profile = $this->users->profile($old);
-        $this->assertSame('', $profile['email'], 'E-Mail weg');
-        $this->assertMatchesRegularExpression('/^ehemalig-[0-9a-f]{12}$/', $profile['login'], 'Benutzername ohne Bezug zur Person');
-        $this->assertFalse($this->users->verifyPassword($old, 'passwort123'), 'Anmeldung nicht mehr möglich');
+        $this->assertSame(['alt@example.org', 'mitglied'], [$profile['email'], $profile['login']], 'Konto bleibt');
+        $this->assertTrue($this->users->verifyPassword($old, 'passwort123'), 'Anmeldung weiter möglich');
+        foreach (['user_settings', 'push_subscriptions', 'second_factors'] as $table) {
+            $this->assertSame(1, $count($table), "$table gehört zum Konto und bleibt");
+        }
         // Chronik bleibt
         $this->assertNotNull($this->users->find($old), 'Konto mit Namen bleibt');
         $this->assertTrue($this->app->formerMembers()->of($old)['personal_deleted'] ?? false, 'beim Wiederaufnehmen erkennbar');
@@ -579,15 +587,16 @@ final class FormerMembersTest extends TestCase
         // Erledigt: kommt nicht wieder dran; die übrigen bis zu ihrer Frist. Was danach dazukommt, löscht jeder Lauf wieder.
         $this->assertSame([], $this->call('GET', '/admin/former/retention')->data['due']);
         $db->insert('birthdays', ['user_id' => $old, 'month' => 1, 'day' => 2, 'updated_by' => $this->admin, 'updated_at' => $now]);
-        $login = $this->users->profile($old)['login'];
-        $this->assertSame(0, $this->app->formerMembers()->purgeExpired());
-        $this->assertSame(0, $count('birthdays'), 'neu eingetragener Geburtstag wieder weg');
-        $this->assertSame($login, $this->users->profile($old)['login'], 'Anmeldung nicht jedes Mal neu');
-        // Auch eine anonyme Antwort (nur über das Pseudonym zu finden)
+        // Was beim Benutzen als Gast entsteht, bleibt bei jedem weiteren Lauf.
         $ref = \KompanieApp\Core\Domain\PollService::pseudonym($this->app->polls()->secret(), $old);
         $db->insert('poll_answers', ['poll_id' => 1, 'vote_ref' => $ref, 'user_id' => null, 'option_id' => 0, 'answer_text' => 'anonym']);
-        $this->app->formerMembers()->purgeExpired();
-        $this->assertSame(0, (int) $db->scalar('SELECT COUNT(*) FROM {poll_answers} WHERE vote_ref = ?', [$ref]), 'anonyme Antwort wieder weg');
+        $db->insert('activity_last', ['user_id' => $old, 'at' => 1]);
+        $this->assertSame(0, $this->app->formerMembers()->purgeExpired());
+        $this->assertSame(0, $count('birthdays'), 'neu eingetragener Geburtstag wieder weg');
+        foreach (['user_settings', 'push_subscriptions', 'second_factors', 'activity_last'] as $table) {
+            $this->assertSame(1, $count($table), "$table bleibt auch beim Nachräumen");
+        }
+        $this->assertSame(1, (int) $db->scalar('SELECT COUNT(*) FROM {poll_answers} WHERE vote_ref = ?', [$ref]), 'Antwort als Gast bleibt');
 
         // Die Frist gehört zur Installation: Eine Sicherung bringt sie nicht (ungesehen) zurück.
         $this->assertContains(\KompanieApp\Core\Domain\FormerMemberService::RETENTION_SETTING, Backup::LOCAL_SETTINGS);

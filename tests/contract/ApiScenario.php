@@ -1990,7 +1990,7 @@ final class ApiScenario
         $c->ok($this->req('DELETE', "/members/$admin")[0] === 400, 'Eigenes Konto → 400');
     }
 
-    /** Ehemalige Mitglieder: Konto stilllegen (Daten bleiben), Anmeldung gesperrt (eigenständig), wieder aufnehmen, Import. */
+    /** Ehemalige Mitglieder: Rolle Gast (Daten und Anmeldung bleiben), wieder aufnehmen, Import. */
     private function formerMembers(): void
     {
         $c = $this->c;
@@ -2021,7 +2021,7 @@ final class ApiScenario
         $c->ok($this->req('PATCH', "/members/$m/role", ['level' => 'member'])[0] === 400, 'Rolle ändern erst nach „Wieder aufnehmen“ → 400');
         if ($this->d->canAssignAdmin()) {
             $this->d->actAs(null);
-            $c->ok($this->req('POST', '/auth/login', ['username' => 'kptest_ehem_m', 'password' => 'kptest-passwort-1'])[0] >= 400, 'Anmeldung gesperrt');
+            $c->ok($this->req('POST', '/auth/login', ['username' => 'kptest_ehem_m', 'password' => 'kptest-passwort-1'])[0] === 200, 'Anmeldung bleibt möglich');
             $this->d->actAs($admin);
         }
         [$s, $d] = $this->req('DELETE', "/members/$m/former");

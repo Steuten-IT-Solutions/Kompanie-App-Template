@@ -67,7 +67,7 @@ export function FormerRetentionSection({ onToast }: { onToast: (msg: string) => 
       <h3 id="former-retention-title">{t('Aufbewahrungsfrist für Ehemalige')}</h3>
       <p className="small muted">
         {t(
-          'Nach dieser Frist löscht die App die persönlichen Angaben von Ehemaligen endgültig. Für die Chronik bleiben Name, Ämter, Punkte, Dienstgrad, Titel, Foto und Eintrittsjahr. Leer oder 0 heißt aus.',
+          'Nach dieser Frist löscht die App die persönlichen Angaben von Ehemaligen endgültig. Für die Chronik bleiben Name, Ämter, Punkte, Dienstgrad, Titel, Foto und Eintrittsjahr. Das Konto mit Anmeldung und E-Mail-Adresse bleibt; die Person kann es als Gast weiter nutzen. Leer oder 0 heißt aus.',
         )}
       </p>
       <label className="field">

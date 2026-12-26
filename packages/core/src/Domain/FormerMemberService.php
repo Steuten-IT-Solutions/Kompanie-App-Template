@@ -19,8 +19,8 @@ use KompanieApp\Core\Telemetry\Detail;
  * Ehemalige Mitglieder: ausgetreten, verstorben oder sonst ausgeschieden.
  *
  * - Das Konto bleibt mit allen Daten (Punkte, Strafen, Dienstgrad mit Verlauf, Titel, Ämter, Foto …), bekommt aber die
- *   Rolle Gast (Port\UserDirectory::deactivate): keine Rechte, nicht in Listen, Umfragen, Geburtstagen oder
- *   Benachrichtigungen; Standalone sperrt die Anmeldung. Zusatzrollen und Ausnahmen bei den Rechten fallen weg, ihr
+ *   Rolle Gast (Port\UserDirectory::deactivate): keine Rechte, nicht in Listen, Umfragen oder Geburtstagen. Anmelden
+ *   kann sich die Person weiter und sieht, was Gäste sehen. Zusatzrollen und Ausnahmen bei den Rechten fallen weg, ihr
  *   Stand wird gemerkt (restore), damit „Wieder aufnehmen“ ihn herstellt.
  * - Laufende Ämter enden mit dem Ausscheiden (Issue #181, OfficeService::endFor), im selben Vorgang wie das Eintragen:
  *   Endjahr ist das Jahr des Austritts (leer: dieses Jahr), nie vor dem Beginn. Ändert sich das Austrittsdatum, zieht
@@ -34,7 +34,8 @@ use KompanieApp\Core\Telemetry\Detail;
  * - Aufbewahrungsfrist (DSGVO, Standard aus; gehört zur Installation, nicht in Sicherungen): Ist sie eingestellt, löscht die
  *   tägliche Aufgabe RETENTION_TASK bei allen Ehemaligen, deren Ausscheiden länger als so viele Jahre zurückliegt, die
  *   persönlichen Angaben (forgetPersonal); die Chronik bleibt (Name, Eintrag als ehemalig, Ämter, Punkte, Dienstgrad,
- *   Titel, Foto, Eintrittsjahr: UserData::CHRONICLE). Stichtag ist das Datum des Ausscheidens (nur ein Jahr: der 31.12.),
+ *   Titel, Foto, Eintrittsjahr: UserData::CHRONICLE), ebenso das Konto selbst (Anmeldung, E-Mail-Adresse, Einstellungen,
+ *   Benachrichtigungen: UserData::ACCOUNT): Es gehört der Person und wird nie von selbst gelöscht. Stichtag ist das Datum des Ausscheidens (nur ein Jahr: der 31.12.),
  *   ohne Datum der Tag des Eintragens.
  */
 final class FormerMemberService
@@ -553,7 +554,7 @@ final class FormerMemberService
         $due = array_values(array_filter($this->candidates($config, true), static fn (array $p): bool => $p['expires'] <= $today));
         // Schon Erledigte nur, wenn wieder etwas Persönliches da ist (eine Abfrage je Tabelle für alle).
         $purged = array_column(array_filter($due, static fn (array $p): bool => $p['purged']), 'id');
-        $again = array_flip(UserData::withPersonalData($this->app->db, $purged, PollService::existingSecret($this->app->settings), ActivityService::existingSecret($this->app->settings)));
+        $again = array_flip(UserData::withMembershipData($this->app->db, $purged));
         foreach ($due as $person) {
             if ($person['purged'] && !isset($again[$person['id']])) {
                 continue;
@@ -566,10 +567,10 @@ final class FormerMemberService
                 continue;
             }
             if ($person['purged']) {
-                // Schon erledigt: Was seither dazugekommen ist (z. B. neu eingetragene Kontaktdaten, unter WordPress nach
-                // einer neuen Anmeldung), löscht jeder Lauf wieder; die Anmeldung bleibt, wie sie nach dem ersten Lauf ist.
+                // Schon erledigt: Was die Verwaltung seither wieder eingetragen hat (z. B. Kontaktdaten), löscht jeder Lauf
+                // erneut. Was beim Benutzen des Kontos als Gast entsteht, bleibt.
                 try {
-                    if (!$this->app->userDeleted($person['id'], keepChronicle: true)) {
+                    if (!$this->app->purgeMembershipAgain($person['id'])) {
                         throw new \RuntimeException('nicht alles gelöscht (siehe Fehlerprotokoll); nächster Versuch beim nächsten Lauf');
                     }
                 } catch (\Throwable $e) {
@@ -577,8 +578,8 @@ final class FormerMemberService
                 }
                 continue;
             }
-            // Scheitert eine Person, geht es mit den anderen weiter: Scheitert schon die Anmeldung, kommt sie im nächsten Lauf
-            // ganz wieder, sonst räumt das Nachräumen oben den Rest (jeder Schritt lässt sich wiederholen).
+            // Scheitert eine Person, geht es mit den anderen weiter; sie kommt im nächsten Lauf ganz wieder (jeder Schritt lässt
+            // sich wiederholen).
             try {
                 $this->forgetPersonal($person['id']);
                 $done++;
@@ -606,22 +607,17 @@ final class FormerMemberService
     }
 
     /**
-     * Persönliche Angaben einer oder eines Ehemaligen löschen, die Chronik behalten (UserData::CHRONICLE, Ämter, Listen):
-     * Kontaktdaten, Anmeldung, Geburtstag, Strafen, Anwesenheiten, Umfragen, Push, Signatur, Einstellungen, Entwürfe,
-     * Mail-Protokolle, Fehlermeldungen, Nutzungsauswertung und eigene Rechte.
+     * Persönliche Angaben einer oder eines Ehemaligen löschen: Kontaktdaten, Geburtstag, Strafen, Anwesenheiten, Umfragen,
+     * Signatur, Entwürfe, Mail-Protokolle, Fehlermeldungen, Nutzungsauswertung und eigene Rechte. Es bleiben die Chronik
+     * (UserData::CHRONICLE, Ämter, Listen) und das Konto (UserData::ACCOUNT). Erledigt ist die Person erst, wenn alles
+     * geklappt hat; sonst versucht es der nächste Lauf ganz neu.
      */
     private function forgetPersonal(int $userId): void
     {
-        // Die Anmeldung zuerst (E-Mail-Adresse, Benutzername, Passwort): Sie fällt sicher zum Stichtag weg. Danach gilt die
-        // Person als erledigt (personal_deleted passt so immer zur Anmeldung); scheitert beim Rest etwas, findet das tägliche
-        // Nachräumen (UserData::withPersonalData) übrige Zeilen in den Tabellen und versucht es wieder. Was dort nicht steht
-        // (Pseudonym der Nutzungsauswertung, Dateien von Entwürfen), meldet nur das Fehlerprotokoll.
-        $this->app->users->forgetLogin($userId);
-        $complete = $this->app->userDeleted($userId, keepChronicle: true);
-        $this->repository()->markPurged($userId, $this->app->time()->nowUtc());
-        if (!$complete) {
-            throw new \RuntimeException('Nicht alle Angaben gelöscht (siehe Fehlerprotokoll); das tägliche Nachräumen versucht es wieder.');
+        if (!$this->app->userDeleted($userId, keepChronicle: true)) {
+            throw new \RuntimeException('nicht alle Angaben gelöscht (siehe Fehlerprotokoll); nächster Versuch beim nächsten Lauf');
         }
+        $this->repository()->markPurged($userId, $this->app->time()->nowUtc());
     }
 
     /**
@@ -680,7 +676,7 @@ final class FormerMemberService
             'founder' => $row['founder'],
             'left_on' => $row['left_on'],
             'previous_level' => is_string($level) && $level !== '' ? $level : Roles::MEMBER,
-            // Die Aufbewahrungsfrist hat die persönlichen Angaben gelöscht (eigenständig auch die Anmeldung).
+            // Die Aufbewahrungsfrist hat die persönlichen Angaben gelöscht (das Konto bleibt).
             'personal_deleted' => $row['purged_at'] !== '',
         ];
     }

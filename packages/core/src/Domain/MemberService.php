@@ -72,13 +72,13 @@ final class MemberService
         $this->settings?->delete($id, self::NO_ACCESS);
     }
 
-    /** Grundrolle vor dem Ausscheiden, wenn die Person ehemalig ist; sonst null. */
-    /** Hat die Person ein Konto zum Anmelden (kein Mitglied ohne Zugang, nicht ehemalig)? */
+    /** Hat die Person ein Konto zum Anmelden (kein Mitglied ohne Zugang)? Ehemalige behalten ihres und melden sich als Gast an. */
     public function canSignIn(User $user): bool
     {
-        return !$this->hasNoAccess($user->id) && $this->formerRole($user) === null;
+        return !$this->hasNoAccess($user->id);
     }
 
+    /** Grundrolle vor dem Ausscheiden, wenn die Person ehemalig ist; sonst null. */
     private function formerRole(User $user): ?string
     {
         return $this->formerRole !== null ? ($this->formerRole)($user) : null;
@@ -643,9 +643,6 @@ final class MemberService
             throw ApiError::notFound(I18n::t('Mitglied nicht gefunden.'));
         }
         $this->guardAccount($actor, $target, I18n::t('Das Passwort dieser Person darfst du nicht zurücksetzen.'));
-        if ($this->formerRole($target) !== null) {
-            throw ApiError::invalid(I18n::t('Ehemalige können sich nicht anmelden. Wer wieder aufgenommen wird, bekommt hier ein neues Startpasswort.'));
-        }
         $password = Passwords::readable(12);
         try {
             $this->users->setPassword($id, $password);

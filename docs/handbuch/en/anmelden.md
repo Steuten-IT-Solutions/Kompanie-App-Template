@@ -47,7 +47,6 @@ If someone has sent you a link to a screen that is only for logged-in users, it 
 - After several wrong attempts the app blocks logging in for a while. It then says “Too many failed attempts. Please try again in 15 minutes.”
 - If the login form does not show **Forgotten your password?** or no email arrives: an {rolle.admin} of {kompanie.name} (or anyone allowed to create members) can give you a new starting password. If the app runs on the website (WordPress), use the forgotten password link on its login page.
 - If you have requested access and it hasn’t been approved yet, the app tells you when you try to log in, e.g. “Your request for access is still waiting for approval. After that, you can log in with these details.”
-- If your account is no longer active, the app says “This account is no longer active. Please contact the company.”
 - You can log out and change your password under [My account](seite:anmelden-und-konto).
 
 ## See also

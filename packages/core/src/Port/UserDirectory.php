@@ -82,7 +82,7 @@ interface UserDirectory
 
     /**
      * IDs der Konten zu einer Eingabe wie bei der Anmeldung: das mit diesem Benutzernamen, sonst alle mit dieser
-     * E-Mail-Adresse (Groß- und Kleinschreibung egal); ohne stillgelegte Konten (deactivate).
+     * E-Mail-Adresse (Groß- und Kleinschreibung egal).
      *
      * @return list<int>
      */
@@ -119,9 +119,8 @@ interface UserDirectory
     public function removeAccount(int $id): void;
 
     /**
-     * Konto stilllegen (ehemaliges Mitglied): Rolle Gast in der App, alle Sitzungen beendet. Alle Daten bleiben. Standalone
-     * sperrt zusätzlich die Anmeldung. WordPress: Der Benutzer der Webseite bleibt angemeldet und kann sich weiter auf der
-     * Webseite anmelden, hat in der App aber keine Rolle mehr (wie ein Gast).
+     * Ehemaliges Mitglied: Rolle Gast in der App, alle Sitzungen beendet. Alle Daten bleiben, auch die Anmeldung: Die Person
+     * kann sich wieder anmelden und sieht, was Gäste sehen.
      *
      * @throws \DomainException wenn es so nicht geht (z. B. Administratoren bei WordPress)
      */
@@ -136,7 +135,7 @@ interface UserDirectory
     public function accountData(int $id): array;
 
     /**
-     * Anmeldedaten eines stillgelegten Kontos vergessen (Aufbewahrungsfrist für Ehemalige): Der Name bleibt (Chronik).
+     * Anmeldedaten eines Kontos vergessen, wenn die Person es so will (nie wegen einer Frist): Der Name bleibt (Chronik).
      * Standalone: E-Mail-Adresse leer, Benutzername ersetzt, kein Passwort mehr, letzte Anmeldung vergessen, Sitzungen
      * beendet. WordPress: Der Benutzer der Webseite gehört WordPress (Anmeldung, E-Mail-Adresse) und bleibt; nur die
      * Sitzungen werden beendet.
@@ -144,8 +143,7 @@ interface UserDirectory
     public function forgetLogin(int $id): void;
 
     /**
-     * Stillgelegtes Konto wieder aufnehmen: Grundrolle setzen (geprüft hat der Kern) und, wo gesperrt, die Anmeldung wieder
-     * erlauben.
+     * Ehemaliges Mitglied wieder aufnehmen: Grundrolle setzen (geprüft hat der Kern).
      *
      * @throws \DomainException wenn es so nicht geht
      */

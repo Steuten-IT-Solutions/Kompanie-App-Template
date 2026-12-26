@@ -66,6 +66,11 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Geändert
 
+- **Konten von Ehemaligen bleiben bestehen**: Wer ausscheidet, kann sich weiter anmelden und sieht dann, was Gäste sehen,
+  jetzt auch in der eigenständigen Version (auch schon eingetragene Ehemalige). Die
+  [Aufbewahrungsfrist](app:einstellungen/aufbewahrung) löscht nur noch persönliche Angaben wie Anschrift, Handynummer,
+  Geburtstag, Strafen und Anwesenheiten. Anmeldung, E-Mail-Adresse, Einstellungen und Benachrichtigungen bleiben. Ein neues
+  Startpasswort gibt es bei Bedarf auch für Ehemalige, auf ihrer Seite unter _Konto und Rolle_.
 - **Aufbewahrungsfrist für Ehemalige steht jetzt in den Einstellungen**: Nach wie vielen Jahren die App die persönlichen
   Angaben von Ehemaligen löscht, stellt ihr unter [Einstellungen → Aufbewahrungsfrist](app:einstellungen/aufbewahrung)
   ein statt in der Verwaltung unten in der Liste der Ehemaligen. Eine schon eingestellte Frist bleibt.

@@ -27,7 +27,7 @@ Tap **Admin** at the bottom, then **Former members** and **+ Add former member**
 7. Afterwards **Done** takes you to the list of former members; **Another person** clears the form for the next one.
 
 ## Good to know
-- The person can’t log in; there is no starting password.
+- The person can’t log in at first because there is no starting password. If they should use the app as a guest, generate one on their page under **Account and role** (with the permission **Create members**).
 - If there is already an account with exactly this first name and surname (upper or lower case doesn’t matter), the app creates nobody and says so. Make people with the same name distinguishable, e.g. with “I” and “II” after the surname.
 - If the person has so far appeared in the {bereich.offices} only by name, the entry is linked to their account.
 

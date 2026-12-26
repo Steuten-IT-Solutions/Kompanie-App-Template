@@ -142,6 +142,25 @@ final class PasswordResetTest extends TestCase
         $this->assertStringNotContainsString('neu@example.org', $this->mailer->sent[0]->text);
     }
 
+    public function testFormerMembersKeepIt(): void
+    {
+        $app = $this->app();
+        $admin = $this->users->add('chef', Roles::ADMIN);
+        $this->users->current = $admin;
+        $call = fn (string $method, string $path, array $body): int => $app->api()->handle(new Request($method, $path, [], $body))->status;
+        $this->assertSame(200, $call('PUT', "/members/{$this->anna}/former", ['reason' => 'left']));
+        $before = count($this->mailer->sent);
+        [$token] = $this->tokens($app, 'anna');
+        $this->assertCount($before + 1, $this->mailer->sent);
+        $this->assertSame(200, $this->post($app, '/auth/password-reset/confirm', ['token' => $token, 'password' => 'ganz-neues-passwort'])[0]);
+        $this->assertTrue($this->users->verifyPassword($this->anna, 'ganz-neues-passwort'));
+
+        // Weil die Adresse „Passwort vergessen“ öffnet, gelten auch die Grenzen für Konten mit Zugang.
+        $this->assertSame(201, $call('POST', '/admin/roles', ['label' => 'Pflege', 'capabilities' => TestApp::caps(['member', 'view_personal', 'manage_personal'])]));
+        $this->users->current = $this->users->add('pflege', 'r1');
+        $this->assertSame(403, $call('PUT', "/members/{$this->anna}/personal", ['email' => 'fremd@example.org']));
+    }
+
     public function testRequestsAreLimited(): void
     {
         $app = $this->app();
