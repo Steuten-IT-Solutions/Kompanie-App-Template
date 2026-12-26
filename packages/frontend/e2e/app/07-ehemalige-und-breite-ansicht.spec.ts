@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { askOk } from '../ask';
 import { test, ADMIN_PASSWORD, adminMenu, login, memberAccount, quietPage, shot } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -459,4 +460,54 @@ test('Für Gäste ausblenden: einzeln und mehrere auf einmal, Gäste sehen die P
     return [await del(`offices/${ids.office}`), await del(`members/${ids.users[0]}`), await del(`members/${ids.users[1]}`)];
   }, ids);
   expect(status.every((s) => s < 300)).toBe(true);
+});
+
+test('Aufbewahrungsfrist für Ehemalige steht in den Einstellungen, nicht mehr in der Liste der Ehemaligen', async ({ page }) => {
+  await login(page, 'admin', ADMIN_PASSWORD);
+  await page.goto('/app/#/verwaltung/ehemalige');
+  await expect(page.getByRole('button', { name: '+ Ehemalige Person anlegen' })).toBeVisible();
+  await expect(page.getByLabel('Jahre nach dem Ausscheiden')).toHaveCount(0);
+
+  await page.goto('/app/#/einstellungen');
+  await page.getByRole('button', { name: 'Aufbewahrungsfrist', exact: true }).click();
+  await expect(page).toHaveURL(/#\/einstellungen\/aufbewahrung$/);
+  const years = page.getByLabel('Jahre nach dem Ausscheiden');
+  // 50 Jahre: trifft niemanden aus den Tests; gespeichert wird erst nach der Rückfrage
+  await years.fill('50');
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(page.locator('.ask-dialog')).toContainText('Bei Ehemaligen 50 Jahre nach dem Ausscheiden');
+  await askOk(page);
+  await expect(page.locator('.toast')).toHaveText('Gespeichert');
+  await page.reload();
+  await expect(years).toHaveValue('50');
+  await expect(page.getByText('Zurzeit ist niemand fällig.')).toBeVisible();
+  await shot(page, 'aufbewahrungsfrist');
+
+  // Aufräumen: wieder aus, ohne Rückfrage
+  await years.fill('');
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(page.getByText('Zurzeit ist niemand fällig.')).toHaveCount(0);
+  await page.reload();
+  await expect(years).toHaveValue('');
+});
+
+test('Änderungsprotokoll: Schalter und Frist stehen in den Einstellungen, die Liste bleibt in der Verwaltung', async ({ page }) => {
+  await login(page, 'admin', ADMIN_PASSWORD);
+  await page.goto('/app/#/verwaltung/aenderungen');
+  await expect(page.getByRole('heading', { name: 'Auswahl' })).toBeVisible();
+  await expect(page.getByLabel(/^Änderungen protokollieren/)).toHaveCount(0);
+
+  await page.goto('/app/#/einstellungen');
+  await page.getByRole('button', { name: 'Änderungsprotokoll', exact: true }).click();
+  await expect(page.getByLabel(/^Änderungen protokollieren/)).toBeChecked();
+  const days = page.getByLabel(/^Einträge löschen nach/);
+  // Länger als die Vorgabe, damit nichts gelöscht wird
+  for (const value of ['400', '365']) {
+    await days.fill(value);
+    await page.getByRole('button', { name: 'Frist speichern' }).click();
+    await expect(page.locator('.toast')).toHaveText(`Einträge werden nach ${value} Tagen gelöscht`);
+    await page.reload();
+    await expect(days).toHaveValue(value);
+    if (value === '400') await shot(page, 'aenderungsprotokoll');
+  }
 });

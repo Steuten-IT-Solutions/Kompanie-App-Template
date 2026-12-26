@@ -145,6 +145,8 @@ const PATHS = [
     'rechtliches',
     'rollen',
     'zugang',
+    'aufbewahrung',
+    'aenderungsprotokoll',
     'google',
     'kalender',
     'galerie',
@@ -234,6 +236,7 @@ test('Eine eigene Seite je Bildschirm', () => {
     [['einstellungen', 'neuerungen'], 'admin-neuerungen'],
     [['einstellungen', 'rechtliches'], 'admin-rechtliches'],
     [['einstellungen', 'zugang'], 'admin-zugang'],
+    [['einstellungen', 'aufbewahrung'], 'admin-aufbewahrung'],
     [['verwaltung', 'anfragen'], 'anfragen-freigeben'],
     [['registrieren', 'bestaetigen', 'abc'], 'zugang-beantragen'],
   ];

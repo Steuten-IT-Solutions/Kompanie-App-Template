@@ -1299,6 +1299,8 @@ export const api = {
   reportSections: () => request<ReportSectionChoice[]>('GET', '/admin/report/sections'),
   report: (q: { from: string; to: string; sections: string[] }) =>
     request<Report>('GET', '/admin/report', undefined, { from: q.from, to: q.to, sections: q.sections.join(',') }),
+  /** Änderungsprotokoll: ein/aus und Frist (manage_settings) */
+  changeLogSettings: () => request<ChangeLogSettings>('GET', '/admin/changes/settings'),
   setChangeLogSettings: (data: Partial<Pick<ChangeLogSettings, 'enabled' | 'keep_days'>>) =>
     request<ChangeLogSettings>('PUT', '/admin/changes/settings', data),
   maintenance: () => request<MaintenanceState>('GET', '/admin/maintenance'),

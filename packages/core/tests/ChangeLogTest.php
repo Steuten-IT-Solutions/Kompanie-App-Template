@@ -428,8 +428,10 @@ final class ChangeLogTest extends TestCase
         $this->assertSame(200, $this->call('PUT', '/admin/changes/settings', ['enabled' => true])->status);
         [$e] = $this->entries();
         $this->assertSame(['Änderungsprotokoll', ['old' => 'nein', 'new' => 'ja']], [$e['label'], array_intersect_key(self::fields($e)['Änderungen protokollieren'], ['old' => 1, 'new' => 1])]);
-        // Nur Admins stellen ein
+        $this->assertSame(['enabled' => true, 'keep_days' => 365, 'keep_min' => 30, 'keep_max' => 730], $this->call('GET', '/admin/changes/settings')->data);
+        // Nur Admins sehen die Einstellungen und stellen ein
         $this->users->current = $this->withRights('vorstand', ['view_changes']);
+        $this->assertSame(403, $this->call('GET', '/admin/changes/settings')->status);
         $this->assertSame(403, $this->call('PUT', '/admin/changes/settings', ['enabled' => false])->status);
     }
 
