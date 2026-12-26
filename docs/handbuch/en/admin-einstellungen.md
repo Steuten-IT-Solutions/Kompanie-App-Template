@@ -20,6 +20,7 @@ If you donâ€™t know which page something is on, type it into **Search settings â
   - **Languages**: whether the app offers English besides German. See [Languages](seite:admin-sprachen).
 - **Members and access**
   - **Roles**: who may do what in the app, below that whether people can request access themselves. See [Roles](seite:admin-rollen-und-mitglieder) and [Set up access requests](seite:admin-zugang).
+  - **Retention period**: after how many years the app deletes the personal details of former members. See [Retention period](seite:admin-aufbewahrung).
 - **Notifications**
   - **Notifications**: registered devices and time of the reminder. See [Set up notifications](seite:admin-benachrichtigungen).
 - **Connections**

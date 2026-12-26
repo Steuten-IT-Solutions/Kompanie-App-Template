@@ -22,6 +22,7 @@ Weißt du nicht, auf welcher Seite etwas steht, gib es oben unter **Einstellunge
   - **Sprachen**: ob die App außer Deutsch auch Englisch anbietet. Siehe [Sprachen](seite:admin-sprachen).
 - **Mitglieder und Zugang**
   - **Rollen**: wer was in der App darf, darunter, ob Personen selbst einen Zugang beantragen können. Siehe [Rollen](seite:admin-rollen-und-mitglieder) und [Zugang beantragen einstellen](seite:admin-zugang).
+  - **Aufbewahrungsfrist**: nach wie vielen Jahren die App die persönlichen Angaben von Ehemaligen löscht. Siehe [Aufbewahrungsfrist](seite:admin-aufbewahrung).
 - **Benachrichtigungen**
   - **Benachrichtigungen**: angemeldete Geräte und Uhrzeit der Erinnerung. Siehe [Benachrichtigungen einstellen](seite:admin-benachrichtigungen).
 - **Verbindungen**

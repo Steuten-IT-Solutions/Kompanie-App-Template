@@ -14,6 +14,7 @@ import { MaintenanceCard } from '../maintenance';
 import { usePageTitle } from '../pageTitle';
 import { goBack, redirect } from '../router';
 import { sources } from '../viewData';
+import { FormerRetentionSection } from './einstellungen/Aufbewahrung';
 import { Bereiche } from './einstellungen/Bereiche';
 import { Gallery } from './einstellungen/Galerie';
 import { BirthdaySettingsSection } from './einstellungen/Geburtstage';
@@ -58,6 +59,7 @@ export default function Einstellungen({ path, onToast }: { path: string[]; onToa
         </>
       )}
       {page.id === 'ki-zugang' && <AiAccessSection onToast={onToast} />}
+      {page.id === 'aufbewahrung' && <FormerRetentionSection onToast={onToast} />}
       {page.id === 'benachrichtigungen' && <PushSettings onToast={onToast} />}
       {page.id === 'email' && <MailSection onToast={onToast} />}
       {page.id === 'nutzung' && <Nutzung onToast={onToast} />}

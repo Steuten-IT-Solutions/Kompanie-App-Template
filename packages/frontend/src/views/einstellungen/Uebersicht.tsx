@@ -38,6 +38,7 @@ export const PAGES = [
   { id: 'sprachen', group: 'App', title: t('Sprachen') },
   { id: 'rollen', group: 'Mitglieder und Zugang', title: t('Rollen') },
   { id: 'ki-zugang', group: 'Mitglieder und Zugang', title: t('KI-Assistenten') },
+  { id: 'aufbewahrung', group: 'Mitglieder und Zugang', title: t('Aufbewahrungsfrist') },
   { id: 'benachrichtigungen', group: 'Benachrichtigungen', title: t('Benachrichtigungen') },
   { id: 'email', group: 'Verbindungen', title: t('E-Mail') },
   { id: 'google', group: 'Verbindungen', title: t('Google-Zugang') },

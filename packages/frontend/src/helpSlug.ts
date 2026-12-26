@@ -112,6 +112,7 @@ export function helpSlug(path: string[], ctx: HelpContext): string | null {
           rollen: 'admin-rollen-und-mitglieder',
           zugang: 'admin-zugang',
           'ki-zugang': 'admin-ki-assistenten',
+          aufbewahrung: 'admin-aufbewahrung',
           benachrichtigungen: 'admin-benachrichtigungen',
           geburtstage: 'admin-geburtstage',
           email: 'admin-email',

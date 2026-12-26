@@ -66,6 +66,9 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Geändert
 
+- **Aufbewahrungsfrist für Ehemalige steht jetzt in den Einstellungen**: Nach wie vielen Jahren die App die persönlichen
+  Angaben von Ehemaligen löscht, stellt ihr unter [Einstellungen → Aufbewahrungsfrist](app:einstellungen/aufbewahrung)
+  ein statt in der Verwaltung unten in der Liste der Ehemaligen. Eine schon eingestellte Frist bleibt.
 - **Webseite geht erst mit Impressum und Datenschutzerklärung online**: Solange eines von beiden fehlt, zeigt die Webseite
   der eigenständigen Version nur einen kurzen Hinweis mit dem Weg zur App. Es genügt eine Seite unter
   [Verwaltung → Webseite](app:verwaltung/webseite) oder der Link unter

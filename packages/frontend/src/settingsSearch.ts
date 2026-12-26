@@ -15,6 +15,7 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   { page: 'sprachen', label: t('Übersetzungen'), words: t('Englisch') },
   { page: 'rollen', label: t('Zugang beantragen'), words: t('Registrierung Anfragen neue Konten') },
   { page: 'ki-zugang', label: t('Verbundene KI-Assistenten'), words: 'Claude ChatGPT MCP' },
+  { page: 'aufbewahrung', label: t('Aufbewahrungsfrist für Ehemalige'), words: t('Löschfrist Datenschutz DSGVO') },
   { page: 'benachrichtigungen', label: t('Erinnerung an Termine am nächsten Tag ab'), words: t('Push Uhrzeit') },
   { page: 'email', label: t('Kompanieadresse (Absender)') },
   { page: 'email', label: t('Mailserver (SMTP)'), words: t('Postfach Passwort Port') },
