@@ -3,8 +3,8 @@
 Stand: im Aufbau. Entscheidung und Gründe: [ADR 0010](adr/0010-app-und-wordpress-sind-getrennte-programme.md).
 
 Die eigenständige App und das WordPress-Plugin „Kompanie-Verbindung“ (`adapters/wordpress-verbindung/`) sind zwei Programme,
-die nur über HTTP miteinander reden. In der App gehören dazu `WordPressLink`, `WordPressSync`, `LinkedUsers` und
-`WordPressLogin` in `adapters/standalone/src/`.
+die nur über HTTP miteinander reden. In der App gehören dazu `WordPressLink`, `WordPressSync`, `LinkedUsers`,
+`WordPressLogin` und `WebsiteContent` in `adapters/standalone/src/`.
 
 ## Verbinden
 
@@ -36,6 +36,7 @@ An die App (`<App>/wordpress/nachricht`):
 | `passwords`  | `ids`                                                      | Passwort geändert: überall abmelden                                         |
 | `deleted`    | `ids`                                                      | Benutzer gelöscht: Daten der Person löschen                                 |
 | `sessions`   | `id`, `valid`                                              | Sitzungen der App beenden, deren Anmeldung auf der Webseite nicht mehr gilt |
+| `content`    | `block`, `account` (ID oder `null`), `params`              | Inhalt eines Blocks der Webseite, siehe unten                               |
 | `disconnect` |                                                            | Verbindung lösen                                                            |
 
 An WordPress (REST-Route `kompanie-verbindung/v1/nachricht`): `account_create`, `account_update`, `account_password`,
@@ -63,6 +64,21 @@ Die Sitzung der App merkt sich, zu welcher Sitzung der Webseite sie gehört. Wer
   mit WP-Cron nach; stündlich gleicht es alle Konten ab. Ein Abgleich löscht nie etwas.
 - Eine Testkopie der App ist nie verbunden.
 
+## Blöcke der Webseite
+
+Die Shortcodes `[kompanie_termine]`, `[kompanie_kalender]`, `[kompanie_galerie]`, `[kompanie_aemter]` und
+`[kompanie_mitglieder]` gehören dem Plugin. Es fragt die App mit `content` nach den Daten (`events`, `calendar`, `gallery`,
+`album`, `offices`, `members`) und baut das HTML selbst; die App liefert nur, was die Person sehen darf, dazu die Farben.
+
+- Termine, Ämter und Mitglieder zeigen immer die Sicht eines Gastes, Kalender und Galerie die der angemeldeten Person.
+- Gemerkt wird nur die Sicht eines Gastes: eine Minute lang ohne Nachfrage, und bis zu 24 Stunden, solange die App nicht
+  erreichbar ist. Persönliches merkt sich das Plugin nie. Nach einem Fehlschlag fragt es eine Minute lang nicht mehr.
+- Uhrzeiten des Kalenders gelten in der Zeitzone der App, nicht in der von WordPress.
+- Bilder lädt der Browser direkt von der App. Dort ist er womöglich nicht angemeldet; interne Bilder tragen deshalb einen
+  Zugang in der Adresse (`zugang=<Konto>.<Ablauf>.<HMAC>`). Er gilt für genau eine Datei und ein bis zwei Tage. Die Rechte
+  der Person prüft die App bei jedem Abruf neu. Wer die Adresse weitergibt, gibt bis zum Ablauf auch das Bild weiter.
+- Ist das bisherige Plugin „Kompanie-App“ noch aktiv, behält es seine Shortcodes.
+
 ## Grenzen
 
 - Konten, die es nur in der App gibt, können sich bei einer Verbindung nicht anmelden.
@@ -73,4 +89,5 @@ Die Sitzung der App merkt sich, zu welcher Sitzung der Webseite sie gehört. Wer
 
 ```bash
 scripts/setup-test-wp.sh && tests/verbindung/run-tests.sh
+tests/verbindung/vergleich.sh   # Webseite vor und nach dem Umzug vom bisherigen Plugin
 ```

@@ -51,6 +51,12 @@ final class SessionAuth implements Authenticator, AuthContext
         return $this->user;
     }
 
+    /** Für diese Anfrage als diese Person handeln (Bild mit Zugang in der Adresse, WebsiteContent); ohne Sitzung und Cookie. */
+    public function actAs(User $user): void
+    {
+        $this->user = $user;
+    }
+
     public function mode(): string
     {
         return $this->linked() ? 'redirect' : 'form';

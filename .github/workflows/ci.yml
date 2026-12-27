@@ -230,7 +230,7 @@ jobs:
           KOMPANIE_WP_DB_NAME: kompanie_wp
           KOMPANIE_WP_DB_USER: kompanie
           KOMPANIE_WP_DB_PASS: kompanie
-        run: tests/verbindung/run-tests.sh
+        run: tests/verbindung/run-tests.sh && tests/verbindung/vergleich.sh
 
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
