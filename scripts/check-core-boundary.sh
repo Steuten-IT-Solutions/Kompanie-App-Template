@@ -10,4 +10,12 @@ if [ -n "$HITS" ]; then
   echo "Fehler: Der Kern darf keine WordPress-Funktionen verwenden (siehe Treffer oben)." >&2
   exit 1
 fi
-echo "OK: Kern ist frei von WordPress-Aufrufen."
+# App und Webseite sind getrennte Programme (ADR 0010): Das kleine Plugin enthält keinen Code der App, die eigenständige
+# Version lädt kein WordPress.
+LINK=$(grep -rnE '\bKompanieApp\\|packages/core' "$ROOT/adapters/wordpress-verbindung" --include='*.php'; grep -rnE 'wp-(load|config|settings)\.php.*(require|include)|(require|include)[^;]*wp-(load|config|settings)\.php' "$ROOT/adapters/standalone" "$ROOT/installer" --include='*.php' || true)
+if [ -n "$LINK" ]; then
+  echo "$LINK"
+  echo "Fehler: App und Plugin „Kompanie-Verbindung“ dürfen keinen Code teilen (ADR 0010, siehe Treffer oben)." >&2
+  exit 1
+fi
+echo "OK: Kern ist frei von WordPress-Aufrufen, App und Plugin „Kompanie-Verbindung“ teilen keinen Code."

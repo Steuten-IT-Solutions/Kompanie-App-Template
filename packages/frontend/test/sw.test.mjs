@@ -302,6 +302,17 @@ test('Rückkehr von Google wird nie aus dem Speicher beantwortet', async () => {
   assert.ok(await sw.request(`${SCOPE}google?x=1`, 'navigate'), 'andere Adressen wie bisher');
 });
 
+test('Anmelden und Abmelden über WordPress gehen immer zum Server', async () => {
+  const net = { [SCOPE]: () => response('<html>app</html>', 'text/html') };
+  const sw = load({ net });
+  await sw.request(SCOPE, 'navigate'); // App-Seite gespeichert
+  for (const step of ['anmelden', 'zurueck', 'abmelden']) {
+    assert.equal(await sw.request(`${SCOPE}wordpress/${step}`, 'navigate'), undefined);
+    assert.equal(await sw.request(`${SCOPE}index.php?r=/wordpress/${step}&state=s`, 'navigate'), undefined);
+  }
+  assert.ok(await sw.request(`${SCOPE}wordpress`, 'navigate'), 'andere Adressen wie bisher');
+});
+
 test('Dateianhänge und Datensicherung werden immer durchgereicht, auch als Navigation (nie als App-Seite gespeichert)', async () => {
   const uid = 'a'.repeat(32);
   const net = { [SCOPE]: () => response('<html>app</html>', 'text/html') };

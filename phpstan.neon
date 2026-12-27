@@ -12,6 +12,7 @@ parameters:
         - packages/core/src
         - adapters/standalone/src
         - adapters/wordpress/includes
+        - adapters/wordpress-verbindung/includes
     tmpDir: .phpstan
     ignoreErrors:
         # „$a?->b ?? c“ sagt beim Lesen, dass $a null sein kann; ohne „?“ wäre es gleichwertig, aber missverständlich.

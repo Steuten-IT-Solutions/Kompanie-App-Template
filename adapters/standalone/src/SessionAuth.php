@@ -38,6 +38,7 @@ final class SessionAuth implements Authenticator, AuthContext
         private readonly string $secret,
         private readonly \KompanieApp\Core\Port\Settings $settings,
         private readonly \Closure $secondFactor,
+        private readonly ?WordPressLink $link = null,
     ) {
     }
 
@@ -52,17 +53,34 @@ final class SessionAuth implements Authenticator, AuthContext
 
     public function mode(): string
     {
-        return 'form';
+        return $this->linked() ? 'redirect' : 'form';
+    }
+
+    /** Verbunden mit WordPress (WordPressLink): Anmelden und Abmelden laufen über die Webseite (WordPressLogin). */
+    private function linked(): bool
+    {
+        return $this->link?->active() === true;
     }
 
     public function loginUrl(): ?string
     {
-        return null;
+        return $this->linked() ? $this->env->wordPressUrl('anmelden') : null;
     }
 
     public function logoutUrl(): ?string
     {
-        return null;
+        if (!$this->linked() || $this->currentUser() === null) {
+            return null;
+        }
+        $url = $this->env->wordPressUrl('abmelden');
+        return $url . (str_contains($url, '?') ? '&' : '?') . 't=' . $this->logoutToken();
+    }
+
+    /** Eigenes Token für die Adresse zum Abmelden: Das CSRF-Token gehört nie in eine Adresse. */
+    public function logoutToken(): string
+    {
+        $hash = $this->currentUser() !== null ? $this->sessions->tokenHash() : null;
+        return $hash === null ? '' : hash_hmac('sha256', 'logout|' . $hash, $this->secret);
     }
 
     public function csrfHeader(): string
@@ -132,6 +150,10 @@ final class SessionAuth implements Authenticator, AuthContext
 
     public function login(string $username, string $password, bool $remember, string $code = ''): User
     {
+        if ($this->linked()) {
+            // Sonst ginge die Anmeldung an Schutz-Plugins und dem zweiten Faktor der Webseite vorbei.
+            throw new ApiError(400, 'use_login_page', I18n::t('Bitte über die Anmeldeseite der Webseite anmelden.'));
+        }
         $ip = $this->http->clientIp();
         if ($username === '' || $password === '') {
             throw ApiError::invalid(I18n::t('Bitte Benutzername und Passwort eingeben.'));
@@ -162,6 +184,15 @@ final class SessionAuth implements Authenticator, AuthContext
         }
         $this->user = false;
         return $this->currentUser() ?? throw new \LogicException('Anmeldung fehlgeschlagen.');
+    }
+
+    /** Anmeldung, die die verbundene Webseite bestätigt hat (WordPressLogin); immer mit neuer Sitzung. */
+    public function startLinked(int $userId, bool $remember, string $external): void
+    {
+        $this->users->touchLogin($userId);
+        $this->sessions->destroy();
+        $this->sessions->start($userId, $remember, $external);
+        $this->user = false;
     }
 
     /**
@@ -238,9 +269,10 @@ final class SessionAuth implements Authenticator, AuthContext
         $this->throttle->forget('u' . $userId, $this->http->clientIp());
     }
 
-    public function devices(): DeviceSessions
+    /** Verbunden mit WordPress beginnt jede Sitzung dort: Hier eine zu beenden, meldete das Gerät nicht wirklich ab. */
+    public function devices(): ?DeviceSessions
     {
-        return $this->sessions;
+        return $this->linked() ? null : $this->sessions;
     }
 
     private function sameOrigin(string $origin): bool

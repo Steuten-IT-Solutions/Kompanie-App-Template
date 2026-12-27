@@ -254,6 +254,14 @@ function isGoogleCallback(url) {
   return /^\/?google\/callback$/.test(url.searchParams.get('r') || '');
 }
 
+/** Verbindung mit WordPress (anmelden, zurück, abmelden): <App>/wordpress/… oder ?r=/wordpress/… → immer zum Server */
+function isWordPressLink(url) {
+  const scope = new URL(self.registration.scope);
+  const step = /^wordpress\/(anmelden|zurueck|abmelden)\/?$/;
+  if (url.pathname.startsWith(scope.pathname) && step.test(url.pathname.slice(scope.pathname.length))) return true;
+  return step.test((url.searchParams.get('r') || '').replace(/^\//, ''));
+}
+
 /** Vorschau „App als Rolle ansehen“: Header der App oder Parameter in der Adresse (auch in ?r=… bzw. kodiert). */
 function isPreview(request, url) {
   return request.headers.has('X-Kompanie-Preview') || url.searchParams.has('vorschau');
@@ -964,7 +972,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (url.origin !== self.location.origin) return;
-  if (isGoogleCallback(url)) return;
+  if (isGoogleCallback(url) || isWordPressLink(url)) return;
   if (isPreview(request, url)) return;
   if (isGalleryVideo(url)) {
     // Nur der Video-Player; fetch() der App (Herunterladen, eigene Ausschnitte) geht direkt an den Server.
