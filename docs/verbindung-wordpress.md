@@ -4,7 +4,7 @@ Stand: im Aufbau. Entscheidung und Gründe: [ADR 0010](adr/0010-app-und-wordpres
 
 Die eigenständige App und das WordPress-Plugin „Kompanie-Verbindung“ (`adapters/wordpress-verbindung/`) sind zwei Programme,
 die nur über HTTP miteinander reden. In der App gehören dazu `WordPressLink`, `WordPressSync`, `LinkedUsers`,
-`WordPressLogin` und `WebsiteContent` in `adapters/standalone/src/`.
+`WordPressLogin`, `LinkedNews` und `WebsiteContent` in `adapters/standalone/src/`.
 
 ## Verbinden
 
@@ -28,19 +28,20 @@ innerhalb von 300 Sekunden und jede `nonce` nur einmal. Antwort: `{"ok": true, "
 
 An die App (`<App>/wordpress/nachricht`):
 
-| Aktion       | Inhalt                                                     | Wirkung                                                                     |
-| ------------ | ---------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `pair`       | `site`, `api`, `login`, `logout` (alle auf demselben Host) | verbindet; nur mit dem Schlüssel aus einem gültigen Code                    |
-| `ping`       |                                                            | Version der App                                                             |
-| `accounts`   | `accounts`: Liste von Konten                               | anlegen oder angleichen; Antwort `stored`, `skipped`                        |
-| `passwords`  | `ids`                                                      | Passwort geändert: überall abmelden                                         |
-| `deleted`    | `ids`                                                      | Benutzer gelöscht: Daten der Person löschen                                 |
-| `sessions`   | `id`, `valid`                                              | Sitzungen der App beenden, deren Anmeldung auf der Webseite nicht mehr gilt |
-| `content`    | `block`, `account` (ID oder `null`), `params`              | Inhalt eines Blocks der Webseite, siehe unten                               |
-| `disconnect` |                                                            | Verbindung lösen                                                            |
+| Aktion         | Inhalt                                                               | Wirkung                                                                     |
+| -------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `pair`         | `site`, `api`, `login`, `logout`, `editor` (alle auf demselben Host) | verbindet; nur mit dem Schlüssel aus einem gültigen Code                    |
+| `ping`         |                                                                      | Version der App                                                             |
+| `accounts`     | `accounts`: Liste von Konten                                         | anlegen oder angleichen; Antwort `stored`, `skipped`                        |
+| `passwords`    | `ids`                                                                | Passwort geändert: überall abmelden                                         |
+| `deleted`      | `ids`                                                                | Benutzer gelöscht: Daten der Person löschen                                 |
+| `sessions`     | `id`, `valid`                                                        | Sitzungen der App beenden, deren Anmeldung auf der Webseite nicht mehr gilt |
+| `content`      | `block`, `account` (ID oder `null`), `params`                        | Inhalt eines Blocks der Webseite, siehe unten                               |
+| `news_changed` |                                                                      | Beiträge der Webseite geändert: Gemerktes vergessen                         |
+| `disconnect`   |                                                                      | Verbindung lösen                                                            |
 
 An WordPress (REST-Route `kompanie-verbindung/v1/nachricht`): `account_create`, `account_update`, `account_password`,
-`account_role`, `account_leave`, `account_return`, `password_verify`, `sessions_end`, `redeem`. Änderungen nennen dazu, wer
+`account_role`, `account_leave`, `account_return`, `password_verify`, `sessions_end`, `redeem`, `news_page`, `news_item`. Änderungen nennen dazu, wer
 handelt (`actor`), ob die App selbst handelt (`system`) und ob die Person das Recht in der App hat (`app_right`). Konten mit
 Rechten auf der Webseite (z. B. Redakteure) ändert nur, wer sie auch in WordPress ändern darf; Administratoren ändert die App
 nie.
@@ -78,6 +79,17 @@ Die Shortcodes `[kompanie_termine]`, `[kompanie_kalender]`, `[kompanie_galerie]`
   Zugang in der Adresse (`zugang=<Konto>.<Ablauf>.<HMAC>`). Er gilt für genau eine Datei und ein bis zwei Tage. Die Rechte
   der Person prüft die App bei jedem Abruf neu. Wer die Adresse weitergibt, gibt bis zum Ablauf auch das Bild weiter.
 - Ist das bisherige Plugin „Kompanie-App“ noch aktiv, behält es seine Shortcodes.
+
+## Beiträge der Webseite als News
+
+Mit der Quelle „Beiträge dieser WordPress-Seite“ (`news_source` = `site`, nur mit Verbindung wählbar) holt die App die Beiträge
+mit `news_page` und `news_item`, bei Polylang in der Sprache der Person. Beim Verbinden wird sie eingestellt, wenn die App
+bisher keine Quelle hatte oder dieselbe Webseite von außen las; nach dem Lösen liest die App die Webseite wieder von außen.
+
+- Zwischengespeichert wird bis zu zehn Minuten; `news_changed` vom Plugin beendet das sofort.
+- Geschrieben wird im Editor von WordPress. Wer in der App „News schreiben“ hat, bekommt dort die Rechte für Beiträge und die
+  Mediathek, keine für Seiten. Das Plugin fragt mit `content`, Block `rights`, und merkt sich die Antwort je Konto fünf
+  Minuten, ohne erreichbare App höchstens eine Stunde. Der Knopf in der App fragt immer neu.
 
 ## Grenzen
 

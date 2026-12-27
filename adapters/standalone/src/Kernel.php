@@ -89,6 +89,7 @@ final class Kernel
     private ?StandaloneEnvironment $env = null;
     private ?WordPressLink $link = null;
     private ?WordPressSync $sync = null;
+    private ?LinkedNews $linkedNews = null;
     private HttpContext $http;
 
     /**
@@ -258,7 +259,12 @@ final class Kernel
             files: new LocalFileStorage($this->root . '/media', $this->env->appUrl() . 'media', $data . '/files', self::tempDir($data)),
             images: new GdImageResizer(),
             scheduler: $this->scheduler(),
-            news: new RemoteNewsSource($settings, $httpClient, $cache),
+            news: new RemoteNewsSource(
+                $settings,
+                $httpClient,
+                $cache,
+                $this->linkedNews = new LinkedNews($this->link, $cache, fn (): ?string => $this->app()->contentTranslations()->current()),
+            ),
             clock: new SystemClock($config->timezone()),
             env: $this->env,
             authContext: $this->auth,
@@ -1026,7 +1032,7 @@ final class Kernel
     {
         $app = $this->app();
         $link = $this->wordPressLink();
-        $login = new WordPressLogin($app, $link, $this->sync ?? throw new \LogicException('App nicht zusammengesetzt.'), $this->auth(), $this->sessions(), $this->users(), $this->http, $this->websiteContent());
+        $login = new WordPressLogin($app, $link, $this->sync ?? throw new \LogicException('App nicht zusammengesetzt.'), $this->auth(), $this->sessions(), $this->users(), $this->http, $this->websiteContent(), $this->linkedNews ?? throw new \LogicException('App nicht zusammengesetzt.'));
         header('Cache-Control: no-store');
         // Einmalcode und state nicht als Referrer weitergeben.
         header('Referrer-Policy: no-referrer');

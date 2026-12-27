@@ -29,6 +29,7 @@ final class WordPressLogin
         private readonly PdoUsers $users,
         private readonly HttpContext $http,
         private readonly WebsiteContent $content,
+        private readonly LinkedNews $news,
     ) {
     }
 
@@ -114,7 +115,11 @@ final class WordPressLogin
     {
         switch ($action) {
             case 'pair':
+                $before = $this->app->newsService()->sourceType();
                 $this->link->pair($data);
+                if (LinkedNews::onPair($this->app->settings, $this->link->current()['site'] ?? '')) {
+                    $this->app->newsService()->sourceChanged($before);
+                }
                 return ['name' => $this->app->config->name(), 'app' => $this->app->env->appUrl(), 'version' => $this->app->env->version()];
             case 'ping':
                 return ['version' => $this->app->env->version()];
@@ -129,6 +134,9 @@ final class WordPressLogin
                     }
                 }
                 return ['stored' => $stored, 'skipped' => $skipped];
+            case 'news_changed':
+                $this->news->changed();
+                return [];
             case 'content':
                 $viewer = is_int($data['account'] ?? null) ? $this->sync->localId($data['account']) : null;
                 return $this->content->block(

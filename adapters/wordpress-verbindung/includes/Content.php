@@ -54,6 +54,16 @@ final class Content
     }
 
     /**
+     * Was das Konto in der App darf, soweit es auf der Webseite zählt; null: App nicht erreichbar.
+     *
+     * @return array<mixed>|null
+     */
+    public static function rights(int $account): ?array
+    {
+        return self::ask('rights', [], $account);
+    }
+
+    /**
      * Angemeldete sehen ihre Fassung, alle anderen (und Angemeldete, solange die App nicht erreichbar ist) die für Gäste.
      *
      * @param array<string, int> $params

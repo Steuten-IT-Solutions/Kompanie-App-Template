@@ -64,6 +64,10 @@ final class Messages
             case 'sessions_end':
                 Accounts::endSessionsOf($d);
                 return [];
+            case 'news_page':
+                return News::page($d);
+            case 'news_item':
+                return News::item($d);
             default:
                 return null;
         }

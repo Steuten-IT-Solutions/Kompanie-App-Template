@@ -9680,7 +9680,7 @@ paths:
                   {
                     type: string,
                     enum: [none, wordpress, rss, site, app],
-                    description: 'Quelle der News, erlaubt sind die Werte aus news.sources: WordPress-Plugin site (Beiträge der eigenen Seite) oder app (in der App geschrieben); eigenständige Version none, wordpress, rss oder app. Beim Wechsel bleiben die Beiträge der anderen Quelle gespeichert; mit app entsteht die Standardrolle „News verwalten“ (member, manage_news), beim Wechsel weg verschwindet sie, wenn niemand sie hat.',
+                    description: 'Quelle der News, erlaubt sind die Werte aus news.sources: WordPress-Plugin site (Beiträge der eigenen Seite) oder app (in der App geschrieben); eigenständige Version none, wordpress, rss oder app, verbunden mit WordPress auch site. Beim Wechsel bleiben die Beiträge der anderen Quelle gespeichert; mit app entsteht die Standardrolle „News verwalten“ (member, manage_news), beim Wechsel weg verschwindet sie, wenn niemand sie hat.',
                   }
                 news_url: { type: string, description: Nur eigenständige Version }
                 legal_imprint_url:

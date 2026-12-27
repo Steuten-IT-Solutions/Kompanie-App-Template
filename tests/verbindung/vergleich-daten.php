@@ -83,5 +83,21 @@ foreach ($app->db->select('SELECT id, file_key FROM {photos}') as $row) {
 }
 file_put_contents(getenv('VERGLEICH') . '/bilder.json', (string) json_encode($files, JSON_THROW_ON_ERROR));
 
+// Beiträge für die News, auch in zwei Sprachen (Nachbildung von Polylang)
+$app->settings->set('languages', 'de,en');
+$write = static fn (string $title, int $days, array $more = []): int => wp_insert_post($more + [
+    'post_title' => $title, 'post_content' => "<!-- wp:paragraph --><p>Inhalt von <b>$title</b> &amp; mehr.</p><!-- /wp:paragraph -->", 'post_status' => 'publish',
+    'post_date' => (new DateTimeImmutable("-$days days", $tz))->format('Y-m-d H:i:s'),
+]);
+$german = $write('Zeltfest „groß“', 2, ['post_excerpt' => 'Eigener Auszug &amp; kurz']);
+set_post_thumbnail($german, $attachment);
+$english = $write('Big fair', 2);
+$only = $write('Nur auf Deutsch', 3);
+$write('Ohne Sprache', 4);
+$write('Mit Kennwort', 5, ['post_password' => 'geheim']);
+$write('Entwurf', 6, ['post_status' => 'draft']);
+update_option('test_polylang', ['lang' => [$german => 'de', $english => 'en', $only => 'de'], 'groups' => [['de' => $german, 'en' => $english]]]);
+file_put_contents(getenv('VERGLEICH') . '/beitraege.json', (string) json_encode([$german, $english, $only]));
+
 $backup = new WpBackup($app->db, KOMPANIE_APP_VERSION, $app->config->name(), $app->files);
 file_put_contents(getenv('VERGLEICH') . '/sicherung.json', (string) json_encode($backup->export(), JSON_THROW_ON_ERROR));

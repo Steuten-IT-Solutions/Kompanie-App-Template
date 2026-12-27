@@ -41,6 +41,7 @@ final class WebsiteContent
             'album' => $this->album($viewer, is_int($params['id'] ?? null) ? $params['id'] : 0),
             'offices' => $this->offices(),
             'members' => $this->members($viewer),
+            'rights' => ['visible' => true, 'edit_news' => $this->app->newsService()->canEditSite($viewer)],
             default => null,
         };
         return $data === null ? null : $data + ['colors' => ['primary' => $this->app->config->primaryColor(), 'accent' => $this->app->config->accentColor()]];

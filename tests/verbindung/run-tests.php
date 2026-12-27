@@ -150,6 +150,32 @@ $c->ok(($answer($message($api, $key, 'wordpress', 'account_role', ['id' => 1, 'r
 $c->ok(($answer($message($api, $key, 'wordpress', 'account_password', ['id' => $karl['id'], 'password' => 'von-max-gesetzt'] + $byRight))['ok'] ?? null) === true, 'Konto der Kompanie: mit dem Recht in der App');
 $c->ok(($answer($message($api, $key, 'wordpress', 'account_password', ['id' => $karl['id'], 'password' => 'x'] + ['app_right' => false] + $byRight))['ok'] ?? null) === false, 'Ohne Recht → abgelehnt');
 
+$c->section('Beiträge der Webseite als News');
+$kernel->app()->features()->update(['news' => true]);
+$admin = new Browser();
+$admin->signIn($loginUrl($admin), 'admin', 'admin-pass');
+$c->ok(($admin->api('GET', '/admin/settings')[1]['news']['source'] ?? '') === 'site', 'Nach dem Verbinden kommen die News aus den Beiträgen der Webseite');
+$titles = static fn (Browser $b): array => array_column($b->api('GET', '/news')[1], 'title');
+$c->ok($titles($karlB) !== [] && !in_array('Neues Zelt & mehr', $titles($karlB), true), 'Karl sieht die Beiträge');
+$post = (int) $wp('echo wp_insert_post(["post_title" => "Neues Zelt & mehr", "post_content" => "<p>Es <b>steht</b>.</p>", "post_status" => "publish"]);');
+$c->ok(in_array('Neues Zelt & mehr', $titles($karlB), true), 'Ein neuer Beitrag ist sofort da, trotz Zwischenspeicher');
+$item = $karlB->api('GET', "/news/$post");
+$c->ok($item[0] === 200 && str_contains((string) $item[1]['content'], '<b>steht</b>') && !isset($item[1]['edit_url']), 'Mit Inhalt, ohne Bearbeiten');
+$wp("wp_update_post(['ID' => $post, 'post_password' => 'geheim']);");
+$c->ok($karlB->api('GET', "/news/$post")[0] === 404, 'Mit Kennwort geschützt → nicht in der App');
+$wp("wp_update_post(['ID' => $post, 'post_password' => '']);");
+$canWrite = static fn (): string => $wp('$id = get_user_by("login", "karl")->ID; delete_user_option($id, "kompanie_verbindung_news"); echo (user_can($id, "edit_others_posts") ? "Beiträge" : "-") . (user_can($id, "edit_pages") ? " Seiten" : "");');
+$c->ok(($karlB->api('GET', '/config')[1]['newsEditorUrl'] ?? null) === null && $canWrite() === '-', 'Ohne das Recht kein Editor');
+$editorRole = array_key_first(array_filter($kernel->app()->roles()->all(), static fn (array $r): bool => in_array('manage_news', $r['capabilities'] ?? [], true) && !in_array('manage_settings', $r['capabilities'] ?? [], true)));
+$c->ok(is_string($editorRole), 'Die Standardrolle „News verwalten“ gibt es');
+$kernel->app()->users->setRole((int) $row('karl')['id'], (string) $editorRole);
+$editor = $karlB->api('GET', '/config')[1]['newsEditorUrl'] ?? null;
+$c->ok(is_string($editor) && $canWrite() === 'Beiträge', 'Mit dem Recht: Editor in der App, Beiträge auf der Webseite, keine Seiten');
+$wp('delete_user_option(get_user_by("login", "karl")->ID, "kompanie_verbindung_news");');
+$karlB->signIn($loginUrl($karlB), 'karl', 'von-max-gesetzt');
+$c->ok(str_contains($karlB->open('GET', (string) $editor)[1], 'post_title') || str_contains($karlB->open('GET', (string) $editor)[1], 'block-editor'), 'Der Knopf öffnet den Editor von WordPress');
+$c->ok(str_contains((string) ($karlB->api('GET', "/news/$post")[1]['edit_url'] ?? ''), "id=$post"), 'Bearbeiten führt zum Beitrag');
+
 $c->section('Echtheit der Nachrichten');
 $appApi = (string) $link['api'];
 $ping = $message($appApi, $key, 'app', 'ping', []);
@@ -191,6 +217,7 @@ $c->section('Lösen');
 $wp('KompanieVerbindung\Link::disconnect();');
 $c->ok($anna->api('GET', '/config')[1]['auth']['mode'] === 'form', 'Die App meldet wieder selbst an');
 $c->ok($user('karl') !== [] && $row('karl') !== null, 'Alle Konten bleiben');
+$c->ok($anna->api('GET', '/config')[0] === 200 && ($kernel->app()->settings->fresh('news_source') === 'wordpress'), 'Die Beiträge liest die App weiter, jetzt von außen');
 
 echo "\n", $c->passed, ' ok, ', count($c->failed), " fehlgeschlagen\n";
 exit($c->failed === [] ? 0 : 1);
