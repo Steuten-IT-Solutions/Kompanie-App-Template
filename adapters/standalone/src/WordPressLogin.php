@@ -28,6 +28,7 @@ final class WordPressLogin
         private readonly Sessions $sessions,
         private readonly PdoUsers $users,
         private readonly HttpContext $http,
+        private readonly WebsiteContent $content,
     ) {
     }
 
@@ -128,6 +129,13 @@ final class WordPressLogin
                     }
                 }
                 return ['stored' => $stored, 'skipped' => $skipped];
+            case 'content':
+                $viewer = is_int($data['account'] ?? null) ? $this->sync->localId($data['account']) : null;
+                return $this->content->block(
+                    is_string($data['block'] ?? null) ? $data['block'] : '',
+                    $viewer !== null ? $this->users->find($viewer) : null,
+                    is_array($data['params'] ?? null) ? $data['params'] : [],
+                );
             case 'passwords':
                 foreach ($this->localIds($data) as $id) {
                     $this->app->passwordChanged($id);

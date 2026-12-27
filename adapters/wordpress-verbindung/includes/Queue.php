@@ -179,6 +179,7 @@ final class Queue
     public static function syncAll(): bool
     {
         Link::cleanUp();
+        Content::forget();
         if (Link::current() === null || !self::flush()) {
             return false;
         }

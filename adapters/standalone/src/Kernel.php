@@ -370,9 +370,11 @@ final class Kernel
         } elseif ($path === '/zuruecksetzen') {
             $this->sendReset();
         } elseif (preg_match('#^/foto/(\d+)/(thumb|large|original)$#', $path, $m)) {
+            $this->useMediaTicket($path);
             $this->beginPreview();
             $this->sendPhoto((int) $m[1], $m[2]);
         } elseif (preg_match('#^/foto/(\d+)/(video|einreichung)$#', $path, $m)) {
+            $this->useMediaTicket($path);
             $this->beginPreview();
             $this->sendVideo((int) $m[1], $m[2] === 'einreichung');
         } elseif (preg_match('#^/dokument/(\d+)$#', $path, $m)) {
@@ -382,6 +384,7 @@ final class Kernel
             $this->beginPreview();
             $this->sendBadge((int) $m[1]);
         } elseif (preg_match('#^/mitgliedsfoto/(\d+)$#', $path, $m)) {
+            $this->useMediaTicket($path);
             $this->beginPreview();
             $this->sendMemberPhoto((int) $m[1]);
         } elseif (preg_match('#^/sponsorlogo/(\d+)$#', $path, $m)) {
@@ -996,12 +999,34 @@ final class Kernel
         return $link->createCode(($this->env ?? throw new \LogicException('App nicht zusammengesetzt.'))->wordPressUrl('nachricht'));
     }
 
+    private function websiteContent(): WebsiteContent
+    {
+        return new WebsiteContent($this->app(), $this->config()->secret());
+    }
+
+    /**
+     * Bild oder Video der App auf der verbundenen Webseite: Wer es dort sieht, hat hier keine Sitzung; der Zugang steht in
+     * der Adresse und gilt nur für diese Datei. Eine eigene Sitzung geht vor.
+     */
+    private function useMediaTicket(string $path): void
+    {
+        $ticket = $_GET[WebsiteContent::TICKET] ?? null;
+        if ($ticket === null || !$this->wordPressLink()->active() || $this->app()->authContext->currentUser() !== null) {
+            return;
+        }
+        $id = $this->websiteContent()->ticketHolder($path, $ticket);
+        $user = $id !== null ? $this->users()->find($id) : null;
+        if ($user !== null) {
+            $this->auth()->actAs($user);
+        }
+    }
+
     /** Verbindung mit WordPress (WordPressLogin) */
     private function sendWordPress(string $step): void
     {
         $app = $this->app();
         $link = $this->wordPressLink();
-        $login = new WordPressLogin($app, $link, $this->sync ?? throw new \LogicException('App nicht zusammengesetzt.'), $this->auth(), $this->sessions(), $this->users(), $this->http);
+        $login = new WordPressLogin($app, $link, $this->sync ?? throw new \LogicException('App nicht zusammengesetzt.'), $this->auth(), $this->sessions(), $this->users(), $this->http, $this->websiteContent());
         header('Cache-Control: no-store');
         // Einmalcode und state nicht als Referrer weitergeben.
         header('Referrer-Policy: no-referrer');
