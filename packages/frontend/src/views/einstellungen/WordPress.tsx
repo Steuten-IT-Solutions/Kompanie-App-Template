@@ -119,7 +119,7 @@ function Card({ children }: { children: React.ReactNode }) {
 function PluginDownload({ site }: { site: SiteLink }) {
   if (!site.plugin) return <>{t('Das Plugin „Kompanie-Verbindung“ fehlt in dieser Installation.')}</>;
   return (
-    <a href={site.plugin} download>
+    <a className="btn btn-secondary btn-block" href={site.plugin} download>
       {t('Plugin „Kompanie-Verbindung“ herunterladen')}
     </a>
   );
