@@ -365,6 +365,18 @@ function ki_db()
 }
 
 /**
+ * Passwort prüfen, auch gegen einen Hash aus WordPress ab 6.8 (Konto aus einer WordPress-Sicherung, das sich seitdem nicht
+ * angemeldet hat; wie Standalone\PasswordCheck, hier ohne den Programmcode).
+ */
+function ki_password_ok($password, $hash)
+{
+    if (strpos($hash, '$wp$') === 0) {
+        return password_verify(base64_encode(hash_hmac('sha384', trim($password), 'wp-sha384', true)), substr($hash, 3));
+    }
+    return password_verify($password, $hash);
+}
+
+/**
  * Prüft die Anmeldung eines Admins direkt in der Datenbank – ohne den Programmcode, der bei
  * einer Reparatur beschädigt sein kann.
  */
@@ -374,7 +386,7 @@ function ki_admin_ok($login, $password)
     $stmt = $pdo->prepare('SELECT id, name, password_hash, level FROM ' . $prefix . 'users WHERE LOWER(login) = LOWER(?) OR (email <> \'\' AND LOWER(email) = LOWER(?))');
     $stmt->execute(array($login, $login));
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-        if ($row['level'] === 'admin' && password_verify($password, $row['password_hash'])) {
+        if ($row['level'] === 'admin' && ki_password_ok($password, $row['password_hash'])) {
             return array('id' => (int) $row['id'], 'name' => (string) $row['name']);
         }
     }

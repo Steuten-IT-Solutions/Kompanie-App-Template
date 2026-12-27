@@ -3396,7 +3396,7 @@
   "Sicherungen auf dem Server": "Backups on the server",
   "Sicherungen auf dem Server ausgeschaltet": "Backups on the server turned off",
   "Sicherungen auf dem Server eingeschaltet": "Backups on the server turned on",
-  "Sicherungen aus dem WordPress-Plugin lassen sich (noch) nicht in die eigenständige Version übernehmen: Die Benutzer sind dort WordPress-Konten.": "Backups from the WordPress plugin can’t be transferred to the standalone version (yet): the users there are WordPress accounts.",
+  "Die Sicherung enthält keine Konten. Bitte das WordPress-Plugin aktualisieren und dort eine neue Sicherung erstellen.": "The backup contains no accounts. Please update the WordPress plugin and create a new backup there.",
   "Sicherungen der eigenständigen Version lassen sich (noch) nicht ins WordPress-Plugin übernehmen: Die Benutzer sind hier WordPress-Konten.": "Backups from the standalone version can’t be transferred to the WordPress plugin (yet): the users here are WordPress accounts.",
   "Sicherungen in Google Drive": "Backups in Google Drive",
   "Sicherungen in Google Drive ausgeschaltet": "Backups in Google Drive turned off",

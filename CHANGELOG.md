@@ -53,6 +53,10 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   eine zurückgezogene Version ersetzt, kommt eine Nachricht. Für von Hand eingespielte Versionen kommt keine. Die Art
   heißt in den Benachrichtigungen jetzt **Updates: neue Version verfügbar oder installiert**; wer sie abgeschaltet hat,
   bekommt weiterhin nichts.
+- **Umzug von WordPress in die eigenständige Version**: Die eigenständige Version spielt unter
+  [Einstellungen → Datensicherung](app:einstellungen/datensicherung) jetzt auch eine Sicherung der WordPress-Version ein. Alle Benutzer
+  der Webseite werden zu Konten der App und melden sich mit ihrem bisherigen Benutzernamen und Passwort an; Rollen und
+  Daten bleiben erhalten.
 
 ### Geändert
 

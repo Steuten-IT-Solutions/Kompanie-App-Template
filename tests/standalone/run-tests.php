@@ -1115,6 +1115,49 @@ try {
     } catch (RuntimeException) {
         $c->ok(true, 'Fremde Datei wird abgelehnt');
     }
+    // Umzug von WordPress: Sicherung des Plugins (accounts statt users). Die Hashes hat WordPress erzeugt.
+    $wpHash = '$wp' . password_hash(base64_encode(hash_hmac('sha384', 'Geheim-123', 'wp-sha384', true)), PASSWORD_BCRYPT, ['cost' => 4]);
+    $phpass = '$P$Bf.zwnpEKTMucubmnvhxjTG8lTdhxG.'; // von WordPress (phpass) für „test12345“
+    $wpAccount = static fn (int $id, string $login, string $pass, array $more = []): array => $more + ['id' => $id, 'login' => $login, 'pass' => $pass, 'email' => $login . '@example.org', 'nicename' => $login, 'url' => '', 'registered' => '2020-02-03 04:05:06', 'display_name' => ucfirst($login) . ' Muster', 'first_name' => ucfirst($login), 'last_name' => 'Muster', 'nickname' => $login, 'roles' => ['subscriber'], 'app_role' => null, 'app_account' => false];
+    $fromWp = ['variant' => 'wordpress', 'site' => 'andere.example'] + array_diff_key($export, ['appUrl' => 1]);
+    unset($fromWp['tables']['users']);
+    $fromWp['tables']['push_subscriptions'] = $foreign['tables']['push_subscriptions'];
+    $fromWp['settings']['names_split'] = '1';
+    unset($fromWp['settings']['news_source'], $fromWp['settings']['news_url']);
+    $fromWp['accounts'] = [
+        $wpAccount(501, 'wpchef', $wpHash, ['roles' => ['administrator']]),
+        $wpAccount(502, 'wpalt', $phpass, ['app_role' => 'member']),
+        $wpAccount(503, 'wpfrueher', md5('uralt'), ['roles' => ['kompanie_manager'], 'registered' => '0000-00-00 00:00:00']),
+        $wpAccount(504, 'wpgast', $wpHash, ['app_role' => 'admin']),
+    ];
+    $backup->import((string) json_encode($fromWp));
+    $level = static fn (int $id): string => (string) $kernel->db()->scalar('SELECT level FROM {users} WHERE id = ?', [$id]);
+    $c->ok($level(501) === 'admin' && $level(502) === 'member' && $level(503) === 'member' && $level(504) === 'guest', 'WordPress-Sicherung: Konten mit ihrer ID und Rolle; Admin nur, wer WordPress-Administrator ist');
+    $c->ok($kernel->users()->count() === 4, 'WordPress-Sicherung ersetzt die bisherigen Konten');
+    $c->ok($kernel->users()->verifyPassword(502, 'test12345') && !$kernel->users()->verifyPassword(502, 'test1234'), 'Passwort-Hash älterer WordPress-Versionen (phpass) gilt weiter');
+    $c->ok($kernel->users()->verifyPassword(503, 'uralt') && !$kernel->users()->verifyPassword(503, md5('uralt')), 'Sehr alter WordPress-Hash (MD5) gilt weiter');
+    $c->ok($login('wpchef', 'falsch')[0] === 400, 'WordPress-Sicherung: falsches Passwort abgelehnt');
+    $c->ok($login('wpchef', 'Geheim-123')[0] === 200, 'WordPress-Sicherung: Anmeldung mit dem bisherigen Passwort');
+    $newHash = (string) $kernel->db()->scalar('SELECT password_hash FROM {users} WHERE id = 501');
+    $c->ok(!str_starts_with($newHash, '$wp') && password_verify('Geheim-123', $newHash), 'Nach der ersten Anmeldung steht ein eigener Passwort-Hash');
+    $c->ok($kernel->app()->settings->fresh('news_source') === 'wordpress' && $kernel->app()->settings->fresh('news_url') === 'https://andere.example/', 'WordPress-Sicherung: Beiträge kommen weiter von der Webseite');
+    $c->ok($kernel->app()->settings->fresh('names_split') === null, 'Einstellungen nur für das Plugin kommen nicht mit');
+    $c->ok((int) $kernel->db()->scalar('SELECT COUNT(*) FROM {push_subscriptions}') === 0, 'WordPress-Sicherung ohne Adresse der App: Push-Abos einer anderen Seite nicht übernommen');
+    $rejected = static function (array $data) use ($backup): bool {
+        try {
+            $backup->import((string) json_encode($data));
+            return false;
+        } catch (RuntimeException) {
+            return true;
+        }
+    };
+    $c->ok($rejected(array_diff_key($fromWp, ['accounts' => 1])), 'WordPress-Sicherung ohne Konten wird abgelehnt');
+    $c->ok($rejected(['accounts' => [$fromWp['accounts'][1]]] + $fromWp), 'WordPress-Sicherung ohne Administrator wird abgelehnt');
+    $c->ok($rejected(['accounts' => [$fromWp['accounts'][0], $wpAccount(505, 'WPCHEF', $wpHash)]] + $fromWp), 'WordPress-Sicherung mit doppeltem Benutzernamen wird abgelehnt');
+    $c->ok($rejected(['variant' => 'anders'] + $export), 'Unbekannte Art von Sicherung wird abgelehnt');
+    $c->ok($kernel->users()->count() === 4, 'Abgelehnte Sicherungen ändern nichts');
+    $backup->import((string) json_encode($export));
+    $kernel->db()->execute('DELETE FROM {login_attempts}');
     // Über die API, wie in der App: herunterladen, Daten ändern, wiederherstellen
     $d->forgetSessions(); // der Import oben hat alle Sitzungen beendet
     $d->actAs($anna);
