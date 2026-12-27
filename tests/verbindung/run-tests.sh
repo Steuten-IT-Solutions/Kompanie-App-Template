@@ -63,7 +63,8 @@ if ! php "$ROOT/tests/verbindung/run-tests.php"; then
   grep -hE "PHP (Fatal|Warning|Notice|Deprecated)|Kompanie-App:" "$T"/server-*.log | tail -30 >&2 || true
   exit 1
 fi
-if grep -hE "PHP (Fatal|Warning|Notice|Deprecated)" "$T"/server-*.log; then
+# Ohne die Meldung von PHP selbst beim Start, wenn Xdebug geladen ist (CI): Sie betrifft keinen Code von uns.
+if grep -hE "PHP (Fatal|Warning|Notice|Deprecated)" "$T"/server-*.log | grep -v "JIT is incompatible with third party extensions"; then
   echo "PHP-Meldungen im Protokoll der Server (oben)." >&2
   exit 1
 fi
