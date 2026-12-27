@@ -463,14 +463,15 @@ function ki_foreign_files()
     return $found;
 }
 
+/** Wo WordPress liegt: 'hier' (in diesem Ordner), 'darueber' (im Ordner darüber) oder ''. */
 function ki_wordpress()
 {
-    foreach (array(KI_DIR, dirname(KI_DIR)) as $dir) {
+    foreach (array('hier' => KI_DIR, 'darueber' => dirname(KI_DIR)) as $where => $dir) {
         if (is_file($dir . '/wp-config.php') || is_file($dir . '/wp-load.php')) {
-            return true;
+            return $where;
         }
     }
-    return false;
+    return '';
 }
 
 function ki_csrf()
@@ -515,10 +516,16 @@ $checks = ki_checks();
 $csrf = ki_csrf();
 $err = '';
 
-if (ki_wordpress()) {
+// In einem eigenen Ordner neben WordPress nur nach ausdrücklicher Bestätigung; im Ordner von WordPress selbst nie.
+$wordpress = ki_wordpress();
+$besideWordpress = $wordpress === 'darueber' && ((isset($_GET['neben-wordpress']) && $_GET['neben-wordpress'] === '1') || ki_installed());
+if ($wordpress !== '' && !$besideWordpress) {
     ki_page('WordPress gefunden', '<div class="card"><h2>Hier läuft WordPress</h2><p>Für Webseiten mit WordPress gibt es die App als Plugin. Das ist einfacher und nutzt die Benutzer von WordPress.</p>'
         . '<ol><li>Auf der Download-Seite das Plugin herunterladen.</li><li>In WordPress unter <em>Plugins → Neues Plugin hinzufügen → Plugin hochladen</em> installieren und aktivieren.</li><li>Diese Datei <code>install.php</code> wieder löschen.</li></ol>'
-        . ($GLOBALS['KONFIG']['downloadPage'] !== '' ? '<a class="btn" href="' . ki_h($GLOBALS['KONFIG']['downloadPage']) . '">Zur Download-Seite</a>' : '') . '</div>');
+        . ($GLOBALS['KONFIG']['downloadPage'] !== '' ? '<a class="btn" href="' . ki_h($GLOBALS['KONFIG']['downloadPage']) . '">Zur Download-Seite</a>' : '') . '</div>'
+        . ($wordpress === 'darueber' ? '<div class="card"><h2>Eigenständige App neben WordPress</h2><p>In diesem Ordner lässt sich die App auch ohne Plugin installieren, z. B. als Testkopie für einen Umzug. Sie hat dann eigene Konten und eine eigene Datenbank; WordPress und das Plugin bleiben unverändert.</p>'
+            . '<p class="hint">Läuft das Plugin schon, darf dieser Ordner nicht so heißen wie die Adresse der App (meist „app“): Sonst ist sie im Plugin nicht mehr erreichbar.</p>'
+            . '<a class="btn" href="?neben-wordpress=1">Eigenständig installieren</a></div>' : ''));
 }
 
 // Bestehende Installation: nur Aktualisieren/Reparieren, nur für Admins.
@@ -605,8 +612,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ki_checks_ok($checks)) {
                 'user' => ki_post('db_user'), 'password' => isset($_POST['db_pass']) ? (string) $_POST['db_pass'] : '', 'prefix' => 'kompanie_');
         }
 
+        $testCopy = ki_post('test_copy') === '1';
         $entry = ki_stable_entry();
         $work = ki_fetch_package($entry);
+        // Eine ältere Version kennt die Testkopie nicht und verschickte Mails wie die echte App.
+        if ($testCopy && !is_file($work . '/kompanie-app/core/Infra/ReadOnlyHttpClient.php')) {
+            throw new RuntimeException('Version ' . $entry['version'] . ' kennt noch keine Testkopie. Es wurde nichts eingerichtet.');
+        }
         ki_place($work);
         ki_remove($work);
         $work = null;
@@ -614,7 +626,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ki_checks_ok($checks)) {
         require KI_DIR . '/autoload.php';
         $http = new KompanieApp\Standalone\HttpContext(array(), $_SERVER, KompanieApp\Standalone\Kernel::basePath($_SERVER));
         $kernel = new KompanieApp\Standalone\Kernel(KI_DIR, $http);
-        KompanieApp\Standalone\Setup::install($kernel, $db, $base, 'query');
+        KompanieApp\Standalone\Setup::install($kernel, $db, $base, 'query', $testCopy);
 
         // Sind die Daten von außen erreichbar (Webserver ohne .htaccess)? Dann außerhalb ablegen oder abbrechen.
         $config = KompanieApp\Standalone\Config::load($kernel->dataDir());
@@ -692,4 +704,6 @@ ki_page('Installation', ($err !== '' ? '<div class="error">' . ki_h($err) . '</d
         . '<label for="db_name">Datenbank</label><input id="db_name" name="db_name" value="' . ki_h(ki_post('db_name')) . '">'
         . '<label for="db_user">Benutzer</label><input id="db_user" name="db_user" value="' . ki_h(ki_post('db_user')) . '">'
         . '<label for="db_pass">Passwort</label><input id="db_pass" name="db_pass" type="password"></details>'
+        . '<p><label><input type="checkbox" name="test_copy" value="1"' . (ki_post('test_copy') === '1' ? ' checked' : '') . '> Nur eine Testkopie</label></p>'
+        . '<p class="hint">Zum Ausprobieren mit einer Sicherung der echten App: Die Testkopie verschickt keine E-Mails und keine Benachrichtigungen und ändert nichts in Google Drive. Das lässt sich später nicht umstellen; für die echte App neu installieren.</p>'
         . '<button class="btn" type="submit">App installieren</button></form>' : ''));

@@ -1158,6 +1158,27 @@ try {
     $c->ok($kernel->users()->count() === 4, 'Abgelehnte Sicherungen ändern nichts');
     $backup->import((string) json_encode($export));
     $kernel->db()->execute('DELETE FROM {login_attempts}');
+    // Testkopie: Installation mit den Daten der echten App, die nichts nach außen schickt.
+    $copyDir = $data . '-kopie';
+    putenv("KOMPANIE_DATA_DIR=$copyDir");
+    try {
+        $copyHttp = new HttpContext([], ['HTTP_HOST' => 'kopie.example'], '/');
+        Setup::install(new Kernel($app, $copyHttp), ['driver' => 'sqlite'], 'https://kopie.example/', 'query', true);
+        $copy = new Kernel($app, $copyHttp, null, ['reportUrl' => 'https://meldungen.example/', 'statusUrl' => 'https://status.example/']);
+        $withMail = $export;
+        $withMail['settings'] = ['smtp_host' => 'smtp.example', 'mail_from' => 'info@example.org', 'backup_drive' => true] + $withMail['settings'];
+        $copy->app()->backup->import((string) json_encode($withMail));
+        $copy = new Kernel($app, $copyHttp, null, ['reportUrl' => 'https://meldungen.example/', 'statusUrl' => 'https://status.example/']);
+        $copyApp = $copy->app();
+        $c->ok($copyApp->testCopy && $copyApp->settings->get('smtp_host') === 'smtp.example', 'Testkopie bleibt nach dem Einspielen einer Sicherung eine Testkopie');
+        $c->ok(!$copyApp->mail()->configured() && !$copyApp->mailer()->check()['ok'], 'Testkopie verschickt keine E-Mails, obwohl der Mailserver eingetragen ist');
+        $c->ok(!$copyApp->push()->supported(), 'Testkopie verschickt keine Benachrichtigungen');
+        $c->ok(!$copyApp->statusReporter()->enabled() && $copyApp->http instanceof \KompanieApp\Core\Infra\ReadOnlyHttpClient, 'Testkopie meldet nichts an die Betreuer und ändert nichts über HTTP');
+    } finally {
+        putenv("KOMPANIE_DATA_DIR=$data");
+        exec('rm -rf ' . escapeshellarg($copyDir));
+    }
+    $c->ok(($as(null, 'GET', 'config')[1]['testCopy'] ?? null) === false, '/config: keine Testkopie');
     // Über die API, wie in der App: herunterladen, Daten ändern, wiederherstellen
     $d->forgetSessions(); // der Import oben hat alle Sitzungen beendet
     $d->actAs($anna);

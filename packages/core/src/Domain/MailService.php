@@ -8,6 +8,7 @@ use KompanieApp\Core\App;
 use KompanieApp\Core\Auth\User;
 use KompanieApp\Core\Http\ApiError;
 use KompanieApp\Core\I18n\I18n;
+use KompanieApp\Core\Mail\BlockedMailer;
 use KompanieApp\Core\Mail\Mail;
 use KompanieApp\Core\Mail\PhpMailerMailer;
 
@@ -67,6 +68,9 @@ final class MailService
     /** Meldung, wenn der Mailversand auf diesem Server nicht geht (PHPMailer fehlt); sonst null. */
     public function unavailable(): ?string
     {
+        if ($this->app->testCopy) {
+            return BlockedMailer::message();
+        }
         // Ein von außen gesetzter Mailer (Tests) ist immer verfügbar.
         return $this->app->hasCustomMailer() ? null : PhpMailerMailer::unavailable();
     }

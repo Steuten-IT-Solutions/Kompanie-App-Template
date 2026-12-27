@@ -179,6 +179,9 @@ final class PushService
     /** @return string[] fehlende Voraussetzungen des Servers */
     public function requirements(): array
     {
+        if ($this->app->testCopy) {
+            return [I18n::t('Diese App ist eine Testkopie und verschickt keine Benachrichtigungen.')];
+        }
         return WebPushCrypto::requirements();
     }
 

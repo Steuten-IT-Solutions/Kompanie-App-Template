@@ -2,7 +2,7 @@
 /**
  * Kommandozeile der eigenständigen Version (für Hoster mit SSH oder Cronjob).
  *
- *   php bin/kompanie.php install --url=https://example.org/app/ [--rewrite]
+ *   php bin/kompanie.php install --url=https://example.org/app/ [--rewrite] [--test-copy]
  *                                [--mysql --db-host=… --db-name=… --db-user=… --db-pass=… --db-prefix=…]
  *   php bin/kompanie.php create-admin --name="Vorname Nachname" --login=name [--email=…] [--password=…]
  *   php bin/kompanie.php reset-password --login=name
@@ -71,7 +71,7 @@ try {
             $db = isset($opt['mysql'])
                 ? ['driver' => 'mysql', 'host' => $str('db-host', 'localhost'), 'port' => (int) $str('db-port', '3306'), 'name' => $str('db-name'), 'user' => $str('db-user'), 'password' => $str('db-pass'), 'prefix' => $str('db-prefix', 'kompanie_')]
                 : ['driver' => 'sqlite'];
-            Setup::install($kernel, $db, $url, isset($opt['rewrite']) ? 'rewrite' : 'query');
+            Setup::install($kernel, $db, $url, isset($opt['rewrite']) ? 'rewrite' : 'query', isset($opt['test-copy']));
             echo "Eingerichtet. Als Nächstes einen Admin anlegen:\n  php bin/kompanie.php create-admin --name=\"…\" --login=…\n";
             break;
 

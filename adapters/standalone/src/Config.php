@@ -102,6 +102,12 @@ final class Config
         return is_bool($v) ? $v : null;
     }
 
+    /** Testkopie der echten App (beim Einrichten gewählt)? Steht hier und nicht in den Einstellungen: Eine eingespielte Sicherung ändert es nicht. */
+    public function testCopy(): bool
+    {
+        return ($this->data['test_copy'] ?? false) === true;
+    }
+
     public function timezone(): string
     {
         $tz = (string) ($this->data['timezone'] ?? 'Europe/Berlin');

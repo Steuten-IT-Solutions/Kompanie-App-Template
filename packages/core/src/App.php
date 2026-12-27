@@ -89,6 +89,7 @@ use KompanieApp\Core\Domain\MailService;
 use KompanieApp\Core\Domain\RichImageService;
 use KompanieApp\Core\Domain\SignatureService;
 use KompanieApp\Core\I18n\I18n;
+use KompanieApp\Core\Mail\BlockedMailer;
 use KompanieApp\Core\Mail\PhpMailerMailer;
 use KompanieApp\Core\Domain\UserNames;
 use KompanieApp\Core\Http\Api;
@@ -217,6 +218,11 @@ final class App
         public readonly ?\KompanieApp\Core\Port\WebsiteHost $websiteHost = null,
         /** Versionen der Plattform (WordPress, Theme, Plugins) für Admins; null ohne Plattform (eigenständige Version). */
         public readonly ?PlatformVersions $platformVersions = null,
+        /**
+         * Testkopie: eine zweite Installation mit den Daten der echten App (z. B. um einen Umzug zu prüfen). Sie verschickt
+         * weder Mails noch Push-Nachrichten und legt nichts in Google Drive ab. Der Adapter gibt dazu $http nur lesend.
+         */
+        public readonly bool $testCopy = false,
     ) {
         // Vorschau „App als Rolle ansehen“ (Issue #63): Wer die Anfrage stellt und die Adressen geschützter Dateien gehen
         // über die Vorschau – so gilt sie überall gleich, ohne dass Dienste oder Adapter sie kennen müssen.
@@ -355,7 +361,7 @@ final class App
             GalleryService::TASK => $gallery,
             GalleryService::PROCESS_TASK => $gallery,
             // Einreichungen und hochgeladene Bilder nach Google Drive: stündlich als Rückfall, nach dem Hochladen vorgezogen.
-            GalleryDriveService::TASK => $gallery && $this->gallery()->driveConfigured(),
+            GalleryDriveService::TASK => !$this->testCopy && $gallery && $this->gallery()->driveConfigured(),
             // Termine der App liest der Kalender direkt aus der Datenbank: nichts zu erneuern.
             CalendarService::TASK => $this->features()->enabled('calendar') && $this->calendar()->isConfigured() && !$this->calendar()->inApp(),
             UpdateService::TASK => $this->updates()->configured(),
@@ -388,7 +394,7 @@ final class App
             // Empfänger den Eingang auf (erledigte Meldungen nach 30 Tagen).
             BugReportService::TASK => true,
             // Sicherung in Google Drive: täglich prüfen, wöchentlich hochladen.
-            BackupUploadService::TASK => $this->backupUpload()->active(),
+            BackupUploadService::TASK => !$this->testCopy && $this->backupUpload()->active(),
             // Sicherung auf dem eigenen Server: täglich prüfen, wöchentlich sichern.
             ServerBackupService::TASK => $this->serverBackup()->active(),
             // Hinweis an die Admins, wenn die Sicherung veraltet oder fehlgeschlagen ist: täglich prüfen.
@@ -871,6 +877,9 @@ final class App
     /** Mailer mit den aktuellen Einstellungen (jedes Mal neu: Einstellungen können sich geändert haben). */
     public function mailer(): Mailer
     {
+        if ($this->testCopy) {
+            return new BlockedMailer();
+        }
         return $this->customMailer ?? new PhpMailerMailer($this->mail()->config());
     }
 

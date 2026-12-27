@@ -21,9 +21,12 @@ use KompanieApp\Core\I18n\I18n;
 use KompanieApp\Core\Infra\CurlHttpClient;
 use KompanieApp\Core\Infra\GdImageResizer;
 use KompanieApp\Core\Infra\LocalFileStorage;
+use KompanieApp\Core\Infra\ReadOnlyHttpClient;
 use KompanieApp\Core\Infra\RemoteNewsSource;
 use KompanieApp\Core\Infra\SystemClock;
+use KompanieApp\Core\Port\ExtendedHttpClient;
 use KompanieApp\Core\Port\HttpClient;
+use KompanieApp\Core\Port\StreamingHttpClient;
 use KompanieApp\Core\Storage\Sql\Migrator;
 use KompanieApp\Core\Storage\Sql\PdoConnection;
 
@@ -221,6 +224,12 @@ final class Kernel
         $settings = $this->settings();
         $cache = new SqlCache($db);
         $httpClient = $this->httpClient ?? new CurlHttpClient('Kompanie-App/' . $this->version());
+        $package = $this->packageConfig();
+        if ($config->testCopy()) {
+            // Die Testkopie arbeitet mit den Zugangsdaten der echten App: nur lesen, keine Meldungen an die Betreuer.
+            $httpClient = $httpClient instanceof ExtendedHttpClient && $httpClient instanceof StreamingHttpClient ? new ReadOnlyHttpClient($httpClient) : throw new \LogicException('HTTP-Client');
+            unset($package['statusUrl'], $package['reportUrl']);
+        }
         $siteUrl = trim((string) $settings->get('site_url', ''));
         $this->env = new StandaloneEnvironment($config, $this->http, $this->version(), $siteUrl !== '' ? $siteUrl : null);
         $users = $this->users();
@@ -253,8 +262,9 @@ final class Kernel
             updateTarget: new StandaloneUpdateTarget($this->root, $data),
             backup: new StandaloneBackup($this),
             healthChecks: new StandaloneHealthChecks($config, $httpClient, $cache, $settings, $this),
-            packageConfig: $this->packageConfig(),
+            packageConfig: $package,
             websiteHost: new StandaloneWebsiteHost($this->root, $this->env, $httpClient),
+            testCopy: $config->testCopy(),
         );
         $this->app->watchFatals();
         return $this->app;
