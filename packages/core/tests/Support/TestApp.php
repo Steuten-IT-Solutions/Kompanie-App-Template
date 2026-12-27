@@ -65,6 +65,7 @@ final class TestApp
         ?\KompanieApp\Core\Port\PlatformVersions $platformVersions = null,
         ?\KompanieApp\Core\Port\UpdateTarget $updateTarget = null,
         string $version = '0.0.0',
+        ?\KompanieApp\Core\Port\SiteLink $siteLink = null,
     ): App {
         $filesDir ??= sys_get_temp_dir() . '/kompanie-test-' . bin2hex(random_bytes(4));
         $app = new App(
@@ -88,6 +89,7 @@ final class TestApp
             websiteHost: $websiteHost,
             platformVersions: $platformVersions,
             updateTarget: $updateTarget,
+            siteLink: $siteLink,
         );
         $users->capabilities = static fn (string $role, int $id): array => $app->roles()->capabilitiesFor($id, $role);
         $app->upgrade();

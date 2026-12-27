@@ -78,6 +78,46 @@ final class Browser
     }
 
     /**
+     * Ein Formular der gerade geladenen Seite abschicken, wie es dort steht, mit geänderten Feldern.
+     *
+     * @param string $xpath welches Formular
+     * @param array<string, mixed> $change Feld => Wert; null lässt es weg (leerer Haken, anderer Knopf)
+     * @return array{0: int, 1: string}
+     */
+    public function submit(string $html, string $xpath, array $change): array
+    {
+        $doc = new \DOMDocument();
+        @$doc->loadHTML('<?xml encoding="UTF-8">' . $html);
+        $x = new \DOMXPath($doc);
+        $form = ($x->query($xpath) ?: null)?->item(0);
+        if (!$form instanceof \DOMElement) {
+            return [0, "Formular fehlt: $xpath"];
+        }
+        $pairs = [];
+        foreach ($x->query('.//input[@name]|.//textarea[@name]|.//select[@name]', $form) ?: [] as $el) {
+            if (!$el instanceof \DOMElement || in_array($el->getAttribute('type'), ['submit', 'button'], true)
+                || (in_array($el->getAttribute('type'), ['checkbox', 'radio'], true) && !$el->hasAttribute('checked'))) {
+                continue;
+            }
+            $value = $el->nodeName === 'textarea' ? $el->textContent : $el->getAttribute('value');
+            if ($el->nodeName === 'select') {
+                $option = ($x->query('.//option[@selected]', $el) ?: null)?->item(0) ?? ($x->query('.//option', $el) ?: null)?->item(0);
+                $value = $option instanceof \DOMElement ? $option->getAttribute('value') : '';
+            }
+            $pairs[] = [$el->getAttribute('name'), $value];
+        }
+        $pairs = array_filter($pairs, static fn (array $p): bool => !array_key_exists($p[0], $change));
+        foreach ($change as $name => $value) {
+            foreach ($value === null ? [] : (array) $value as $v) {
+                $pairs[] = [$name, $v];
+            }
+        }
+        $url = $form->getAttribute('action');
+        $url = str_starts_with($url, 'http') ? $url : (string) preg_replace('#^(https?://[^/]+).*$#', '$1', $this->url) . $url;
+        return $this->open('POST', $url, implode('&', array_map(static fn (array $p): string => urlencode($p[0]) . '=' . urlencode((string) $p[1]), $pairs)), ['Content-Type: application/x-www-form-urlencoded']);
+    }
+
+    /**
      * API der App, bei Änderungen mit CSRF-Token.
      *
      * @param array<string, mixed>|null $body

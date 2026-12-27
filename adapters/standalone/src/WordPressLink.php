@@ -19,7 +19,7 @@ use KompanieApp\Core\Storage\Sql\Connection;
  */
 final class WordPressLink
 {
-    /** Aktive Verbindung {key, site, api, login, logout, since}; enthält den Schlüssel, nie in Sicherungen */
+    /** Aktive Verbindung {key, site, api, login, logout, editor, since}; enthält den Schlüssel, nie in Sicherungen */
     public const SETTING = 'wordpress_link';
     /** Ausgegebener Code, der noch auf das Plugin wartet {key, expires} */
     public const PENDING_SETTING = 'wordpress_link_pending';
@@ -38,7 +38,7 @@ final class WordPressLink
     ) {
     }
 
-    /** @return array{key: string, site: string, api: string, login: string, logout: string, since: int}|null */
+    /** @return array{key: string, site: string, api: string, login: string, logout: string, editor: string, since: int}|null */
     public function current(): ?array
     {
         $link = $this->settings->get(self::SETTING);
@@ -46,12 +46,12 @@ final class WordPressLink
         if ($this->testCopy || !is_array($link)) {
             return null;
         }
-        foreach (['key', 'site', 'api', 'login', 'logout'] as $field) {
+        foreach (['key', 'site', 'api', 'login', 'logout', 'editor'] as $field) {
             if (!is_string($link[$field] ?? null) || $link[$field] === '') {
                 return null;
             }
         }
-        return ['key' => $link['key'], 'site' => $link['site'], 'api' => $link['api'], 'login' => $link['login'], 'logout' => $link['logout'], 'since' => (int) ($link['since'] ?? 0)];
+        return ['key' => $link['key'], 'site' => $link['site'], 'api' => $link['api'], 'login' => $link['login'], 'logout' => $link['logout'], 'editor' => $link['editor'], 'since' => (int) ($link['since'] ?? 0)];
     }
 
     public function active(): bool
@@ -104,7 +104,7 @@ final class WordPressLink
     /**
      * Macht aus dem ausgegebenen Code die Verbindung.
      *
-     * @param array<mixed> $data Adressen der Webseite: site, api, login, logout
+     * @param array<mixed> $data Adressen der Webseite: site, api, login, logout, editor
      */
     public function pair(array $data): void
     {
@@ -114,7 +114,7 @@ final class WordPressLink
         }
         $link = ['key' => $pending['key'], 'since' => time()];
         $hosts = [];
-        foreach (['site', 'api', 'login', 'logout'] as $field) {
+        foreach (['site', 'api', 'login', 'logout', 'editor'] as $field) {
             $url = $data[$field] ?? null;
             $parts = is_string($url) ? parse_url($url) : false;
             if (!is_array($parts) || !in_array($parts['scheme'] ?? '', ['https', 'http'], true) || ($parts['host'] ?? '') === '') {
@@ -133,8 +133,12 @@ final class WordPressLink
     /** Verbindung lösen: Die App meldet wieder selbst an, die Konten bleiben. */
     public function disconnect(): void
     {
+        $site = $this->current()['site'] ?? null;
         $this->settings->delete(self::SETTING);
         $this->settings->delete(self::PENDING_SETTING);
+        if ($site !== null) {
+            LinkedNews::onDisconnect($this->settings, $site);
+        }
     }
 
     /**
@@ -169,6 +173,13 @@ final class WordPressLink
     public function loginUrl(string $state): string
     {
         return self::withQuery($this->current()['login'] ?? '', ['state' => $state]);
+    }
+
+    /** Editor für einen neuen bzw. den Beitrag $id; ohne Anmeldung kommt erst die Anmeldeseite. */
+    public function editorUrl(?int $id = null): string
+    {
+        $url = $this->current()['editor'] ?? '';
+        return $id === null ? $url : self::withQuery($url, ['id' => (string) $id]);
     }
 
     /** Adresse zum Abmelden von der Webseite: signiert, damit keine fremde Seite jemanden abmelden kann. */

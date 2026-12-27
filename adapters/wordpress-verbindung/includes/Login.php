@@ -55,6 +55,9 @@ final class Login
         if ($step === 'anmelden') {
             self::redirect(self::start($link['app']));
         }
+        if ($step === 'news') {
+            News::openEditor();
+        }
         if ($step === 'abmelden') {
             self::logout();
             self::redirect($link['app']);

@@ -52,6 +52,7 @@ final class Link
             'api' => add_query_arg('rest_route', '/' . Messages::ROUTE, home_url('/')),
             'login' => add_query_arg(Login::QUERY, 'anmelden', home_url('/')),
             'logout' => add_query_arg(Login::QUERY, 'abmelden', home_url('/')),
+            'editor' => add_query_arg(Login::QUERY, 'news', home_url('/')),
         ]);
         if (!is_string($answer['app'] ?? null) || $answer['app'] === '') {
             throw new \RuntimeException('Die App hat unerwartet geantwortet.');

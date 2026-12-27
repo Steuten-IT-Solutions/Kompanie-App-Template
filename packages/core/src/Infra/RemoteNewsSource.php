@@ -11,6 +11,7 @@ use KompanieApp\Core\Port\Cache;
 use KompanieApp\Core\Port\HttpClient;
 use KompanieApp\Core\Port\NewsSource;
 use KompanieApp\Core\Port\Settings;
+use KompanieApp\Core\Port\SiteNews;
 
 /**
  * Neuigkeiten von einer vorhandenen Webseite der Kompanie:
@@ -25,6 +26,8 @@ use KompanieApp\Core\Port\Settings;
 final class RemoteNewsSource implements NewsSource
 {
     public const SOURCES = ['none', 'wordpress', 'rss'];
+    /** Beiträge der verbundenen Webseite (Port\SiteNews), nur solange es die Verbindung gibt */
+    public const SITE = 'site';
     private const CACHE_SECONDS = 600;
     private const MAX_FEED_ITEMS = 100;
     private const ERROR_SECONDS = 60;
@@ -35,13 +38,29 @@ final class RemoteNewsSource implements NewsSource
         private readonly Settings $settings,
         private readonly HttpClient $http,
         private readonly Cache $cache,
+        private readonly ?SiteNews $site = null,
     ) {
     }
 
     public function type(): string
     {
         $t = (string) $this->settings->get('news_source', 'none');
+        if ($t === self::SITE && $this->linkedSite() !== null) {
+            return self::SITE;
+        }
         return in_array($t, self::SOURCES, true) && $this->url() !== '' ? $t : 'none';
+    }
+
+    /** Die verbundene Webseite, ob gerade als Quelle gewählt oder nicht. */
+    public function linkedSite(): ?SiteNews
+    {
+        return $this->site?->available() === true ? $this->site : null;
+    }
+
+    /** Die verbundene Webseite, wenn sie die Quelle ist. */
+    public function site(): ?SiteNews
+    {
+        return $this->type() === self::SITE ? $this->site : null;
     }
 
     public function url(): string
@@ -56,6 +75,9 @@ final class RemoteNewsSource implements NewsSource
 
     public function page(int $page, int $perPage): array
     {
+        if (($site = $this->site()) !== null) {
+            return $site->page($page, $perPage);
+        }
         if ($this->type() === 'wordpress') {
             $res = $this->fetch($this->wpUrl('posts', ['per_page' => $perPage, 'page' => max(1, $page), '_embed' => 'wp:featuredmedia']));
             if ($res['status'] === 400) {
@@ -80,6 +102,9 @@ final class RemoteNewsSource implements NewsSource
 
     public function item(string $id): ?array
     {
+        if (($site = $this->site()) !== null) {
+            return $site->item($id);
+        }
         if ($this->type() === 'wordpress') {
             if (!ctype_digit($id)) {
                 return null;

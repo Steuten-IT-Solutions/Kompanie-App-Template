@@ -16,7 +16,8 @@
  *
  * Ergebnis in --out:
  *   kompanie-app-wordpress.zip   Plugin zum Hochladen in WordPress (Ordner kompanie-app/)
- *   kompanie-app-standalone.zip  eigenständige Version (Ordner kompanie-app/), lädt der Installer
+ *   kompanie-app-standalone.zip  eigenständige Version (Ordner kompanie-app/), lädt der Installer; darin das WordPress-Plugin
+ *                                „Kompanie-Verbindung“ (src/lib/verbindung/)
  *   release.json                 Version, Voraussetzungen, SHA-256 der Pakete; signiert
  *   install.php                  Installer der eigenständigen Version für diese Kompanie
  *
@@ -152,6 +153,8 @@ function kompanie_code_hash(string $root): string
     $parts = [
         'core' => $f('packages/core/src'),
         'wordpress' => $f('adapters/wordpress', ['#^app/#', '#^kompanie\.json$#']),
+        // Plugin „Kompanie-Verbindung“, steckt im eigenständigen Paket
+        'wordpress-verbindung' => $f('adapters/wordpress-verbindung'),
         'standalone' => $f('adapters/standalone', ['#^(app|data|media)/#', '#^(sw\.js|kompanie\.json|VERSION|data-dir\.php)$#']),
         'frontend' => $f('packages/frontend', ['#^(e2e|test-results|dist)/#', '#^playwright\.config\.ts$#']),
         'branding' => $f('packages/branding', ['#^test/#']),
@@ -314,6 +317,33 @@ $sa['kompanie-app/sw.js'] = $dist . '/sw.js';
 $sa['kompanie-app/kompanie.json'] = $kompanieJson;
 $sa['kompanie-app/VERSION'] = ['content' => $version . "\n"];
 $sa['kompanie-app/update.json'] = $updateEntry;
+
+// WordPress-Plugin „Kompanie-Verbindung“ (ADR 0010) als fertiges ZIP, zum Herunterladen in der App und für die Updates des
+// Plugins. Unter src/ aus demselben Grund wie PHPMailer. Dazu signiert Version und Prüfsumme: Das Plugin prüft sie mit
+// den Schlüsseln in update-keys.json, bevor es ein Paket der App einspielt.
+$link = [];
+foreach (kompanie_files($root . '/adapters/wordpress-verbindung') as $rel => $src) {
+    $link["kompanie-verbindung/$rel"] = $src;
+}
+$linkMain = (string) preg_replace('/^( \* Version:\s+)\S+/m', '${1}' . $version, (string) file_get_contents($root . '/adapters/wordpress-verbindung/kompanie-verbindung.php'), 1, $n);
+if ($n !== 1) {
+    $fail('Version in kompanie-verbindung.php nicht gefunden.');
+}
+$link['kompanie-verbindung/kompanie-verbindung.php'] = ['content' => $linkMain];
+if ($signing !== null) {
+    $link['kompanie-verbindung/update-keys.json'] = ['content' => json_encode($trusted, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n"];
+}
+$linkZip = "$out/kompanie-verbindung.zip";
+kompanie_zip($linkZip, $link);
+$sa['kompanie-app/src/lib/verbindung/kompanie-verbindung.zip'] = ['content' => (string) file_get_contents($linkZip)];
+if ($signing !== null) {
+    $sa['kompanie-app/src/lib/verbindung/kompanie-verbindung.json'] = ['content' => SignedEnvelope::sign(
+        ['type' => 'kompanie-verbindung', 'version' => $version, 'sha256' => hash_file('sha256', $linkZip)],
+        $signing[0],
+        SignedEnvelope::keyId($signing[1]),
+    )];
+}
+unlink($linkZip); // Kein eigener Teil des Releases: Es gibt das Plugin nur passend zur App.
 
 $packages = ['wordpress' => $wp, 'standalone' => $sa];
 $files = [];

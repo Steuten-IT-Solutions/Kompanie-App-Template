@@ -9680,7 +9680,7 @@ paths:
                   {
                     type: string,
                     enum: [none, wordpress, rss, site, app],
-                    description: 'Quelle der News, erlaubt sind die Werte aus news.sources: WordPress-Plugin site (Beiträge der eigenen Seite) oder app (in der App geschrieben); eigenständige Version none, wordpress, rss oder app. Beim Wechsel bleiben die Beiträge der anderen Quelle gespeichert; mit app entsteht die Standardrolle „News verwalten“ (member, manage_news), beim Wechsel weg verschwindet sie, wenn niemand sie hat.',
+                    description: 'Quelle der News, erlaubt sind die Werte aus news.sources: WordPress-Plugin site (Beiträge der eigenen Seite) oder app (in der App geschrieben); eigenständige Version none, wordpress, rss oder app, verbunden mit WordPress auch site. Beim Wechsel bleiben die Beiträge der anderen Quelle gespeichert; mit app entsteht die Standardrolle „News verwalten“ (member, manage_news), beim Wechsel weg verschwindet sie, wenn niemand sie hat.',
                   }
                 news_url: { type: string, description: Nur eigenständige Version }
                 legal_imprint_url:
@@ -10798,6 +10798,58 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
 
+  /admin/wordpress:
+    get:
+      tags: [Verwaltung]
+      summary: Verbindung mit einer WordPress-Webseite – Stand (nur eigenständige Version)
+      description: |
+        Verbunden wird über das WordPress-Plugin „Kompanie-Verbindung“ (`docs/verbindung-wordpress.md`). Unter WordPress → 404.
+      x-capability: manage_settings
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteLink' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Verwaltung]
+      summary: Verbindung mit WordPress lösen (nur Admins)
+      description: Danach meldet die App wieder selbst an; alle Konten bleiben.
+      x-capability: manage_settings
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteLink' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /admin/wordpress/code:
+    post:
+      tags: [Verwaltung]
+      summary: Code zum Verbinden mit WordPress erstellen (nur Admins)
+      description: Gilt einmal und 30 Minuten; ein neuer Code macht den vorigen ungültig. In einer Testkopie → 400.
+      x-capability: manage_settings
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: string }
+                  expires: { type: integer, description: Unix-Zeit }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
   /admin/former/retention:
     get:
       tags: [Verwaltung]
@@ -11319,6 +11371,15 @@ components:
         url: { type: string, description: 'https-Adresse zum Kopieren' }
         webcal: { type: string, description: 'Dieselbe Adresse mit webcal:// (Apple Kalender, Outlook)' }
         google: { type: string, description: 'Google Kalender mit der Adresse vorausgefüllt' }
+    SiteLink:
+      type: object
+      properties:
+        available: { type: boolean, description: 'false in einer Testkopie: Sie lässt sich nicht verbinden' }
+        connected: { type: boolean }
+        site: { type: [string, 'null'], description: Adresse der Webseite }
+        since: { type: [integer, 'null'], description: Unix-Zeit }
+        plugin: { type: [string, 'null'], description: Adresse zum Herunterladen des Plugins (mit Anmeldung) }
+
     AiAccess:
       type: object
       description: Zugang für KI-Assistenten (Plan „MCP-Server“); Zeiten als Unix-Zeit (Sekunden, UTC).

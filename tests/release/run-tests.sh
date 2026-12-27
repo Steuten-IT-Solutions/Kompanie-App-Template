@@ -86,6 +86,14 @@ grep -qE 'PHPMailer/(PHPMailer|SMTP)\.php' <<< "$WP_LIST" && fail "Plugin bringt
 grep -q 'GNU LESSER GENERAL PUBLIC LICENSE' <<< "$(unzip -p "$T/r1/kompanie-app-standalone.zip" kompanie-app/src/lib/PHPMailer/LICENSE)" || fail "Lizenztext von PHPMailer fehlt"
 MAILER="$(cd "$APP" && php -r 'require "autoload.php"; echo (new ReflectionClass(PHPMailer\PHPMailer\PHPMailer::class))->getFileName();')"
 [ "$MAILER" = "$(cd "$APP" && pwd -P)/src/lib/PHPMailer/PHPMailer.php" ] && ok "Paket lädt PHPMailer aus src/lib/PHPMailer" || fail "PHPMailer geladen aus: $MAILER"
+# Plugin „Kompanie-Verbindung“ (ADR 0010): steckt mit signierten Angaben im eigenständigen Paket, enthält keinen Code der App
+VB="$APP/src/lib/verbindung"
+INFO="$(cd "$APP" && php -r 'require "autoload.php"; $z = new ZipArchive(); $z->open($argv[1]); $keys = json_decode((string) $z->getFromName("kompanie-verbindung/update-keys.json"), true);
+  $i = KompanieApp\Core\Update\SignedEnvelope::open((string) file_get_contents($argv[2]), $keys);
+  preg_match("/^ \* Version:\s+(\S+)/m", (string) $z->getFromName("kompanie-verbindung/kompanie-verbindung.php"), $m);
+  echo $i["type"], " ", $i["version"], " ", $m[1], " ", hash_file("sha256", $argv[1]) === $i["sha256"] ? "ok" : "falsch";' "$VB/kompanie-verbindung.zip" "$VB/kompanie-verbindung.json")"
+[ "$INFO" = "kompanie-verbindung $CORE.1 $CORE.1 ok" ] && ok "WordPress-Plugin „Kompanie-Verbindung“ im eigenständigen Paket, signiert" || fail "Kompanie-Verbindung: $INFO"
+grep -qE 'core/|App\.php' <<< "$(unzip -l "$VB/kompanie-verbindung.zip")" && fail "Kompanie-Verbindung enthält Code der App" || true
 for zip in standalone wordpress; do
   unzip -p "$T/r1/kompanie-app-$zip.zip" kompanie-app/app/assets/.htaccess | grep -q 'max-age=31536000, immutable' \
     && unzip -p "$T/r1/kompanie-app-$zip.zip" kompanie-app/app/.htaccess | grep -q 'AddOutputFilterByType DEFLATE' \

@@ -9,6 +9,7 @@ use KompanieApp\Core\Auth\Roles;
 use KompanieApp\Core\Http\Request;
 use KompanieApp\Core\Http\Response;
 use KompanieApp\Core\Infra\RemoteNewsSource;
+use KompanieApp\Core\Port\SiteNews;
 use KompanieApp\Core\Push\PushService;
 use KompanieApp\Core\Storage\Backup;
 use KompanieApp\Core\Infra\ArrayCache;
@@ -293,5 +294,55 @@ final class NewsInAppTest extends TestCase
         $this->assertSame([['id' => 'b1', 'type' => 'text', 'audience' => 'all', 'html' => '<p>Neu</p>']], $old['blocks']);
         $this->assertNull($this->app->richImages()->repository()->find($uid), 'Bild in keinem Block mehr: gelöscht');
         $this->assertSame(400, $this->call('PATCH', '/news/' . $item['id'], ['blocks' => [['type' => 'video']]])->status);
+    }
+
+    public function testConnectedWebsiteIsASourceOfTheStandaloneApp(): void
+    {
+        $settings = new MemorySettings();
+        $users = new FakeUsers();
+        $site = new class () implements SiteNews {
+            public bool $connected = false;
+
+            public function available(): bool
+            {
+                return $this->connected;
+            }
+
+            public function page(int $page, int $perPage): array
+            {
+                return ['items' => [['id' => '7', 'title' => 'Von der Webseite', 'date' => '', 'excerpt' => '', 'image' => null, 'link' => '']], 'totalPages' => 1];
+            }
+
+            public function item(string $id): ?array
+            {
+                return $id === '7' ? $this->page(1, 1)['items'][0] + ['content' => '<p>x</p>'] : null;
+            }
+
+            public function newUrl(): string
+            {
+                return 'https://v.example/neu';
+            }
+
+            public function editUrl(string $id): ?string
+            {
+                return "https://v.example/bearbeiten/$id";
+            }
+        };
+        $app = TestApp::create(TestApp::connection(), $users, settings: $settings, news: new RemoteNewsSource($settings, new FakeHttpClient(), new ArrayCache(), $site));
+        $app->features()->update(['news' => true]);
+        $users->current = $users->add('admin', Roles::ADMIN);
+        $admin = $users->find($users->current);
+        $patch = fn (): int => $app->api()->handle(new Request('PATCH', '/admin/settings', [], ['news_source' => 'site']))->status;
+        $this->assertSame(400, $patch(), 'Ohne Verbindung nicht wählbar');
+        $site->connected = true;
+        $this->assertSame(200, $patch());
+        $this->assertSame(['none', 'wordpress', 'rss', 'site', 'app'], $app->newsService()->sources());
+        $this->assertSame('https://v.example/neu', $app->newsService()->editorUrl($admin));
+        $item = $app->newsService()->item('7', $admin);
+        $this->assertSame('https://v.example/bearbeiten/7', $item['edit_url']);
+        $this->assertArrayNotHasKey('edit_url', $app->newsService()->item('7', null));
+        $site->connected = false;
+        $this->assertSame('none', $app->newsService()->sourceType(), 'Verbindung gelöst');
+        $this->assertNull($app->newsService()->editorUrl($admin));
     }
 }

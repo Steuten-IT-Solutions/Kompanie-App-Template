@@ -43,6 +43,7 @@ if (($argv[1] ?? '') === 'ausfall') {
 echo "Seiten vor und nach dem Umzug\n";
 $ok(str_contains($before['[kompanie_termine] (Besucher)'], 'Sommerfest &amp; mehr') && str_contains($before['[kompanie_kalender] (Mitglied)'], 'Vorstandssitzung')
     && str_contains($before['[kompanie_mitglieder] (Besucher)'], 'Mia Musterfrau') && str_contains($before['[kompanie_aemter] (Besucher)'], 'Kapitän')
+    && str_contains($before['News (de)'], 'Zeltfest') && str_contains($before['News (en)'], 'Big fair') && !str_contains($before['News (de)'], 'Kennwort')
     && substr_count($before['[kompanie_galerie] (Mitglied)'], '<img') >= 2, 'die Beispieldaten sind auf den Seiten');
 $ok(!str_contains($after['[kompanie_mitglieder] (Besucher)'], 'Vera Verborgen') && !str_contains(implode('', array_filter($after, static fn (string $t): bool => str_ends_with($t, '(Besucher)'), ARRAY_FILTER_USE_KEY)), 'Vorstandssitzung'),
     'für Gäste Ausgeblendetes und interne Termine bleiben verborgen');

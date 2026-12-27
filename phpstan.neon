@@ -24,7 +24,9 @@ parameters:
           path: adapters/wordpress/includes/FastLoad.php
         # Polylang ist nicht immer installiert; vor dem Aufruf steht function_exists.
         - message: '#^Function pll_\w+ not found\.$#'
-          path: adapters/wordpress/includes/WpNewsSource.php
+          paths:
+            - adapters/wordpress/includes/WpNewsSource.php
+            - adapters/wordpress-verbindung/includes/News.php
         # Für HTTP-Clients ohne parallele Anfragen (tests/, siehe Port/ExtendedHttpClient.php).
         - identifier: trait.unused
           path: packages/core/src/Infra/SequentialHttp.php
