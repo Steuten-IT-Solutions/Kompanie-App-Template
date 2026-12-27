@@ -138,7 +138,7 @@ $c->ok($me($admin) !== null, 'Admin angemeldet');
 $c->ok($s < 300 && $row('karl') !== null && $row('karl')['external_id'] !== null, 'In der App angelegt → Konto der Webseite');
 $user = static fn (string $login): array => (array) json_decode($wp('$u = get_user_by("login", ' . var_export($login, true) . '); echo $u ? wp_json_encode(["id" => $u->ID, "email" => $u->user_email, "name" => $u->display_name, "roles" => $u->roles, "role" => get_user_option("kompanie_app_role", $u->ID), "account" => get_user_option("kompanie_app_account", $u->ID)]) : "[]";'), true);
 $karl = $user('karl');
-$c->ok(($karl['roles'] ?? []) === ['subscriber'] && ($karl['role'] ?? '') === 'member' && ($karl['account'] ?? '') === '1', 'Auf der Webseite Abonnent, Rolle der App vermerkt');
+$c->ok(($karl['roles'] ?? []) === ['kompanie_member'] && ($karl['role'] ?? '') === 'member' && ($karl['account'] ?? '') === '1', 'Auf der Webseite Mitglied wie mit dem früheren Plugin, Rolle der App vermerkt');
 $password = (string) ($created['password'] ?? $created['users'][0]['password'] ?? '');
 $karlB = new Browser();
 $karlB->signIn($loginUrl($karlB), 'karl', $password);
@@ -226,6 +226,7 @@ $html = $admin->open('GET', $profile)[1];
 $c->ok(str_contains($html, 'Rolle in der App') && str_contains($html, '<option value="' . $editorRole . '" selected'), 'Zeigt die Rolle aus der App');
 $admin->submit($html, "//form[@id='your-profile']", ['kompanie_verbindung_rolle' => 'member', 'first_name' => 'Karlo', 'display_name' => 'Karlo Kern']);
 $c->ok($row('karl')['level'] === 'member' && $row('karl')['first_name'] === 'Karlo', 'Rolle und Name geändert → beides in der App');
+$c->ok($wp('echo user_can(get_user_by("login", "karl"), "kompanie_member") ? "ja" : "nein";') === 'ja', 'Mitglied auch für Plugins, die nach der WordPress-Rolle fragen');
 $c->ok(count(array_filter($changes(), static fn (string $r): bool => str_starts_with($r, 'admin|') && str_contains($r, 'Karlo'))) >= 1, 'Beides im Änderungsprotokoll');
 $c->ok(!str_contains($admin->open('GET', "$wpUrl/wp-admin/profile.php")[1], 'Rolle in der App'), 'Die eigene Rolle lässt sich nicht ändern');
 

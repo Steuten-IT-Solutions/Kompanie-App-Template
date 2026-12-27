@@ -67,6 +67,8 @@ Die Sitzung der App merkt sich, zu welcher Sitzung der Webseite sie gehört. Wer
 - Zugeordnet wird über die ID des Benutzers in WordPress (`users.external_id`). Beim ersten Abgleich wird ein vorhandenes
   Konto der App nur übernommen, wenn Benutzername **und** E-Mail-Adresse gleich sind. Gehört der Benutzername in der App zu einer
   anderen Person, wird der Benutzer übersprungen und im Plugin genannt.
+- Mitglieder bekommen auf der Webseite die WordPress-Rolle `kompanie_member` wie im früheren Plugin (Verwalter und Leitung
+  `kompanie_organizer` und `kompanie_manager`), damit die Webseite Inhalte nur für sie zeigen kann.
 - Administratoren der Webseite sind Admins der App. Ihre eigene Rolle gilt wieder, sobald sie es nicht mehr sind.
 - Änderungen in WordPress merkt sich das Plugin und schickt sie am Ende der Anfrage. Ist die App nicht erreichbar, holt es sie
   mit WP-Cron nach; stündlich gleicht es alle Konten ab. Ein Abgleich löscht nie etwas.

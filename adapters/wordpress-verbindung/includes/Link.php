@@ -58,6 +58,7 @@ final class Link
             throw new \RuntimeException('Die App hat unerwartet geantwortet.');
         }
         update_option(self::OPTION, ['key' => $key, 'app' => $answer['app'], 'api' => $api, 'name' => is_string($answer['name'] ?? null) && $answer['name'] !== '' ? $answer['name'] : 'App'], true);
+        Accounts::installRoles(is_array($answer['roles'] ?? null) ? $answer['roles'] : []);
     }
 
     /**

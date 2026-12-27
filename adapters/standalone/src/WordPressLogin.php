@@ -123,7 +123,14 @@ final class WordPressLogin
                 if (LinkedNews::onPair($this->app->settings, $this->link->current()['site'] ?? '')) {
                     $this->app->newsService()->sourceChanged($before);
                 }
-                return ['name' => $this->app->config->name(), 'app' => $this->app->env->appUrl(), 'version' => $this->app->env->version()];
+                $roles = $this->app->roles();
+                $labels = [];
+                foreach (['member', 'organizer', 'manager'] as $role) {
+                    if ($roles->exists($role)) {
+                        $labels[$role] = $roles->label($role);
+                    }
+                }
+                return ['name' => $this->app->config->name(), 'app' => $this->app->env->appUrl(), 'version' => $this->app->env->version(), 'roles' => $labels];
             case 'ping':
                 return ['version' => $this->app->env->version()];
             case 'plugin':

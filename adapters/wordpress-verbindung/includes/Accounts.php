@@ -17,8 +17,11 @@ final class Accounts
 
     private const GUEST = 'guest';
     private const ADMIN = 'admin';
-    /** Frühere WordPress-Rollen der App, die höchste zuerst. */
-    private const LEGACY_ROLES = ['kompanie_manager' => 'manager', 'kompanie_organizer' => 'organizer', 'kompanie_member' => 'member'];
+    /**
+     * WordPress-Rollen der App, die höchste zuerst. Rechte auf der Webseite geben sie keine, aber andere Plugins und Themes
+     * können damit Inhalte nur Mitgliedern zeigen.
+     */
+    private const WP_ROLES = ['kompanie_manager' => 'manager', 'kompanie_organizer' => 'organizer', 'kompanie_member' => 'member'];
     /** Wer eines dieser Rechte hat, gilt als Benutzer der Webseite. */
     private const WEBSITE_CAPS = ['edit_posts', 'list_users', 'edit_users', 'create_users', 'promote_users', 'manage_options'];
 
@@ -68,13 +71,34 @@ final class Accounts
         return array_values(array_unique($out));
     }
 
+    /**
+     * WordPress-Rollen anlegen, wie im früheren Plugin Kompanie-App (gleiche Namen und Rechte).
+     *
+     * @param array<mixed> $labels Rolle der App => Bezeichnung, nur Rollen, die es in der App gibt
+     */
+    public static function installRoles(array $labels): void
+    {
+        $caps = ['kompanie_member' => ['kompanie_member']];
+        $caps['kompanie_organizer'] = [...$caps['kompanie_member'], 'kompanie_manage_events', 'kompanie_manage_documents'];
+        $caps['kompanie_manager'] = [...$caps['kompanie_organizer'], 'kompanie_manage'];
+        foreach (self::WP_ROLES as $wpRole => $appRole) {
+            $label = $labels[$appRole] ?? null;
+            if (is_string($label) && $label !== '' && get_role($wpRole) === null) {
+                add_role($wpRole, $label, array_fill_keys(['read', ...$caps[$wpRole]], true));
+            }
+        }
+        foreach ($caps['kompanie_manager'] as $cap) {
+            get_role('administrator')?->add_cap($cap);
+        }
+    }
+
     private static function appRole(\WP_User $u): string
     {
         $meta = get_user_meta((int) $u->ID, self::key(self::ROLE_META), true);
         if (is_string($meta) && $meta !== '' && $meta !== self::ADMIN) {
             return $meta;
         }
-        foreach (self::LEGACY_ROLES as $wpRole => $role) {
+        foreach (self::WP_ROLES as $wpRole => $role) {
             if (in_array($wpRole, (array) $u->roles, true)) {
                 return $role;
             }
@@ -117,7 +141,7 @@ final class Accounts
             'nickname' => $name,
             'first_name' => self::text($d, 'first_name'),
             'last_name' => self::text($d, 'last_name'),
-            'role' => 'subscriber',
+            'role' => get_role('kompanie_member') !== null && self::text($d, 'role') === 'member' ? 'kompanie_member' : 'subscriber',
         ]);
         if (is_wp_error($id)) {
             throw new \RuntimeException(wp_strip_all_tags($id->get_error_message()));
@@ -268,8 +292,11 @@ final class Accounts
         }
         update_user_option($id, self::ROLE_META, $role, false);
         $user = self::user($id);
-        foreach (array_keys(self::LEGACY_ROLES) as $legacy) {
-            $user->remove_role($legacy);
+        foreach (self::WP_ROLES as $wpRole => $appRole) {
+            $user->remove_role($wpRole);
+            if ($appRole === $role && get_role($wpRole) !== null) {
+                $user->add_role($wpRole);
+            }
         }
         // Ohne jede Rolle könnte sich die Person nicht sinnvoll anmelden.
         if (empty($user->roles)) {
