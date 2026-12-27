@@ -35,33 +35,18 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   löschen“ mit ihrem Passwort endgültig löschen. Anmeldung, E-Mail-Adresse, Einstellungen und persönliche Angaben fallen weg,
   Mitglieder stehen danach als ausgetreten bei den Ehemaligen. Für die Chronik bleiben Name, Foto, Ein- und Austritt, Ämter,
   Punkte, Dienstgrad und Titel. Der letzte Admin kann sein Konto nicht löschen. In der WordPress-Version bleibt der Benutzer
-  der Webseite; ihn löscht ein Administrator der Webseite.
+  in WordPress; ihn löscht dort ein Administrator.
 - **Einzelne Personen für Gäste ausblenden**: Möchte jemand nicht öffentlich zu sehen sein, setzt ihr bei der Person unter
   „Konto und Rolle“ den Haken **Für Gäste ausblenden**. Für mehrere auf einmal gibt es den Knopf in
   [Verwaltung → Mitglieder](app:verwaltung/mitglieder) und [Verwaltung → Ehemalige](app:verwaltung/ehemalige), den Haken
-  auch beim Anlegen und Freigeben. Wer nicht zur Kompanie gehört, sieht die Person dann weder in den Listen noch ihr Foto,
-  auch nicht auf der Webseite; bei Ämtern steht „Nicht öffentlich“ statt des Namens. Mitglieder, Anwärter und die Verwaltung
+  auch beim Anlegen und Freigeben. Wer nicht zur Kompanie gehört, sieht die Person dann weder in den Listen noch ihr Foto;
+  bei Ämtern steht „Nicht öffentlich“ statt des Namens. Mitglieder, Anwärter und die Verwaltung
   sehen sie weiter. Ohne Haken ändert sich nichts.
-- **Webseite mit mehreren Seiten und Menü**: In der eigenständigen Version besteht die Webseite für Besucher jetzt aus
-  beliebig vielen eurer Seiten. Unter [Verwaltung → Webseite](app:verwaltung/webseite) bestimmt ihr, welche dort stehen,
-  unter welcher Adresse (z. B. `/ueber-uns`), welche im Menü und in welcher Reihenfolge. Impressum und
-  Datenschutzerklärung können jetzt eigene Seiten sein. Für den Kopf der Startseite könnt ihr ein Bild hochladen und je Seite
-  festlegen, ob Suchmaschinen sie aufnehmen sollen. Seiten mit Ansprechpartnern bleiben von selbst draußen.
-- **Webseite auf Englisch**: Ist Englisch in der App eingeschaltet, gibt es auch die Webseite auf Englisch, mit eigenen
-  Adressen (z. B. `/en/about-us`) und einem Wechsel der Sprache in der Kopfzeile. Eine Seite erscheint dort, sobald ihr Titel
-  unter [Einstellungen → Sprachen](app:einstellungen/sprachen) übersetzt ist. Online geht die englische Webseite, wenn es
-  Startseite, Impressum und Datenschutzerklärung auf Englisch gibt; [Verwaltung → Webseite](app:verwaltung/webseite) zeigt,
-  was noch fehlt.
-- **Neuigkeiten und Termine auf der Webseite**: Unter [Verwaltung → Webseite](app:verwaltung/webseite) lassen sich jetzt auch
-  „Aktuelles“ und „Termine“ als Seiten hinzufügen. Sie bleiben von selbst aktuell und zeigen nur, was auch Gäste in der App
-  sehen. Jeder Beitrag und jeder Termin hat eine eigene Seite, deren Adresse ihr verschicken könnt; einen Termin übernehmen
-  Besucher mit einem Knopf in ihren Kalender.
 - **Block „Neueste Beiträge“**: Eigene Seiten, Neuigkeiten und Nachrichten am Brett können die letzten Beiträge aus den
-  Neuigkeiten zeigen, z. B. auf der Startseite der Webseite. Er steht beim Einfügen eines Blocks unter „Text und Medien“.
+  Neuigkeiten zeigen. Er steht beim Einfügen eines Blocks unter „Text und Medien“.
 - **Eigene Seiten als Entwurf vorbereiten**: Unter [Verwaltung → Seiten](app:verwaltung/seiten) könnt ihr eine neue Seite
   als Entwurf anlegen oder Änderungen an einer bestehenden als Entwurf speichern. Andere sehen sie erst nach dem
-  Veröffentlichen. Veröffentlichte Seiten lassen sich zurückziehen. Mit eingeschalteter Webseite kann eine Seite auch nur
-  dort stehen und nicht in der App.
+  Veröffentlichen. Veröffentlichte Seiten lassen sich zurückziehen.
 - **Benachrichtigung nach einem automatischen Update**: Hat die App selbst eine neue Version eingespielt, bekommen alle,
   die Updates einspielen dürfen, die Nachricht „Version … wurde automatisch installiert.“, auf dem Gerät und, wenn nicht
   abgeschaltet, per E-Mail. Sie öffnet [Einstellungen → Was ist neu](app:einstellungen/neuerungen). Auch wenn die App
@@ -82,10 +67,6 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 - **Änderungsprotokoll wird jetzt in den Einstellungen ein- und ausgeschaltet**: Der Schalter und die Löschfrist stehen
   unter [Einstellungen → Änderungsprotokoll](app:einstellungen/aenderungsprotokoll). Die Liste der Änderungen bleibt unter
   [Verwaltung → Änderungen](app:verwaltung/aenderungen).
-- **Webseite geht erst mit Impressum und Datenschutzerklärung online**: Solange eines von beiden fehlt, zeigt die Webseite
-  der eigenständigen Version nur einen kurzen Hinweis mit dem Weg zur App. Es genügt eine Seite unter
-  [Verwaltung → Webseite](app:verwaltung/webseite) oder der Link unter
-  [Einstellungen → Impressum und Datenschutz](app:einstellungen/rechtliches).
 - **Galerie-Meldung unter „Zustand der App“ nennt den Grund**: Konnte die App Bilder oder Videos nicht laden, steht
   unter [Einstellungen → Zustand und Updates](app:einstellungen/zustand) jetzt, woran es liegt, z. B. „3 Videos haben
   ein Format, das die App nicht abspielen kann (nur MP4 und WebM)“, und was zu tun ist. Bisher stand dort immer „z. B.
@@ -725,16 +706,6 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Die App speichert die Buchung auf dem Gerät, zeigt im Formular „noch nicht übertragen“ und bucht sie von selbst, sobald
   wieder Netz da ist. Jede Buchung hat eine eigene Kennung; ging nur die Antwort unterwegs verloren, bucht der Server
   beim erneuten Senden nicht doppelt.
-- **Webseite für Besucher (eigenständige Version)**: Mit dem neuen Bereich _Webseite_ (unter
-  [Einstellungen → Bereiche](app:einstellungen/bereiche), braucht _Seiten_) bekommt ihr eine Webseite unter der Adresse
-  eures Webspace, z. B. `eure-webseite.de`, während die App in ihrem Ordner bleibt (z. B. `eure-webseite.de/app/`).
-  Unter [Verwaltung → Einrichtungen → Webseite](app:verwaltung/webseite) legt die App die Einstiegsdatei `index.php` im
-  Ordner über der App an und ihr wählt als Startseite eine eurer Seiten, die für alle sichtbar ist. Die Webseite zeigt
-  sie, wie Gäste sie sehen (Blöcke nur für Mitglieder fehlen), ohne Anmeldung, ohne Cookies und ohne Inhalte fremder
-  Server; im Fuß stehen Impressum und Datenschutzerklärung. Eine vorhandene Startseite im Ordner (z. B. eine bisherige
-  Webseite) ersetzt die App nie. Das neue Recht _Webseite pflegen_ (`manage_website`) vergebt ihr unter
-  [Einstellungen → Rollen](app:einstellungen/rollen); beim Einschalten entsteht die Rolle _Webseite verwalten_. Die
-  Statusseite zeigt, ob die Webseite erreichbar ist. Weitere Seiten, ein Menü und Entwürfe folgen.
 - **Anwesenheit für kommende Termine**: Unter [Verwaltung → Anwesenheit](app:verwaltung/anwesenheit) stehen jetzt auch
   die kommenden Termine aus dem Kalender (eigener Abschnitt „Kommende Termine“, der nächste oben). Termine von heute
   stehen ganz oben im Abschnitt „Heute“ statt unter „Vergangene Termine“. So könnt ihr schon vorher eintragen, wer
