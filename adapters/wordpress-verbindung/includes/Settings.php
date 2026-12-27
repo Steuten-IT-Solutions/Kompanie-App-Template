@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KompanieVerbindung;
 
-/** Einstellungen → Kompanie-Verbindung: verbinden, Stand sehen, abgleichen, lösen. */
+/** Einstellungen → Kompanie-Verbindung: verbinden, Stand sehen, abgleichen, lösen; dazu die Einstellungen der App (AppSettings). */
 final class Settings
 {
     private const PAGE = 'kompanie-verbindung';
@@ -14,6 +14,11 @@ final class Settings
     {
         add_action('admin_menu', static function (): void {
             add_options_page('Kompanie-Verbindung', 'Kompanie-Verbindung', 'manage_options', self::PAGE, [self::class, 'render']);
+        });
+        add_action('admin_enqueue_scripts', static function (mixed $hook): void {
+            if ($hook === 'settings_page_' . self::PAGE) {
+                wp_enqueue_media(); // Auswahl des Platzhalterbilds
+            }
         });
         add_action('admin_post_' . self::ACTION, [self::class, 'save']);
     }
@@ -26,6 +31,7 @@ final class Settings
         check_admin_referer(self::ACTION);
         $do = isset($_POST['do']) ? sanitize_key(wp_unslash($_POST['do'])) : '';
         $notice = '';
+        $anchor = '';
         try {
             if ($do === 'pair') {
                 Link::pair(isset($_POST['code']) && is_string($_POST['code']) ? sanitize_text_field(wp_unslash($_POST['code'])) : '');
@@ -35,12 +41,15 @@ final class Settings
             } elseif ($do === 'disconnect') {
                 Link::disconnect();
                 $notice = 'ok:Die Verbindung ist gelöst.';
+            } else {
+                [$message, $anchor] = AppSettings::handle($do, wp_unslash($_POST)) ?? ['', ''];
+                $notice = $message !== '' ? 'ok:' . $message : '';
             }
         } catch (\RuntimeException $e) {
             $notice = 'error:' . $e->getMessage();
         }
         set_transient('kompanie_verbindung_hinweis_' . get_current_user_id(), $notice, 60);
-        wp_safe_redirect(admin_url('options-general.php?page=' . self::PAGE));
+        wp_safe_redirect(admin_url('options-general.php?page=' . self::PAGE) . ($anchor !== '' ? '#' . $anchor : ''));
         exit;
     }
 
@@ -62,6 +71,12 @@ final class Settings
             return;
         }
         echo '<p>Verbunden mit <a href="' . esc_url($link['app']) . '">' . esc_html($link['name']) . '</a>. Alle melden sich weiter auf dieser Webseite an, auch für die App.</p>';
+        try {
+            echo '<p>Die App ist erreichbar, Version ' . esc_html((string) (Link::call('ping', [], 5)['version'] ?? '?')) . '.</p>';
+        } catch (\RuntimeException $e) {
+            echo '<div class="notice notice-error inline"><p>' . esc_html($e->getMessage()) . ' Startet auch die App selbst nicht, hilft der Reparaturmodus ihres Installers (install.php).</p></div>';
+        }
+        echo '<p>Auf der Webseite zeigen: <code>[kompanie_termine]</code> die öffentlichen Termine, <code>[kompanie_kalender]</code> den internen Kalender für Angemeldete, <code>[kompanie_galerie]</code> die Galerie, <code>[kompanie_aemter]</code> die Ämter (nur eine Gruppe: <code>[kompanie_aemter gruppe="…"]</code>) und <code>[kompanie_mitglieder]</code> die Mitgliederliste.</p>';
         $state = get_option(Queue::STATE);
         if (is_array($state) && (int) ($state['at'] ?? 0) > 0) {
             echo '<p>Zuletzt abgeglichen: ' . esc_html((string) wp_date('d.m.Y H:i', (int) $state['at'])) . ' Uhr, ' . (int) ($state['count'] ?? 0) . ' Benutzer.</p>';
@@ -80,17 +95,23 @@ final class Settings
             echo '<div class="notice notice-warning inline"><p>Nicht übernommen, weil es in der App schon ein anderes Konto mit diesem Benutzernamen gibt: ' . esc_html(implode(', ', $names)) . '</p></div>';
         }
         self::form('sync', '', 'Jetzt abgleichen', 'secondary');
+        AppSettings::render($link['app'], self::rawForm(...));
+        echo '<hr><h2>Verbindung lösen</h2>';
         self::form('disconnect', '<p class="description">Danach meldet die App wieder selbst an. Die Benutzer der Webseite bleiben.</p>', 'Verbindung lösen', 'secondary');
         echo '</div>';
     }
 
     private static function form(string $do, string $fields, string $button, string $type): void
     {
-        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+        self::rawForm($do, $fields, get_submit_button($button, $type, 'submit', false), '');
+    }
+
+    private static function rawForm(string $do, string $fields, string $buttons, string $id): void
+    {
+        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"' . ($id !== '' ? ' id="' . esc_attr($id) . '"' : '') . '>';
         wp_nonce_field(self::ACTION);
         echo '<input type="hidden" name="action" value="' . esc_attr(self::ACTION) . '"><input type="hidden" name="do" value="' . esc_attr($do) . '">';
-        echo $fields; // phpcs:ignore WordPress.Security.EscapeOutput -- fester Text dieser Klasse
-        submit_button($button, $type, 'submit', false);
+        echo $fields . $buttons; // phpcs:ignore WordPress.Security.EscapeOutput -- von den Aufrufern zusammengesetzt und dort maskiert
         echo '</form><br>';
     }
 }

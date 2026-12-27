@@ -100,7 +100,7 @@ final class Queue
         if (self::$muted || $id <= 0 || Link::current() === null) {
             return;
         }
-        update_option(self::PREFIX . $type . '_' . $id, bin2hex(random_bytes(8)), false);
+        update_option(self::PREFIX . $type . '_' . $id, bin2hex(random_bytes(8)) . ':' . get_current_user_id(), false);
         self::$dirty = true;
     }
 
@@ -114,7 +114,7 @@ final class Queue
         try {
             foreach (self::TYPES as $type) {
                 foreach (array_chunk(self::pending($type), self::CHUNK, true) as $rows) {
-                    self::send($type, array_keys($rows), $timeout);
+                    self::send($type, $rows, $timeout);
                     self::done($type, $rows);
                 }
             }
@@ -125,9 +125,12 @@ final class Queue
         return true;
     }
 
-    /** @param list<int> $ids */
-    private static function send(string $type, array $ids, int $timeout): void
+    /** @param array<int, string> $rows ID des Benutzers => Kennung des Vermerks */
+    private static function send(string $type, array $rows, int $timeout): void
     {
+        $ids = array_keys($rows);
+        // Wer es geändert hat, für das Änderungsprotokoll der App
+        $actors = (object) array_filter(array_map(static fn (string $mark): int => (int) (explode(':', $mark)[1] ?? 0), $rows));
         if ($type === 'accounts') {
             $accounts = [];
             foreach ($ids as $id) {
@@ -137,14 +140,14 @@ final class Queue
                 }
             }
             if ($accounts !== []) {
-                Link::call('accounts', ['accounts' => $accounts], $timeout);
+                Link::call('accounts', ['accounts' => $accounts, 'actors' => $actors], $timeout);
             }
         } elseif ($type === 'sessions') {
             foreach ($ids as $id) {
                 Link::call('sessions', ['id' => $id, 'valid' => Accounts::sessions($id)], $timeout);
             }
         } else {
-            Link::call($type, ['ids' => $ids], $timeout);
+            Link::call($type, ['ids' => $ids, 'actors' => $actors], $timeout);
         }
     }
 

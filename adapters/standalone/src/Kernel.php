@@ -1032,7 +1032,7 @@ final class Kernel
     {
         $app = $this->app();
         $link = $this->wordPressLink();
-        $login = new WordPressLogin($app, $link, $this->sync ?? throw new \LogicException('App nicht zusammengesetzt.'), $this->auth(), $this->sessions(), $this->users(), $this->http, $this->websiteContent(), $this->linkedNews ?? throw new \LogicException('App nicht zusammengesetzt.'));
+        $login = new WordPressLogin($app, $link, $this->sync ?? throw new \LogicException('App nicht zusammengesetzt.'), $this->auth(), $this->sessions(), $this->users(), $this->http, $this->websiteContent(), $this->linkedNews ?? throw new \LogicException('App nicht zusammengesetzt.'), new LinkedApi($app, $this->auth(), $this->users(), $this->sync));
         header('Cache-Control: no-store');
         // Einmalcode und state nicht als Referrer weitergeben.
         header('Referrer-Policy: no-referrer');

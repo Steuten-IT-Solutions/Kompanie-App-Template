@@ -30,6 +30,7 @@ final class WordPressLogin
         private readonly HttpContext $http,
         private readonly WebsiteContent $content,
         private readonly LinkedNews $news,
+        private readonly LinkedApi $api,
     ) {
     }
 
@@ -127,13 +128,17 @@ final class WordPressLogin
                 $stored = 0;
                 $skipped = [];
                 foreach (is_array($data['accounts'] ?? null) ? $data['accounts'] : [] as $account) {
-                    if (is_array($account) && $this->sync->store($account) !== null) {
+                    if (is_array($account) && $this->api->logged(self::actor($data, $account['id'] ?? null), is_int($account['id'] ?? null) ? $account['id'] : 0, fn (): ?int => $this->sync->store($account)) !== null) {
                         $stored++;
                     } else {
                         $skipped[] = is_array($account) && is_int($account['id'] ?? null) ? $account['id'] : 0;
                     }
                 }
                 return ['stored' => $stored, 'skipped' => $skipped];
+            case 'api':
+                return $this->api->call($data);
+            case 'roles':
+                return $this->api->roles($data);
             case 'news_changed':
                 $this->news->changed();
                 return [];
@@ -151,12 +156,14 @@ final class WordPressLogin
                 }
                 return [];
             case 'deleted':
-                foreach ($this->localIds($data) as $id) {
-                    // Bleibt etwas liegen, bleibt auch die Zeile: Das Plugin schickt die Nachricht dann noch einmal.
-                    if (!$this->app->userDeleted($id)) {
-                        throw new \DomainException('Daten nicht vollständig gelöscht.');
-                    }
-                    $this->sync->forget($id);
+                foreach ($this->localIds($data) as $external => $id) {
+                    $this->api->logged(self::actor($data, $external), $external, function () use ($id): void {
+                        // Bleibt etwas liegen, bleibt auch die Zeile: Das Plugin schickt die Nachricht dann noch einmal.
+                        if (!$this->app->userDeleted($id)) {
+                            throw new \DomainException('Daten nicht vollständig gelöscht.');
+                        }
+                        $this->sync->forget($id);
+                    });
                 }
                 return [];
             case 'sessions':
@@ -175,8 +182,19 @@ final class WordPressLogin
     }
 
     /**
+     * Benutzer der Webseite, der das Konto $external dort geändert hat; null, wenn es niemand war.
+     *
+     * @param array<mixed> $data
+     */
+    private static function actor(array $data, mixed $external): ?int
+    {
+        $actor = is_int($external) && is_array($data['actors'] ?? null) ? ($data['actors'][$external] ?? null) : null;
+        return is_int($actor) && $actor > 0 ? $actor : null;
+    }
+
+    /**
      * @param array<mixed> $data ids: Konten der Webseite
-     * @return list<int>
+     * @return array<int, int> ID auf der Webseite => ID in der App
      */
     private function localIds(array $data): array
     {
@@ -184,7 +202,7 @@ final class WordPressLogin
         foreach (is_array($data['ids'] ?? null) ? $data['ids'] : [] as $external) {
             $id = is_int($external) ? $this->sync->localId($external) : null;
             if ($id !== null) {
-                $out[] = $id;
+                $out[$external] = $id;
             }
         }
         return $out;

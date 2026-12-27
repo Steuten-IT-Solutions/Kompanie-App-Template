@@ -23,7 +23,7 @@ if (version_compare(PHP_VERSION, '8.1', '<')) {
     return;
 }
 
-foreach (['Link', 'Accounts', 'Queue', 'Login', 'Messages', 'Content', 'News', 'Shortcodes', 'Settings'] as $kompanie_verbindung_class) {
+foreach (['Link', 'Accounts', 'Queue', 'Login', 'Messages', 'Content', 'News', 'Shortcodes', 'Api', 'AppSettings', 'Settings', 'ProfileField'] as $kompanie_verbindung_class) {
     require_once __DIR__ . '/includes/' . $kompanie_verbindung_class . '.php';
 }
 unset($kompanie_verbindung_class);
@@ -35,6 +35,7 @@ KompanieVerbindung\News::init();
 KompanieVerbindung\Shortcodes::init();
 if (is_admin()) {
     KompanieVerbindung\Settings::init();
+    KompanieVerbindung\ProfileField::init();
 }
 
 register_deactivation_hook(__FILE__, [KompanieVerbindung\Queue::class, 'unschedule']);

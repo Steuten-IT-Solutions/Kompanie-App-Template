@@ -37,6 +37,8 @@ An die App (`<App>/wordpress/nachricht`):
 | `deleted`      | `ids`                                                                | Benutzer gelöscht: Daten der Person löschen                                 |
 | `sessions`     | `id`, `valid`                                                        | Sitzungen der App beenden, deren Anmeldung auf der Webseite nicht mehr gilt |
 | `content`      | `block`, `account` (ID oder `null`), `params`                        | Inhalt eines Blocks der Webseite, siehe unten                               |
+| `api`          | `account`, `method`, `path`, `body`, `target`                        | Anfrage im Namen des Benutzers, siehe unten                                 |
+| `roles`        | `account`, `target`                                                  | Rolle eines Kontos und welche `account` vergeben darf                       |
 | `news_changed` |                                                                      | Beiträge der Webseite geändert: Gemerktes vergessen                         |
 | `disconnect`   |                                                                      | Verbindung lösen                                                            |
 
@@ -91,8 +93,19 @@ bisher keine Quelle hatte oder dieselbe Webseite von außen las; nach dem Lösen
   Mediathek, keine für Seiten. Das Plugin fragt mit `content`, Block `rights`, und merkt sich die Antwort je Konto fünf
   Minuten, ohne erreichbare App höchstens eine Stunde. Der Knopf in der App fragt immer neu.
 
+## Einstellungen und Benutzerprofil
+
+Die Einstellungsseite des Plugins (`AppSettings`) und das Feld „Rolle in der App“ im Benutzerprofil (`ProfileField`) arbeiten
+mit der API der App: `api` führt eine Anfrage im Namen des angemeldeten Benutzers aus. Rechte, Prüfungen und
+Änderungsprotokoll sind damit dieselben wie in der App. Erlaubt sind nur die Adressen in `LinkedApi::ROUTES`. Mit Google
+verbinden geht nur in der App, weil die Anmeldung bei Google zur Sitzung dort gehört.
+
+`accounts` und `deleted` nennen in `actors`, wer ein Konto in WordPress geändert hat; die App trägt es unter diesem Namen ins
+Änderungsprotokoll ein. Der stündliche Abgleich nennt niemanden und macht keine Einträge.
+
 ## Grenzen
 
+- Den Filter `kompanie_app_members_query_args` des bisherigen Plugins (nirgends dokumentiert) gibt es nicht mehr.
 - Konten, die es nur in der App gibt, können sich bei einer Verbindung nicht anmelden.
 - Der Reparaturmodus des Installers fragt nach einem Passwort der App, nicht nach dem der Webseite.
 - Wer sein Passwort in der App ändert, muss sich auf der Webseite neu anmelden.
