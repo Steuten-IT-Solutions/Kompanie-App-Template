@@ -24,7 +24,7 @@ final class StandaloneBackup implements BackupProvider
 {
     public const TABLES = [...Backup::CORE_TABLES, 'users'];
     /** Gehören zur Installation, nicht zu den Daten. */
-    private const SKIP_SETTINGS = [...Backup::LOCAL_SETTINGS, Migrations::SETTING, PseudoScheduler::NEXT_SETTING, Kernel::CRON_RUNS_SETTING, Kernel::CRON_SPAWN_SETTING];
+    private const SKIP_SETTINGS = [...Backup::LOCAL_SETTINGS, Migrations::SETTING, PseudoScheduler::NEXT_SETTING, Kernel::CRON_RUNS_SETTING, Kernel::CRON_SPAWN_SETTING, WordPressLink::SETTING, WordPressLink::PENDING_SETTING];
 
     /** Einstellungen des WordPress-Plugins ohne Bedeutung für die eigenständige Version. */
     private const WORDPRESS_SETTINGS = ['roles_version', 'names_split'];

@@ -63,7 +63,8 @@ final class Sessions implements DeviceSessions
         return ($s = $this->current()) ? (string) $s['token_hash'] : null;
     }
 
-    public function start(int $userId, bool $remember): void
+    /** @param string $external Prüfwert der Sitzung auf der verbundenen Webseite, mit der diese endet (WordPressLink) */
+    public function start(int $userId, bool $remember, string $external = ''): void
     {
         $token = bin2hex(random_bytes(32));
         $now = time();
@@ -76,6 +77,7 @@ final class Sessions implements DeviceSessions
             'renewed_at' => gmdate('Y-m-d H:i:s', $now),
             'expires_at' => gmdate('Y-m-d H:i:s', $expires),
             'last_seen_at' => gmdate('Y-m-d H:i:s', $now),
+            'external_session' => $external,
         ] + $this->device());
         $this->http->setCookie(self::COOKIE, $token, $remember ? $expires : 0);
         $this->current = ['id' => $id, 'user_id' => $userId, 'token_hash' => hash('sha256', $token), 'remember' => $remember ? 1 : 0, 'renewed_at' => gmdate('Y-m-d H:i:s', $now)];
@@ -148,6 +150,12 @@ final class Sessions implements DeviceSessions
     public function end(int $userId, int $sessionId): bool
     {
         return $this->db->execute('DELETE FROM {sessions} WHERE id = ? AND user_id = ?', [$sessionId, $userId]) > 0;
+    }
+
+    /** Sitzung der verbundenen Webseite beendet: die damit begonnenen Sitzungen der App auch. */
+    public function endExternal(string $external): int
+    {
+        return $external === '' ? 0 : $this->db->execute('DELETE FROM {sessions} WHERE external_session = ?', [$external]);
     }
 
     public function endOthers(int $userId): int

@@ -6,6 +6,7 @@ namespace KompanieApp\Standalone;
 
 use KompanieApp\Core\App;
 use KompanieApp\Core\Auth\Preview;
+use KompanieApp\Core\Auth\User;
 use KompanieApp\Core\Config\KompanieConfig;
 use KompanieApp\Core\Domain\SecondFactorService;
 use KompanieApp\Core\Domain\LoginProblemLog;
@@ -56,6 +57,7 @@ use KompanieApp\Core\Storage\Sql\PdoConnection;
  *   /terminanhang/<termin>/<datei>  Anhang eines Google-Termins aus Drive (wer den internen Kalender sieht)
  *   /sicherung               Datensicherung herunterladen, nur Admins (index.php?r=/sicherung);
  *                            ?datei=<Name> eine Sicherung, die auf dem Server liegt
+ *   /wordpress/…             Verbindung mit WordPress: anmelden, zurueck, abmelden, nachricht (WordPressLogin)
  *   /cron?key=…              Aufgaben         (index.php?r=/cron&key=…)
  *   /webseite.css?v=…        Stylesheet der Webseite (index.php?r=/webseite.css&v=…)
  *
@@ -85,6 +87,8 @@ final class Kernel
     private ?PseudoScheduler $scheduler = null;
     private ?SqlSettings $settings = null;
     private ?StandaloneEnvironment $env = null;
+    private ?WordPressLink $link = null;
+    private ?WordPressSync $sync = null;
     private HttpContext $http;
 
     /**
@@ -242,7 +246,9 @@ final class Kernel
             $config->secret(),
             $settings,
             fn (): SecondFactorService => $this->app()->secondFactor(),
+            $this->link = new WordPressLink($settings, $httpClient, $db, $config->testCopy()),
         );
+        $this->sync = new WordPressSync($db, fn (string $role): bool => $this->app()->roles()->exists($role));
         $data = $this->dataDir();
         $this->app = new App(
             db: $db,
@@ -257,7 +263,7 @@ final class Kernel
             env: $this->env,
             authContext: $this->auth,
             authenticator: $this->auth,
-            users: $users,
+            users: new LinkedUsers($users, $this->link, $this->sync, fn (): ?User => $this->auth?->currentUser()),
             config: $this->kompanieConfig(),
             updateTarget: new StandaloneUpdateTarget($this->root, $data),
             backup: new StandaloneBackup($this),
@@ -406,6 +412,8 @@ final class Kernel
             $this->sendBody($this->app()->calendarFeed()->forDelivery($m[1]));
         } elseif ($path === '/google/callback') {
             $this->sendGoogleCallback();
+        } elseif (preg_match('#^/wordpress/(anmelden|zurueck|abmelden|nachricht)$#', $path, $m)) {
+            $this->sendWordPress($m[1]);
         } elseif ($path === '/cron') {
             $this->sendCron();
             return;
@@ -973,6 +981,46 @@ final class Kernel
             return;
         }
         header('Location: ' . $app->googleConnect()->appReturnUrl(), true, 303);
+    }
+
+    public function wordPressLink(): WordPressLink
+    {
+        $this->app();
+        return $this->link ?? throw new \LogicException('App nicht zusammengesetzt.');
+    }
+
+    /** Verbindung mit WordPress (WordPressLogin) */
+    private function sendWordPress(string $step): void
+    {
+        $app = $this->app();
+        $link = $this->wordPressLink();
+        $login = new WordPressLogin($app, $link, $this->sync ?? throw new \LogicException('App nicht zusammengesetzt.'), $this->auth(), $this->sessions(), $this->users(), $this->http);
+        header('Cache-Control: no-store');
+        // Einmalcode und state nicht als Referrer weitergeben.
+        header('Referrer-Policy: no-referrer');
+        if ($step === 'nachricht') {
+            $res = $login->message((string) file_get_contents('php://input'), (string) $this->http->header(WordPressLink::SIGNATURE_HEADER));
+            http_response_code($res['status']);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode($res['body'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            return;
+        }
+        if ($this->http->method() !== 'GET') {
+            header('Allow: GET');
+            $this->sendPlain(405, I18n::t('Diese Adresse lässt sich nur aufrufen.'));
+            return;
+        }
+        try {
+            $target = match ($step) {
+                'anmelden' => $login->begin(),
+                'zurueck' => $login->finish($_GET),
+                default => $login->logout($_GET),
+            };
+        } catch (\DomainException $e) {
+            $this->sendPlain(502, $e->getMessage());
+            return;
+        }
+        header('Location: ' . $target, true, 303);
     }
 
     private function sendError(string $path, int $status, string $code, string $message): void

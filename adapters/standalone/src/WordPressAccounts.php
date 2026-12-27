@@ -70,6 +70,8 @@ final class WordPressAccounts
                 'created_at' => $registered,
                 'updated_at' => $now,
                 'last_login_at' => null,
+                // Für eine spätere Verbindung mit derselben Webseite (WordPressLink)
+                'external_id' => $a['id'],
             ];
         }
         return array_values($users);

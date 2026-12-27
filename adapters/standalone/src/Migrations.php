@@ -130,6 +130,24 @@ final class Migrations
                     'ALTER TABLE {sessions} ADD COLUMN last_seen_at TEXT DEFAULT NULL',
                 ],
             ],
+            // Verbindung mit WordPress (WordPressLink): Konto der Webseite (external_id), Rolle in der App unter der eines
+            // WordPress-Administrators (external_level), Rechte, die WordPress vergibt (external_rights, JSON), und die Sitzung
+            // der Webseite, mit der die Sitzung der App endet (nur ihr Prüfwert).
+            5 => [
+                'mysql' => [
+                    'ALTER TABLE {users} ADD COLUMN external_id bigint(20) unsigned DEFAULT NULL UNIQUE',
+                    "ALTER TABLE {users} ADD COLUMN external_level varchar(60) NOT NULL DEFAULT ''",
+                    "ALTER TABLE {users} ADD COLUMN external_rights varchar(500) NOT NULL DEFAULT ''",
+                    "ALTER TABLE {sessions} ADD COLUMN external_session varchar(64) NOT NULL DEFAULT ''",
+                ],
+                'sqlite' => [
+                    'ALTER TABLE {users} ADD COLUMN external_id INTEGER DEFAULT NULL',
+                    "ALTER TABLE {users} ADD COLUMN external_level TEXT NOT NULL DEFAULT ''",
+                    "ALTER TABLE {users} ADD COLUMN external_rights TEXT NOT NULL DEFAULT ''",
+                    'CREATE UNIQUE INDEX IF NOT EXISTS {users}_external_id ON {users} (external_id)',
+                    "ALTER TABLE {sessions} ADD COLUMN external_session TEXT NOT NULL DEFAULT ''",
+                ],
+            ],
         ];
     }
 }
