@@ -38,11 +38,13 @@ export default function Meins({
   focus,
   onToast,
   onLogout,
+  onDeleteAccount,
 }: {
   sub?: string;
   focus?: string;
   onToast: (msg: string) => void;
   onLogout: () => void;
+  onDeleteAccount: (password: string) => Promise<void>;
 }) {
   const member = isMember();
   const me = useAsync(() => (member ? sources.me.load() : Promise.resolve(null)), [], sources.me.key);
@@ -91,7 +93,7 @@ export default function Meins({
         />
       )}
       {active === 'konto' ? (
-        <Konto onToast={onToast} onLogout={onLogout} />
+        <Konto onToast={onToast} onLogout={onLogout} onDeleteAccount={onDeleteAccount} />
       ) : active === 'passive' ? (
         <MyPassives focus={focus} />
       ) : active === 'ausruestung' ? (

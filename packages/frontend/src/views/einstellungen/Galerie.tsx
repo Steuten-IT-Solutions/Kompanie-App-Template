@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { t, tn } from '../../i18n';
 import { api, applyGallerySubmissions, type AdminSettings, type FailedPhoto, type GallerySourceType } from '../../api';
 import { Loading } from '../../ui';
@@ -61,7 +61,8 @@ function GalleryStore({ g }: { g: AdminSettings['gallery'] }) {
   );
 }
 
-export function Gallery({ settings, onSaved, onToast }: SectionProps) {
+/** showFailed: Liste der nicht geladenen Dateien gleich aufgeklappt (Link aus „Zustand der App“) */
+export function Gallery({ settings, onSaved, onToast, showFailed = false }: SectionProps & { showFailed?: boolean }) {
   const g = settings.gallery;
   const [root, setRoot] = useState(g.root);
   const [source, setSource] = useState<GallerySourceType>(g.source ?? 'drive');
@@ -97,7 +98,7 @@ export function Gallery({ settings, onSaved, onToast }: SectionProps) {
       }
       const parts = [t('{albums} Alben, {photos} Bilder und Videos.', { albums: r.albums, photos: r.photos })];
       if (r.pending > 0) parts.push(t('{count} Bilder werden stündlich automatisch weiter aufbereitet.', { count: r.pending }));
-      if (r.failed > 0) parts.push(t('{count} Bilder ließen sich nicht laden (Liste unten).', { count: r.failed }));
+      if (r.failed > 0) parts.push(t('{count} Dateien ließen sich nicht laden (Liste unten).', { count: r.failed }));
       const details = parts.join(' ');
       setProgress(r.pending > 0 || r.failed > 0 ? t('Abgeglichen: {details}', { details }) : t('Fertig: {details}', { details }));
       onSaved(await api.settings()); // Stand des Abgleichs (z. B. alte Fehlermeldung) aktualisieren
@@ -216,6 +217,7 @@ export function Gallery({ settings, onSaved, onToast }: SectionProps) {
         <FailedPhotos
           key={g.status.failed}
           count={g.status.failed ?? 0}
+          show={showFailed}
           disabled={syncing}
           onRetry={async () => {
             await api.retryGallery();
@@ -228,11 +230,22 @@ export function Gallery({ settings, onSaved, onToast }: SectionProps) {
 }
 
 /**
- * Bilder, die sich nicht laden ließen: Dateiname, Album, Fehlermeldung und Link zur Datei in Google Drive. Die Liste
- * lädt erst beim Aufklappen. „Erneut versuchen“ reiht alle wieder ein, auch nach mehreren gescheiterten Versuchen.
+ * Bilder und Videos, die sich nicht laden ließen: Dateiname, Album, Fehlermeldung und Link zur Datei in Google Drive. Die Liste
+ * lädt erst beim Aufklappen; mit show ist sie gleich offen und die Seite scrollt hin. „Erneut versuchen“ reiht alle wieder ein, auch nach mehreren gescheiterten Versuchen.
  */
-function FailedPhotos({ count, disabled, onRetry }: { count: number; disabled: boolean; onRetry: () => Promise<void> }) {
-  const [open, setOpen] = useState(false);
+function FailedPhotos({
+  count,
+  show,
+  disabled,
+  onRetry,
+}: {
+  count: number;
+  show: boolean;
+  disabled: boolean;
+  onRetry: () => Promise<void>;
+}) {
+  const box = useRef<HTMLDetailsElement>(null);
+  const [open, setOpen] = useState(show);
   const [list, setList] = useState<{ photos: FailedPhoto[]; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
@@ -242,9 +255,14 @@ function FailedPhotos({ count, disabled, onRetry }: { count: number; disabled: b
     api.galleryFailed().then(setList, (err: Error) => setError(err.message));
   }, [open, list]);
 
+  // Erst mit der Liste scrollen: Vorher ist die Seite dafür oft noch zu kurz.
+  useEffect(() => {
+    if (show && list) box.current?.scrollIntoView({ block: 'start' });
+  }, [show, list]);
+
   return (
-    <details className="gallery-failed" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>{tn('{count} Bild ließ sich nicht laden – anzeigen', '{count} Bilder ließen sich nicht laden – anzeigen', count)}</summary>
+    <details ref={box} className="gallery-failed" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>{tn('{count} Datei ließ sich nicht laden – anzeigen', '{count} Dateien ließen sich nicht laden – anzeigen', count)}</summary>
       {error && (
         <p className="form-error small" role="alert">
           {error}

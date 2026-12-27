@@ -97,10 +97,7 @@ final class PasswordResetService
         } catch (\DomainException $e) {
             throw ApiError::forbidden($e->getMessage());
         }
-        $this->forget($user->id);
-        // Wie beim Ändern des Passworts: Zugänge für KI-Assistenten und die Adresse des Kalender-Abos gelten nicht mehr.
-        $this->app->accessTokens()->revokeAllFor($user->id);
-        $this->app->calendarFeed()->revokeAll($user->id);
+        $this->app->passwordChanged($user->id);
         $this->app->authenticator->afterPasswordReset($user->id);
         $this->app->changeLog()->event($user, 'Passwort mit dem Link aus der Mail neu gesetzt', subject: $user->id);
         return ['changed' => true];

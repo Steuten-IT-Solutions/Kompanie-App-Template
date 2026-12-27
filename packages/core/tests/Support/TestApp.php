@@ -38,7 +38,7 @@ final class TestApp
         if ($db->driver() !== 'mysql') {
             return;
         }
-        foreach (['point_catalog', 'points', 'penalties', 'events', 'albums', 'photos', 'push_subscriptions', 'push_queue', 'ranks', 'member_ranks', 'rank_history', 'titles', 'member_titles', 'member_roles', 'attendance_lists', 'attendance_entries', 'doc_categories', 'documents', 'board_messages', 'polls', 'poll_options', 'poll_votes', 'poll_answers', 'birthdays', 'join_years', 'inventory_items', 'inventory_log', 'bug_reports', 'member_photos', 'office_groups', 'offices', 'office_terms', 'office_holders', 'office_group_terms', 'former_members', 'lists', 'list_columns', 'list_rows', 'list_values', 'board_message_revisions', 'board_reads', 'rich_images', 'user_signatures', 'user_settings', 'board_mails', 'activity', 'activity_last', 'activity_seen', 'activity_daily', 'member_contacts', 'mailings', 'mailing_recipients', 'attachments', 'sponsors', 'companies', 'member_companies', 'gallery_submissions', 'app_pages', 'app_news', 'registration_requests', 'password_resets', 'second_factors', 'report_inbox', 'change_log', 'passive_members', 'passive_payments', 'event_kinds', 'candidate_since', 'translations', 'access_tokens', 'oauth_clients', 'oauth_grants', 'notification_mails', 'calendar_archive', 'jubilee_honors', 'work_duties', 'work_duty_people', 'inventory_issues', 'event_places', 'inventory_materials', 'inventory_reservations'] as $t) {
+        foreach (['point_catalog', 'points', 'penalties', 'events', 'albums', 'photos', 'push_subscriptions', 'push_queue', 'ranks', 'member_ranks', 'rank_history', 'titles', 'member_titles', 'member_roles', 'attendance_lists', 'attendance_entries', 'doc_categories', 'documents', 'board_messages', 'polls', 'poll_options', 'poll_votes', 'poll_answers', 'birthdays', 'join_years', 'inventory_items', 'inventory_log', 'bug_reports', 'member_photos', 'office_groups', 'offices', 'office_terms', 'office_holders', 'office_group_terms', 'former_members', 'lists', 'list_columns', 'list_rows', 'list_values', 'board_message_revisions', 'board_reads', 'rich_images', 'user_signatures', 'user_settings', 'board_mails', 'activity', 'activity_last', 'activity_seen', 'activity_daily', 'member_contacts', 'mailings', 'mailing_recipients', 'attachments', 'sponsors', 'companies', 'member_companies', 'gallery_submissions', 'app_pages', 'app_news', 'registration_requests', 'password_resets', 'second_factors', 'report_inbox', 'change_log', 'passive_members', 'passive_payments', 'event_kinds', 'candidate_since', 'translations', 'access_tokens', 'oauth_clients', 'oauth_grants', 'notification_mails', 'calendar_archive', 'jubilee_honors', 'work_duties', 'work_duty_people', 'inventory_issues', 'event_places', 'inventory_materials', 'inventory_reservations', 'guest_hidden'] as $t) {
             $db->execute('DROP TABLE IF EXISTS ' . $db->table($t));
         }
     }
@@ -63,6 +63,8 @@ final class TestApp
         ?Mailer $mailer = null,
         ?\KompanieApp\Core\Port\WebsiteHost $websiteHost = null,
         ?\KompanieApp\Core\Port\PlatformVersions $platformVersions = null,
+        ?\KompanieApp\Core\Port\UpdateTarget $updateTarget = null,
+        string $version = '0.0.0',
     ): App {
         $filesDir ??= sys_get_temp_dir() . '/kompanie-test-' . bin2hex(random_bytes(4));
         $app = new App(
@@ -75,7 +77,7 @@ final class TestApp
             scheduler: $scheduler ?? new NullScheduler(),
             news: $news ?? new NullNewsSource(),
             clock: $clock ?? new FixedClock(),
-            env: new FakeEnvironment(),
+            env: new FakeEnvironment($version),
             authContext: $users,
             authenticator: $users,
             users: $users,
@@ -85,6 +87,7 @@ final class TestApp
             customMailer: $mailer,
             websiteHost: $websiteHost,
             platformVersions: $platformVersions,
+            updateTarget: $updateTarget,
         );
         $users->capabilities = static fn (string $role, int $id): array => $app->roles()->capabilitiesFor($id, $role);
         $app->upgrade();

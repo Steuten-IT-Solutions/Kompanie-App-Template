@@ -27,6 +27,84 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ## [Unveröffentlicht]
 
+## [0.19.0] – 2026-12-27
+
+### Neu
+
+- **Eigenes Konto selbst löschen**: Jede Person kann ihr Konto unter [Meins → Konto](app:meins/konto) im Bereich „Konto
+  löschen“ mit ihrem Passwort endgültig löschen. Anmeldung, E-Mail-Adresse, Einstellungen und persönliche Angaben fallen weg,
+  Mitglieder stehen danach als ausgetreten bei den Ehemaligen. Für die Chronik bleiben Name, Foto, Ein- und Austritt, Ämter,
+  Punkte, Dienstgrad und Titel. Der letzte Admin kann sein Konto nicht löschen. In der WordPress-Version bleibt der Benutzer
+  in WordPress; ihn löscht dort ein Administrator.
+- **Einzelne Personen für Gäste ausblenden**: Möchte jemand nicht öffentlich zu sehen sein, setzt ihr bei der Person unter
+  „Konto und Rolle“ den Haken **Für Gäste ausblenden**. Für mehrere auf einmal gibt es den Knopf in
+  [Verwaltung → Mitglieder](app:verwaltung/mitglieder) und [Verwaltung → Ehemalige](app:verwaltung/ehemalige), den Haken
+  auch beim Anlegen und Freigeben. Wer nicht zur Kompanie gehört, sieht die Person dann weder in den Listen noch ihr Foto;
+  bei Ämtern steht „Nicht öffentlich“ statt des Namens. Mitglieder, Anwärter und die Verwaltung
+  sehen sie weiter. Ohne Haken ändert sich nichts.
+- **Block „Neueste Beiträge“**: Eigene Seiten, Neuigkeiten und Nachrichten am Brett können die letzten Beiträge aus den
+  Neuigkeiten zeigen. Er steht beim Einfügen eines Blocks unter „Text und Medien“.
+- **Eigene Seiten als Entwurf vorbereiten**: Unter [Verwaltung → Seiten](app:verwaltung/seiten) könnt ihr eine neue Seite
+  als Entwurf anlegen oder Änderungen an einer bestehenden als Entwurf speichern. Andere sehen sie erst nach dem
+  Veröffentlichen. Veröffentlichte Seiten lassen sich zurückziehen.
+- **Benachrichtigung nach einem automatischen Update**: Hat die App selbst eine neue Version eingespielt, bekommen alle,
+  die Updates einspielen dürfen, die Nachricht „Version … wurde automatisch installiert.“, auf dem Gerät und, wenn nicht
+  abgeschaltet, per E-Mail. Sie öffnet [Einstellungen → Was ist neu](app:einstellungen/neuerungen). Auch wenn die App
+  eine zurückgezogene Version ersetzt, kommt eine Nachricht. Für von Hand eingespielte Versionen kommt keine. Die Art
+  heißt in den Benachrichtigungen jetzt **Updates: neue Version verfügbar oder installiert**; wer sie abgeschaltet hat,
+  bekommt weiterhin nichts.
+
+### Geändert
+
+- **Konten von Ehemaligen bleiben bestehen**: Wer ausscheidet, kann sich weiter anmelden und sieht dann, was Gäste sehen,
+  jetzt auch in der eigenständigen Version (auch schon eingetragene Ehemalige). Die
+  [Aufbewahrungsfrist](app:einstellungen/aufbewahrung) löscht nur noch persönliche Angaben wie Anschrift, Handynummer,
+  Geburtstag, Strafen und Anwesenheiten. Anmeldung, E-Mail-Adresse, Einstellungen und Benachrichtigungen bleiben. Ein neues
+  Startpasswort gibt es bei Bedarf auch für Ehemalige, auf ihrer Seite unter _Konto und Rolle_.
+- **Aufbewahrungsfrist für Ehemalige steht jetzt in den Einstellungen**: Nach wie vielen Jahren die App die persönlichen
+  Angaben von Ehemaligen löscht, stellt ihr unter [Einstellungen → Aufbewahrungsfrist](app:einstellungen/aufbewahrung)
+  ein statt in der Verwaltung unten in der Liste der Ehemaligen. Eine schon eingestellte Frist bleibt.
+- **Änderungsprotokoll wird jetzt in den Einstellungen ein- und ausgeschaltet**: Der Schalter und die Löschfrist stehen
+  unter [Einstellungen → Änderungsprotokoll](app:einstellungen/aenderungsprotokoll). Die Liste der Änderungen bleibt unter
+  [Verwaltung → Änderungen](app:verwaltung/aenderungen).
+- **Galerie-Meldung unter „Zustand der App“ nennt den Grund**: Konnte die App Bilder oder Videos nicht laden, steht
+  unter [Einstellungen → Zustand und Updates](app:einstellungen/zustand) jetzt, woran es liegt, z. B. „3 Videos haben
+  ein Format, das die App nicht abspielen kann (nur MP4 und WebM)“, und was zu tun ist. Bisher stand dort immer „z. B.
+  beschädigte Dateien“. **Betroffene Dateien anzeigen** öffnet gleich die Liste unter
+  [Einstellungen → Galerie](app:einstellungen/galerie).
+- **Neue Fehlermeldungen werden nicht mehr bei GitHub gespeichert**: Leitet ihr eine Meldung unter
+  [Verwaltung → Fehlermeldungen](app:verwaltung/meldungen) an die Betreuer der App weiter, speichern sie die Meldung nur noch
+  auf ihrem Server und löschen sie spätestens 30 Tage, nachdem sie erledigt ist. Die Zustimmung unter „Fehler melden“ sagt das
+  jetzt auch so. Nennt eure Datenschutzerklärung dafür noch GitHub, passt sie bitte an.
+
+### Behoben
+
+- **Umsortieren springt nicht mehr zurück**: Wer Rollen, Titel oder andere Listen mehrmals schnell hintereinander
+  verschob, sah selten wieder eine ältere Reihenfolge. Der nächste Schritt ging dann von dort aus, und eine Verschiebung
+  ging verloren.
+- **Geplante Aufgaben fallen nicht mehr aus**: In der eigenständigen Version mit MySQL oder MariaDB konnte eine geplante
+  Aufgabe, z. B. das Aufräumen am Schwarzen Brett, in seltenen Fällen ausfallen und kam erst beim nächsten Mal wieder
+  dran.
+- **Gleichzeitige Zu- und Absagen gehen nicht mehr verloren**: Antworteten zwei Personen im selben Augenblick auf
+  Termine, konnte unter WordPress (und sonst mit MySQL oder MariaDB) selten eine Antwort mit „Es ist ein Fehler
+  aufgetreten“ scheitern. Zu viele Zusagen für begrenzte Plätze gab es dadurch nicht.
+
+### Sicherheit
+
+- **E-Mail-Adresse anderer Personen besser geschützt**: Wer nur **Persönliche Angaben pflegen** darf, ändert die
+  E-Mail-Adresse von Personen mit Zugang nicht mehr; dafür braucht es jetzt zusätzlich das Recht, Mitglieder anzulegen.
+  Handynummer, Adresse und Mitglieder ohne Zugang pflegt die Rolle wie bisher. Die Rechte stehen unter
+  [Einstellungen → Rollen](app:einstellungen/rollen). In der eigenständigen Version bekommt bei einer Änderung außerdem
+  die bisherige Adresse einen Hinweis, wenn der Mailversand eingerichtet ist.
+- **Neues Passwort beendet alle Zugänge**: Zugänge für KI-Assistenten und das Kalender-Abo enden jetzt auch, wenn das
+  Passwort außerhalb der App neu gesetzt wird, z. B. über WordPress oder auf dem Server.
+- **Galerie folgt den Rechten von Gast**: Ist die Galerie aus oder hat die Rolle **Gast** sie nicht, liefert die App auch
+  öffentliche Bilder und Videos nur noch an Personen aus, die sie sehen dürfen.
+- **Benutzername und E-Mail-Adresse eindeutig**: In der eigenständigen Version kann ein Benutzername nicht mehr die
+  E-Mail-Adresse einer anderen Person sein und umgekehrt.
+- **KI-Assistent verbinden zeigt das Ziel deutlicher**: Hat ein Programm seinen Namen selbst angegeben, steht das jetzt
+  dabei, die Adresse, an die der Zugang geht, ist groß zu sehen, und **Nur lesen** ist vorgewählt.
+
 ## [0.18.0] – 2026-12-23
 
 ### Neu
@@ -628,16 +706,6 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Die App speichert die Buchung auf dem Gerät, zeigt im Formular „noch nicht übertragen“ und bucht sie von selbst, sobald
   wieder Netz da ist. Jede Buchung hat eine eigene Kennung; ging nur die Antwort unterwegs verloren, bucht der Server
   beim erneuten Senden nicht doppelt.
-- **Webseite für Besucher (eigenständige Version)**: Mit dem neuen Bereich _Webseite_ (unter
-  [Einstellungen → Bereiche](app:einstellungen/bereiche), braucht _Seiten_) bekommt ihr eine Webseite unter der Adresse
-  eures Webspace, z. B. `eure-webseite.de`, während die App in ihrem Ordner bleibt (z. B. `eure-webseite.de/app/`).
-  Unter [Verwaltung → Einrichtungen → Webseite](app:verwaltung/webseite) legt die App die Einstiegsdatei `index.php` im
-  Ordner über der App an und ihr wählt als Startseite eine eurer Seiten, die für alle sichtbar ist. Die Webseite zeigt
-  sie, wie Gäste sie sehen (Blöcke nur für Mitglieder fehlen), ohne Anmeldung, ohne Cookies und ohne Inhalte fremder
-  Server; im Fuß stehen Impressum und Datenschutzerklärung. Eine vorhandene Startseite im Ordner (z. B. eine bisherige
-  Webseite) ersetzt die App nie. Das neue Recht _Webseite pflegen_ (`manage_website`) vergebt ihr unter
-  [Einstellungen → Rollen](app:einstellungen/rollen); beim Einschalten entsteht die Rolle _Webseite verwalten_. Die
-  Statusseite zeigt, ob die Webseite erreichbar ist. Weitere Seiten, ein Menü und Entwürfe folgen.
 - **Anwesenheit für kommende Termine**: Unter [Verwaltung → Anwesenheit](app:verwaltung/anwesenheit) stehen jetzt auch
   die kommenden Termine aus dem Kalender (eigener Abschnitt „Kommende Termine“, der nächste oben). Termine von heute
   stehen ganz oben im Abschnitt „Heute“ statt unter „Vergangene Termine“. So könnt ihr schon vorher eintragen, wer

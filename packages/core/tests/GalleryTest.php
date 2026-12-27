@@ -186,6 +186,17 @@ final class GalleryTest extends TestCase
         $this->assertSame(0, $asked, 'öffentliches Bild: niemand ermittelt');
         $this->assertSame(401, $gallery->deliverPhoto($intern['id'], 'thumb', $access)['status']);
         $this->assertSame(1, $asked);
+        // Sehen Gäste die Galerie nicht (Recht entzogen oder Bereich aus), gelten auch für öffentliche Bilder die Rechte.
+        $guestCaps = $this->app->roles()->all()['guest']['capabilities'];
+        $this->app->roles()->update('guest', ['capabilities' => array_values(array_diff($guestCaps, ['view_gallery']))]);
+        $this->assertSame(401, $gallery->deliverPhoto((int) $publicPhoto['id'], 'thumb', $this->app->galleryAccess())['status']);
+        $seen = $gallery->deliverPhoto((int) $publicPhoto['id'], 'thumb', static fn (bool $i): array => [!$i, true]);
+        $this->assertSame([200, true], [$seen['status'], $seen['intern'] ?? null], 'nicht öffentlich zwischenspeichern');
+        $this->app->roles()->update('guest', ['capabilities' => $guestCaps]);
+        $this->assertSame(200, $gallery->deliverPhoto((int) $publicPhoto['id'], 'thumb', $this->app->galleryAccess())['status']);
+        $this->app->features()->update(['gallery' => false]);
+        $this->assertSame(401, $gallery->deliverPhoto((int) $publicPhoto['id'], 'thumb', $this->app->galleryAccess())['status'], 'Bereich aus');
+        $this->app->features()->update(['gallery' => true]);
         $this->assertSame(404, $gallery->photoForDelivery($intern['id'], 'riesig', true, true)['status']);
         // Fehlgeschlagene Bilder lösen beim Abruf keinen neuen Download aus.
         $this->app->db->execute("UPDATE {photos} SET status = 'error' WHERE id = ?", [$intern['id']]);
@@ -663,6 +674,21 @@ final class GalleryTest extends TestCase
         $this->assertSame([GalleryService::UNSUPPORTED_VIDEO, true], [$failed[0]['error'], $failed[0]['unsupported']]);
         $gallery->sync();
         $this->assertSame(1, $gallery->countFailed(), 'wird beim Abgleich nicht erneut versucht');
+
+        // Zustand der App: der echte Grund und der Verweis auf die Liste
+        $item = fn (): array => array_column($this->app->status()->report()['items'], null, 'key')['gallery'];
+        $this->assertSame('warn', $item()['level']);
+        $this->assertStringStartsWith('1 Video hat ein Format, das die App nicht abspielen kann (nur MP4 und WebM).', $item()['text']);
+        $this->assertStringNotContainsString('ließ', $item()['text'], 'sonst nichts fehlgeschlagen');
+        $this->assertSame('einstellungen/galerie/nicht-geladen', $item()['link'] ?? null);
+        $images = array_column($this->app->db->select("SELECT id FROM {photos} WHERE media = 'image' ORDER BY id LIMIT 3"), 'id');
+        $fail = fn (int $id, string $error) => $this->app->db->execute("UPDATE {photos} SET status = 'error', error = ? WHERE id = ?", [$error, $id]);
+        $fail((int) $images[0], 'Die Datei ist beschädigt.');
+        $this->assertStringContainsString('entfernen. 1 Datei ließ sich nicht laden: Die Datei ist beschädigt. Abgleich zuletzt:', $item()['text']);
+        $fail((int) $images[1], 'Die Datei ist beschädigt.');
+        $fail((int) $images[2], 'Zu groß');
+        $this->assertStringContainsString('3 Dateien ließen sich nicht laden, häufigster Grund: Die Datei ist beschädigt. Abgleich', $item()['text']);
+        $this->app->db->execute("UPDATE {photos} SET status = 'pending', error = '' WHERE media = 'image'");
         $this->assertSame(7, $gallery->countPending());
 
         $guest = $this->titles(false)['Maifest'];

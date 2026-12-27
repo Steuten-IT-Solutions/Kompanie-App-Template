@@ -1,10 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   api,
-  can,
-  config,
   levelLabel,
-  type FormerRetention,
   type CreatedFormer,
   type FormerImportResult,
   type FormerInfo,
@@ -34,6 +31,7 @@ import {
 } from '../memberSort';
 import { sources } from '../viewData';
 import { confirmAsk } from '../ask';
+import { GuestHiddenBadge, GuestHiddenField, guestHiddenLabel, GuestHiddenSheet } from '../guestHidden';
 import { t, tn } from '../i18n';
 
 const sec = brand.labels.sections;
@@ -60,11 +58,15 @@ export function formerSummary(f: Pick<FormerInfo, 'reason' | 'joined_on' | 'foun
  * Verwaltung → Ehemalige (manage_former): ausgetretene, verstorbene und sonst ausgeschiedene Personen mit ihren Daten.
  * Antippen öffnet die Seite der Person wie in der Mitgliederliste.
  */
-export function FormerList() {
+export function FormerList({ onToast }: { onToast: (msg: string) => void }) {
   const { data, error, loading, reload } = useAsync(sources.formerMembers.load, sources.formerMembers.deps, sources.formerMembers.key);
   // Suche und Filter: beim Zurückkommen aus einer Person wie verlassen, wie in der Mitgliederliste.
   const [query, setQuery] = useEntryState('former-admin-query', '');
   const [reason, setReason] = useEntryState<FormerReason | ''>('former-admin-reason', '');
+  // Nur Personen, die für Gäste ausgeblendet sind (ältere Server: Angabe fehlt)
+  const [onlyHidden, setOnlyHidden] = useEntryState('former-admin-guest-hidden', false);
+  const knowsHidden = (data ?? []).some((f) => f.guest_hidden !== undefined);
+  const [hiding, setHiding] = useState(false);
   // Filter und Sortierung zunächst eingeklappt, wie in der Mitgliederliste.
   const [filtersOpen, setFiltersOpen] = useEntryState('former-admin-filters', false);
   // Wie die Mitgliederliste (gemerkt je Gerät); gemerkt nach Punkten gilt hier der Nachname.
@@ -77,11 +79,16 @@ export function FormerList() {
   const list = useMemo(
     () =>
       sortMembers(
-        (data ?? []).filter((f) => f.name.toLowerCase().includes(query.trim().toLowerCase()) && (reason === '' || f.reason === reason)),
+        (data ?? []).filter(
+          (f) =>
+            f.name.toLowerCase().includes(query.trim().toLowerCase()) &&
+            (reason === '' || f.reason === reason) &&
+            (!knowsHidden || !onlyHidden || !!f.guest_hidden),
+        ),
         order,
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data, query, reason, order.sort, order.dir],
+    [data, query, reason, knowsHidden, onlyHidden, order.sort, order.dir],
   );
   const withPhotos = (data ?? []).some((f) => f.photo_url);
 
@@ -106,7 +113,15 @@ export function FormerList() {
         <button className="btn" onClick={() => navigate('verwaltung/ehemalige/neu')}>
           {t('+ Ehemalige Person anlegen')}
         </button>
+        {knowsHidden && (
+          <button className="btn btn-secondary guest-hidden-open" onClick={() => setHiding(true)}>
+            {guestHiddenLabel()}
+          </button>
+        )}
       </div>
+      {hiding && data && (
+        <GuestHiddenSheet people={sortMembers(data, order)} onClose={() => setHiding(false)} onChanged={reload} onToast={onToast} />
+      )}
       <input
         className="search"
         type="search"
@@ -124,7 +139,7 @@ export function FormerList() {
       >
         {t('Filter und Sortierung')}
         {/* Hinweis am eingeklappten Bereich, damit ein gesetzter Filter nicht übersehen wird (die Sortierung zählt nicht). */}
-        {reason !== '' && <span className="badge badge-role">{t('aktiv')}</span>}
+        {(reason !== '' || (knowsHidden && onlyHidden)) && <span className="badge badge-role">{t('aktiv')}</span>}
         <span className="member-filters-arrow" aria-hidden="true">
           ›
         </span>
@@ -175,6 +190,12 @@ export function FormerList() {
             </button>
           </div>
         </div>
+        {knowsHidden && (
+          <label className="toggle">
+            <input type="checkbox" checked={onlyHidden} onChange={(e) => setOnlyHidden(e.target.checked)} />
+            {t('Nur Personen, die für Gäste ausgeblendet sind')}
+          </label>
+        )}
       </div>
       <ul className="card-list">
         {list.map((f) => (
@@ -183,6 +204,7 @@ export function FormerList() {
             <div className="row-main">
               <div className="row-title">
                 <RowOpen>{listName(f, order.sort)}</RowOpen>
+                {f.guest_hidden && <GuestHiddenBadge />}
               </div>
               <div className="row-sub">
                 {formerSummary(f)}
@@ -201,106 +223,7 @@ export function FormerList() {
         ))}
         {list.length === 0 && (data ?? []).length > 0 && <Empty>{t('Niemand gefunden.')}</Empty>}
       </ul>
-      {can('manage_settings') && <RetentionCard onChanged={reload} />}
     </div>
-  );
-}
-
-/**
- * Aufbewahrungsfrist (nur Admins, Standard aus): Nach so vielen Jahren seit dem Ausscheiden löscht die App die
- * persönlichen Angaben; die Chronik bleibt. Vorschau, wen es beim nächsten Lauf und in den nächsten 30 Tagen trifft.
- */
-function RetentionCard({ onChanged }: { onChanged: () => void }) {
-  const { data, error, loading, reload, setData } = useAsync(() => api.formerRetention(), [], 'admin/former/retention');
-  const [form, setForm] = useState<{ years: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  if (loading && !data) return <Loading shape="form" />;
-  if (error) return <ErrorBox message={error} onRetry={reload} />;
-  const r = data!;
-  const f = form ?? { years: r.years > 0 ? String(r.years) : '' };
-  const names = (list: FormerRetention['due']) =>
-    list.map((p) => `${p.name}${p.left_on ? ` (${formatYearOrDate(p.left_on)})` : ''}`).join(', ');
-
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    const years = f.years.trim() === '' ? 0 : Number(f.years);
-    if (!Number.isInteger(years) || years < 0 || years > 50) {
-      setSaveError(t('Bitte die Frist in ganzen Jahren angeben (0 bis 50; leer oder 0 = aus).'));
-      return;
-    }
-    const data = { years };
-    setBusy(true);
-    setSaveError(null);
-    try {
-      // Erst zeigen, wen es trifft: Beim Einschalten kommt der erste Lauf wenige Minuten nach dem Speichern, sonst gilt
-      // der tägliche Lauf.
-      if (years > 0) {
-        const preview = await api.setFormerRetention({ ...data, preview: true });
-        const due = preview.due.length;
-        const question =
-          due > 0
-            ? tn(
-                'Beim nächsten Lauf (spätestens in einem Tag) werden bei {count} Ehemaligen die persönlichen Angaben endgültig gelöscht: {names}. Das lässt sich nicht rückgängig machen. Speichern?',
-                'Beim nächsten Lauf (spätestens in einem Tag) werden bei {count} Ehemaligen die persönlichen Angaben endgültig gelöscht: {names}. Das lässt sich nicht rückgängig machen. Speichern?',
-                due,
-                { names: names(preview.due) },
-              )
-            : tn(
-                'Bei Ehemaligen {count} Jahr nach dem Ausscheiden die persönlichen Angaben endgültig löschen? Zurzeit ist niemand fällig. Speichern?',
-                'Bei Ehemaligen {count} Jahre nach dem Ausscheiden die persönlichen Angaben endgültig löschen? Zurzeit ist niemand fällig. Speichern?',
-                years,
-              );
-        if (!(await confirmAsk(question))) return;
-      }
-      setData(await api.setFormerRetention(data)); // auch in den Zwischenspeicher, neu geladen wird wie sonst
-      setForm(null);
-      onChanged();
-    } catch (err) {
-      setSaveError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form className="form card settings-section" onSubmit={save} aria-labelledby="former-retention-title">
-      <h3 id="former-retention-title">{t('Aufbewahrungsfrist')}</h3>
-      <label className="field">
-        <span>{t('Jahre nach dem Ausscheiden')}</span>
-        <input
-          type="number"
-          inputMode="numeric"
-          min={0}
-          max={50}
-          value={f.years}
-          onChange={(e) => setForm({ ...f, years: e.target.value })}
-        />
-      </label>
-      {r.years > 0 && (
-        <p className="small">
-          {r.due.length > 0
-            ? t('Beim nächsten Lauf (täglich) fällig: {names}.', { names: names(r.due) })
-            : t('Zurzeit ist niemand fällig.')}
-          {r.soon.length > 0 && ' ' + t('In den nächsten 30 Tagen fällig: {names}.', { names: names(r.soon) })}
-        </p>
-      )}
-      {saveError && (
-        <p className="form-error" role="alert">
-          {saveError}
-        </p>
-      )}
-      {form && (
-        <div className="button-row">
-          <button className="btn" type="submit" disabled={busy}>
-            {busy ? t('Speichert …') : t('Speichern')}
-          </button>
-          <button className="btn btn-secondary" type="button" onClick={() => setForm(null)}>
-            {t('Abbrechen')}
-          </button>
-        </div>
-      )}
-    </form>
   );
 }
 
@@ -361,6 +284,7 @@ export function NewFormer() {
   const [former, setFormer] = useState<FormerInput>(emptyFormer);
   const [birthday, setBirthday] = useState(emptyBirthday());
   const [photo, setPhoto] = useState<PreparedPhoto | null>(null);
+  const [guestHidden, setGuestHidden] = useState(false);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [created, setCreated] = useState<CreatedFormer | null>(null);
@@ -381,6 +305,7 @@ export function NewFormer() {
           left_on: former.left_on.trim(),
           ...(bday ? { birthday: birthdayString(bday) } : {}),
           ...(photo ? { photo: photo.file } : {}),
+          ...(guestHidden ? { guest_hidden: true } : {}),
         }),
       );
     } catch (err) {
@@ -423,6 +348,7 @@ export function NewFormer() {
             setFormer(emptyFormer());
             setBirthday(emptyBirthday());
             setPhoto(null);
+            setGuestHidden(false);
           }}
         >
           {t('Weitere Person')}
@@ -441,6 +367,7 @@ export function NewFormer() {
       </button>
       <NameFields value={name} onChange={setName} />
       <FormerFields value={former} onChange={setFormer} />
+      <GuestHiddenField checked={guestHidden} onChange={setGuestHidden} />
       {canEnterFormerBirthdays() && (
         <fieldset className="fieldset new-member-birthday">
           <legend>{t('Geburtstag (optional)')}</legend>
@@ -531,14 +458,7 @@ export function FormerPanel({
   }
 
   async function reactivate() {
-    // Benutzername und E-Mail-Adresse löscht die Frist nur in der eigenständigen Version (WordPress: Benutzer der Webseite).
-    const loginDeleted = former?.personal_deleted && config?.variant !== 'wordpress';
-    const deleted = former?.personal_deleted
-      ? ' ' +
-        (loginDeleted
-          ? t('Die persönlichen Angaben wurden nach Ablauf der Aufbewahrungsfrist gelöscht, auch Benutzername und E-Mail-Adresse.')
-          : t('Die persönlichen Angaben wurden nach Ablauf der Aufbewahrungsfrist gelöscht.'))
-      : '';
+    const deleted = former?.personal_deleted ? ' ' + t('Die persönlichen Angaben wurden nach Ablauf der Aufbewahrungsfrist gelöscht.') : '';
     if (
       !former ||
       !(await confirmAsk(t('{name} wieder aufnehmen (als {level})?', { name, level: levelLabel(former.previous_level) }) + deleted))
@@ -547,14 +467,7 @@ export function FormerPanel({
     setBusy(true);
     try {
       await api.reactivate(id);
-      onToast(
-        loginDeleted
-          ? t(
-              '{name} ist wieder aufgenommen. Bitte unter „Angaben ändern“ Benutzername und E-Mail-Adresse neu eintragen, dann ein neues Startpasswort erzeugen.',
-              { name },
-            )
-          : t('{name} ist wieder aufgenommen. Für die Anmeldung bitte ein neues Startpasswort erzeugen.', { name }),
-      );
+      onToast(t('{name} ist wieder aufgenommen. Bei Bedarf unter „Konto und Rolle“ ein neues Startpasswort erzeugen.', { name }));
       onChanged();
     } catch (err) {
       onToast((err as Error).message);
@@ -571,7 +484,7 @@ export function FormerPanel({
           {!former && (
             <p className="small">
               {t(
-                'Das Konto bleibt mit allen Daten ({points}, {penalties}, {rank}, Titel, {offices}) erhalten. {name} hat danach keine Rolle mehr, steht in keiner Liste, bekommt keine Benachrichtigungen und kann sich nicht mehr in der App anmelden.',
+                'Das Konto bleibt mit allen Daten ({points}, {penalties}, {rank}, Titel, {offices}) erhalten. {name} hat danach keine Rolle mehr, steht in keiner Mitgliederliste und wird auf allen Geräten abgemeldet. Anmelden geht weiter; die Person sieht dann, was Gäste sehen.',
                 { points: sec.points, penalties: sec.penalties, rank: brand.labels.rank, offices: sec.offices, name },
               )}
             </p>

@@ -26,6 +26,7 @@ Tap **Admin** at the bottom, then **Settings** and **Legal notice and privacy**.
 - The links are on the login page, at the bottom of the account and at the bottom of the help. They open in a new window.
 - As long as one of the links is missing, the **Legal notice and privacy** row under [Status and updates](seite:admin-zustand) is yellow.
 - The app doesn’t write a legal notice or a privacy policy for you. What they must contain is for your company to clarify, ideally with a lawyer or a data protection adviser. This help is not legal advice.
+- With the {bereich.directory} and {bereich.offices} sections, names and photos are public as long as guests may see them. If a person doesn’t want this, or no longer wants it, hide them on their page with **Hide from guests** (see [A member’s page](seite:mitglied-uebersicht)).
 
 ### What data the app processes
 For your privacy policy: depending on which sections you have switched on, the app processes among other things

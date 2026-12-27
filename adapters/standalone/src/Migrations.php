@@ -110,8 +110,8 @@ final class Migrations
                     "ALTER TABLE {users} ADD COLUMN last_name TEXT NOT NULL DEFAULT ''",
                 ],
             ],
-            // Stillgelegte Konten (ehemalige Mitglieder, PdoUsers::deactivate): Zeitpunkt; solange gesetzt, ist die Anmeldung
-            // gesperrt.
+            // Früher Zeitpunkt der gesperrten Anmeldung Ehemaliger. Sie dürfen sich wieder anmelden; die Spalte wird nicht mehr
+            // gelesen und bleibt nur, weil Migrationen additiv sind (ADR 0004) und ältere Versionen sie kennen.
             3 => [
                 'mysql' => ['ALTER TABLE {users} ADD COLUMN disabled_at datetime DEFAULT NULL'],
                 'sqlite' => ['ALTER TABLE {users} ADD COLUMN disabled_at TEXT DEFAULT NULL'],

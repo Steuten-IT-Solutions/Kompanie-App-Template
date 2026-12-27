@@ -513,7 +513,8 @@ document.addEventListener("keydown",key);document.body.appendChild(box);show(i);
             return '';
         }
         // Nur Mitglieder: Anwärter (nur interner Kalender) stehen in der App, aber nicht auf der Webseite.
-        $members = $app->members()->directory(true);
+        // Immer die Sicht eines Gastes: ohne Personen, die für Gäste ausgeblendet sind.
+        $members = $app->guestHidden()->filter(null, $app->members()->directory(true));
         $collator = class_exists(\Collator::class) ? new \Collator('de_DE') : null;
         usort($members, static fn (array $a, array $b): int => $collator !== null ? (int) $collator->compare($a['name'], $b['name']) : strcasecmp($a['name'], $b['name']));
         $html = self::styles($app);

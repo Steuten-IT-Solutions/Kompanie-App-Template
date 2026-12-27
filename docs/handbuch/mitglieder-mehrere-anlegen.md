@@ -15,6 +15,7 @@ Tippe unten auf **Verwaltung**, dann auf **Mitglieder**, auf **+ Mitglied anlege
 - **Rolle für alle**: die Rollen, die du vergeben darfst, wie beim [einzelnen Anlegen](seite:mitglieder-anlegen). Die Rolle gilt für jede Person.
 - **Zusatzrollen (optional)**: nur, wenn du Rollen vergeben darfst und die gewählte Rolle zur Kompanie gehört. Sie gelten für jede Person.
 - **Person 1**, **Person 2** …: je Person **Vorname**, **Nachname**, **Ohne Zugang (meldet sich noch nicht an)** (dann ohne Benutzername), **Benutzername (optional)**, **E-Mail (optional)**, **Handynummer (optional)**, **Adresse (optional)** zum Aufklappen, **Geburtstag (optional)** und **Foto (optional)**. Für {rolle.member} gibt es, wenn du {bereich.points} verwalten darfst, auch **{bereich.points} (Anfangsbestand, optional)**.
+- **Für Gäste ausblenden** bei jeder Person: Mit Haken sehen Gäste sie von Anfang an nicht (siehe [Seite eines Mitglieds](seite:mitglied-uebersicht)).
 - **+ Weitere Person**: fügt eine Zeile hinzu.
 - **Stand der Anfangspunkte**: das Datum für alle Anfangsbestände.
 - **Alle anlegen**.

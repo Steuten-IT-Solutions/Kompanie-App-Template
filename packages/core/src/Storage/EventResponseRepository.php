@@ -55,9 +55,12 @@ final class EventResponseRepository
         $values = ['status' => $status, 'note' => $note, 'event_title' => $title, 'event_date' => $date, 'updated_by' => $by, 'updated_at' => $now, 'decided_at' => $decidedAt,
             'guests' => $guests, 'waiting_since' => $waitingSince];
         $this->db->transaction(function () use ($key, $userId, $values, $now): void {
-            if ($this->db->update('event_responses', $values, ['event_key' => $key, 'user_id' => $userId]) === 0
-                && $this->find($key, $userId) === null) {
+            // Erst nachsehen, dann schreiben: Ein UPDATE ohne Treffer sperrt bei MySQL die Lücke im Index, auch für andere
+            // Termine. Legen zwei so zugleich an, bricht die Datenbank eine Antwort ab (Deadlock).
+            if ($this->find($key, $userId) === null) {
                 $this->db->insert('event_responses', $values + ['event_key' => $key, 'user_id' => $userId, 'created_at' => $now]);
+            } else {
+                $this->db->update('event_responses', $values, ['event_key' => $key, 'user_id' => $userId]);
             }
         });
     }

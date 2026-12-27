@@ -78,7 +78,7 @@ final class Api
      * Formular zum Fehlermelden) oder ist Technik des Geräts (Push-Abo an- und abmelden, auch beim Abmelden vom Konto). Die
      * Anmeldung erfasst ihre Route selbst (Aktion login), die Abmeldung gar nicht.
      */
-    private const NOT_TRACKED = ['/config', '/auth/csrf', '/auth/login', '/auth/logout', '/auth/password-reset', '/auth/password-reset/confirm', '/push/status', '/me/push/status', '/push', '/me/push', '/reports/form', '/registration/form', self::MCP_PATH, '/oauth/protected-resource', '/.well-known/oauth-protected-resource', '/.well-known/oauth-authorization-server', '/.well-known/openid-configuration', '/oauth/authorize', '/oauth/token', '/oauth/register', '/oauth/requests/{key}'];
+    private const NOT_TRACKED = ['/config', '/me/account/delete', '/auth/csrf', '/auth/login', '/auth/logout', '/auth/password-reset', '/auth/password-reset/confirm', '/push/status', '/me/push/status', '/push', '/me/push', '/reports/form', '/registration/form', self::MCP_PATH, '/oauth/protected-resource', '/.well-known/oauth-protected-resource', '/.well-known/oauth-authorization-server', '/.well-known/openid-configuration', '/oauth/authorize', '/oauth/token', '/oauth/register', '/oauth/requests/{key}'];
 
     /** @var Route[]|null */
     private ?array $routes = null;
@@ -444,16 +444,17 @@ final class Api
                     : I18n::t('Zeile {row}: {message}', ['row' => $i + 1, 'message' => $e->getMessage()]);
                 throw new ApiError($e->status, $e->errorCode, $message);
             }
-            $plans[] = [$prepared, $initial, $birthday, $photo, Input::bool($p['no_access'] ?? null)];
+            $plans[] = [$prepared, $initial, $birthday, $photo, Input::bool($p['no_access'] ?? null), Input::bool($p['guest_hidden'] ?? null)];
         }
         $out = [];
-        foreach ($plans as [$prepared, $initial, $birthday, $photo, $noAccess]) {
+        foreach ($plans as [$prepared, $initial, $birthday, $photo, $noAccess, $hidden]) {
             try {
                 $created = $this->app->members()->insert($prepared, $noAccess);
             } catch (\Throwable $e) {
                 $out[] = ['name' => $prepared['name'], 'username' => $prepared['login'], 'error' => $e instanceof ApiError ? $e->getMessage() : I18n::t('Konnte nicht angelegt werden.')];
                 continue;
             }
+            $this->storeGuestHidden((int) $created['id'], $hidden, $created);
             try {
                 $this->app->ranks()->applyInitial($this->user(), (int) $created['id'], $initial);
             } catch (\Throwable $e) {
@@ -530,6 +531,24 @@ final class Api
     }
 
     /**
+     * „Für Gäste ausblenden“ beim Anlegen (guest_hidden), gleich nach dem Konto; ohne den Haken bleibt alles, wie es ist.
+     *
+     * @param array<string, mixed> $created
+     */
+    private function storeGuestHidden(int $userId, bool $hidden, array &$created): void
+    {
+        if (!$hidden) {
+            return;
+        }
+        try {
+            $this->app->guestHidden()->store($this->user(), $userId, true);
+        } catch (\Throwable $e) {
+            error_log('Kompanie-App: „Für Gäste ausblenden“ nicht übernommen: ' . $e->getMessage());
+            $created['warning'] = trim(($created['warning'] ?? '') . ' ' . I18n::t('„Für Gäste ausblenden“ konnte nicht gespeichert werden, Gäste sehen die Person. Bitte in den Mitgliedsdetails nachtragen.'));
+        }
+    }
+
+    /**
      * Dienstgrad in den Mitgliedsdetails: Bezeichnung und Abzeichen wie in der Mitgliederliste für alle mit Zugang;
      * Stand und Verlauf nur, wer Dienstgrade verwaltet.
      *
@@ -573,6 +592,7 @@ final class Api
         return $detail
             // Foto: sehen alle hier; ändern nur, wer das Konto verwalten darf
             + ['photo_url' => $a->memberPhotos()->url($id), 'photo_editable' => $a->memberPhotos()->canEdit($this->user(), $id)]
+            + ($this->user()->can(Cap::ViewAccounts) || $this->user()->can(Cap::ManageFormer) ? ['guest_hidden' => $a->guestHidden()->isHidden($id)] : [])
             + $this->memberRank($id)
             // Zweiter Faktor eingerichtet: nur für Admins, die ihn zurücksetzen dürfen
             + ($this->user()->isAdmin() && $a->secondFactor()->available() ? ['second_factor' => $a->secondFactor()->required($id)] : [])
@@ -580,7 +600,7 @@ final class Api
             + ($this->showCompanies() ? ['companies' => $a->companies()->of($id)] : [])
             // Persönliche Angaben (E-Mail, Handynummer, Adresse) und Geburtstag mit Jahr und Schaltern (Issue #1) nur mit
             // view_personal: Wer etwa nur Punkte verwaltet oder Konten anlegt, sieht kein Geburtsdatum, auch kein verborgenes
-            + ($this->user()->can(Cap::ViewPersonal) ? ['personal' => $a->members()->personal($id)] : [])
+            + ($this->user()->can(Cap::ViewPersonal) ? ['personal' => $a->members()->personal($id), 'email_editable' => $a->members()->canEditEmail($this->user(), $id)] : [])
             + ($a->features()->enabled('birthdays') && $this->user()->can(Cap::ViewPersonal) ? ['birthday' => $a->birthdays()->of($id)] : [])
             // Eintritt: öffentlich wie in der Mitgliederliste (ändern mit create_users)
             + ['join_year' => $a->joinYears()->of($id)]
@@ -620,7 +640,7 @@ final class Api
      * Dienstgrad (mit Abzeichen) und Titel, bei Anwärtern der Name ihrer Rolle (candidate_role). Sonst keine Rollen,
      * Punkte, Strafen oder Kontodaten. Geburtstag (mit dem Bereich Geburtstage) nur, soweit die Person ihn dem
      * Betrachter zeigt (ProfileVisibility), sonst null; Eintritt (join_year, join_date) für alle, null ohne Eintrag. Mit $entries dieselben Angaben zu anderen Personen (Ehemalige, ohne Geburtstag und Eintritt: Sie haben
-     * ihre eigenen Daten).
+     * ihre eigenen Daten). Für Gäste ausgeblendete Personen fehlen, wenn der Betrachter Gast ist (GuestHiddenService).
      * Öffentlich, damit der Shortcode [kompanie_mitglieder] dieselbe Liste zeigt.
      *
      * @param list<array<string, mixed>>|null $entries
@@ -643,7 +663,7 @@ final class Api
             + ($titles !== null ? ['titles' => $titles[$m['id']] ?? []] : [])
             + ($companies !== null ? ['companies' => $companies[$m['id']] ?? []] : [])
             + ($birthdays !== null ? ['birthday' => $birthdays[$m['id']] ?? null] : [])
-            + ($joined !== null ? ['join_year' => $joined[$m['id']]['year'] ?? null, 'join_date' => $joined[$m['id']]['date'] ?? null] : []), $entries ?? $a->members()->directory());
+            + ($joined !== null ? ['join_year' => $joined[$m['id']]['year'] ?? null, 'join_date' => $joined[$m['id']]['date'] ?? null] : []), $a->guestHidden()->filter($viewer, $entries ?? $a->members()->directory()));
     }
 
     /**
@@ -970,7 +990,7 @@ final class Api
             // der Vorschau (die Identität bleibt die des Admins, die Adresse wäre seine)
             'calendarFeed' => !$a->preview()->active() && $a->calendarFeed()->available($user),
             // Eigene Seiten (Issue #287), die die Person lesen darf: für die Kacheln unter „Seiten“ (ohne Text)
-            'pages' => array_map(static fn (array $p): array => ['id' => $p['id'], 'title' => $p['title']] + (isset($p['title_i18n']) ? ['title_i18n' => $p['title_i18n']] : []), $a->pages()->list($user)),
+            'pages' => array_map(static fn (array $p): array => ['id' => $p['id'], 'title' => $p['title']] + (isset($p['title_i18n']) ? ['title_i18n' => $p['title_i18n']] : []), $a->pages()->navigation($user)),
             'setupPending' => $this->can(Cap::ManageSettings) && !(bool) $a->settings->get(self::SETUP_SETTING, false),
             // Datensicherung als Datei herunterladen (Domain\BackupDownload); nur für Admins, nicht in der Vorschau
             'backupUrl' => $a->backup !== null && $this->can(Cap::ManageSettings) && !$a->preview()->active() ? $a->env->backupUrl() : null,

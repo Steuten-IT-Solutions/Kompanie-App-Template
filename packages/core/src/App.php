@@ -29,6 +29,7 @@ use KompanieApp\Core\Domain\JubileeService;
 use KompanieApp\Core\Domain\WorkDutyService;
 use KompanieApp\Core\Domain\CalendarService;
 use KompanieApp\Core\Domain\DocumentService;
+use KompanieApp\Core\Domain\EmailChangeNotice;
 use KompanieApp\Core\Domain\DriveClient;
 use KompanieApp\Core\Domain\AdmissionService;
 use KompanieApp\Core\Domain\EventAttachmentService;
@@ -71,6 +72,7 @@ use KompanieApp\Core\Domain\MaintenanceService;
 use KompanieApp\Core\Domain\NavigationService;
 use KompanieApp\Core\Domain\MemberPhotoService;
 use KompanieApp\Core\Domain\InventoryReservationService;
+use KompanieApp\Core\Domain\GuestHiddenService;
 use KompanieApp\Core\Domain\InventoryService;
 use KompanieApp\Core\Domain\OfficeService;
 use KompanieApp\Core\Domain\CompanyService;
@@ -325,6 +327,20 @@ final class App
             } catch (\Throwable $e) {
                 error_log('Kompanie-App: Aufgaben nicht eingeplant: ' . $e->getMessage());
             }
+        }
+        $this->notifyInstalledUpdate();
+    }
+
+    /** Die laufende Version hat die App selbst eingespielt: einmal an alle, die Updates einspielen dürfen. */
+    private function notifyInstalledUpdate(): void
+    {
+        try {
+            $notice = $this->updates()->takeInstalledNotice();
+            if ($notice !== null) {
+                $this->pushTriggers()->updateInstalled($notice['version'], $notice['from'], $notice['withdrawn']);
+            }
+        } catch (\Throwable $e) {
+            error_log('Kompanie-App: Benachrichtigung zum eingespielten Update nicht eingereiht: ' . $e->getMessage());
         }
     }
 
@@ -644,16 +660,17 @@ final class App
      * bleiben (dort steht nur, wer etwas geändert hat; angezeigt dann als „gelöschtes Konto“). Aus der Nutzungsauswertung
      * (Issue #175) verschwinden ihre Einträge, „zuletzt aktiv“ und ihr Pseudonym; die Tageszahlen ohne Personenbezug bleiben.
      */
-    public function userDeleted(int $userId, bool $keepChronicle = false): bool
+    public function userDeleted(int $userId, bool $keepChronicle = false, bool $keepAccount = false): bool
     {
-        // $keepChronicle: nur die persönlichen Angaben (Aufbewahrungsfrist für Ehemalige, UserData::CHRONICLE bleibt).
+        // $keepChronicle: nur die persönlichen Angaben (UserData::CHRONICLE bleibt); $keepAccount: auch das Konto bleibt
+        // (Aufbewahrungsfrist für Ehemalige).
         // Dateien offener Einreichungen der Galerie (Issue #286); die Zeilen löscht UserData::purge.
         try {
             $this->gallerySubmissions()->userDeleted($userId);
         } catch (\Throwable $e) {
             error_log('Kompanie-App: Einreichungen der Galerie nicht gelöscht: ' . $e->getMessage());
         }
-        $ok = UserData::purge($this->db, $userId, PollService::existingSecret($this->settings), $keepChronicle);
+        $ok = UserData::purge($this->db, $userId, PollService::existingSecret($this->settings), $keepChronicle, $keepAccount);
         // Noch nicht gespeicherte Dateianhänge samt Dateien (Anhänge gespeicherter Nachrichten und Mails bleiben bei ihnen).
         try {
             $this->attachments()->deleteDraftsOf($userId);
@@ -676,6 +693,14 @@ final class App
             $ok = false;
             error_log('Kompanie-App: Werte im Änderungsprotokoll nicht gelöscht: ' . $e->getMessage());
         }
+        return $ok;
+    }
+
+    /** Aufbewahrungsfrist schon abgelaufen: wieder eingetragene Angaben zur Mitgliedschaft löschen (FormerMemberService). */
+    public function purgeMembershipAgain(int $userId): bool
+    {
+        $ok = UserData::purgeMembership($this->db, $userId);
+        $this->changeLog()->forgetSubject($userId, true);
         return $ok;
     }
 
@@ -875,6 +900,12 @@ final class App
         return $this->service(JoinYearService::class, fn () => new JoinYearService($this));
     }
 
+    /** „Für Gäste ausblenden“ je Person */
+    public function guestHidden(): GuestHiddenService
+    {
+        return $this->service(GuestHiddenService::class, fn () => new GuestHiddenService($this));
+    }
+
     /** Eigene Namen je weiterer Sprache (Plan „Mehrsprachigkeit“) */
     public function translations(): TranslationService
     {
@@ -1013,6 +1044,7 @@ final class App
             $this->time(),
             new UserSettings($this->db),
             fn (int $id, string $old, string $new) => $this->admissions()->baseRoleSet($id, $old, $new),
+            fn (int $id, string $oldEmail) => (new EmailChangeNotice($this))->send($id, $oldEmail),
         ));
     }
 
@@ -1026,6 +1058,17 @@ final class App
     public function registrations(): RegistrationService
     {
         return $this->service(RegistrationService::class, fn () => new RegistrationService($this));
+    }
+
+    /**
+     * Das Passwort eines Kontos ist neu, gleich auf welchem Weg (App, Link aus der Mail, Kommandozeile, WordPress): Wie die
+     * Sitzungen enden die Zugänge für KI-Assistenten, die Adresse des Kalender-Abos und ältere Links zum Zurücksetzen.
+     */
+    public function passwordChanged(int $userId): void
+    {
+        $this->accessTokens()->revokeAllFor($userId);
+        $this->calendarFeed()->revokeAll($userId);
+        $this->passwordResets()->forget($userId);
     }
 
     /** „Passwort vergessen“ per E-Mail (nur mit dem Anmeldeformular der App) */
@@ -1174,7 +1217,24 @@ final class App
             $this->cache,
             $this->mediaStore(),
             fn (): ContentTranslations => $this->contentTranslations(),
+            fn (): bool => $this->features()->enabled('gallery') && $this->anonymous()->can(\KompanieApp\Core\Auth\Capability::ViewGallery),
         ));
+    }
+
+    /**
+     * Darf, wer anfragt, ein Bild oder Video der Galerie sehen (GalleryService::deliverPhoto, deliverVideo)? Dieselben
+     * Rechte wie GET /gallery; bei ausgeschaltetem Bereich niemand.
+     *
+     * @return \Closure(bool): array{0: bool, 1: bool} intern → [darf sehen, angemeldet]
+     */
+    public function galleryAccess(): \Closure
+    {
+        return function (bool $intern): array {
+            $may = $this->features()->enabled('gallery')
+                && ($this->can(\KompanieApp\Core\Auth\Capability::ViewGalleryInternal)
+                    || (!$intern && $this->can(\KompanieApp\Core\Auth\Capability::ViewGallery)));
+            return [$may, $this->authContext->currentUser() !== null];
+        };
     }
 
     /** Alben der App und hochgeladene Bilder (Issue #285) */

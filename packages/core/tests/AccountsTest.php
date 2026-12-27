@@ -107,6 +107,25 @@ final class AccountsTest extends TestCase
         $this->assertSame(401, $this->call('GET', '/me/account')->status);
     }
 
+    /** Anmelden geht mit Benutzername oder E-Mail-Adresse: Beides darf nicht das einer anderen Person sein. */
+    public function testLoginAndEmailOfOthersAreTaken(): void
+    {
+        $this->assertSame(200, $this->call('PATCH', "/members/{$this->m}/account", ['email' => 'm@example.org'])->status);
+        $new = fn (array $in) => $this->call('POST', '/users', ['first_name' => 'Nils'] + $in);
+        $this->assertSame(400, $new(['username' => 'M@example.org', 'email' => 'nils@example.org'])->status, 'Benutzername = fremde Adresse');
+        $res = $new(['username' => 'nils@example.org', 'email' => 'Nils@example.org']);
+        $this->assertSame(201, $res->status, 'die eigene Adresse als Benutzername geht: ' . json_encode($res->data));
+        $nils = (int) $res->data['id'];
+        $this->assertSame(200, $this->call('PATCH', "/members/$nils/account", ['email' => 'neu@example.org'])->status);
+        $this->assertSame(400, $new(['username' => 'otto', 'email' => 'nils@example.org'])->status, 'Adresse = fremder Benutzername');
+        $this->assertSame(400, $this->call('PATCH', "/members/{$this->m}/account", ['email' => 'nils@example.org'])->status);
+        $this->assertSame(400, $this->call('PATCH', "/members/$nils/account", ['username' => 'm@example.org'])->status);
+        $this->assertSame(200, $this->call('PATCH', "/members/$nils/account", ['email' => 'nils@example.org'])->status, 'wieder die eigene');
+        // In einem Schwung
+        $res = $this->call('POST', '/users/bulk', ['people' => [['name' => 'Anna A', 'email' => 'a@example.org'], ['name' => 'Bert B', 'username' => 'a@example.org']]]);
+        $this->assertSame(400, $res->status);
+    }
+
     public function testOpenPenaltiesOfAllMembers(): void
     {
         $other = $this->users->add('anna', Roles::MEMBER);

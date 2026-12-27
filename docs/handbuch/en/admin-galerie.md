@@ -21,7 +21,7 @@ Tap **Admin** at the bottom, then **Settings** and **{bereich.gallery}**. In the
 - **Link to the gallery folder**: the address of the folder in Google Drive.
 - **Last synchronisation: …**: appears if something went wrong during the last synchronisation, with the message.
 - **Synchronise now**: reads the folder straight away (appears as soon as a folder is entered).
-- **… images could not be loaded – show**: appears only if images could not be loaded.
+- **… files could not be loaded – show**: appears only if photos or videos could not be loaded.
 - **Show download buttons**: If ticked, everyone who sees the {bereich.gallery} can download photos and videos: each one in the full view and each album as a ZIP. Without the tick (the default) these buttons don’t exist.
 - **Allow members to submit images and videos**: If ticked, everyone with the _Submit photos and videos_ permission can suggest photos and videos. Without the tick there is no button for submitting in the {bereich.gallery}, and the app accepts no submissions. Newly set-up apps start without the tick; anyone who already used the {bereich.gallery} before the tick existed has it ticked.
 - **Save**: applies the source, the link and the ticks for the download buttons and for submitting.
@@ -74,10 +74,10 @@ Moving, deleting several at once and editing albums also works directly in the {
 2. Anyone with the _Submit photos and videos_ permission sees the **Submit photos and videos** button (upward arrow) at the top of the {bereich.gallery}. You grant the permission under [Roles](seite:admin-rollen-und-mitglieder).
 3. To switch it off, untick it again and tap **Save**. Photos and videos already submitted stay and can still be reviewed.
 
-### View photos that could not be loaded
+### View photos and videos that could not be loaded
 
-1. Tap **… images could not be loaded – show**. For each photo the list shows the file name, album, number of attempts, the error message and **Open in Google Drive**. The error messages come from the server and are in German.
-2. Put the photo as a JPG into the same folder in Google Drive and remove the old one.
+1. Tap **… files could not be loaded – show**, or **Show affected files** under [Status and updates](seite:admin-zustand). For each file the list shows the file name, album, number of attempts, the error message and **Open in Google Drive**. The error messages come from the server and are in German.
+2. Put the photo as a JPG or the video as an MP4 into the same folder in Google Drive and remove the old file.
 3. Tap **Retry all**. The app tries all of them once more and then synchronises.
 
 ## Good to know

@@ -633,6 +633,10 @@ fieldset.countdown-banner-photo > :not(legend, .toggle) {
   font-size: 0.875rem;
   color: var(--muted);
 }
+a.block-events-title {
+  color: var(--accent-text);
+  font-weight: 600;
+}
 
 /* Blöcke „Ansprechpartner“, „Hinweis-Kasten“ und „Trennlinie“ */
 .block-contacts h3 {
@@ -867,4 +871,9 @@ fieldset.countdown-banner-photo > :not(legend, .toggle) {
    von der eigenen, damit sie sichtbar zur Liste darunter gehört. */
 .settings-section > p.nav-order-title {
   margin-top: var(--space-4);
+}
+
+/* „Für Gäste ausblenden“ beim Mitglied: Abstand zur Rolle darunter */
+.guest-hidden-panel {
+  margin-bottom: 20px;
 }

@@ -140,7 +140,7 @@ export default function Verwaltung({ path, onToast }: { path: string[]; onToast:
       ) : active === 'ehemalige' && arg === 'import' ? (
         <FormerImport onToast={onToast} />
       ) : active === 'ehemalige' ? (
-        <FormerList />
+        <FormerList onToast={onToast} />
       ) : active === 'passive' && arg === 'import' && can('manage_passive') ? (
         <PassiveImport onToast={onToast} />
       ) : active === 'passive' && arg && /^\d+$/.test(arg) ? (
@@ -196,7 +196,7 @@ export default function Verwaltung({ path, onToast }: { path: string[]; onToast:
       ) : active === 'mail' ? (
         <MailAdmin path={path.slice(1)} onToast={onToast} />
       ) : active === 'mitglieder' ? (
-        <Members />
+        <Members onToast={onToast} />
       ) : (
         <AdminMenu />
       )}

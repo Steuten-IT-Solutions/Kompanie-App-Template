@@ -156,7 +156,7 @@ export interface UpdateProgress {
 }
 
 export interface AdminStatus {
-  items: { key: string; label: string; level: StatusLevel; text: string }[];
+  items: { key: string; label: string; level: StatusLevel; text: string; link?: string; link_label?: string }[];
   support: string;
   updates: UpdateStatus;
   statusReports: {

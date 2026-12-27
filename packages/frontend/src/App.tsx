@@ -436,6 +436,21 @@ async function logout(onError: (msg: string) => void) {
   }
 }
 
+/** Eigenes Konto löschen: wie abmelden, nur beendet der Server die Sitzung mit dem Löschen selbst. Fehler gehen nach oben. */
+async function deleteAccount(password: string) {
+  const finishPush = await forgetPushOnLogout();
+  try {
+    await api.deleteOwnAccount(password);
+  } catch (err) {
+    await finishPush(false);
+    throw err;
+  }
+  await finishPush(true);
+  clearOfflineChanges();
+  await clearCaches().catch(() => undefined);
+  window.location.href = config?.appUrl ?? './';
+}
+
 export function greeting(name: string): string {
   // Als Funktion, damit $-Zeichen im Namen nicht als Ersetzungsmuster gelten.
   return brand.greeting.replace('{name}', () => name);
@@ -869,7 +884,15 @@ export default function App({ notice = null }: { notice?: string | null }) {
             {tab === 'punktekatalog' && <Punktekatalog />}
             {tab === 'listen' && <Listen path={path.slice(1)} onToast={showToast} />}
             {tab === 'arbeitsdienste' && <Arbeitsdienste path={path.slice(1)} onToast={showToast} />}
-            {tab === 'meins' && <Meins sub={path[1]} focus={focusId(path[2])} onToast={showToast} onLogout={() => logout(showToast)} />}
+            {tab === 'meins' && (
+              <Meins
+                sub={path[1]}
+                focus={focusId(path[2])}
+                onToast={showToast}
+                onLogout={() => logout(showToast)}
+                onDeleteAccount={deleteAccount}
+              />
+            )}
             {tab === 'verwaltung' && <Verwaltung path={path.slice(1)} onToast={showToast} />}
             {adminStart && <AdminBack />}
             {tab === 'brett' && <Brett focus={focusId(path[1])} onToast={showToast} />}

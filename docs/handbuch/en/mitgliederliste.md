@@ -11,6 +11,7 @@ Tap **Admin** at the bottom and then **Members**. If the member list is your onl
 ## What you see here
 - **Counter** at the very top: how many people there are per group, e.g. {rolle.member} accounts and separately counted roles such as candidates. Guests are not counted. Search and filters don’t change the counter.
 - **+ Create member**: only if you may create members (see **Create member** in the handbook).
+- **Hide from guests**: only if you may see accounts and create members. With it you hide several people from guests at once (see below).
 - **Search members …**: filters the list by name; part of the name is enough.
 - **Filter and sorting**: closed at first. If a filter is set, **active** is shown next to it.
 - **The list**: one row per person. Sorted by surname it shows “Surname, first name”. Depending on your tasks, {bereich.titles} and open {bereich.penalties} are shown below. If the company uses {bereich.ranks}, the badge with the {begriff.rank} is on the right. As soon as there are photos, a small round photo or the initials appear at the front.
@@ -27,6 +28,14 @@ Tap **Admin** at the bottom and then **Members**. If the member list is your onl
 ### Open a member
 1. Tap the person’s row. Their page opens (see [A member’s page](seite:mitglied-uebersicht)).
 2. **‹ All members** takes you back to the same place in the list, with the same search term and the same filters.
+
+### Hide people from guests
+Guests are all those who don’t belong to the company, including visitors who aren’t logged in. At first they see everyone in the public lists.
+1. Tap **Hide from guests**. A window with all people opens; those already hidden are ticked.
+2. Tick everyone guests shouldn’t see, and untick everyone they should see again.
+3. Tap **Save**.
+
+In the list, these people then carry the badge **hidden from guests**. Under **Filter and sorting**, the tick **Only people hidden from guests** shows only them. What guests no longer see is described under [A member’s page](seite:mitglied-uebersicht).
 
 ## Good to know
 - Sorted by joining date, the row shows the joining date; sorted by {bereich.points}, the {bereich.points}. Those without a joining date come last. A newly chosen sorting starts with A → Z, with the earliest joining date or with the most {bereich.points}.

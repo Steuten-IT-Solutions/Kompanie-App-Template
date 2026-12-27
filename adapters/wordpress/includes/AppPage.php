@@ -414,7 +414,7 @@ final class AppPage
     }
 
     /**
-     * Galerievideo: Rechte und Ausschnitt aus dem Kern (Konto nur bei internen Videos). Mit $begin und $write gehen
+     * Galerievideo: Rechte und Ausschnitt aus dem Kern (Konto nur, wenn nicht jeder es sehen darf). Mit $begin und $write gehen
      * die Daten weiter, während sie aus Drive kommen (siehe GalleryService::deliverVideo), sonst stehen sie in body.
      *
      * @param (\Closure(array): void)|null $begin
@@ -425,11 +425,9 @@ final class AppPage
     {
         // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- nur „bytes=a-b“, der Kern prüft das Format
         $range = isset($_SERVER['HTTP_RANGE']) && is_string($_SERVER['HTTP_RANGE']) ? wp_unslash($_SERVER['HTTP_RANGE']) : null;
-        $access = static function () use ($app, $submission): array {
-            $user = $app->authContext->currentUser();
-            $cap = $submission ? \KompanieApp\Core\Auth\Capability::ViewSubmissions : \KompanieApp\Core\Auth\Capability::ViewGalleryInternal;
-            return [$app->can($cap), $user !== null];
-        };
+        $access = $submission
+            ? static fn (): array => [$app->can(\KompanieApp\Core\Auth\Capability::ViewSubmissions), $app->authContext->currentUser() !== null]
+            : $app->galleryAccess();
         if ($submission) {
             return $app->gallerySubmissions()->deliverVideo($id, $range, $access, $begin, $write);
         }
@@ -437,16 +435,13 @@ final class AppPage
     }
 
     /**
-     * Galeriebild: Rechte, Datei und ETag aus dem Kern (Konto nur bei internen Bildern).
+     * Galeriebild: Rechte, Datei und ETag aus dem Kern (Konto nur, wenn nicht jeder es sehen darf).
      *
      * @return array{status: int, file?: string, etag?: string|null, intern?: bool, placeholder?: string, retryAfter?: int}
      */
     public static function photoResponse(App $app, int $id, string $size): array
     {
-        return $app->gallery()->deliverPhoto($id, $size, static function () use ($app): array {
-            $user = $app->authContext->currentUser();
-            return [$app->can(\KompanieApp\Core\Auth\Capability::ViewGalleryInternal), $user !== null];
-        });
+        return $app->gallery()->deliverPhoto($id, $size, $app->galleryAccess());
     }
 
     /** Wert von If-None-Match der laufenden Anfrage oder null. */

@@ -1265,6 +1265,30 @@ final class ApiScenario
         $c->ok(array_filter((array) $d, static fn (mixed $e): bool => array_keys((array) $e) !== ['group', 'count']) === [], 'Zähler: nur Gruppe und Anzahl');
         $this->d->actAs(null);
         $c->ok($this->req('GET', '/directory/counts')[0] === 200, 'Ohne Anmeldung: GET /directory/counts → 200 (öffentlich wie die Liste)');
+
+        // „Für Gäste ausblenden“: Gäste sehen die Person nicht, die Kompanie schon
+        $inList = function (?int $viewer) use ($m): bool {
+            $this->d->actAs($viewer);
+            return in_array($m, array_column((array) $this->req('GET', '/directory')[1], 'id'), true);
+        };
+        $total = function (): int {
+            $this->d->actAs(null);
+            return (int) array_sum(array_column((array) $this->req('GET', '/directory/counts')[1], 'count'));
+        };
+        $before = $total();
+        $this->d->actAs($m);
+        $c->ok($this->req('PUT', "/members/$m/guest-hidden", ['hidden' => true])[0] === 403, 'Sich selbst für Gäste ausblenden: nur die Verwaltung → 403');
+        $this->d->actAs($admin);
+        $c->ok($this->req('PUT', "/members/$m/guest-hidden", [])[0] === 400, 'Für Gäste ausblenden ohne Angabe → 400');
+        [$s, $d] = $this->req('PUT', "/members/$m/guest-hidden", ['hidden' => true]);
+        $c->ok($s === 200 && $d === ['guest_hidden' => true], 'Verwaltung blendet eine Person für Gäste aus');
+        $c->ok(($this->req('GET', "/members/$m")[1]['guest_hidden'] ?? null) === true && ($listed($this->req('GET', '/members')[1])['guest_hidden'] ?? null) === true, 'Verwaltung sieht den Haken beim Mitglied und in der Liste');
+        $c->ok(!$inList(null) && !$inList($guest), 'Ausgeblendet: ohne Anmeldung und für Gast-Konten nicht in der Liste');
+        $c->ok($inList($m) && $inList($cand) && $inList($admin), 'Mitglieder, Anwärter und Verwaltung sehen die Person weiter');
+        $c->ok($total() === $before - 1, 'Zähler ohne Anmeldung ohne die ausgeblendete Person');
+        $this->d->actAs($admin);
+        [$s, $d] = $this->req('PUT', '/members/guest-hidden', ['ids' => [$m, $cand], 'hidden' => false]);
+        $c->ok($s === 200 && $d === ['updated' => 2] && $inList(null), 'Mehrere auf einmal wieder zeigen');
         $this->d->actAs($admin);
         $this->req('PUT', '/admin/features', ['directory' => false]);
         $this->d->actAs(null);
@@ -1678,8 +1702,8 @@ final class ApiScenario
         $c->ok(($d['blocks'][1]['starts_at'] ?? '') === '2099-06-12T12:00:00Z', 'Countdown: Ortszeit der Installation als UTC');
         $c->ok($this->req('PATCH', '/pages/' . ($pub['id'] ?? 0), ['blocks' => [['type' => 'video']]])[0] === 400, 'Unbekannter Block → 400');
         $c->ok($this->req('PATCH', '/pages/' . ($pub['id'] ?? 0), ['blocks' => [['type' => 'button', 'label' => 'X', 'url' => 'javascript:alert(1)']]])[0] === 400, 'Knopf mit unsicherem Ziel → 400');
-        [$s, $k] = $this->req('POST', '/pages', ['title' => 'Kptest Knopf', 'blocks' => [['type' => 'button', 'label' => 'Termine', 'url' => '#/termine'], ['type' => 'events', 'count' => 2]]]);
-        $c->ok($s === 201 && ($k['blocks'][0]['url'] ?? '') === '#/termine' && is_array($k['blocks'][1]['events'] ?? null) && count($k['blocks'][1]['events']) <= 2, 'Knopf und Nächste Termine');
+        [$s, $k] = $this->req('POST', '/pages', ['title' => 'Kptest Knopf', 'blocks' => [['type' => 'button', 'label' => 'Termine', 'url' => '#/termine'], ['type' => 'events', 'count' => 2], ['type' => 'news', 'title' => 'Neues', 'count' => 2]]]);
+        $c->ok($s === 201 && is_array($k['blocks'][2]['news'] ?? null) && count($k['blocks'][2]['news']) <= 2 && ($k['blocks'][0]['url'] ?? '') === '#/termine' && is_array($k['blocks'][1]['events'] ?? null) && count($k['blocks'][1]['events']) <= 2, 'Knopf, Nächste Termine und Neueste Beiträge');
         $this->req('DELETE', '/pages/' . ($k['id'] ?? 0));
         $this->d->actAs(null);
         [, $d] = $this->req('GET', '/pages/' . ($pub['id'] ?? 0));
@@ -1966,7 +1990,7 @@ final class ApiScenario
         $c->ok($this->req('DELETE', "/members/$admin")[0] === 400, 'Eigenes Konto → 400');
     }
 
-    /** Ehemalige Mitglieder: Konto stilllegen (Daten bleiben), Anmeldung gesperrt (eigenständig), wieder aufnehmen, Import. */
+    /** Ehemalige Mitglieder: Rolle Gast (Daten und Anmeldung bleiben), wieder aufnehmen, Import. */
     private function formerMembers(): void
     {
         $c = $this->c;
@@ -1997,12 +2021,26 @@ final class ApiScenario
         $c->ok($this->req('PATCH', "/members/$m/role", ['level' => 'member'])[0] === 400, 'Rolle ändern erst nach „Wieder aufnehmen“ → 400');
         if ($this->d->canAssignAdmin()) {
             $this->d->actAs(null);
-            $c->ok($this->req('POST', '/auth/login', ['username' => 'kptest_ehem_m', 'password' => 'kptest-passwort-1'])[0] >= 400, 'Anmeldung gesperrt');
+            $c->ok($this->req('POST', '/auth/login', ['username' => 'kptest_ehem_m', 'password' => 'kptest-passwort-1'])[0] === 200, 'Anmeldung bleibt möglich');
             $this->d->actAs($admin);
         }
         [$s, $d] = $this->req('DELETE', "/members/$m/former");
         $c->ok($s === 200 && ($d['level'] ?? '') === 'member', 'Wieder aufnehmen: Rolle von vorher');
         $c->ok(in_array($m, array_column((array) $this->req('GET', '/members')[1], 'id'), true), 'Wieder in der Mitgliederliste');
+
+        // Eigenes Konto löschen (ADR 0009): Austritt eingetragen, persönliche Angaben weg, die Chronik bleibt
+        $own = $this->user('kptest_ehem_selbst', 'member');
+        $this->d->setPassword($own, 'kptest-passwort-1');
+        $this->req('POST', '/points', ['user_ids' => [$own], 'points' => 2, 'reason' => 'Kptest Ehemalig']);
+        $this->d->actAs($own);
+        $c->ok($this->req('POST', '/me/account/delete', ['current_password' => 'falsch'])[0] === 400, 'Eigenes Konto löschen: falsches Passwort → 400');
+        $c->ok($this->req('POST', '/me/account/delete', ['current_password' => 'kptest-passwort-1'])[0] === 200, 'Eigenes Konto löschen');
+        $this->d->actAs($admin);
+        [, $d] = $this->req('GET', "/members/$own");
+        $c->ok(($d['former']['reason'] ?? '') === 'left' && ($d['former']['personal_deleted'] ?? false) === true && (float) ($d['points'] ?? 0) === 2.0, 'Als ausgetreten eingetragen, Punkte bleiben');
+        if ($this->d->canAssignAdmin()) {
+            $c->ok(!$this->d->checkPassword($own, 'kptest-passwort-1'), 'Anmeldung gelöscht');
+        }
 
         $sfx = substr(bin2hex(random_bytes(3)), 0, 6);
         $csv = "Vorname;Nachname;Eintritt;Ausgeschieden;Grund\nKptest$sfx;Altmann;Gründer;01.06.1977;\nKptest$sfx;Seemann;1990;2001;verstorben\n";

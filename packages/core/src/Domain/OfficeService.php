@@ -104,6 +104,10 @@ final class OfficeService
         // Eine Person (Inhaber oder Begleitperson) für den Zeitstrahl
         $person = function (array $h) use ($users, $photos, $directory, $manager, $viewer, $guest): array {
             $user = $h['user_id'] !== null ? ($users[$h['user_id']] ?? null) : null;
+            // Für Gäste ausgeblendet: Amt und Jahre bleiben, Name, Konto und Foto nicht
+            if ($user !== null && $this->app->guestHidden()->hiddenFrom($viewer, $user->id)) {
+                return ['name' => GuestHiddenService::label(), 'hidden' => true];
+            }
             $out = ['name' => $user !== null ? $user->name : $h['name']];
             // Konto und Foto: für Personen, deren Foto der Betrachter sehen darf (Mitgliederliste und Ehemalige,
             // dieselbe Regel wie beim Abrufen des Fotos: MemberPhotoService::visibility), sonst nur für die

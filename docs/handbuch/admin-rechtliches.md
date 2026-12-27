@@ -28,6 +28,7 @@ Tippe unten auf **Verwaltung**, dann auf **Einstellungen** und auf **Impressum u
 - Die Links stehen auf der Anmeldeseite, unten im Konto und unten in der Hilfe. Sie öffnen sich in einem neuen Fenster.
 - Solange einer der Links fehlt, ist die Zeile **Impressum und Datenschutz** unter [Zustand und Updates](seite:admin-zustand) gelb.
 - Die App schreibt kein Impressum und keine Datenschutzerklärung für euch. Was darin stehen muss, klärt eure Kompanie, am besten mit einer Fachanwältin oder einem Datenschutzberater. Diese Hilfe ist keine Rechtsberatung.
+- Namen und Fotos sind mit den Bereichen {bereich.directory} und {bereich.offices} öffentlich, solange Gäste sie sehen dürfen. Möchte eine Person das nicht oder nicht mehr, blendet ihr sie auf ihrer Seite mit **Für Gäste ausblenden** aus (siehe [Seite eines Mitglieds](seite:mitglied-uebersicht)).
 
 ### Was die App an Daten verarbeitet
 Für eure Datenschutzerklärung: Je nachdem, welche Bereiche ihr eingeschaltet habt, verarbeitet die App unter anderem

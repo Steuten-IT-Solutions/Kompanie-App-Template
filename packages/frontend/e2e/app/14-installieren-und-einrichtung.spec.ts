@@ -267,6 +267,47 @@ test('Admin sieht Zustand, Updates und lädt eine Sicherung herunter', async ({ 
   await shot(page, '19-wartung');
 });
 
+test('Zustand der App: Galerie nennt den Grund und führt zur aufgeklappten Liste der Dateien', async ({ page }) => {
+  // Antworten nur ergänzt: Die Testdaten haben keine Dateien, die sich nicht laden ließen.
+  const text = '1 Video hat ein Format, das die App nicht abspielen kann (nur MP4 und WebM).';
+  const api = (path: string) => (url: URL) => decodeURIComponent(url.href).includes(path);
+  await page.context().route(api('/admin/status'), async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    const link = { link: 'einstellungen/galerie/nicht-geladen', link_label: 'Betroffene Dateien anzeigen' };
+    body.items = body.items.map((i: { key: string }) => (i.key === 'gallery' ? { ...i, level: 'warn', text, ...link } : i));
+    await route.fulfill({ response: res, json: body });
+  });
+  await page.context().route(api('/admin/settings'), async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    body.gallery.status.failed = 1;
+    await route.fulfill({ response: res, json: body });
+  });
+  const photo = { id: 1, name: 'umzug.avi', album: '2009 · Umzug', intern: false, attempts: 5, unsupported: true };
+  const failed = {
+    ...photo,
+    error: 'Videoformat nicht unterstützt (nur MP4 und WebM).',
+    drive_url: 'https://drive.google.com/file/d/X/view',
+  };
+  await page.context().route(api('/admin/gallery/failed'), (route) => route.fulfill({ json: { photos: [failed], total: 1 } }));
+
+  await login(page, 'admin', ADMIN_PASSWORD);
+  await page.goto('/app/#/einstellungen/zustand');
+  const item = page.locator('.status-item.status-warn', { hasText: text });
+  await expect(item).toBeVisible();
+  await shot(page, '19-zustand-galerie');
+  await item.getByRole('link', { name: 'Betroffene Dateien anzeigen' }).click();
+  const list = page.locator('.gallery-failed');
+  await expect(list.getByText('umzug.avi')).toBeInViewport();
+  await expect(list.getByText('1 Datei ließ sich nicht laden – anzeigen')).toBeInViewport();
+  await shot(page, '19-galerie-nicht-geladen');
+  // Zuklappen geht weiter
+  await list.locator('summary').click();
+  await expect(list.getByText('umzug.avi')).toBeHidden();
+  await page.context().unrouteAll({ behavior: 'ignoreErrors' });
+});
+
 test('Impressum und Datenschutz: Admin trägt die Links ein, alle sehen sie (Anmeldung, Hilfe, Konto), Ampel wird grün', async ({
   page,
   browser,

@@ -608,6 +608,30 @@ paths:
               schema: { $ref: '#/components/schemas/TileLayoutResponse' }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
+  /me/account/delete:
+    post:
+      tags: [Eigene Daten]
+      summary: Eigenes Konto löschen
+      description: |
+        Beendet alle Sitzungen und löscht Anmeldung, E-Mail-Adresse, Einstellungen und alle persönlichen Angaben. Mitglieder
+        werden vorher als ausgetreten eingetragen; für die Chronik bleiben Name, Eintrag als ehemalig, Ämter, Punkte,
+        Dienstgrad, Titel, Foto und Eintrittsjahr. Gäste, die nie Mitglied waren, werden ganz entfernt. WordPress: Der Benutzer
+        der Webseite bleibt, Administratoren der Webseite können sich hier nicht löschen (403). Der letzte Admin → 400.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password]
+              properties:
+                current_password: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Deleted' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
   /me/password:
     post:
       tags: [Eigene Daten]
@@ -4248,7 +4272,7 @@ paths:
         Nur für Mitglieder (Recht `member`; Gäste und Anwärter → 403) und nur die Geburtstage von Mitgliedern, die
         „Anderen Mitgliedern zeigen“ eingeschaltet haben. Sortiert nach `days_until` (heute = 0, „heute“ in der Zeitzone
         der Kompanie), dann Name. Das Geburtsjahr steht nie in der Antwort; `age` nur mit Jahr und „Alter anzeigen“.
-        Der 29.02. gilt in Jahren ohne Schalttag am 28.02.
+        Der 29.02. gilt in Jahren ohne Schalttag am 28.02. Für Gäste ausgeblendete Personen fehlen bei Gästen.
       x-capability: view_birthdays
       parameters:
         - name: days
@@ -5724,6 +5748,7 @@ paths:
       description: |
         Bereich `companies` aus → 403 `feature_disabled`. Ohne Anmeldung die Rechte der Rolle guest. `members` und
         `member_count` nur mit Bereich Mitgliederliste und Recht view_directory, `member_ids` nur mit view_company_members (`manage_companies` setzt es voraus).
+        Für Gäste ausgeblendete Personen fehlen bei Gästen, auch in `member_count`.
       x-capability: 'view_companies oder view_company_members'
       responses:
         '200':
@@ -5920,7 +5945,7 @@ paths:
     get:
       tags: [Seiten]
       summary: Eigene Seiten, die die Person lesen darf, in ihrer Reihenfolge (Issue #287)
-      description: 'Ohne Text. public für alle, auch ohne Anmeldung; members mit view_board; mit manage_pages alle. Bereich `pages` aus → 403 `feature_disabled`.'
+      description: 'Ohne Text. public für alle, auch ohne Anmeldung; members mit view_board; mit manage_pages alle, auch Entwürfe und Seiten nur für die Webseite. Bereich `pages` aus → 403 `feature_disabled`.'
       responses:
         '200':
           description: OK
@@ -5946,6 +5971,8 @@ paths:
               properties:
                 title: { type: string, maxLength: 100 }
                 audience: { type: string, enum: [public, members], default: members }
+                in_app: { type: boolean, default: true, description: 'false: nur auf der Webseite, kein Punkt der Navigation (nur mit audience public; ohne Bereich `website` ohne Wirkung)' }
+                draft: { type: boolean, default: false, description: 'true: als Entwurf anlegen, noch nicht veröffentlichen' }
                 blocks:
                   {
                     type: array,
@@ -6010,6 +6037,11 @@ paths:
           required: false
           schema: { type: string, enum: ['1'] }
           description: 'Nur mit manage_pages, zum Bearbeiten: die deutsche Fassung und dazu translations (alle Fassungen der weiteren Sprachen).'
+        - name: draft
+          in: query
+          required: false
+          schema: { type: string, enum: ['1', 'true'] }
+          description: 'Nur mit manage_pages: der Entwurf, wenn es einen gibt, sonst die veröffentlichte Fassung. Bei nicht veröffentlichten Seiten kommt immer der Entwurf.'
       responses:
         '200':
           description: OK
@@ -6021,7 +6053,14 @@ paths:
     patch:
       tags: [Seiten]
       summary: Titel, Zielgruppe oder Text ändern
-      description: 'Mit updated_at (Stand, den die App geladen hat): 409 `conflict`, wenn jemand dazwischen gespeichert hat. Bilder, die nicht mehr im Text stehen, werden gelöscht.'
+      description: |
+        Mit updated_at (Stand, den die App geladen hat): 409 `conflict`, wenn jemand dazwischen gespeichert hat. Bilder, die
+        in keiner Fassung mehr stehen, werden gelöscht.
+
+        `draft: true` merkt die Angaben als Entwurf, die veröffentlichte Fassung bleibt; `draft: false` verwirft ihn.
+        `published: true` veröffentlicht den Entwurf samt Angaben, `published: false` zieht die Seite zurück (sie wird ein
+        Entwurf; geht nicht, solange es daneben einen gibt). Ohne beides ändert sich die veröffentlichte Fassung, bei nicht
+        veröffentlichten Seiten der Entwurf.
       x-capability: manage_pages
       requestBody:
         required: true
@@ -6032,6 +6071,9 @@ paths:
               properties:
                 title: { type: string, maxLength: 100 }
                 audience: { type: string, enum: [public, members] }
+                in_app: { type: boolean, description: 'wie bei POST' }
+                draft: { type: boolean }
+                published: { type: boolean }
                 blocks: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/Block' }, description: 'wie bei POST' }
                 body: { type: string, description: 'Für ältere Apps, wie bei POST' }
                 updated_at: { type: string, format: date-time }
@@ -6061,11 +6103,15 @@ paths:
   /admin/website:
     get:
       tags: [Webseite]
-      summary: Startseite und Einstiegsdatei der Webseite
+      summary: Seiten, Menü und Einstiegsdatei der Webseite
       description: |
         Issue #273. Die Webseite liegt im Ordner über der App (eigenständige Version, Einstiegsdatei index.php) und zeigt
-        als Startseite eine eigene Seite mit audience public, so wie Gäste sie sehen. Unter WordPress und mit Bereich
-        `website` aus → 403 `feature_disabled`.
+        eigene Seiten mit audience public, so wie Gäste sie sehen: eine als Startseite, die anderen unter eigener Adresse.
+        Erst wenn Impressum und Datenschutzerklärung da sind (Seite oder Link aus den Einstellungen), gehen andere Seiten
+        online. In einer weiteren Sprache der App gibt es eine Seite, sobald ihr Titel übersetzt ist (`translations` der Seite),
+        unter `/en/<slug>`; die Sprache geht online, wenn Startseite, Impressum und Datenschutzerklärung dort eine Fassung haben
+        (oder der Link aus den Einstellungen gilt). Auch die Neuigkeiten und die öffentlichen Termine können auf die Webseite
+        (`areas`), wenn Gäste sie sehen dürfen: als Liste unter `/<slug>` und je Eintrag unter `/<slug>/<id>-<titel>`. Unter WordPress und mit Bereich `website` aus → 403 `feature_disabled`.
       x-capability: manage_website
       responses:
         '200':
@@ -6077,7 +6123,8 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
     patch:
       tags: [Webseite]
-      summary: Startseite wählen
+      summary: Startseite, Seiten mit Adresse und Menü, Impressum und Datenschutz wählen
+      description: Jedes Feld optional. Startseite, Impressum und Datenschutz kommen von selbst zu den Seiten der Webseite dazu.
       x-capability: manage_website
       requestBody:
         required: true
@@ -6089,6 +6136,29 @@ paths:
                 home_page_id:
                   type: [integer, 'null']
                   description: 'Eigene Seite mit audience public; null = keine Startseite (die Webseite zeigt einen Hinweis mit dem Weg zur App)'
+                imprint_page_id: { type: [integer, 'null'], description: 'Seite mit dem Impressum (audience public); null = Link aus den Einstellungen' }
+                privacy_page_id:
+                  { type: [integer, 'null'], description: 'Seite mit der Datenschutzerklärung (audience public); null = Link aus den Einstellungen' }
+                pages:
+                  type: array
+                  maxItems: 100
+                  description: 'Alle Seiten der Webseite in der Reihenfolge des Menüs (ersetzt die bisherige Liste); neue nur mit audience public'
+                  items:
+                    type: object
+                    required: [id]
+                    properties:
+                      id: { type: integer, description: 'Eigene Seite, -1 für die Neuigkeiten oder -2 für die Termine der App' }
+                      slug:
+                        type: string
+                        maxLength: 60
+                        description: 'Teil der Adresse: a–z, 0–9 und einzelne Bindestriche, je Seite ein eigener; leer oder ohne: aus dem Titel'
+                      menu: { type: boolean, default: false, description: Im Menü zeigen }
+                      index: { type: [boolean, 'null'], default: null, description: 'Dürfen Suchmaschinen die Seite aufnehmen? null: ja, außer sie zeigt Ansprechpartner' }
+                      slugs:
+                        type: object
+                        additionalProperties: { type: string, maxLength: 60 }
+                        description: 'Adresse je eingeschalteter weiterer Sprache, z. B. {"en": "about-us"} für /en/about-us; leer: aus dem übersetzten Titel; ohne Angabe bleibt sie'
+                header_image: { type: [string, 'null'], description: 'Kopfbild der Startseite: uid aus POST /rich-images; null entfernt es' }
       responses:
         '200':
           description: Neuer Stand
@@ -6104,7 +6174,8 @@ paths:
       summary: Einstiegsdatei der Webseite anlegen
       description: |
         Legt index.php im Ordner über der App an (nur bei entry.state missing oder outdated). Eine andere Startseite im
-        Ordner (index.php, index.html …) ersetzt die App nie → 409 `conflict`.
+        Ordner (index.php, index.html …) ersetzt die App nie → 409 `conflict`. Richtet danach gleich kurze Adressen ein, soweit
+        der Server es kann (wie POST /admin/website/addresses).
       x-capability: manage_website
       responses:
         '200':
@@ -6115,6 +6186,23 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
+  /admin/website/addresses:
+    post:
+      tags: [Webseite]
+      summary: Kurze Adressen der Webseite einrichten und prüfen
+      description: |
+        Kurz heißt /ueber-uns statt /?page=ueber-uns. Legt die Regeln (.htaccess im Ordner über der App) nur an, wenn es dort
+        noch keine Datei .htaccess gibt, und prüft mit einem Aufruf der eigenen Adresse, ob sie wirken; sonst nimmt die App sie
+        wieder weg und die langen Adressen gelten weiter.
+      x-capability: manage_website
+      responses:
+        '200':
+          description: Neuer Stand (addresses.short)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WebsiteSettings' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
   /sponsors:
     get:
       tags: [Sponsoren]
@@ -6503,7 +6591,8 @@ paths:
         eigenen Rollen nur mit dem internen Kalender), keine Gast-Konten. Nur Namen und Foto, mit Bereich Dienstgrade auch
         den Dienstgrad, mit Bereich Titel die Titel; nie Rollen, Punkte, Strafen oder Kontodaten. Geburtstag (mit Bereich
         Geburtstage) nur, soweit die Person ihn dem Betrachter zeigt (`ProfileVisibility`), sonst null. Eintritt für alle.
-        Sortiert nach Anzeigename. Bereich aus → 403 `feature_disabled`.
+        Sortiert nach Anzeigename. Für Gäste ausgeblendete Personen (`PUT /members/{id}/guest-hidden`) fehlen bei Gästen.
+        Bereich aus → 403 `feature_disabled`.
       security: []
       responses:
         '200':
@@ -6523,7 +6612,7 @@ paths:
       description: |
         Gleiche Rechte wie `GET /directory` (öffentlich, Issue #112). Anzahl der Personen dieser Liste je Gruppe wie im
         Zähler der Anwesenheit (Einstellungen → Rollen, `GET /attendance/groups`), ohne Gäste. Nur die Summen, keine Rolle
-        je Person; Gruppen ohne Personen fehlen.
+        je Person; Gruppen ohne Personen fehlen. Für Gäste ohne die für sie ausgeblendeten Personen.
       security: []
       responses:
         '200':
@@ -6550,7 +6639,7 @@ paths:
         Gleiche Rechte wie `GET /directory` (öffentlich, mit dem Bereich directory). Alle als ehemalig eingetragenen
         Personen (`GET /members/former`) mit denselben Angaben wie in der Mitgliederliste, dazu nur Gründungsmitglied,
         Eintritt und Ausscheiden (wie eingetragen: ganzes Datum oder nur das Jahr); nie der Grund, Punkte oder Strafen.
-        Ohne feste Reihenfolge.
+        Ohne feste Reihenfolge. Für Gäste ausgeblendete Personen fehlen bei Gästen.
         Bereich aus → 403 `feature_disabled`.
       security: []
       responses:
@@ -6572,7 +6661,8 @@ paths:
         Für alle, auch ohne Anmeldung. Ämter in der Reihenfolge ihrer Gruppen (ohne Gruppe zuletzt); Amtszeiten laufende
         zuerst, dann nach Beginn absteigend. Inhaber mit `user_id` und `photo_url` nur, wenn sie in der Mitgliederliste
         stehen oder ehemalig sind (Bereich directory); wer `manage_offices` hat, sieht alle Konten, jede Person ihr eigenes. `title_id` und
-        `linked_title` nur mit `manage_offices`. Bereich aus → 403 `feature_disabled`.
+        `linked_title` nur mit `manage_offices`. Für Gäste ausgeblendete Personen heißen bei Gästen „Nicht öffentlich“
+        (`hidden`). Bereich aus → 403 `feature_disabled`.
       security: []
       responses:
         '200':
@@ -7628,6 +7718,7 @@ paths:
                   description: Foto (optional), vorab geprüft wie bei `PUT /members/{id}/photo`
                   allOf:
                     - $ref: '#/components/schemas/PhotoFile'
+                guest_hidden: { type: boolean, description: 'Für Gäste ausblenden (wie `PUT /members/{id}/guest-hidden`)' }
       responses:
         '201':
           description: Angelegt
@@ -7903,8 +7994,9 @@ paths:
       summary: Persönliche Angaben einer Person ändern (E-Mail, Handynummer, Adresse)
       description: |
         Für alle Konten, auch Admins und Ehemalige. Eine andere E-Mail-Adresse nur mit den Grenzen der Kontoverwaltung
-        (`GET /members/{id}/account`), denn über sie lässt sich bei WordPress das Passwort zurücksetzen; die eigene nur
-        mit `current_password`. Felder, die fehlen, bleiben. Erst wird alles geprüft. Das Geburtsdatum über
+        (`GET /members/{id}/account`) und bei Personen, die sich anmelden können, nur mit `create_users` (sonst 403),
+        denn über sie lässt sich das Passwort zurücksetzen; die eigene nur mit `current_password`. In der eigenständigen
+        Version bekommt die bisherige Adresse einen Hinweis. Felder, die fehlen, bleiben. Erst wird alles geprüft. Das Geburtsdatum über
         `PUT /members/{id}/birthday`.
       x-capability: manage_personal
       requestBody:
@@ -8065,6 +8157,73 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
 
+  /members/{id}/guest-hidden:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      tags: [Verwaltung]
+      summary: Eine Person für Gäste ausblenden oder wieder zeigen
+      description: |
+        Gäste (ohne Anmeldung oder mit einem Konto, das weder Mitglied noch Anwärter ist und kein Recht der Verwaltung hat)
+        sehen eine ausgeblendete Person nicht: nicht in `/directory`, `/directory/former`, `/directory/counts` und
+        `/companies`, nicht mit Foto. Bei Ämtern, Brett und Umfragen steht „Nicht öffentlich“ statt des Namens. Ohne Eintrag
+        ist jede Person zu sehen. Wer kein Admin ist, nur bei Konten, die er verwalten darf (wie `PUT /members/{id}/photo`).
+      x-capability: create_users (bei Ehemaligen auch manage_former)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hidden]
+              properties:
+                hidden: { type: boolean, description: 'true: für Gäste ausblenden' }
+      responses:
+        '200':
+          description: Gespeichert
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [guest_hidden]
+                properties:
+                  guest_hidden: { type: boolean }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /members/guest-hidden:
+    put:
+      tags: [Verwaltung]
+      summary: Mehrere Personen auf einmal für Gäste ausblenden oder wieder zeigen
+      description: |
+        Wie `PUT /members/{id}/guest-hidden` für höchstens 500 Personen. Erst werden alle geprüft; darf die Person eine davon
+        nicht ändern, wird keine geändert.
+      x-capability: create_users (bei Ehemaligen auch manage_former)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids, hidden]
+              properties:
+                ids: { type: array, minItems: 1, maxItems: 500, items: { type: integer } }
+                hidden: { type: boolean, description: 'true: für Gäste ausblenden' }
+      responses:
+        '200':
+          description: Gespeichert
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [updated]
+                properties:
+                  updated: { type: integer, description: Anzahl der Personen }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
   /members/{id}/birthday:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -8171,6 +8330,7 @@ paths:
                     Ohne Zugang anlegen (z. B. für Chroniken): gewöhnliches Konto mit einem Passwort, das niemand erfährt; kein
                     Startpasswort in der Antwort. Zugang später mit `POST /members/{id}/password` oder beim Freigeben einer
                     Anfrage (`POST /registrations/{id}/approve` mit `user_id`).
+                guest_hidden: { type: boolean, description: 'Für Gäste ausblenden (wie `PUT /members/{id}/guest-hidden`)' }
       responses:
         '201':
           description: Angelegt
@@ -8291,6 +8451,8 @@ paths:
                   description: Kompanien statt der aus der Anfrage (alle der Liste, auch ehemalige); anders als in der Anfrage nur mit manage_companies
                   type: array
                   items: { type: integer }
+                guest_hidden:
+                  { type: boolean, description: 'true: für Gäste ausblenden; false ändert nichts (auch nicht bei user_id)' }
       responses:
         '200':
           description: Freigegeben
@@ -8403,6 +8565,7 @@ paths:
                       birthday: { $ref: '#/components/schemas/BirthdayString' }
                       photo: { $ref: '#/components/schemas/PhotoFile' }
                       no_access: { type: boolean, description: 'Ohne Zugang anlegen wie bei `POST /users`; kein Startpasswort' }
+                      guest_hidden: { type: boolean, description: 'Für Gäste ausblenden wie bei `POST /users`' }
       responses:
         '201':
           description: Ergebnis je Person (angelegt mit Startpasswort bzw. ohne Zugang oder mit Grund nicht)
@@ -8946,6 +9109,18 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
   /admin/changes/settings:
+    get:
+      tags: [Einstellungen]
+      summary: Änderungsprotokoll – ein oder aus und Frist
+      x-capability: manage_settings
+      responses:
+        '200':
+          description: Stand
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChangeLogSettings' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
     put:
       tags: [Einstellungen]
       summary: Änderungsprotokoll ein- oder ausschalten, Frist ändern
@@ -9954,6 +10129,8 @@ paths:
                         label: { type: string }
                         level: { type: string, enum: [ok, warn, error, off] }
                         text: { type: string }
+                        link: { type: string, description: 'Seite der App, auf der es weitergeht, ohne „#/“ (z. B. einstellungen/galerie/nicht-geladen); fehlt sonst' }
+                        link_label: { type: string, description: Text des Verweises; nur mit link }
                   support: { type: string, description: Kontakt für Hilfe (E-Mail oder Webadresse), sonst leer }
                   updates: { $ref: '#/components/schemas/UpdateStatus' }
                   statusReports:
@@ -10627,9 +10804,9 @@ paths:
       summary: Aufbewahrungsfrist für Ehemalige – Stand mit Vorschau
       description: |
         Mit Frist (years > 0) löscht eine tägliche Aufgabe bei Ehemaligen so viele Jahre nach dem Ausscheiden die
-        persönlichen Angaben (Kontaktdaten, Anmeldung, Geburtstag, Strafen, Anwesenheiten, Umfragen, Push, Signatur,
-        Einstellungen, Nutzungsauswertung); Name, Eintrag als ehemalig, Ämter, Punkte, Dienstgrad, Titel, Foto und
-        Eintrittsjahr bleiben als Chronik. Stichtag: Datum des Ausscheidens (nur Jahr: 31.12.), ohne Datum der Tag des
+        persönlichen Angaben (Anschrift, Handynummer, Geburtstag, Strafen, Anwesenheiten, Umfragen, Signatur,
+        Nutzungsauswertung); Name, Eintrag als ehemalig, Ämter, Punkte, Dienstgrad, Titel, Foto und Eintrittsjahr
+        bleiben als Chronik. Das Konto (Anmeldung, E-Mail-Adresse, Einstellungen, Benachrichtigungen) bleibt. Stichtag: Datum des Ausscheidens (nur Jahr: 31.12.), ohne Datum der Tag des
         Eintragens.
         `due`: beim nächsten Lauf fällig, `soon`: in den nächsten 30 Tagen.
       x-capability: manage_settings
@@ -11403,7 +11580,7 @@ components:
             description: 'Inhalt aus Blöcken, nur die für die Person sichtbaren (members-Blöcke nur mit view_board bzw. view_board_history). Ältere Nachrichten: ein Textblock aus text.',
           }
         excerpt: { type: string, description: 'Reiner Textauszug aller sichtbaren Blöcke' }
-        author_name: { type: [string, 'null'], description: '„gelöschtes Konto“, wenn das Konto des Verfassers gelöscht wurde' }
+        author_name: { type: [string, 'null'], description: '„gelöschtes Konto“, wenn das Konto des Verfassers gelöscht wurde; „Nicht öffentlich“ für Gäste, wenn er für sie ausgeblendet ist' }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time, description: 'Wechselt, wenn sich Titel, Inhalt oder Anhänge ändern' }
         expires_at: { type: string, format: date-time, description: 'Sichtbar bis (UTC); standardmäßig 24 Stunden nach created_at' }
@@ -13841,6 +14018,12 @@ components:
         no_access:
           description: 'Mitglied ohne Zugang (meldet sich noch nicht an, z. B. für Chroniken angelegt); nur mit Recht view_accounts, auch in GET /members/{id}'
           type: boolean
+        guest_hidden:
+          description: 'Für Gäste ausgeblendet; nur mit Recht view_accounts, in GET /members/{id} auch mit manage_former'
+          type: boolean
+        email_editable:
+          description: 'Darf die anfragende Person die E-Mail-Adresse mit `PUT /members/{id}/personal` ändern; nur in GET /members/{id} mit view_personal'
+          type: boolean
         second_factor: { type: boolean, description: 'Zweiter Faktor eingerichtet; nur in GET /members/{id} für Admins (eigenständige Version)' }
 
     DirectoryEntry:
@@ -14044,7 +14227,7 @@ components:
         personal_deleted:
           {
             type: boolean,
-            description: 'Persönliche Angaben nach Ablauf der Aufbewahrungsfrist gelöscht (eigenständige Version: auch Benutzername und E-Mail-Adresse; WordPress: der Benutzer der Webseite bleibt)',
+            description: 'Persönliche Angaben nach Ablauf der Aufbewahrungsfrist gelöscht; das Konto (Anmeldung, E-Mail-Adresse, Einstellungen) bleibt',
           }
 
     FormerRetentionPerson:
@@ -14068,6 +14251,7 @@ components:
             photo_url: { type: [string, 'null'] }
             points: { type: [number, 'null'] }
             open_cents: { type: [integer, 'null'] }
+            guest_hidden: { type: boolean, description: 'Für Gäste ausgeblendet; nur in GET /members/former' }
 
     FormerImportResult:
       type: object
@@ -14871,6 +15055,11 @@ components:
       required: [name]
       properties:
         name: { type: string, description: 'Anzeigename des Kontos, sonst der gespeicherte Name (auch nach dem Löschen des Kontos)' }
+        hidden:
+          type: boolean
+          description: >-
+            Nur für Gäste und nur, wenn die Person für Gäste ausgeblendet ist: `name` ist dann „Nicht öffentlich“, die übrigen
+            Angaben zur Person fehlen
         user_id: { type: integer, description: 'Nur bei Personen der Mitgliederliste, für manage_offices und das eigene Konto' }
         photo_url: { $ref: '#/components/schemas/PhotoUrl' }
         image_uid:
@@ -15062,21 +15251,122 @@ components:
 
     WebsiteSettings:
       type: object
-      required: [home_page_id, home_page_title, home_page_missing, pages, pages_enabled, url, entry]
+      required:
+        [
+          home_page_id,
+          home_page_title,
+          home_page_missing,
+          pages,
+          areas,
+          pages_enabled,
+          site_pages,
+          languages,
+          header_image,
+          imprint_page_id,
+          privacy_page_id,
+          legal,
+          url,
+          addresses,
+          entry,
+        ]
       properties:
         home_page_id: { type: [integer, 'null'] }
         home_page_title: { type: [string, 'null'] }
-        home_page_missing: { type: boolean, description: 'Startseite gewählt, aber gelöscht oder nicht mehr für alle sichtbar' }
+        home_page_missing: { type: boolean, description: 'Startseite gewählt, aber gelöscht, ein Entwurf oder nicht mehr für alle sichtbar' }
         pages:
           type: array
-          description: Seiten, die Startseite sein können (audience public), in ihrer Reihenfolge
+          description: Eigene Seiten, die auf die Webseite können (veröffentlicht, audience public), in ihrer Reihenfolge
           items:
             type: object
-            required: [id, title]
+            required: [id, title, indexed]
             properties:
               id: { type: integer }
               title: { type: string }
+              indexed: { type: boolean, description: 'Nähmen Suchmaschinen sie ohne eigene Wahl auf? false bei Ansprechpartnern' }
+        areas:
+          type: array
+          description: Neuigkeiten und öffentliche Termine der App, die ebenfalls als Seite auf die Webseite können (Liste und je Eintrag eine Seite)
+          items:
+            type: object
+            required: [id, kind, title, visible]
+            properties:
+              id: { type: integer, enum: [-1, -2], description: 'Feste Kennung in pages: -1 Neuigkeiten, -2 Termine' }
+              kind: { type: string, enum: [news, events] }
+              title: { type: string }
+              visible: { type: boolean, description: 'Bereich an und für Gäste sichtbar; sonst fehlt die Seite auf der Webseite' }
+        header_image:
+          type: [object, 'null']
+          description: Kopfbild der Startseite
+          required: [uid, url, width, height]
+          properties:
+            uid: { type: string }
+            url: { type: string }
+            width: { type: integer }
+            height: { type: integer }
         pages_enabled: { type: boolean, description: Bereich pages an }
+        site_pages:
+          type: array
+          description: Seiten der Webseite in der Reihenfolge des Menüs
+          items:
+            type: object
+            required: [kind, id, title, slug, menu, index, indexed, public, published, home, url, versions]
+            properties:
+              kind: { type: string, enum: [page, news, events], description: 'page: eigene Seite; sonst eine Liste der App (areas)' }
+              id: { type: integer }
+              title: { type: string }
+              slug: { type: string, description: 'Teil der Adresse, z. B. ueber-uns; bei der Startseite ohne Wirkung' }
+              menu: { type: boolean, description: Im Menü }
+              index: { type: [boolean, 'null'], description: 'Eigene Wahl für Suchmaschinen; null: von selbst' }
+              indexed: { type: boolean, description: 'false: die Seite trägt noindex' }
+              public: { type: boolean, description: 'false: nur für Mitglieder, nicht veröffentlicht oder (bei areas) für Gäste nicht sichtbar, fehlt deshalb auf der Webseite' }
+              published: { type: boolean, description: 'false: ein Entwurf' }
+              home: { type: boolean }
+              url: { type: string }
+              versions:
+                type: object
+                description: Fassungen in weiteren Sprachen (Sprache => Fassung), sobald der Titel übersetzt ist
+                additionalProperties:
+                  type: object
+                  required: [title, slug, url, partly]
+                  properties:
+                    title: { type: string }
+                    slug: { type: string, description: 'Teil der Adresse hinter der Sprache, z. B. about-us für /en/about-us' }
+                    url: { type: string }
+                    partly: { type: boolean, description: 'Es fehlen noch Texte; die Webseite zeigt sie in der Basissprache' }
+        languages:
+          type: array
+          description: Eingeschaltete weitere Sprachen der App und ob die Webseite dort online ist
+          items:
+            type: object
+            required: [locale, online, missing, url]
+            properties:
+              locale: { type: string, examples: [en] }
+              online: { type: boolean }
+              missing:
+                type: array
+                description: 'Was dort noch keine Fassung hat; solange es etwas gibt, ist die Sprache nicht online'
+                items: { type: string, enum: [home, imprint, privacy] }
+              url: { type: string, description: Startseite in dieser Sprache }
+        imprint_page_id: { type: [integer, 'null'], description: 'null: der Link aus den Einstellungen gilt' }
+        privacy_page_id: { type: [integer, 'null'], description: 'null: der Link aus den Einstellungen gilt' }
+        legal:
+          type: object
+          required: [imprint_url, privacy_url, online, message]
+          properties:
+            imprint_url: { type: [string, 'null'] }
+            privacy_url: { type: [string, 'null'] }
+            online: { type: boolean, description: 'Impressum und Datenschutzerklärung sind da; sonst zeigt die Webseite nur einen Hinweis' }
+            message: { type: [string, 'null'], description: 'Was fehlt' }
+        addresses:
+          type: object
+          required: [short, state, content]
+          properties:
+            short: { type: boolean, description: 'Kurze Adressen (/ueber-uns) gehen; sonst /?page=ueber-uns' }
+            state:
+              type: string
+              enum: [installed, missing, outdated, other, not_writable, root]
+              description: 'Regeln (.htaccess): installed: da; missing: fehlen, anlegbar; outdated: von einer älteren Version angelegt, werden ersetzt; other: andere .htaccess im Ordner, wird nie geändert; not_writable: Ordner nicht beschreibbar; root: App liegt nicht in einem eigenen Ordner'
+            content: { type: string, description: 'Die Regeln (zum Eintragen von Hand)' }
         url: { type: [string, 'null'], description: 'Adresse der Webseite; null, wenn die App nicht in einem eigenen Ordner liegt' }
         entry:
           type: object
@@ -15104,6 +15394,9 @@ components:
           }
         updated_at: { type: string, format: date-time, description: 'Nur mit manage_pages: Stand der Seite (für PATCH mitschicken)' }
         updated_by_name: { type: [string, 'null'], description: 'Nur mit manage_pages: wer zuletzt gespeichert hat' }
+        published: { type: boolean, description: 'Nur mit manage_pages: false = noch nie veröffentlicht oder zurückgezogen, nur mit manage_pages sichtbar' }
+        draft: { type: boolean, description: 'Nur mit manage_pages: Es gibt einen Entwurf' }
+        in_app: { type: boolean, description: 'Nur mit manage_pages: false = nur auf der Webseite, kein Punkt der Navigation' }
         title_i18n:
           type: object
           additionalProperties: { type: string }
@@ -15156,6 +15449,7 @@ components:
         - $ref: '#/components/schemas/BlockCountdown'
         - $ref: '#/components/schemas/BlockButton'
         - $ref: '#/components/schemas/BlockEvents'
+        - $ref: '#/components/schemas/BlockNews'
         - $ref: '#/components/schemas/BlockContacts'
         - $ref: '#/components/schemas/BlockNotice'
         - $ref: '#/components/schemas/BlockDivider'
@@ -15174,6 +15468,7 @@ components:
           countdown: '#/components/schemas/BlockCountdown'
           button: '#/components/schemas/BlockButton'
           events: '#/components/schemas/BlockEvents'
+          news: '#/components/schemas/BlockNews'
           contacts: '#/components/schemas/BlockContacts'
           notice: '#/components/schemas/BlockNotice'
           divider: '#/components/schemas/BlockDivider'
@@ -15348,6 +15643,27 @@ components:
                   start: { type: string, description: 'Wie bei GET /events (ganztägig: Datum; Ende exklusiv)' }
                   end: { type: string }
                   location: { type: string }
+    BlockNews:
+      allOf:
+        - $ref: '#/components/schemas/BlockBase'
+        - type: object
+          properties:
+            type: { type: string, const: news }
+            title: { type: string, maxLength: 100, description: Überschrift (optional) }
+            count: { type: integer, minimum: 1, maximum: 10, default: 3, description: Wie viele der neuesten Beiträge }
+            news:
+              type: array
+              readOnly: true
+              description: 'Nur in Antworten: die neuesten count Beiträge; leer, wenn die Person keine News sehen darf (view_news) oder eine fremde Quelle gerade nicht erreichbar ist. Ist der Bereich News aus, fehlt der Block (außer für die Pflege).'
+              items:
+                type: object
+                properties:
+                  id: { type: string, description: 'Für GET /news/{id}' }
+                  title: { type: string }
+                  date: { type: string, format: date-time }
+                  excerpt: { type: string }
+                  image: { type: [string, 'null'] }
+                  link: { type: string, description: 'Original auf der fremden Webseite, leer bei Beiträgen aus der App' }
     BlockContacts:
       allOf:
         - $ref: '#/components/schemas/BlockBase'

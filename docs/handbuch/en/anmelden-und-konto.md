@@ -21,6 +21,7 @@ Your name and role are at the top. All sections below start collapsed, so you se
 - **Subscribe to calendar**: the app's events in your own calendar, see [Subscribe to the calendar](seite:kalender-abonnieren). The card is missing if calendar subscriptions are switched off or you see neither events nor work duties.
 - **Install app**: the instructions for getting the app onto your phone. The card is missing if you have opened the app already installed.
 - **Change password**: set a new password.
+- **Delete account**: delete your account yourself, for good.
 - **Log out**: log out on this device.
 
 ## Step by step
@@ -74,6 +75,16 @@ If you do not recognise a device, log it out and then change your password. The 
 ### Download your data
 1. In the **My details** card, tap **Download my data**.
 2. The browser saves a file `meine-daten-<date>.json` with everything the app has stored about you: account, roles, birthday, photo and your entries (e.g. {bereich.points}, attendance, answers in polls). This is your right of access under the GDPR (Art. 15).
+
+### Delete your account
+Only you delete your account; the app never deletes it by itself, not even after you leave.
+1. Expand the **Delete account** section and read what is deleted and what stays.
+2. If you want a copy of your data first, download it under **My details**.
+3. Enter your **Current password** and tap **Delete account**. Confirm the question. This cannot be undone.
+
+Your username, password, email address, settings, notifications and personal details are deleted, e.g. address, mobile number, birthday, {bereich.penalties} and attendance. If you are a {rolle.member}, the app records you as having left as of today, and your current offices end. For the chronicle, your name, photo, joining and leaving dates, offices, {bereich.points}, {begriff.rank} and {bereich.titles} stay. If you do not want that either, contact {kompanie.name}. If you were never a {rolle.member}, your account disappears completely.
+
+> **For advanced users:** In the WordPress version, your website user (login and email address) stays. An administrator of the website deletes it. Website administrators cannot delete their account in the app.
 
 ### Log out
 1. Tap **Log out** at the very bottom.

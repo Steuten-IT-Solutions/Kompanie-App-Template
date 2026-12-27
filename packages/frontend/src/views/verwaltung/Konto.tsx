@@ -14,6 +14,7 @@ import { confirmNewAdmin, Credentials, NewAccountExtraRoles, NewAccountRole, val
 import { BirthdayFields, birthdayString, canEnterBirthdays, emptyBirthday, readBirthday } from '../../birthdays';
 import { PhotoPicker, type PreparedPhoto } from '../../memberPhoto';
 import { confirmAsk } from '../../ask';
+import { GuestHiddenField } from '../../guestHidden';
 import { t } from '../../i18n';
 import { canPoints, canRanks, sec } from './gemeinsam';
 
@@ -271,6 +272,7 @@ export function NewMember() {
   const [photo, setPhoto] = useState<PreparedPhoto | null>(null);
   // Ohne Zugang: z. B. für Chroniken und Ämter, wenn die Person sich (noch) nicht anmeldet.
   const [noAccess, setNoAccess] = useState(false);
+  const [guestHidden, setGuestHidden] = useState(false);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [created, setCreated] = useState<CreatedUser | null>(null);
@@ -298,6 +300,7 @@ export function NewMember() {
           ...(bday ? { birthday: birthdayString(bday) } : {}),
           ...(photo ? { photo: photo.file } : {}),
           ...(noAccess ? { no_access: true } : {}),
+          ...(guestHidden ? { guest_hidden: true } : {}),
         }),
       );
     } catch (err) {
@@ -358,6 +361,7 @@ export function NewMember() {
             setBirthday(emptyBirthday());
             setPhoto(null);
             setNoAccess(false);
+            setGuestHidden(false);
           }}
         >
           {t('Weiteres Mitglied')}
@@ -384,6 +388,7 @@ export function NewMember() {
         <input type="checkbox" checked={noAccess} onChange={(e) => setNoAccess(e.target.checked)} />
         {t('Ohne Zugang (meldet sich noch nicht an)')}
       </label>
+      <GuestHiddenField checked={guestHidden} onChange={setGuestHidden} />
       {!noAccess && (
         <label className="field">
           <span>{t('Benutzername (optional)')}</span>

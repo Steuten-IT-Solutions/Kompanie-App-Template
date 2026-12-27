@@ -204,32 +204,32 @@ final class CalendarFeedService
         $lines = [
             'BEGIN:VCALENDAR',
             'VERSION:2.0',
-            'PRODID:-//' . self::text($name) . '//Kompanie-App//' . strtoupper(I18n::locale()),
+            'PRODID:-//' . Ics::text($name) . '//Kompanie-App//' . strtoupper(I18n::locale()),
             'CALSCALE:GREGORIAN',
             'METHOD:PUBLISH',
-            'X-WR-CALNAME:' . self::text($name),
+            'X-WR-CALNAME:' . Ics::text($name),
             'X-WR-TIMEZONE:' . $this->app->time()->timezone()->getName(),
             'REFRESH-INTERVAL;VALUE=DURATION:' . self::REFRESH,
             'X-PUBLISHED-TTL:' . self::REFRESH,
         ];
         foreach ($events as $e) {
             $lines[] = 'BEGIN:VEVENT';
-            $lines[] = 'UID:' . self::text(self::key($e)) . '@' . $host;
+            $lines[] = 'UID:' . Ics::text(self::key($e)) . '@' . $host;
             $lines[] = 'DTSTAMP:' . $stamp;
-            $lines = array_merge($lines, $this->times($e));
-            $lines[] = 'SUMMARY:' . self::text((string) $e['title']);
+            $lines = array_merge($lines, Ics::times($e, $this->app->time()->timezone()));
+            $lines[] = 'SUMMARY:' . Ics::text((string) $e['title']);
             if (($e['location'] ?? '') !== '') {
-                $lines[] = 'LOCATION:' . self::text((string) $e['location']);
+                $lines[] = 'LOCATION:' . Ics::text((string) $e['location']);
             }
             $description = $this->description($e);
             if ($description !== '') {
-                $lines[] = 'DESCRIPTION:' . self::text($description);
+                $lines[] = 'DESCRIPTION:' . Ics::text($description);
             }
             $lines[] = 'URL:' . $this->eventLink($e);
             $lines[] = 'END:VEVENT';
         }
         $lines[] = 'END:VCALENDAR';
-        return implode("\r\n", array_map(self::fold(...), $lines)) . "\r\n";
+        return implode("\r\n", array_map(Ics::fold(...), $lines)) . "\r\n";
     }
 
     /**
@@ -374,34 +374,6 @@ final class CalendarFeedService
         return $this->app->env->appUrl() . '#/' . \KompanieApp\Core\Push\PushTriggers::eventRoute((string) $e['id']);
     }
 
-    /**
-     * DTSTART und DTEND: ganztägig als Datum (Ende ausschließlich, wie in der App), sonst in UTC.
-     *
-     * @param array<string, mixed> $e
-     * @return list<string>
-     */
-    private function times(array $e): array
-    {
-        $start = (string) $e['start'];
-        $end = (string) (($e['end'] ?? '') !== '' ? $e['end'] : $start);
-        if (($e['all_day'] ?? false) || strlen($start) === 10) {
-            $s = substr($start, 0, 10);
-            $last = substr($end, 0, 10);
-            if ($last <= $s) {
-                $last = (new \DateTimeImmutable($s))->modify('+1 day')->format('Y-m-d');
-            }
-            return ['DTSTART;VALUE=DATE:' . str_replace('-', '', $s), 'DTEND;VALUE=DATE:' . str_replace('-', '', $last)];
-        }
-        $tz = $this->app->time()->timezone();
-        $utc = new \DateTimeZone('UTC');
-        $s = (new \DateTimeImmutable($start, $tz))->setTimezone($utc);
-        $en = (new \DateTimeImmutable($end, $tz))->setTimezone($utc);
-        if ($en < $s) {
-            $en = $s;
-        }
-        return ['DTSTART:' . $s->format('Ymd\THis\Z'), 'DTEND:' . $en->format('Ymd\THis\Z')];
-    }
-
     private function generation(int $userId): int
     {
         $v = (new UserSettings($this->app->db))->get($userId, self::GENERATION);
@@ -478,35 +450,6 @@ final class CalendarFeedService
         } catch (\Exception) {
             return PHP_INT_MAX;
         }
-    }
-
-    /** Text für einen Wert in iCalendar: Backslash, Semikolon, Komma und Zeilenumbrüche maskiert. */
-    private static function text(string $s): string
-    {
-        $s = str_replace(["\r\n", "\r"], "\n", $s);
-        return str_replace(['\\', ';', ',', "\n"], ['\\\\', '\\;', '\\,', '\\n'], $s);
-    }
-
-    /** Zeilen über 75 Bytes falten (RFC 5545, 3.1), ohne ein UTF-8-Zeichen zu teilen. */
-    private static function fold(string $line): string
-    {
-        if (strlen($line) <= 75) {
-            return $line;
-        }
-        $out = '';
-        $len = 0;
-        $limit = 75;
-        foreach (mb_str_split($line, 1, 'UTF-8') as $ch) {
-            $b = strlen($ch);
-            if ($len + $b > $limit) {
-                $out .= "\r\n ";
-                $len = 1;
-                $limit = 75;
-            }
-            $out .= $ch;
-            $len += $b;
-        }
-        return $out;
     }
 
     private function archiveRepo(): CalendarArchiveRepository

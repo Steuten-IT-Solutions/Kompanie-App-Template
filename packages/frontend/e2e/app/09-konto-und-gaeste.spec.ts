@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { askOk } from '../ask';
 import {
   test,
   PASSWORD,
@@ -282,4 +283,38 @@ test('Geteilter Link: Gast meldet sich an und landet auf der Seite; Teilen-Knopf
   const shared = await page.evaluate(() => (window as unknown as { shared?: ShareData }).shared);
   expect(shared?.url).toMatch(/\/app\/#\/meins\/punkte$/);
   expect(shared?.title).toContain('Meins');
+});
+
+test('Eigenes Konto löschen: mit Passwort und Rückfrage, danach abgemeldet und als ausgetreten eingetragen', async ({ page }) => {
+  await login(page, 'admin', ADMIN_PASSWORD);
+  const last = `Selbstweg${Date.now() % 1000000}`;
+  const user = await page.evaluate(async (last) => {
+    const cfg = window.KOMPANIE_CONFIG!;
+    const res = await fetch(cfg.apiBase + 'users', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', [cfg.csrf.header]: cfg.csrf.token },
+      body: JSON.stringify({ first_name: 'Sina', last_name: last }),
+    });
+    return (await res.json()) as { id: number; username: string; password: string };
+  }, last);
+
+  await login(page, user.username, user.password);
+  await openKonto(page);
+  await kontoBereich(page, 'Konto löschen');
+  const card = page.locator('.delete-account-card');
+  await expect(card).toContainText('Für die Chronik bleiben');
+  await shot(page, 'konto-loeschen');
+  await card.getByLabel('Aktuelles Passwort').fill('falsch');
+  await card.locator('form').getByRole('button', { name: 'Konto löschen' }).click();
+  await askOk(page);
+  await expect(card.locator('.form-error')).toHaveText('Das aktuelle Passwort ist falsch.');
+  await card.getByLabel('Aktuelles Passwort').fill(user.password);
+  await card.locator('form').getByRole('button', { name: 'Konto löschen' }).click();
+  await askOk(page);
+  await expect(page.locator('.topbar').getByRole('button', { name: 'Login' })).toBeVisible();
+
+  await login(page, 'admin', ADMIN_PASSWORD);
+  await page.goto('/app/#/verwaltung/ehemalige');
+  await expect(page.locator('.row', { hasText: last })).toBeVisible();
 });

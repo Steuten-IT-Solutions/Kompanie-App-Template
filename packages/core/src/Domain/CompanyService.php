@@ -69,7 +69,7 @@ final class CompanyService
         $people = [];
         if ($directory && $assignments !== []) {
             // In der Reihenfolge der Mitgliederliste
-            foreach ($this->app->members()->directory() as $i => $m) {
+            foreach ($this->app->guestHidden()->filter($viewer, $this->app->members()->directory()) as $i => $m) {
                 $people[(int) $m['id']] = ['id' => (int) $m['id'], 'name' => (string) $m['name'], 'pos' => $i];
             }
         }

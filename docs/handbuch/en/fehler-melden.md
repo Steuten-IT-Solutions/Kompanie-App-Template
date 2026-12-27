@@ -49,7 +49,7 @@ If you have switched on notifications, you get one when your report is closed or
 
 Exactly what is listed under **Included automatically**: the page in the app where you tapped **?**, the app version, device and browser, your role (or “not logged in”), the time and the app’s last error message, if there was one. Plus your description and the screenshot. If you are logged in, the admins see your name. It only goes to the maintainers if you choose so.
 
-> Don’t write anything confidential in the report, e.g. no passwords. If the admins forward the report, the maintainers store it in a private GitHub repository.
+> Don’t write anything confidential in the report, e.g. no passwords. If the admins forward the report, the maintainers store it on their server and delete it no later than 30 days after it has been dealt with.
 
 ## Good to know
 

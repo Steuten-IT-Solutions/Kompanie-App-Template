@@ -593,7 +593,7 @@ final class PollService
                 'closed_at' => Time::utcToIso($p['closed_at']),
                 'created_at' => Time::utcToIso($p['created_at']),
                 'updated_at' => Time::utcToIso($p['updated_at']),
-                'created_by_name' => $names->name($p['created_by']),
+                'created_by_name' => $this->app->guestHidden()->hiddenFrom($user, $p['created_by']) ? GuestHiddenService::label() : $names->name($p['created_by']),
                 'options' => array_map(static fn (array $o): array => ['id' => $o['id'], 'title' => $o['title']], $options[$id]),
                 // Art, Möglichkeiten, Anonymität und Sichtbarkeit sind fest, sobald es Antworten gibt.
                 'locked' => $counts[$id] > 0,

@@ -96,6 +96,7 @@ try {
             $request = new Request('POST', '/members/' . (int) $row['id'] . '/password');
             $request->params = ['id' => (string) (int) $row['id']];
             $kernel->app()->api()->track('POST /members/{id}/password', ChangeLogService::CLI, static fn () => $users->setPassword((int) $row['id'], $password), $request);
+            $kernel->app()->passwordChanged((int) $row['id']);
             echo "Neues Startpasswort für {$row['login']}: $password\n";
             break;
 

@@ -364,7 +364,9 @@ final class WpUsers implements UserDirectory, AuthContext
         if (in_array('administrator', (array) $user->roles, true) || is_super_admin($id)) {
             throw new \DomainException(I18n::t('Administratoren werden im WordPress-Backend verwaltet.'));
         }
-        $this->guardAccount($id, I18n::t('Diesen Benutzer darfst du in WordPress nicht aus der App entfernen.'));
+        if ($id !== get_current_user_id()) { // das eigene Konto löscht jede Person selbst (FormerMemberService::deleteOwn)
+            $this->guardAccount($id, I18n::t('Diesen Benutzer darfst du in WordPress nicht aus der App entfernen.'));
+        }
         global $wpdb;
         // Rolle Gast fest eintragen statt löschen: Ohne Eintrag gälten sonst frühere WP-Rollen bzw. -Rechte der App weiter
         // (legacyRole, z. B. kompanie_member über eine eigene WP-Rolle).
@@ -395,7 +397,9 @@ final class WpUsers implements UserDirectory, AuthContext
         if (in_array('administrator', (array) $user->roles, true) || is_super_admin($id)) {
             throw new \DomainException(I18n::t('Administratoren werden im WordPress-Backend verwaltet.'));
         }
-        $this->guardAccount($id, I18n::t('Diesen Benutzer darfst du in WordPress nicht ändern.'), Capability::ManageFormer);
+        if ($id !== get_current_user_id()) { // wie removeAccount(): das eigene Konto
+            $this->guardAccount($id, I18n::t('Diesen Benutzer darfst du in WordPress nicht ändern.'), Capability::ManageFormer);
+        }
         update_user_option($id, self::ROLE_META, AppRoles::GUEST, false);
         $user->remove_role(Roles::ROLE_MANAGER);
         $user->remove_role(Roles::ROLE_ORGANIZER);

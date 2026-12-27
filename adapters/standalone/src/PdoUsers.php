@@ -72,7 +72,7 @@ final class PdoUsers implements UserDirectory
         if ($rows === [] && str_contains($loginOrEmail, '@')) {
             $rows = $this->db->select('SELECT * FROM {users} WHERE LOWER(email) = LOWER(?) ORDER BY id', [$loginOrEmail]);
         }
-        return array_map(static fn (array $r): int => (int) $r['id'], array_values(array_filter($rows, static fn (array $r): bool => !self::isDisabled($r))));
+        return array_map(static fn (array $r): int => (int) $r['id'], $rows);
     }
 
     public function list(bool $includeGuests): array
@@ -212,17 +212,16 @@ final class PdoUsers implements UserDirectory
         $this->db->execute('DELETE FROM {users} WHERE id = ?', [$id]);
     }
 
-    /** Rolle Gast, Anmeldung gesperrt, alle Sitzungen beendet; alle Daten bleiben (ehemaliges Mitglied). */
+    /** Rolle Gast, alle Sitzungen beendet; alle Daten und die Anmeldung bleiben (ehemaliges Mitglied). */
     public function deactivate(int $id): void
     {
-        $now = gmdate('Y-m-d H:i:s');
-        $this->db->update('users', ['level' => Roles::GUEST, 'disabled_at' => $now, 'updated_at' => $now], ['id' => $id]);
+        $this->db->update('users', ['level' => Roles::GUEST, 'updated_at' => gmdate('Y-m-d H:i:s')], ['id' => $id]);
         $this->sessions?->destroyAllFor($id);
     }
 
     public function accountData(int $id): array
     {
-        $row = $this->db->selectOne('SELECT created_at, updated_at, last_login_at, disabled_at FROM {users} WHERE id = ?', [$id]) ?? [];
+        $row = $this->db->selectOne('SELECT created_at, updated_at, last_login_at FROM {users} WHERE id = ?', [$id]) ?? [];
         try {
             // Sitzungen ohne token_hash (der Schlüssel der Anmeldung)
             $sessions = $this->db->select('SELECT browser, system, created_at, last_seen_at, renewed_at, expires_at, remember FROM {sessions} WHERE user_id = ? ORDER BY created_at', [$id]);
@@ -249,16 +248,6 @@ final class PdoUsers implements UserDirectory
     public function reactivate(int $id, string $role): void
     {
         $this->db->update('users', ['level' => $role, 'disabled_at' => null, 'updated_at' => gmdate('Y-m-d H:i:s')], ['id' => $id]);
-    }
-
-    /**
-     * Stillgelegt (deactivate)? Dann ist die Anmeldung gesperrt.
-     *
-     * @param array<string, mixed> $row Zeile aus findForLogin()
-     */
-    public static function isDisabled(array $row): bool
-    {
-        return ($row['disabled_at'] ?? null) !== null && $row['disabled_at'] !== '';
     }
 
     /** @param array<string, mixed> $row */

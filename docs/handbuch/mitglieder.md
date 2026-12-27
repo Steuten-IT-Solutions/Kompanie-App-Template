@@ -47,6 +47,6 @@ Tippe unten in der Leiste auf **Intern** und dann auf **{bereich.directory}**; m
 - Den Eintritt sehen alle, auch ohne Anmeldung. Ausblenden lässt er sich nicht. Eintragen und ändern kann ihn, wer Mitglieder anlegen darf.
 - Nach **Eintritt** sortiert steht am Ende, wer keinen Eintritt hat. Die Sortierung merkt sich die App auf diesem Gerät.
 - Die Fotos laden die zuständigen Personen in der Verwaltung hoch. Möchtest du ein anderes Foto oder keines, sprich sie an.
-- Solange die Kompanie die Liste nutzt, sind Namen, Fotos, {bereich.titles} und {begriff.rank} der {rolle.member}, Anwärter und Ehemaligen für jeden sichtbar, der die Adresse der App kennt, ebenso, wer Anwärter ist.
+- Solange die Kompanie die Liste nutzt, sind Namen, Fotos, {bereich.titles} und {begriff.rank} der {rolle.member}, Anwärter und Ehemaligen für jeden sichtbar, der die Adresse der App kennt, ebenso, wer Anwärter ist. Ausgenommen sind Personen, die die Verwaltung **für Gäste ausgeblendet** hat: Die sehen nur {rolle.member}, Anwärter und die Verwaltung. Möchtest du ausgeblendet werden, sprich die zuständigen Personen an.
 
 > **Für Fortgeschrittene:** Mit WordPress zeigt der Shortcode `[kompanie_mitglieder]` die {rolle.member} (ohne Anwärter) als Bildergalerie auch auf der Webseite.

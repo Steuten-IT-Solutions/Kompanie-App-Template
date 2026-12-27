@@ -25,6 +25,7 @@ GET /.well-known/*                | Metadaten für die Anmeldung des KI-Assisten
 
 # Löschen (Entscheidung MCP-Plan, 22.11.2026)
 DELETE *                          | Löschen bleibt der App vorbehalten
+POST /me/account/delete           | Das eigene Konto löscht nur die Person selbst in der App, nie ein KI-Assistent
 POST /gallery/photos/delete       | Löschen bleibt der App vorbehalten
 POST /admin/backup/server/delete  | Löschen bleibt der App vorbehalten
 
@@ -83,6 +84,9 @@ PUT /me/locale                    | Sprache ist eine Einstellung der App
 # Updates und Sicherungen (Entscheidung MCP-Plan)
 * /admin/update*                  | Updates bleiben der App vorbehalten
 * /admin/backup*                  | Sicherungen bleiben der App vorbehalten
+
+# Mehrere auf einmal: das Werkzeug ändert je Aufruf eine Person
+PUT /members/guest-hidden         | Mehrere Personen auf einmal; einzeln gibt es set_member_guest_hidden
 
 # Gerät und Dateien: braucht den Browser oder eine Datei vom Gerät
 * /push*                          | Push-Abo eines Geräts, entsteht nur im Browser

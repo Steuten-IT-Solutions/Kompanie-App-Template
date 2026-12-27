@@ -20,6 +20,7 @@ If you don’t know which page something is on, type it into **Search settings �
   - **Languages**: whether the app offers English besides German. See [Languages](seite:admin-sprachen).
 - **Members and access**
   - **Roles**: who may do what in the app, below that whether people can request access themselves. See [Roles](seite:admin-rollen-und-mitglieder) and [Set up access requests](seite:admin-zugang).
+  - **Retention period**: after how many years the app deletes the personal details of former members. See [Retention period](seite:admin-aufbewahrung).
 - **Notifications**
   - **Notifications**: registered devices and time of the reminder. See [Set up notifications](seite:admin-benachrichtigungen).
 - **Connections**
@@ -33,6 +34,7 @@ If you don’t know which page something is on, type it into **Search settings �
   - **Status and updates**: traffic light per section, installed version, updates and error log. See [Status and updates](seite:admin-zustand).
   - **Backup**: download or restore a backup. See [Backup](seite:admin-updates-und-sicherung).
   - **Maintenance mode**: open the app temporarily only for {rolle.admin} accounts. See [Maintenance mode](seite:admin-wartungsmodus).
+  - **Change log**: whether the app records changes and after how many days it deletes the entries. See [Changes](seite:admin-aenderungen).
   - **Usage**: who uses the app when and which sections. See [Usage](seite:admin-nutzung).
   - **What’s new**: changes from version to version. See [What’s new](seite:admin-neuerungen).
 

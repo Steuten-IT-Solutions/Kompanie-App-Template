@@ -13,6 +13,12 @@ export interface PageSummary {
   title_i18n?: Record<string, string>;
   /** Nur für die Pflege: weitere Sprachen, in denen noch etwas fehlt */
   untranslated_locales?: string[];
+  /** Nur für die Pflege: false = noch nie veröffentlicht oder zurückgezogen, sonst sieht sie niemand */
+  published?: boolean;
+  /** Nur für die Pflege: Es gibt einen Entwurf (neben der veröffentlichten Fassung oder allein) */
+  draft?: boolean;
+  /** Nur für die Pflege: false = nur auf der Webseite, kein Punkt der Navigation */
+  in_app?: boolean;
 }
 /** Fassung eines Inhalts aus Blöcken in einer weiteren Sprache: Kennung des Blocks => übersetzte Felder. */
 export type BlockTranslation = Record<string, Record<string, unknown>>;
@@ -32,6 +38,11 @@ export type PageInput = {
   body?: string;
   blocks?: BlockInput[];
   updated_at?: string;
+  in_app?: boolean;
+  /** true: als Entwurf merken; false: Entwurf verwerfen */
+  draft?: boolean;
+  /** true: veröffentlichen (Entwurf samt Angaben); false: zurückziehen */
+  published?: boolean;
   /** Fassungen je weiterer Sprache ('' löscht ein Feld) */
   translations?: Record<string, { title?: string; blocks?: BlockTranslation }>;
 };
@@ -114,6 +125,13 @@ export interface EventsBlock extends BlockBase {
   count: number;
   events: BlockEvent[];
 }
+/** Neueste Beiträge: die letzten count (vom Server, immer aktuell; leer ohne Recht auf News oder wenn die Quelle nicht antwortet) */
+export interface NewsBlock extends BlockBase {
+  type: 'news';
+  title: string;
+  count: number;
+  news: { id: string; title: string; date: string; excerpt: string; image: string | null; link: string }[];
+}
 /** Person im Block „Ansprechpartner“: E-Mail und Handynummer nur mit view_personal */
 export interface BlockContact {
   name: string;
@@ -158,6 +176,7 @@ export type Block =
   | CountdownBlock
   | ButtonBlock
   | EventsBlock
+  | NewsBlock
   | ContactsBlock
   | NoticeBlock
   | DividerBlock
@@ -223,6 +242,7 @@ export type BlockInput =
   | (Omit<CountdownBlock, 'id' | 'starts_at' | 'ends_at' | 'event_title' | 'from_at' | 'image_url'> & { id?: string })
   | (Omit<ButtonBlock, 'id'> & { id?: string })
   | (Omit<EventsBlock, 'id' | 'events'> & { id?: string })
+  | (Omit<NewsBlock, 'id' | 'news'> & { id?: string })
   | (Omit<ContactsBlock, 'id' | 'offices'> & { id?: string })
   | (Omit<NoticeBlock, 'id'> & { id?: string })
   | (Omit<DividerBlock, 'id'> & { id?: string })

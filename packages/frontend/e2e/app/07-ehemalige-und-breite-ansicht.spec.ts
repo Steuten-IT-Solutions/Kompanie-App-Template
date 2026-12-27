@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
-import { test, ADMIN_PASSWORD, adminMenu, login, shot } from './helpers';
+import { askOk } from '../ask';
+import { test, ADMIN_PASSWORD, adminMenu, login, memberAccount, quietPage, shot } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -353,4 +354,160 @@ test('Ämter: Jahresübersicht, eine Spalte je Amt, auch auf dem Handy, gemerkt 
     ).status;
   }, officeId);
   expect(status).toBeLessThan(300);
+});
+
+test('Für Gäste ausblenden: einzeln und mehrere auf einmal, Gäste sehen die Person nicht, bei Ämtern „Nicht öffentlich“', async ({
+  page,
+  browser,
+}) => {
+  const id = Date.now() % 1000000;
+  const anna = `Anna Verborgen${id}`;
+  // Nach Nachname sortiert steht in den Listen „Nachname, Vorname“
+  const [annaRow, bertRow] = [`Verborgen${id}, Anna`, `Verborgen${id}, Bert`];
+  const office = `Schreiber ${id}`;
+  await login(page, 'admin', ADMIN_PASSWORD);
+
+  // Haken schon beim Anlegen
+  await page.goto('/app/#/verwaltung/mitglieder');
+  await page.getByRole('button', { name: '+ Mitglied anlegen' }).click();
+  await page.getByLabel('Vorname').fill('Anna');
+  await page.getByLabel('Nachname').fill(`Verborgen${id}`);
+  await page.getByLabel('Für Gäste ausblenden').check();
+  await shot(page, 'gaeste-1-anlegen');
+  await page.getByRole('button', { name: 'Mitglied anlegen', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Weiteres Mitglied' })).toBeVisible();
+
+  const ids = await page.evaluate(
+    async ({ id, anna, office }) => {
+      const cfg = window.KOMPANIE_CONFIG!;
+      const post = async (path: string, body: unknown) =>
+        (
+          await fetch(cfg.apiBase + path, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', [cfg.csrf.header]: cfg.csrf.token },
+            body: JSON.stringify(body),
+          })
+        ).json();
+      // WordPress erkennt die Anmeldung auch beim Lesen nur mit dem Token
+      const members = (await (
+        await fetch(cfg.apiBase + 'members', { credentials: 'same-origin', headers: { [cfg.csrf.header]: cfg.csrf.token } })
+      ).json()) as {
+        id: number;
+        name: string;
+      }[];
+      const first = members.find((m) => m.name === anna)!.id;
+      const second = (await post('users', { first_name: 'Bert', last_name: `Verborgen${id}` })).id as number;
+      const o = (await post('offices', { title: office })).id as number;
+      await post(`offices/${o}/terms`, { start_year: 2020, holders: [{ user_id: first }] });
+      return { users: [first, second], office: o };
+    },
+    { id, anna, office },
+  );
+
+  // Gast in einem eigenen Browser, ohne Anmeldung
+  const guest = await quietPage(browser);
+  const search = async (name: string) => {
+    await guest.goto('/app/#/mitglieder');
+    await guest.reload();
+    await guest.getByPlaceholder('Mitglied suchen …').fill(name);
+  };
+  await search(`Verborgen${id}`);
+  await expect(guest.getByText(bertRow)).toBeVisible();
+  await expect(guest.getByText(annaRow)).toHaveCount(0);
+  await guest.goto('/app/#/mitglieder/aemter');
+  const card = guest.locator('.office-card', { hasText: office });
+  await expect(card.locator('.office-summary-text')).toHaveText('Nicht öffentlich · seit 2020');
+  await card.locator('.office-head').click();
+  await shot(guest, 'gaeste-2-amt');
+
+  // Beim Mitglied: Marke, Haken wegnehmen und wieder setzen
+  await page.goto(`/app/#/verwaltung/mitglied/${ids.users[0]}`);
+  await expect(page.locator('.member-level .badge-guest-hidden')).toHaveText('für Gäste ausgeblendet');
+  await memberAccount(page);
+  const tick = page.getByLabel('Für Gäste ausblenden');
+  await expect(tick).toBeChecked();
+  await tick.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await shot(page, 'gaeste-3-mitglied');
+  await tick.click();
+  await expect(page.locator('.toast')).toContainText('ist für Gäste sichtbar');
+  await expect(page.locator('.badge-guest-hidden')).toHaveCount(0);
+
+  // Mehrere auf einmal in der Liste
+  await page.goto('/app/#/verwaltung/mitglieder');
+  await page.getByRole('button', { name: 'Für Gäste ausblenden' }).click();
+  const sheet = page.getByRole('dialog');
+  for (const name of [anna, `Bert Verborgen${id}`]) await sheet.getByLabel(name).check();
+  await shot(page, 'gaeste-4-mehrere');
+  await sheet.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.locator('.toast')).toHaveText('Bei 2 Personen geändert');
+  await expect(sheet).toBeHidden();
+  await page.getByText('Filter und Sortierung').click();
+  await page.getByLabel('Nur Personen, die für Gäste ausgeblendet sind').check();
+  await expect(page.locator('.badge-guest-hidden')).toHaveCount(2);
+  await shot(page, 'gaeste-5-liste');
+  await search(`Verborgen${id}`);
+  await expect(guest.getByText(bertRow)).toHaveCount(0);
+  await guest.context().close();
+
+  // Aufräumen (WordPress behält die Daten zwischen den Läufen)
+  const status = await page.evaluate(async (ids) => {
+    const cfg = window.KOMPANIE_CONFIG!;
+    const del = (path: string) =>
+      fetch(cfg.apiBase + path, { method: 'DELETE', credentials: 'same-origin', headers: { [cfg.csrf.header]: cfg.csrf.token } }).then(
+        (r) => r.status,
+      );
+    return [await del(`offices/${ids.office}`), await del(`members/${ids.users[0]}`), await del(`members/${ids.users[1]}`)];
+  }, ids);
+  expect(status.every((s) => s < 300)).toBe(true);
+});
+
+test('Aufbewahrungsfrist für Ehemalige steht in den Einstellungen, nicht mehr in der Liste der Ehemaligen', async ({ page }) => {
+  await login(page, 'admin', ADMIN_PASSWORD);
+  await page.goto('/app/#/verwaltung/ehemalige');
+  await expect(page.getByRole('button', { name: '+ Ehemalige Person anlegen' })).toBeVisible();
+  await expect(page.getByLabel('Jahre nach dem Ausscheiden')).toHaveCount(0);
+
+  await page.goto('/app/#/einstellungen');
+  await page.getByRole('button', { name: 'Aufbewahrungsfrist', exact: true }).click();
+  await expect(page).toHaveURL(/#\/einstellungen\/aufbewahrung$/);
+  const years = page.getByLabel('Jahre nach dem Ausscheiden');
+  // 50 Jahre: trifft niemanden aus den Tests; gespeichert wird erst nach der Rückfrage
+  await years.fill('50');
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(page.locator('.ask-dialog')).toContainText('Bei Ehemaligen 50 Jahre nach dem Ausscheiden');
+  await askOk(page);
+  await expect(page.locator('.toast')).toHaveText('Gespeichert');
+  await page.reload();
+  await expect(years).toHaveValue('50');
+  await expect(page.getByText('Zurzeit ist niemand fällig.')).toBeVisible();
+  await shot(page, 'aufbewahrungsfrist');
+
+  // Aufräumen: wieder aus, ohne Rückfrage
+  await years.fill('');
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(page.getByText('Zurzeit ist niemand fällig.')).toHaveCount(0);
+  await page.reload();
+  await expect(years).toHaveValue('');
+});
+
+test('Änderungsprotokoll: Schalter und Frist stehen in den Einstellungen, die Liste bleibt in der Verwaltung', async ({ page }) => {
+  await login(page, 'admin', ADMIN_PASSWORD);
+  await page.goto('/app/#/verwaltung/aenderungen');
+  await expect(page.getByRole('heading', { name: 'Auswahl' })).toBeVisible();
+  await expect(page.getByLabel(/^Änderungen protokollieren/)).toHaveCount(0);
+
+  await page.goto('/app/#/einstellungen');
+  await page.getByRole('button', { name: 'Änderungsprotokoll', exact: true }).click();
+  await expect(page.getByLabel(/^Änderungen protokollieren/)).toBeChecked();
+  const days = page.getByLabel(/^Einträge löschen nach/);
+  // Länger als die Vorgabe, damit nichts gelöscht wird
+  for (const value of ['400', '365']) {
+    await days.fill(value);
+    await page.getByRole('button', { name: 'Frist speichern' }).click();
+    await expect(page.locator('.toast')).toHaveText(`Einträge werden nach ${value} Tagen gelöscht`);
+    await page.reload();
+    await expect(days).toHaveValue(value);
+    if (value === '400') await shot(page, 'aenderungsprotokoll');
+  }
 });

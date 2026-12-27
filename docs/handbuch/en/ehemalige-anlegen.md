@@ -13,6 +13,7 @@ Tap **Admin** at the bottom, then **Former members** and **+ Add former member**
 - **First name** and **Surname**.
 - **Reason for leaving**, **Left on** (for deceased members **Died on**), **Joining date** and **Founding member**.
 - **Birthday (optional)**, if your company uses {bereich.birthdays} and you may create members or maintain personal details, and **Photo (optional)**.
+- **Hide from guests**: not ticked at first. If ticked, guests and visitors who aren’t logged in don’t see the person; in the {bereich.offices}, **Not public** then appears instead of the name.
 - The **Add former member** button.
 
 ## Step by step
@@ -26,7 +27,7 @@ Tap **Admin** at the bottom, then **Former members** and **+ Add former member**
 7. Afterwards **Done** takes you to the list of former members; **Another person** clears the form for the next one.
 
 ## Good to know
-- The person can’t log in; there is no starting password.
+- The person can’t log in at first because there is no starting password. If they should use the app as a guest, generate one on their page under **Account and role** (with the permission **Create members**).
 - If there is already an account with exactly this first name and surname (upper or lower case doesn’t matter), the app creates nobody and says so. Make people with the same name distinguishable, e.g. with “I” and “II” after the surname.
 - If the person has so far appeared in the {bereich.offices} only by name, the entry is linked to their account.
 

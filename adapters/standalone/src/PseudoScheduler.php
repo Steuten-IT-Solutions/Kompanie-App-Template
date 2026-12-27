@@ -100,7 +100,13 @@ final class PseudoScheduler implements Scheduler
                 $claimed[] = (string) $t['name'];
             }
         }
-        $this->refresh();
+        try {
+            $this->refresh();
+        } catch (\Throwable $e) {
+            // Reservierte Aufgaben trotzdem ausführen, sonst kämen sie erst nach ihrem Abstand wieder dran. Den nächsten
+            // Lauf merkt sich ein späterer Aufruf.
+            error_log('Kompanie-App: nächster Lauf der Aufgaben: ' . $e->getMessage());
+        }
         return $claimed;
     }
 

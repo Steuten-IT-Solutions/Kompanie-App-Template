@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { api, can, type ChangeEntry, type ChangeLog } from '../api';
+import { api, type ChangeEntry, type ChangeLog } from '../api';
 import { CAPABILITIES } from '../capabilities';
 import { actorText, csvRows, entryTitle, fieldText, groupEntries, groupTitle } from '../changeText';
 import { formatDate, todayYmd } from '../format';
 import { toCsv } from '../lists';
 import { ErrorBox, Loading, Sheet, useAsync } from '../ui';
-import { confirmAsk } from '../ask';
-import { localeTag, t, tn } from '../i18n';
+import { localeTag, t } from '../i18n';
 
 const time = (ts: number) => new Date(ts * 1000).toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit' });
 const dateTime = (ts: number) => new Date(ts * 1000).toLocaleString(localeTag(), { dateStyle: 'medium', timeStyle: 'short' });
@@ -30,13 +29,13 @@ function daysBefore(ymd: string, n: number): string {
 /**
  * Verwaltung → Änderungen (view_changes): wer wann was angelegt, geändert oder gelöscht hat, mit alten und neuen Werten.
  * Zeitraum, Person und Bereich wählbar, CSV-Datei; Werte persönlicher Angaben zeigt der Server nur mit view_personal.
- * Ein/aus und Frist stellen Admins (manage_settings) unten ein.
+ * Ein/aus und Frist stellen Admins unter Einstellungen → Änderungsprotokoll ein.
  */
 export function Aenderungen({ onToast }: { onToast: (msg: string) => void }) {
   const [range, setRange] = useState(() => ({ from: daysBefore(todayYmd(), 29), to: todayYmd() }));
   const [actor, setActor] = useState(0);
   const [area, setArea] = useState('');
-  const { data, error, loading, reload, setData } = useAsync(
+  const { data, error, loading, reload } = useAsync(
     () => api.changes({ from: range.from, to: range.to, userId: actor || undefined, area: area || undefined }),
     [range.from, range.to, actor, area],
     'admin/changes',
@@ -116,9 +115,6 @@ export function Aenderungen({ onToast }: { onToast: (msg: string) => void }) {
         {log.entries.length > 0 && <CsvExport log={log} onToast={onToast} />}
       </section>
       <Entries log={log} onOpen={setOpen} />
-      {can('manage_settings') && (
-        <ChangeLogSettings log={log} onChanged={(s) => setData({ ...log, ...s })} onReload={reload} onToast={onToast} />
-      )}
       {open && <Detail group={open} onClose={() => setOpen(null)} />}
     </div>
   );
@@ -232,85 +228,5 @@ function CsvExport({ log, onToast }: { log: ChangeLog; onToast: (msg: string) =>
       </div>
       <p className="small muted">{t('Enthält Namen und Werte. Die Datei nach Gebrauch bitte löschen.')}</p>
     </>
-  );
-}
-
-/** Admins: Protokoll ein/aus (aus löscht alles) und Frist in Tagen. */
-function ChangeLogSettings({
-  log,
-  onChanged,
-  onReload,
-  onToast,
-}: {
-  log: ChangeLog;
-  onChanged: (s: Pick<ChangeLog, 'enabled' | 'keep_days'>) => void;
-  onReload: () => void;
-  onToast: (msg: string) => void;
-}) {
-  const [days, setDays] = useState(String(log.keep_days));
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  async function save(data: { enabled?: boolean; keep_days?: number }, msg: string) {
-    setBusy(true);
-    setError(null);
-    try {
-      const s = await api.setChangeLogSettings(data);
-      onChanged(s);
-      setDays(String(s.keep_days));
-      onToast(msg);
-      onReload();
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function toggle(on: boolean) {
-    if (!on && !(await confirmAsk(t('Änderungen nicht mehr protokollieren? Alle bisherigen Einträge werden sofort gelöscht.')))) return;
-    await save({ enabled: on }, on ? t('Änderungsprotokoll eingeschaltet') : t('Änderungsprotokoll ausgeschaltet'));
-  }
-  const n = Number(days);
-  const valid = Number.isInteger(n) && n >= log.keep_min && n <= log.keep_max;
-  return (
-    <section className="card settings-section" aria-labelledby="changes-settings-title">
-      <h3 id="changes-settings-title">{t('Einstellungen')}</h3>
-      <label className="toggle">
-        <input type="checkbox" checked={log.enabled} disabled={busy} onChange={(e) => void toggle(e.target.checked)} />
-        <span>{t('Änderungen protokollieren (wer, wann, was, mit alten und neuen Werten)')}</span>
-      </label>
-      <form
-        className="change-keep"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (valid && n !== log.keep_days)
-            void save({ keep_days: n }, tn('Einträge werden nach {count} Tag gelöscht', 'Einträge werden nach {count} Tagen gelöscht', n));
-        }}
-      >
-        <label className="field">
-          <span>{t('Einträge löschen nach (Tage, {min} bis {max})', { min: log.keep_min, max: log.keep_max })}</span>
-          <input
-            type="number"
-            inputMode="numeric"
-            min={log.keep_min}
-            max={log.keep_max}
-            value={days}
-            onChange={(e) => setDays(e.target.value)}
-          />
-        </label>
-        <button type="submit" className="btn btn-secondary" disabled={busy || !valid || n === log.keep_days}>
-          {t('Frist speichern')}
-        </button>
-      </form>
-      <p className="small muted">
-        {t(
-          'Ältere Einträge löscht die App jeden Tag, eine kürzere Frist sofort. Das Protokoll enthält persönliche Angaben und kommt nicht in die Datensicherung. Bitte nennt es in eurer Datenschutzerklärung.',
-        )}
-      </p>
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
-    </section>
   );
 }

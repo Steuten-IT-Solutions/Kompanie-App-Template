@@ -69,6 +69,16 @@ final class Time
         return $dt?->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
     }
 
+    /** Zeitpunkt (ISO 8601) in der Zeitzone der Kompanie; null, wenn er leer oder nicht lesbar ist. */
+    public function local(string $iso): ?\DateTimeImmutable
+    {
+        try {
+            return $iso === '' ? null : (new \DateTimeImmutable($iso))->setTimezone($this->timezone());
+        } catch (\Exception) {
+            return null;
+        }
+    }
+
     /** UTC-Datenbankzeit als ISO 8601. */
     public static function utcToIso(?string $value): ?string
     {

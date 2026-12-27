@@ -26,7 +26,7 @@ trait PageRoutes
             // Logo als Datei Base64 im JSON
             // Eigene Seiten (Issue #287): lesen nach audience (public für alle, members für Mitglieder), pflegen mit manage_pages
             new Route('GET', '/pages', $P, fn () => ['pages' => $a->pages()->list($a->authContext->currentUser())], 'pages'),
-            new Route('GET', '/pages/{id}', $P, fn (Request $r) => $a->pages()->get($r->id(), $a->authContext->currentUser(), $r->queryFlag('source')), 'pages'),
+            new Route('GET', '/pages/{id}', $P, fn (Request $r) => $a->pages()->get($r->id(), $a->authContext->currentUser(), $r->queryFlag('source'), $r->queryFlag('draft')), 'pages'),
             new Route('POST', '/pages', Cap::ManagePages, fn (Request $r) => Response::created($a->pages()->create((array) $r->body, $this->user())), 'pages', $denyRights),
             new Route('PUT', '/pages/order', Cap::ManagePages, fn (Request $r) => ['pages' => $a->pages()->reorder($r->input('ids'), $this->user())], 'pages', $denyRights),
             new Route('PATCH', '/pages/{id}', Cap::ManagePages, fn (Request $r) => $a->pages()->update($r->id(), (array) $r->body, $this->user()), 'pages', $denyRights),
@@ -34,10 +34,11 @@ trait PageRoutes
                 $a->pages()->delete($r->id());
                 return ['deleted' => true];
             }, 'pages', $denyRights),
-            // Webseite (Issue #273): Startseite und Einstiegsdatei, pflegen mit manage_website
+            // Webseite (Issue #273): Seiten, Menü, Einstiegsdatei und kurze Adressen, pflegen mit manage_website
             new Route('GET', '/admin/website', Cap::ManageWebsite, fn () => $a->website()->describe(), 'website', $denyRights),
-            new Route('PATCH', '/admin/website', Cap::ManageWebsite, fn (Request $r) => $a->website()->update((array) $r->body), 'website', $denyRights),
+            new Route('PATCH', '/admin/website', Cap::ManageWebsite, fn (Request $r) => $a->website()->update((array) $r->body, $this->user()), 'website', $denyRights),
             new Route('POST', '/admin/website/entry', Cap::ManageWebsite, fn () => $a->website()->installEntry(), 'website', $denyRights),
+            new Route('POST', '/admin/website/addresses', Cap::ManageWebsite, fn () => $a->website()->setUpShortAddresses(), 'website', $denyRights),
             new Route('GET', '/sponsors', [Cap::ViewSponsors, Cap::ManageSponsors], fn () => $a->sponsors()->list(), 'sponsors', $denyView),
             new Route('POST', '/sponsors', Cap::ManageSponsors, fn (Request $r) => Response::created($a->sponsors()->create($r->body)), 'sponsors', $denyRights),
             new Route('PUT', '/sponsors/order', Cap::ManageSponsors, fn (Request $r) => $a->sponsors()->reorder($r->input('ids')), 'sponsors', $denyRights),

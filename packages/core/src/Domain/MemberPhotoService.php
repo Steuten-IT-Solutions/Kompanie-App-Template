@@ -262,9 +262,11 @@ final class MemberPhotoService
     public function visibility(?User $viewer, ?User $target, ?User $guest = null): array
     {
         $via = $this->publicVia($target);
-        $public = $via !== null && ($guest ?? $this->app->anonymous())->can($via);
+        // Für Gäste ausgeblendet: nie öffentlich, sonst nur für die, die auch ausgeblendete Personen sehen
+        $hidden = $target !== null && $this->app->guestHidden()->isHidden($target->id);
+        $public = !$hidden && $via !== null && ($guest ?? $this->app->anonymous())->can($via);
         $visible = $public || ($viewer !== null && $target !== null
-            && ($viewer->id === $target->id || self::canSeeOthers($viewer) || ($via !== null && $viewer->can($via))));
+            && ($viewer->id === $target->id || self::canSeeOthers($viewer) || ($via !== null && $viewer->can($via) && (!$hidden || GuestHiddenService::seesAll($viewer)))));
         return ['visible' => $visible, 'public' => $public];
     }
 

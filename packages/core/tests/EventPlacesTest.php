@@ -225,19 +225,28 @@ final class EventPlacesTest extends TestCase
         $this->assertSame(['https://fcm.googleapis.com/fcm/send/ben'], array_column($queue, 'endpoint'));
     }
 
-    /** @return array<string, array{0: string}> */
+    /**
+     * Datenbank und Abstand der Termine in Sekunden: mit Abstand treffen sich alle beim selben Termin, dicht hintereinander
+     * auch bei verschiedenen (dabei brach MySQL Antworten mit einem Deadlock ab).
+     *
+     * @return array<string, array{0: string, 1: float}>
+     */
     public static function drivers(): array
     {
-        return ['SQLite' => ['sqlite'], 'MySQL/MariaDB' => ['mysql']];
+        return [
+            'SQLite' => ['sqlite', 0.05],
+            'MySQL/MariaDB' => ['mysql', 0.05],
+            'MySQL/MariaDB, dicht hintereinander' => ['mysql', 0.004],
+        ];
     }
 
     /**
-     * Mehrere sagen im selben Augenblick zu: Nie mehr Zusagen als Plätze. Jede Zusage läuft in einem eigenen Prozess mit
-     * eigener Verbindung, wie auf dem Server.
+     * Mehrere sagen im selben Augenblick zu: Nie mehr Zusagen als Plätze, und keine Antwort geht verloren. Jede
+     * Zusage läuft in einem eigenen Prozess mit eigener Verbindung, wie auf dem Server.
      *
      * @dataProvider drivers
      */
-    public function testSimultaneousAnswersNeverOverbook(string $driver): void
+    public function testSimultaneousAnswersNeverOverbook(string $driver, float $gap): void
     {
         if (!function_exists('pcntl_fork') || !function_exists('posix_kill')) {
             $this->markTestSkipped('ohne pcntl/posix');
@@ -273,7 +282,7 @@ final class EventPlacesTest extends TestCase
                     $this->users->current = $person;
                     foreach ($ids as $n => $id) {
                         // Alle zugleich, Termin für Termin
-                        usleep(max(0, (int) (($start + $n * 0.05 - microtime(true)) * 1e6)));
+                        usleep(max(0, (int) (($start + $n * $gap - microtime(true)) * 1e6)));
                         $app->api()->handle(new Request('PUT', "/calendar/$id/response", [], ['status' => 'yes']));
                     }
                 } finally {

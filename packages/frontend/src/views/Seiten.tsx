@@ -1,4 +1,5 @@
-import { can, type PageSummary } from '../api';
+import { useState } from 'react';
+import { can, config, type PageSummary } from '../api';
 import brand from '../generated/brand';
 import BlocksView from '../blocks/BlocksView';
 import { t } from '../i18n';
@@ -12,9 +13,19 @@ const sec = brand.labels.sections;
 /** „<Seiten> verwalten“: Bezeichnung der Kompanie mit Caps, der Rest übersetzt. */
 const MANAGE = t('{pages} verwalten').split('{pages}').concat('');
 
-/** Hinweis für die Pflege: Für wen ist die Seite? */
-export function AudienceBadge({ page }: { page: Pick<PageSummary, 'audience'> }) {
-  return page.audience === 'members' ? <span className="badge badge-level-guest">{t('nur Mitglieder')}</span> : null;
+/** Hinweise für die Pflege: Für wen ist die Seite, ist sie veröffentlicht und steht sie in der App? */
+export function PageBadges({ page }: { page: Pick<PageSummary, 'audience' | 'published' | 'draft' | 'in_app'> }) {
+  return (
+    <>
+      {page.audience === 'members' && <span className="badge badge-level-guest">{t('nur Mitglieder')}</span>}
+      {page.in_app === false && !!config?.features.website && <span className="badge">{t('nur Webseite')}</span>}
+      {page.published === false ? (
+        <span className="badge badge-open">{t('Entwurf')}</span>
+      ) : (
+        page.draft && <span className="badge badge-open">{t('Entwurf noch nicht veröffentlicht')}</span>
+      )}
+    </>
+  );
 }
 
 /**
@@ -49,7 +60,7 @@ function PageTiles() {
             <li key={p.id}>
               <button type="button" className="card page-tile" onClick={() => navigate(`seiten/${p.id}`)}>
                 <span className="row-title">{p.title}</span>
-                {manager && <AudienceBadge page={p} />}
+                {manager && <PageBadges page={p} />}
               </button>
             </li>
           ))}
@@ -60,7 +71,10 @@ function PageTiles() {
 }
 
 function PageView({ id }: { id: number }) {
-  const { data, error, loading, reload } = useAsync(sources.page(id).load, sources.page(id).deps, sources.page(id).key);
+  // Wer Seiten pflegt, kann einen Entwurf vor dem Veröffentlichen ansehen.
+  const [draft, setDraft] = useState(false);
+  const source = draft ? sources.pageDraft(id) : sources.page(id);
+  const { data, error, loading, reload } = useAsync(source.load, source.deps, source.key);
   return (
     <div className="page-view">
       {loading && !data ? (
@@ -71,13 +85,24 @@ function PageView({ id }: { id: number }) {
         <article className="card page-article">
           {can('manage_pages') && (
             <p className="page-meta">
-              <AudienceBadge page={data} />
+              <PageBadges page={data} />
               <button type="button" className="btn btn-small btn-secondary" onClick={() => navigate('verwaltung/seiten')}>
                 {MANAGE[0]}
                 <Caps text={sec.pages} />
                 {MANAGE[1]}
               </button>
+              {data.published && data.draft && (
+                <button type="button" className="btn btn-small btn-secondary" onClick={() => setDraft(!draft)}>
+                  {draft ? t('Veröffentlichte Fassung ansehen') : t('Entwurf ansehen')}
+                </button>
+              )}
             </p>
+          )}
+          {data.published === false ? (
+            <p className="muted small">{t('Diese Seite ist noch nicht veröffentlicht. Nur wer Seiten verwaltet, sieht sie.')}</p>
+          ) : (
+            draft &&
+            data.draft && <p className="muted small">{t('Das ist der Entwurf. Andere sehen weiter die veröffentlichte Fassung.')}</p>
           )}
           <UntranslatedNote untranslated={data.untranslated} />
           {data.blocks ? (

@@ -38,6 +38,7 @@ export const PAGES = [
   { id: 'sprachen', group: 'App', title: t('Sprachen') },
   { id: 'rollen', group: 'Mitglieder und Zugang', title: t('Rollen') },
   { id: 'ki-zugang', group: 'Mitglieder und Zugang', title: t('KI-Assistenten') },
+  { id: 'aufbewahrung', group: 'Mitglieder und Zugang', title: t('Aufbewahrungsfrist') },
   { id: 'benachrichtigungen', group: 'Benachrichtigungen', title: t('Benachrichtigungen') },
   { id: 'email', group: 'Verbindungen', title: t('E-Mail') },
   { id: 'google', group: 'Verbindungen', title: t('Google-Zugang') },
@@ -47,6 +48,7 @@ export const PAGES = [
   { id: 'zustand', group: 'Betrieb', title: t('Zustand und Updates') },
   { id: 'datensicherung', group: 'Betrieb', title: t('Datensicherung') },
   { id: 'wartung', group: 'Betrieb', title: t('Wartungsmodus') },
+  { id: 'aenderungsprotokoll', group: 'Betrieb', title: t('Änderungsprotokoll') },
   { id: 'nutzung', group: 'Betrieb', title: t('Nutzung') },
   { id: 'neuerungen', group: 'Betrieb', title: t('Was ist neu') },
 ] as const;

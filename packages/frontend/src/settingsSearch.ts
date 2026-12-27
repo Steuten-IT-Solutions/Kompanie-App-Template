@@ -15,6 +15,7 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   { page: 'sprachen', label: t('Übersetzungen'), words: t('Englisch') },
   { page: 'rollen', label: t('Zugang beantragen'), words: t('Registrierung Anfragen neue Konten') },
   { page: 'ki-zugang', label: t('Verbundene KI-Assistenten'), words: 'Claude ChatGPT MCP' },
+  { page: 'aufbewahrung', label: t('Aufbewahrungsfrist für Ehemalige'), words: t('Löschfrist Datenschutz DSGVO') },
   { page: 'benachrichtigungen', label: t('Erinnerung an Termine am nächsten Tag ab'), words: t('Push Uhrzeit') },
   { page: 'email', label: t('Kompanieadresse (Absender)') },
   { page: 'email', label: t('Mailserver (SMTP)'), words: t('Postfach Passwort Port') },
@@ -39,6 +40,11 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   { page: 'datensicherung', label: t('Passwort für Sicherungen'), words: t('Backup verschlüsseln') },
   { page: 'datensicherung', label: t('Sicherungen in Google Drive'), words: 'Backup' },
   { page: 'datensicherung', label: t('Sicherungen auf dem Server'), words: 'Backup' },
+  {
+    page: 'aenderungsprotokoll',
+    label: t('Änderungen protokollieren (wer, wann, was, mit alten und neuen Werten)'),
+    words: t('Löschfrist Datenschutz DSGVO'),
+  },
   { page: 'nutzung', label: t('Erfassung je Person') },
 ];
 

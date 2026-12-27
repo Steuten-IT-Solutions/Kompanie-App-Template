@@ -6,6 +6,7 @@ namespace KompanieApp\Core\Push;
 
 use KompanieApp\Core\App;
 use KompanieApp\Core\Domain\BoardService;
+use KompanieApp\Core\Domain\GuestHiddenService;
 use KompanieApp\Core\Domain\PassiveMemberService;
 use KompanieApp\Core\Domain\RankService;
 use KompanieApp\Core\Domain\StatusService;
@@ -171,8 +172,10 @@ final class PushTriggers
     {
         $expires = $item['expires_at'] !== null ? (int) strtotime($item['expires_at']) : 0;
         $ttl = min($expires - $this->app->time()->timestamp(), PushService::MAX_TTL);
-        $label = fn (): string => $this->app->config->sectionLabel('board', 'Schwarzes Brett') . ($item['author_name'] !== null ? ': ' . $item['author_name'] : '');
         $public = ($item['audience'] ?? null) === BoardService::AUDIENCE_PUBLIC;
+        // Öffentliche Nachrichten gehen auch an Gäste: ohne Namen, wenn der Verfasser für sie ausgeblendet ist
+        $author = $public && $this->app->guestHidden()->isHidden($authorId) ? null : $item['author_name'];
+        $label = fn (): string => $this->app->config->sectionLabel('board', 'Schwarzes Brett') . ($author !== null ? ': ' . $author : '');
         if ($public) {
             $this->push->offerTypeToExisting(PushService::TYPE_BOARD_PUBLIC);
         }
@@ -273,6 +276,9 @@ final class PushTriggers
     {
         $title = $this->app->config->sectionLabel('birthdays', 'Geburtstage');
         $midnight = $this->app->time()->today()->modify('+1 day')->getTimestamp();
+        // Für Gäste ausgeblendet: nicht an Gäste, auch wenn die Rolle Gast Geburtstage sehen darf
+        $hidden = $this->app->guestHidden()->isHidden($userId);
+        $include = fn (int $uid): bool => $uid !== $userId && (!$hidden || GuestHiddenService::seesAll($this->app->users->find($uid)));
         return $this->perLanguage(fn (?\Closure $only): int => $this->push->notifyAudience(
             PushService::TYPE_BIRTHDAYS,
             PushService::message(
@@ -281,7 +287,7 @@ final class PushTriggers
                 'termine',
                 'geburtstag-' . $userId,
             ),
-            self::both(static fn (int $uid): bool => $uid !== $userId, $only) ?? static fn (int $uid): bool => true,
+            self::both($include, $only) ?? static fn (int $uid): bool => true,
             'high',
             $midnight - $this->app->time()->timestamp(),
         ));
@@ -345,6 +351,26 @@ final class PushTriggers
                     ? I18n::t('Die neue Hauptversion {version} steht bereit. Sie wird nur von Hand eingespielt.', ['version' => $version])
                     : I18n::t('Version {version} steht zum Update bereit.', ['version' => $version]),
                 'einstellungen/zustand',
+                'update-' . $version,
+            ),
+            $only ?? static fn (int $uid): bool => true,
+        ));
+    }
+
+    /**
+     * Die App hat selbst ein Update eingespielt (App::upgrade, UpdateService::takeInstalledNotice): an alle, die
+     * Updates einspielen dürfen. Öffnet „Was ist neu“, beim Ersatz einer zurückgezogenen Version „Zustand und Updates“.
+     */
+    public function updateInstalled(string $version, string $from, bool $withdrawn): int
+    {
+        return $this->perLanguage(fn (?\Closure $only): int => $this->push->notifyAudience(
+            PushService::TYPE_UPDATES,
+            PushService::message(
+                I18n::t('App aktualisiert'),
+                $withdrawn
+                    ? I18n::t('Version {from} wurde zurückgezogen. Die App hat sie automatisch durch Version {version} ersetzt.', ['from' => $from, 'version' => $version])
+                    : I18n::t('Version {version} wurde automatisch installiert.', ['version' => $version]),
+                $withdrawn ? 'einstellungen/zustand' : 'einstellungen/neuerungen',
                 'update-' . $version,
             ),
             $only ?? static fn (int $uid): bool => true,

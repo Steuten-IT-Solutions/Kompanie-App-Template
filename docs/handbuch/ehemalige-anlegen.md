@@ -15,6 +15,7 @@ Tippe unten auf **Verwaltung**, dann auf **Ehemalige** und auf **+ Ehemalige Per
 - **Vorname** und **Nachname**.
 - **Grund des Ausscheidens**, **Ausgeschieden am** (bei Verstorbenen **Verstorben am**), **Eintritt** und **Gründungsmitglied**.
 - **Geburtstag (optional)**, wenn eure Kompanie {bereich.birthdays} nutzt und du Mitglieder anlegen oder persönliche Angaben pflegen darfst, und **Foto (optional)**.
+- **Für Gäste ausblenden**: anfangs ohne Haken. Mit Haken sehen Gäste und Besucher ohne Anmeldung die Person nicht; bei {bereich.offices} steht dann **Nicht öffentlich** statt des Namens.
 - Den Knopf **Ehemalige Person anlegen**.
 
 ## So gehst du vor
@@ -28,7 +29,7 @@ Tippe unten auf **Verwaltung**, dann auf **Ehemalige** und auf **+ Ehemalige Per
 7. Danach führt **Fertig** zur Liste der Ehemaligen; **Weitere Person** leert das Formular für die nächste.
 
 ## Gut zu wissen
-- Die Person kann sich nicht anmelden; es gibt kein Startpasswort.
+- Die Person kann sich zunächst nicht anmelden, denn es gibt kein Startpasswort. Soll sie die App als Gast nutzen, erzeuge auf ihrer Seite unter **Konto und Rolle** eins (mit dem Recht **Mitglieder anlegen**).
 - Gibt es schon ein Konto mit genau diesem Vor- und Nachnamen (Groß- und Kleinschreibung egal), legt die App niemanden an und sagt es. Gleichnamige Personen machst du unterscheidbar, z. B. mit „I“ und „II“ am Nachnamen.
 - Steht die Person in den {bereich.offices} bisher nur mit ihrem Namen, wird der Eintrag mit ihrem Konto verknüpft.
 

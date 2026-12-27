@@ -162,8 +162,17 @@ final class PersonalInfoTest extends TestCase
         $this->assertSame(200, $res->status, (string) json_encode($res->data));
         $this->assertSame(['+49 151 7654321', 'Musterstadt'], [$res->data['phone'], $res->data['address']['city']]);
         $this->assertSame(403, $this->call('PUT', "/members/{$this->admin}/personal", ['email' => 'chef@example.org'])->status);
+        // Personen mit Zugang: eine andere E-Mail-Adresse nur mit create_users (sie öffnet „Passwort vergessen“).
+        $this->assertFalse($this->call('GET', "/members/{$this->m}")->data['email_editable']);
+        $this->assertSame(403, $this->call('PUT', "/members/{$this->m}/personal", ['email' => 'fremd@example.org'])->status);
+        $this->assertSame(200, $this->call('PUT', "/members/{$this->m}/personal", ['email' => 'neu@example.org', 'phone' => ''])->status, 'gleiche Adresse stört nicht');
+        $this->users->current = $this->withRights('schriftfuehrer', ['view_personal', 'manage_personal', 'view_accounts', 'create_users']);
+        $this->assertTrue($this->call('GET', "/members/{$this->m}")->data['email_editable']);
+        $ohne = (int) $this->call('POST', '/users', ['first_name' => 'Ohne', 'last_name' => 'Zugang', 'no_access' => true])->data['id'];
         $res = $this->call('PUT', "/members/{$this->m}/personal", ['email' => 'mitglied@example.org', 'address' => null]);
         $this->assertSame(['mitglied@example.org', null], [$res->data['email'], $res->data['address']]);
+        $this->users->current = $this->withRights('pfleger2', ['view_personal', 'manage_personal']);
+        $this->assertSame(200, $this->call('PUT', "/members/{$ohne}/personal", ['email' => 'ohne@example.org'])->status, 'ohne Zugang: wie bisher');
         $this->assertSame(400, $this->call('PUT', "/members/{$this->m}/personal", ['address' => ['street' => 'Weg']])->status);
         $this->assertSame(200, $this->call('PUT', "/members/{$this->m}/birthday", ['month' => 4, 'day' => 5])->status);
     }

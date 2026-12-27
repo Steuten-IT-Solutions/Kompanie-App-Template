@@ -22,6 +22,7 @@ Tippe unten auf **Verwaltung**, dann auf **Mitglieder** und über der Liste auf 
 - **{bereich.points} (Anfangsbestand, optional)** mit **Stand vom** und **{begriff.rank} (optional)**: nur für {rolle.member} und nur, wenn du auch {bereich.points} bzw. {bereich.ranks} verwalten darfst. Gedacht für die Übernahme bestehender Mitglieder.
 - **Geburtstag (optional)** mit Tag, Monat und Jahr: nur, wenn die Kompanie {bereich.birthdays} nutzt.
 - **Foto (optional)** mit **Foto auswählen**.
+- **Für Gäste ausblenden**: anfangs ohne Haken. Mit Haken sehen Gäste und Besucher ohne Anmeldung die Person von Anfang an nicht (siehe [Seite eines Mitglieds](seite:mitglied-uebersicht)).
 - **Mitglied anlegen**: legt das Konto an.
 
 ## So gehst du vor

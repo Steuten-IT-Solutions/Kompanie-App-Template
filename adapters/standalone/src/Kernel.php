@@ -254,7 +254,7 @@ final class Kernel
             backup: new StandaloneBackup($this),
             healthChecks: new StandaloneHealthChecks($config, $httpClient, $cache, $settings, $this),
             packageConfig: $this->packageConfig(),
-            websiteHost: new StandaloneWebsiteHost($this->root, $this->env),
+            websiteHost: new StandaloneWebsiteHost($this->root, $this->env, $httpClient),
         );
         $this->app->watchFatals();
         return $this->app;
@@ -430,11 +430,12 @@ final class Kernel
     }
 
     /**
-     * Website (Issue #273), through the entry file in the folder above the program: the home page as plain HTML for
-     * everyone, without session or cookies. While the area is off, visitors go to the App.
+     * Website (Issue #273), through the entry file in the folder above the program: the home page and the other pages as
+     * plain HTML for everyone, without session or cookies. While the area is off, visitors go to the App.
      */
     private function handleWebsite(): void
     {
+        header(StandaloneWebsiteHost::HEADER . ': 1');
         try {
             if (!$this->ready('/')) {
                 return;
@@ -450,9 +451,18 @@ final class Kernel
                 $this->sendPlain(405, I18n::t('Diese Adresse lässt sich nur aufrufen.'));
                 return;
             }
-            $res = $site->renderHome();
+            $res = $site->render($this->websiteSlug(), $_GET);
             http_response_code($res['status']);
-            header('Content-Type: text/html; charset=utf-8');
+            if ($res['location'] !== null) {
+                header('Cache-Control: no-cache');
+                header('Location: ' . $res['location']);
+                return;
+            }
+            header('Content-Type: ' . ($res['type'] ?? 'text/html; charset=utf-8'));
+            if (isset($res['file'])) {
+                // Only a–z, 0–9 and hyphens (Slug), so no quoting is needed.
+                header('Content-Disposition: attachment; filename="' . $res['file'] . '"');
+            }
             // Always fresh (upcoming events, countdown), but without personal data: no-cache, not no-store.
             header('Cache-Control: no-cache');
             $this->securityHeaders();
@@ -466,6 +476,18 @@ final class Kernel
             return;
         }
         $this->afterResponse();
+    }
+
+    /** Which page of the website: ?page=<name>, or the path below the folder of the entry file; empty for the home page. */
+    private function websiteSlug(): string
+    {
+        if (isset($_GET['page'])) {
+            return is_string($_GET['page']) ? $_GET['page'] : '-';
+        }
+        $path = rawurldecode((string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH));
+        $base = self::basePath($_SERVER);
+        $path = str_starts_with($path, $base) ? substr($path, strlen($base)) : $path;
+        return trim((string) preg_replace('#^index\.php#', '', $path), '/');
     }
 
     /** Stylesheet of the website; with the version from its address a year in the browser cache. */
@@ -641,10 +663,7 @@ final class Kernel
             header('Cache-Control: no-store');
             return;
         }
-        $res = $app->gallery()->deliverPhoto($id, $size, static function () use ($app): array {
-            $user = $app->authContext->currentUser();
-            return [$app->can(\KompanieApp\Core\Auth\Capability::ViewGalleryInternal), $user !== null];
-        });
+        $res = $app->gallery()->deliverPhoto($id, $size, $app->galleryAccess());
         if (isset($res['placeholder'])) {
             // Noch nicht aufbereitet: Platzhalter, nicht speichern, später erneut versuchen.
             http_response_code($res['status']);
@@ -687,11 +706,9 @@ final class Kernel
             ob_end_clean();
         }
         @ini_set('zlib.output_compression', '0');
-        $access = static function () use ($app, $submission): array {
-            $user = $app->authContext->currentUser();
-            $cap = $submission ? \KompanieApp\Core\Auth\Capability::ViewSubmissions : \KompanieApp\Core\Auth\Capability::ViewGalleryInternal;
-            return [$app->can($cap), $user !== null];
-        };
+        $access = $submission
+            ? static fn (): array => [$app->can(\KompanieApp\Core\Auth\Capability::ViewSubmissions), $app->authContext->currentUser() !== null]
+            : $app->galleryAccess();
         $deliver = $submission ? $app->gallerySubmissions()->deliverVideo(...) : $app->gallery()->deliverVideo(...);
         $res = $deliver(
             $id,

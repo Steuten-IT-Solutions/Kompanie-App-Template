@@ -239,6 +239,20 @@ final class GalleryRepository
         );
     }
 
+    /**
+     * Gründe der fehlgeschlagenen Dateien mit Anzahl, häufigster zuerst (Zustand der App).
+     *
+     * @return array<string, int> Fehlermeldung => Anzahl
+     */
+    public function failedReasons(): array
+    {
+        $out = [];
+        foreach ($this->db->select('SELECT error, COUNT(*) AS cnt FROM {photos} WHERE status = ? GROUP BY error ORDER BY cnt DESC, error ASC', [self::FAILED]) as $r) {
+            $out[(string) $r['error']] = (int) $r['cnt'];
+        }
+        return $out;
+    }
+
     /** Alle fehlgeschlagenen Bilder wieder einreihen, auch nach den Versuchen (Knopf „Erneut versuchen“). */
     public function resetFailed(): int
     {

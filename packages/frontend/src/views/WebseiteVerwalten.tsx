@@ -1,21 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { api, type WebsiteSettings } from '../api';
 import { t } from '../i18n';
 import { ErrorBox, Loading, useAsync } from '../ui';
+import { WebsitePagesForm } from './WebseiteSeiten';
 
 /**
- * Verwaltung → Einrichtungen → Webseite (Issue #273, manage_website): Einstiegsdatei im Ordner über der App anlegen und
- * eine Seite, die für alle sichtbar ist, als Startseite wählen. Die Webseite selbst rendert der Server.
+ * Verwaltung → Einrichtungen → Webseite (Issue #273, manage_website): Einstiegsdatei im Ordner über der App anlegen,
+ * Startseite, weitere Seiten mit Adresse und Menü, Impressum und Datenschutz wählen. Die Webseite selbst rendert der Server.
  */
 export function WebsiteAdmin({ onToast }: { onToast: (msg: string) => void }) {
   const { data, error, loading, reload, setData } = useAsync(() => api.website(), [], 'website');
-  const [home, setHome] = useState<string>('');
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (data) setHome(data.home_page_id === null ? '' : String(data.home_page_id));
-  }, [data]);
 
   if (error) return <ErrorBox message={error} onRetry={reload} />;
   if (loading && !data) return <Loading shape="form" />;
@@ -37,11 +33,10 @@ export function WebsiteAdmin({ onToast }: { onToast: (msg: string) => void }) {
 
   const entry = site.entry;
   const canInstall = entry.state === 'missing' || entry.state === 'outdated';
-  const homeChanged = home !== (site.home_page_id === null ? '' : String(site.home_page_id));
 
   return (
     <div className="stack">
-      <section className="card stack">
+      <section className="card settings-section">
         <h3>{t('Adresse')}</h3>
         <p>{entry.message}</p>
         {canInstall && (
@@ -60,53 +55,52 @@ export function WebsiteAdmin({ onToast }: { onToast: (msg: string) => void }) {
             {t('Webseite öffnen')}
           </a>
         )}
+        {entry.state === 'installed' && !site.addresses.short && (
+          <>
+            <p className="muted small">
+              {t(
+                'Kurze Adressen wie „/ueber-uns“ gehen auf diesem Server noch nicht. Die Seiten sind unter Adressen wie „/?page=ueber-uns“ erreichbar.',
+              )}
+            </p>
+            {(site.addresses.state === 'other' || site.addresses.state === 'not_writable') && (
+              <details className="stack">
+                <summary>{t('Kurze Adressen von Hand einrichten')}</summary>
+                <p className="muted small">
+                  {t(
+                    'Diese Zeilen in die Datei .htaccess im Ordner über „{folder}“ eintragen und danach auf „Kurze Adressen prüfen“ tippen:',
+                    {
+                      folder: entry.folder,
+                    },
+                  )}
+                </p>
+                <pre className="small payload">{site.addresses.content}</pre>
+              </details>
+            )}
+            <button
+              className="btn btn-secondary"
+              disabled={busy}
+              onClick={() => void run(() => api.setUpWebsiteAddresses(), t('Kurze Adressen geprüft'))}
+            >
+              {t('Kurze Adressen prüfen')}
+            </button>
+          </>
+        )}
       </section>
 
-      <section className="card stack">
-        <h3>{t('Startseite')}</h3>
-        {!site.pages_enabled ? (
+      {!site.pages_enabled || (site.pages.length === 0 && site.site_pages.length === 0) ? (
+        <section className="card settings-section">
+          <h3>{t('Startseite')}</h3>
           <p className="muted">
-            {t('Die Webseite zeigt eure Seiten. Bitte zuerst unter Einstellungen → Bereiche die Seiten einschalten.')}
+            {!site.pages_enabled
+              ? t('Die Webseite zeigt eure Seiten. Bitte zuerst unter Einstellungen → Bereiche die Seiten einschalten.')
+              : t(
+                  'Es gibt noch keine Seite, die für alle sichtbar ist. Bitte unter Verwaltung → Seiten eine anlegen und bei „Für wen?“ „Alle, auch ohne Anmeldung“ wählen.',
+                )}
           </p>
-        ) : site.pages.length === 0 ? (
-          <p className="muted">
-            {t(
-              'Es gibt noch keine Seite, die für alle sichtbar ist. Bitte unter Verwaltung → Seiten eine anlegen und bei „Für wen?“ „Alle, auch ohne Anmeldung“ wählen.',
-            )}
-          </p>
-        ) : (
-          <form
-            className="stack"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void run(() => api.updateWebsite({ home_page_id: home === '' ? null : Number(home) }), t('Startseite gespeichert'));
-            }}
-          >
-            <label className="field">
-              <span>{t('Seite')}</span>
-              <select value={home} onChange={(e) => setHome(e.target.value)}>
-                <option value="">{t('Keine')}</option>
-                {site.pages.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.title}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <p className="muted small">
-              {t('Die Webseite zeigt die Seite so, wie Gäste sie in der App sehen. Blöcke nur für Mitglieder fehlen dort.')}
-            </p>
-            <button className="btn" type="submit" disabled={busy || !homeChanged}>
-              {t('Speichern')}
-            </button>
-          </form>
-        )}
-        {site.home_page_missing && (
-          <p className="form-error">
-            {t('Die gewählte Startseite gibt es nicht mehr oder sie ist nicht mehr für alle sichtbar. Bitte eine andere wählen.')}
-          </p>
-        )}
-      </section>
+        </section>
+      ) : (
+        <WebsitePagesForm site={site} busy={busy} onSave={(data) => run(() => api.updateWebsite(data), t('Webseite gespeichert'))} />
+      )}
 
       {formError && (
         <p className="form-error" role="alert">

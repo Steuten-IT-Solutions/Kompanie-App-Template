@@ -298,15 +298,67 @@ export interface FeatureInfo {
 /** Zustand der Einstiegsdatei der Webseite (Issue #273, eigenständige Version). */
 export type WebsiteEntryState = 'installed' | 'missing' | 'outdated' | 'occupied' | 'not_writable' | 'root';
 
-/** Verwaltung → Webseite: Startseite und Einstiegsdatei (manage_website). */
+/** News oder Termine der App als Seite der Webseite, mit fester negativer id; visible: Gäste sehen den Bereich */
+export interface WebsiteArea {
+  id: number;
+  kind: 'news' | 'events';
+  title: string;
+  visible: boolean;
+}
+/** Seite der Webseite: Adresse, Platz im Menü (Reihenfolge der Liste); public false: nur noch für Mitglieder, fehlt dort */
+export interface WebsitePage {
+  /** false: noch ein Entwurf (dann ist public auch false) */
+  published: boolean;
+  /** In Suchmaschinen: ausdrücklich gewählt, null = von selbst (nicht, solange die Seite Ansprechpartner zeigt) */
+  index: boolean | null;
+  /** Was daraus folgt */
+  indexed: boolean;
+  /** Eigene Seite, sonst eine Liste der App (WebsiteArea, id negativ) */
+  kind: 'page' | WebsiteArea['kind'];
+  id: number;
+  title: string;
+  slug: string;
+  menu: boolean;
+  public: boolean;
+  home: boolean;
+  url: string;
+  /** Fassungen in weiteren Sprachen (sobald der Titel übersetzt ist); partly: es fehlen noch Texte */
+  versions: Record<string, { title: string; slug: string; url: string; partly: boolean }>;
+}
+/** Zum Speichern (PATCH /admin/website), jeweils optional; ohne slug bildet der Server ihn aus dem Titel */
+export interface WebsiteInput {
+  home_page_id?: number | null;
+  imprint_page_id?: number | null;
+  privacy_page_id?: number | null;
+  pages?: { id: number; slug: string; menu: boolean; index: boolean | null; slugs?: Record<string, string> }[];
+  /** Kennung eines hochgeladenen Bildes (POST /rich-images); null: ohne */
+  header_image?: string | null;
+}
+
+/** Verwaltung → Webseite: Seiten, Menü, Impressum und Datenschutz, Einstiegsdatei (manage_website). */
 export interface WebsiteSettings {
   home_page_id: number | null;
   home_page_title: string | null;
   /** Startseite gewählt, aber gelöscht oder nicht mehr für alle sichtbar */
   home_page_missing: boolean;
-  /** Seiten, die Startseite sein können (für alle sichtbar) */
-  pages: { id: number; title: string }[];
+  /** Eigene Seiten, die für alle sichtbar sind (nur sie können auf die Webseite) */
+  pages: { id: number; title: string; indexed: boolean }[];
+  /** News und Termine, die ebenfalls auf die Webseite können */
+  areas: WebsiteArea[];
+  /** Kopfbild der Startseite */
+  header_image: { uid: string; url: string; width: number; height: number } | null;
   pages_enabled: boolean;
+  /** Seiten der Webseite in der Reihenfolge des Menüs */
+  site_pages: WebsitePage[];
+  /** Weitere Sprachen der App; missing: was dort noch keine Fassung hat und der Webseite in dieser Sprache fehlt */
+  languages: { locale: string; online: boolean; missing: ('home' | 'imprint' | 'privacy')[]; url: string }[];
+  /** Seiten für Impressum und Datenschutz; null: der Link aus den Einstellungen gilt */
+  imprint_page_id: number | null;
+  privacy_page_id: number | null;
+  /** online false: Es fehlt etwas (message), die Webseite zeigt nur einen Hinweis */
+  legal: { imprint_url: string | null; privacy_url: string | null; online: boolean; message: string | null };
+  /** Kurze Adressen (…/ueber-uns): short, wenn sie auf dem Server gehen; content: Regeln zum Eintragen von Hand */
+  addresses: { short: boolean; state: 'installed' | 'missing' | 'outdated' | 'other' | 'not_writable' | 'root'; content: string };
   /** Adresse der Webseite; null, wenn die App nicht in einem eigenen Ordner liegt */
   url: string | null;
   entry: {

@@ -94,7 +94,7 @@ try {
     $anna = $users->add('Anna Admin', 'anna', 'anna@example.org', 'anna-passwort', Roles::ADMIN);
     $max = $users->add('Max Mitglied', 'max', 'max@example.org', 'max-passwort', Roles::MEMBER);
     $json = ['Content-Type' => 'application/json', 'Accept' => 'application/json'];
-    // Aufbewahrungsfrist: Anmeldedaten vergessen, Name bleibt
+    // Anmeldedaten vergessen (auf Wunsch der Person), Name bleibt
     $gone = $users->add('Ehe Malig', 'ehemalig', 'ehemalig@example.org', 'ehemalig-passwort', Roles::MEMBER);
     $users->deactivate($gone);
     $users->forgetLogin($gone);
@@ -354,6 +354,74 @@ try {
         usleep(100000);
     }
     $c->ok((int) $kdb->scalar('SELECT COUNT(*) FROM {board_messages} WHERE body = ?', ['Kpsa abgelaufen']) === 0, 'Cron löscht Nachrichten am Brett 30 Tage nach ihrem Ende');
+    // Zwei Aufrufe legen dieselbe Einstellung im selben Augenblick an: Keiner darf abbrechen (Deadlock in MySQL).
+    if (function_exists('pcntl_fork') && function_exists('posix_kill')) {
+        $setLog = $data . '-settings.log';
+        file_put_contents($setLog, '');
+        $setStart = microtime(true) + 0.3;
+        $setChildren = [];
+        for ($k = 0; $k < 3; $k++) {
+            $pid = pcntl_fork();
+            if ($pid === 0) {
+                try {
+                    // Eigener Kernel: Die Verbindung zur Datenbank gehört dem Elternprozess
+                    $own = new Kernel($app, new HttpContext([], ['HTTP_HOST' => "127.0.0.1:$port"], '/'));
+                    $settings = $own->settings();
+                    for ($i = 0; $i < 200; $i++) {
+                        usleep(max(0, (int) (($setStart + $i * 0.005 - microtime(true)) * 1e6)));
+                        $settings->set("test_gleichzeitig_$i", $k);
+                    }
+                    file_put_contents($setLog, "fertig\n", FILE_APPEND | LOCK_EX);
+                } catch (Throwable $e) {
+                    file_put_contents($setLog, $e->getMessage() . "\n", FILE_APPEND | LOCK_EX);
+                } finally {
+                    posix_kill((int) getmypid(), SIGKILL); // ohne Aufräumen: Server und Daten gehören dem Elternprozess
+                }
+            }
+            $setChildren[] = $pid;
+        }
+        foreach ($setChildren as $pid) {
+            pcntl_waitpid($pid, $status);
+        }
+        $setResult = (string) file_get_contents($setLog);
+        @unlink($setLog);
+        if (str_contains($setResult, 'SQLSTATE')) {
+            echo $setResult; // Ursache im Protokoll der CI
+        }
+        $c->ok($setResult === "fertig\nfertig\nfertig\n", 'Einstellung gleichzeitig angelegt: kein Aufruf bricht ab');
+        $c->ok((int) $kdb->scalar("SELECT COUNT(*) FROM {settings} WHERE name LIKE 'test_gleichzeitig_%'") === 200, 'Einstellung gleichzeitig angelegt: jede einmal da');
+        $kdb->execute("DELETE FROM {settings} WHERE name LIKE 'test_gleichzeitig_%'");
+    }
+    // Lässt sich der nächste Lauf nicht merken, laufen die schon reservierten Aufgaben trotzdem.
+    $noWrite = new class () implements \KompanieApp\Core\Port\Settings {
+        public function get(string $key, mixed $default = null): mixed
+        {
+            return $default;
+        }
+
+        public function fresh(string $key, mixed $default = null): mixed
+        {
+            return $default;
+        }
+
+        public function set(string $key, mixed $value): void
+        {
+            throw new RuntimeException('Test: Einstellung nicht schreibbar');
+        }
+
+        public function delete(string $key): void
+        {
+        }
+    };
+    $kdb->insert('tasks', ['name' => 'test_reserviert', 'interval_seconds' => 3600, 'next_run' => time() - 1]);
+    $kdb->execute('DELETE FROM {settings} WHERE name = ?', [KompanieApp\Standalone\PseudoScheduler::NEXT_SETTING]);
+    try {
+        $claimed = (new KompanieApp\Standalone\PseudoScheduler($kdb, $noWrite))->claimDue();
+    } catch (Throwable) {
+        $claimed = [];
+    }
+    $c->ok(in_array('test_reserviert', $claimed, true), 'Nächster Lauf nicht zu merken: reservierte Aufgabe läuft trotzdem');
+    $kdb->execute("DELETE FROM {tasks} WHERE name = 'test_reserviert'");
     // Umfragen (Issue #4): Der Cron führt die Erinnerung aus (bald endende Umfrage wird einmal als erinnert vermerkt).
     $pollTask = \KompanieApp\Core\Domain\PollService::TASK;
     $c->ok((int) $kdb->scalar('SELECT COUNT(*) FROM {tasks} WHERE name = ?', [$pollTask]) === 1, 'Umfragen: Erinnerung eingeplant');
@@ -415,6 +483,19 @@ try {
     $tooFar = $d->send('GET', $videoUrl, $annaCookie + ['Range' => 'bytes=1000-'], null);
     $c->ok($tooFar[0] === 416 && ($tooFar[2]['content-range'] ?? '') === 'bytes */1000', 'Bereich hinter dem Ende → 416 mit Größe');
     $c->ok($d->send('GET', $base . 'index.php?r=/foto/' . $photoId . '/video', $annaCookie, null)[0] === 404, 'Bild als Video → 404');
+    // Öffentliches Bild: ohne Anmeldung nur, solange Gäste die Galerie sehen
+    $kdb->execute('UPDATE {photos} SET is_intern = 0 WHERE id IN (?, ?)', [$photoId, $videoId]);
+    $publicRow = ['is_intern' => 0] + $photoRow;
+    @mkdir(dirname($kernel->app()->gallery()->path($publicRow, 'thumb')), 0755, true);
+    imagejpeg($im, $kernel->app()->gallery()->path($publicRow, 'thumb'));
+    $roles = $kernel->app()->roles();
+    $guestCaps = $roles->all()['guest']['capabilities'];
+    $c->ok($d->send('GET', $photoUrl, [], null)[0] === 200, 'Öffentliches Foto ohne Anmeldung → 200');
+    $roles->update('guest', ['capabilities' => array_values(array_diff($guestCaps, ['view_gallery']))]);
+    $c->ok($d->send('GET', $photoUrl, [], null)[0] === 401 && $d->send('GET', $videoUrl, ['Range' => 'bytes=0-'], null)[0] === 401, 'Gäste ohne Recht für die Galerie: Foto und Video → 401');
+    $seen = $d->send('GET', $photoUrl, $annaCookie, null);
+    $c->ok($seen[0] === 200 && ($seen[2]['cache-control'] ?? '') === 'private, max-age=86400', 'Mitglied sieht es weiter, nicht öffentlich gespeichert');
+    $roles->update('guest', ['capabilities' => $guestCaps]);
     $kdb->execute('DELETE FROM {photos} WHERE id IN (?, ?)', [$photoId, $videoId]);
     $kdb->execute('DELETE FROM {albums} WHERE id = ?', [$albumId]);
     $doc = $d->send('GET', $base . 'index.php?r=/dokument/1&v=x', [], null);
@@ -1088,6 +1169,11 @@ try {
         $out = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
         return [proc_close($p), $out];
     };
+    $kernel->app()->accessTokens()->setEnabled(true);
+    $kernel->app()->accessTokens()->issue($max, 'CLI', 'read');
+    [$code, $msg] = $cli('reset-password', '--login=max');
+    $c->ok($code === 0 && (int) $kernel->db()->scalar('SELECT COUNT(*) FROM {access_tokens} WHERE user_id = ?', [$max]) === 0, 'CLI reset-password beendet die Zugänge für KI-Assistenten: ' . $msg);
+    $kernel->app()->accessTokens()->setEnabled(false);
     $encFile = $data . '-cli' . \KompanieApp\Core\Storage\BackupCrypto::EXTENSION;
     file_put_contents($data . '-pass', $pass . "\n");
     file_put_contents($data . '-wrong', "falsch\n");
@@ -1156,6 +1242,29 @@ try {
         $c->ok($e->status === 409 && (string) file_get_contents($site . '/index.html') === '<p>Alte Webseite</p>' && !is_file($site . '/index.php'), 'Andere Startseite nie ersetzen (409)');
     }
     unlink($site . '/index.html');
+    // Regeln für kurze Adressen: nur anlegen, wo es keine .htaccess gibt, und wieder weg, wenn sie nicht wirken.
+    $answers = static fn (bool $works): \KompanieApp\Core\Port\HttpClient => new class ($works, $site) implements \KompanieApp\Core\Port\HttpClient {
+        public function __construct(private readonly bool $works, private readonly string $site)
+        {
+        }
+
+        public function request(string $method, string $url, array $headers = [], ?string $body = null, int $timeoutSeconds = 15, bool $followRedirects = true): array
+        {
+            return ['status' => 404, 'headers' => $this->works && is_file($this->site . '/.htaccess') ? ['x-kompanie-webseite' => '1'] : [], 'body' => ''];
+        }
+    };
+    $short = static fn (bool $works) => new \KompanieApp\Standalone\StandaloneWebsiteHost($site . '/app', $siteEnv, $answers($works));
+    $c->ok($host->pageUrl('ueber-uns', true) === 'https://example.org/verein/ueber-uns' && $host->pageUrl('ueber-uns', false) === 'https://example.org/verein/?page=ueber-uns' && $host->pageUrl('', false) === 'https://example.org/verein/' && $host->pageUrl('en/about-us', false) === 'https://example.org/verein/?page=en/about-us', 'Adressen der Seiten, kurz und mit ?page=');
+    $c->ok($host->nameTaken('app') && !$host->nameTaken('ueber-uns'), 'Ordner der App als Adresse belegt');
+    $c->ok($short(false)->shortAddressRules()['state'] === 'missing' && !$short(false)->setUpShortAddresses() && !file_exists($site . '/.htaccess'), 'Regeln wirken nicht: .htaccess wieder entfernt');
+    $c->ok($short(true)->setUpShortAddresses() && $short(true)->shortAddressRules()['state'] === 'installed', 'Regeln wirken: .htaccess angelegt');
+    foreach (\KompanieApp\Standalone\StandaloneWebsiteHost::OLD_NAMES as $old) {
+        file_put_contents($site . '/.htaccess', \KompanieApp\Standalone\StandaloneWebsiteHost::rules($old));
+        $c->ok($short(true)->shortAddressRules()['state'] === 'outdated' && $short(true)->setUpShortAddresses() && $short(true)->shortAddressRules()['state'] === 'installed' && str_contains((string) file_get_contents($site . '/.htaccess'), '^([a-z][a-z]/)?[a-z0-9-]+(/[0-9][a-z0-9-]*)?/?$'), 'Regeln einer älteren Version ersetzt: ' . $old);
+    }
+    file_put_contents($site . '/.htaccess', "# eigene Regeln\n");
+    $c->ok($short(false)->shortAddressRules()['state'] === 'other' && !$short(false)->setUpShortAddresses() && (string) file_get_contents($site . '/.htaccess') === "# eigene Regeln\n", 'Andere .htaccess nie ändern');
+    unlink($site . '/.htaccess');
     rmdir($site . '/app');
 
     // Über einen zweiten Server: Ordner mit Einstiegsdatei, die App als Unterordner „app“.
@@ -1163,6 +1272,10 @@ try {
     $c->ok($d->request('PUT', '/admin/features', ['pages' => true, 'website' => true])[0] === 200, 'Bereich Webseite einschalten');
     [, $page] = $d->request('POST', '/pages', ['title' => 'Willkommen', 'audience' => 'public', 'blocks' => [['type' => 'text', 'html' => '<p>Hallo Besucher</p>'], ['type' => 'text', 'audience' => 'members', 'html' => '<p>Nur intern</p>']]]);
     $c->ok($d->request('PATCH', '/admin/website', ['home_page_id' => $page['id'] ?? 0])[0] === 200, 'Startseite gewählt');
+    [, $about] = $d->request('POST', '/pages', ['title' => 'Über uns', 'audience' => 'public', 'body' => '<p>Seit 1900</p>']);
+    $c->ok($d->request('PATCH', '/admin/website', ['pages' => [['id' => $about['id'] ?? 0, 'menu' => true]]])[0] === 200, 'Weitere Seite im Menü');
+    $legalBefore = $d->request('GET', '/admin/settings')[1]['legal'] ?? [];
+    $d->request('PATCH', '/admin/settings', ['legal_imprint_url' => '', 'legal_privacy_url' => '']);
     symlink($app, $site . '/app');
     file_put_contents($site . '/index.php', \KompanieApp\Standalone\StandaloneWebsiteHost::content('app'));
     $sitePort = $port + 100;
@@ -1171,12 +1284,54 @@ try {
         for ($i = 0; $i < 50 && !@fsockopen('127.0.0.1', $sitePort); $i++) {
             usleep(100000);
         }
+        [$s, $html] = $fetch("http://127.0.0.1:$sitePort/");
+        $c->ok($s === 200 && str_contains($html, 'Hier entsteht unsere Webseite') && $fetch("http://127.0.0.1:$sitePort/?page=ueber-uns")[0] === 404, 'Ohne Impressum und Datenschutzerklärung nur ein Hinweis');
+        $d->request('PATCH', '/admin/settings', ['legal_imprint_url' => 'https://example.org/impressum', 'legal_privacy_url' => 'https://example.org/datenschutz']);
+        foreach (['?page=ueber-uns', 'ueber-uns', 'ueber-uns/'] as $address) {
+            [$s, $html] = $fetch("http://127.0.0.1:$sitePort/$address");
+            $c->ok($s === 200 && str_contains($html, 'Seit 1900') && str_contains($html, 'aria-current="page">Über uns</a>'), "Seite unter /$address" . ($s !== 200 ? " ($s)" : ''));
+        }
+        // Zweite Sprache unter /en/
+        $languagesBefore = $d->request('GET', '/admin/settings')[1]['languages']['enabled'] ?? ['de'];
+        $d->request('PATCH', '/admin/settings', ['languages' => 'de,en']);
+        $d->request('PATCH', '/pages/' . ($page['id'] ?? 0), ['translations' => ['en' => ['title' => 'Welcome']]]);
+        $d->request('PATCH', '/pages/' . ($about['id'] ?? 0), ['translations' => ['en' => ['title' => 'About us']]]);
+        foreach (['?page=en/about-us', 'en/about-us', 'en/about-us/'] as $address) {
+            [$s, $html] = $fetch("http://127.0.0.1:$sitePort/$address");
+            $c->ok($s === 200 && str_contains($html, '<html lang="en">') && str_contains($html, 'aria-current="page">About us</a>'), "Englische Seite unter /$address" . ($s !== 200 ? " ($s)" : ''));
+        }
+        [$s, $html] = $fetch("http://127.0.0.1:$sitePort/en/");
+        $c->ok($s === 200 && str_contains($html, '<h1 class="site-title">Welcome</h1>') && str_contains($html, 'lang="de" hreflang="de">Deutsch</a>'), 'Englische Startseite unter /en/ mit Weg zur deutschen');
+        // Neuigkeiten und Termine als Seiten der Webseite
+        $sourceBefore = $d->request('GET', '/admin/settings')[1]['news']['source'] ?? 'app';
+        $d->request('PATCH', '/admin/settings', ['news_source' => 'app']);
+        $d->request('PUT', '/admin/features', ['news' => true, 'events' => true]);
+        $c->ok($d->request('PATCH', '/admin/website', ['pages' => [['id' => $about['id'] ?? 0, 'menu' => true], ['id' => -1, 'menu' => true], ['id' => -2, 'menu' => true]]])[0] === 200, 'Aktuelles und Termine auf der Webseite');
+        $post = $d->request('POST', '/news', ['title' => 'Neues Zelt', 'body' => '<p>Es steht.</p>'])[1]['id'] ?? 0;
+        $event = $d->request('POST', '/events', ['title' => 'Sommerfest', 'start_date' => (gmdate('Y') + 1) . '-07-01'])[1]['id'] ?? 0;
+        foreach (["aktuelles" => 'Neues Zelt</a>', "?page=aktuelles/$post-neues-zelt" => 'Es steht.', "aktuelles/$post-neues-zelt" => 'Es steht.', "termine/$event-sommerfest" => 'In den Kalender eintragen', 'en/events' => 'Sommerfest</a>'] as $address => $text) {
+            [$s, $html] = $fetch("http://127.0.0.1:$sitePort/$address");
+            $c->ok($s === 200 && str_contains($html, $text), "Webseite unter /$address" . ($s !== 200 ? " ($s)" : ''));
+        }
+        [$s, , $h] = $fetch("http://127.0.0.1:$sitePort/aktuelles/$post-alter-titel");
+        $c->ok($s === 301 && str_ends_with($h['location'] ?? '', "aktuelles/$post-neues-zelt"), 'Alter Titel führt zur Adresse des Beitrags');
+        [$s, $ics, $h] = $fetch("http://127.0.0.1:$sitePort/termine/$event-sommerfest?ics=1");
+        $c->ok($s === 200 && str_starts_with($h['content-type'] ?? '', 'text/calendar') && str_contains($h['content-disposition'] ?? '', "$event-sommerfest.ics") && str_contains($ics, 'SUMMARY:Sommerfest'), 'Termin als Kalenderdatei');
+        $d->request('DELETE', "/news/$post");
+        $d->request('DELETE', "/events/$event");
+        $d->request('PATCH', '/admin/settings', ['news_source' => $sourceBefore]);
+        $d->request('PATCH', '/admin/settings', ['languages' => implode(',', $languagesBefore)]);
+        [$s, $html, $h] = $fetch("http://127.0.0.1:$sitePort/gibt-es-nicht");
+        $c->ok($s === 404 && str_contains($html, 'Seite nicht gefunden') && isset($h['x-kompanie-webseite']), 'Unbekannte Adresse: 404 der Webseite');
+        [$s, , $h] = $fetch("http://127.0.0.1:$sitePort/willkommen");
+        $c->ok($s === 301 && !str_contains($h['location'] ?? 'willkommen', 'willkommen'), 'Startseite nur unter einer Adresse');
         [$s, $html, $h] = $fetch("http://127.0.0.1:$sitePort/");
         $c->ok($s === 200 && str_contains($html, '<h1 class="site-title">Willkommen</h1>') && str_contains($html, 'Hallo Besucher') && !str_contains($html, 'Nur intern'), 'Webseite zeigt die Startseite wie für Gäste' . ($s !== 200 ? " ($s)" : ''));
         $c->ok(str_contains($h['content-security-policy'] ?? '', "default-src 'none'") && !isset($h['set-cookie']) && !str_contains($html, '<script'), 'Webseite ohne Skripte und ohne Cookies');
         preg_match('/<link rel="stylesheet" href="([^"]+)"/', $html, $m);
         [$s, $css, $h] = $fetch(html_entity_decode($m[1] ?? ''));
         $c->ok($s === 200 && str_starts_with($h['content-type'] ?? '', 'text/css') && str_contains($css, '--site-primary') && str_contains($h['cache-control'] ?? '', 'immutable'), 'Stylesheet der Webseite über die App, mit Version lange im Cache');
+        $d->request('PATCH', '/admin/settings', ['legal_imprint_url' => $legalBefore['imprint_url'] ?? '', 'legal_privacy_url' => $legalBefore['privacy_url'] ?? '']);
         $d->request('PUT', '/admin/features', ['website' => false]);
         [$s, , $h] = $fetch("http://127.0.0.1:$sitePort/");
         $c->ok($s === 302 && ($h['location'] ?? '') === $base, 'Bereich aus: Besucher gehen zur App');

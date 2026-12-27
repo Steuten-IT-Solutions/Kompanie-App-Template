@@ -52,7 +52,7 @@ Hast du Benachrichtigungen eingeschaltet, bekommst du eine, wenn deine Meldung g
 
 Genau das, was unter **Das geht automatisch mit** steht: die Seite in der App, auf der du **?** getippt hast, die App-Version, Gerät und Browser, deine Rolle (oder „ohne Anmeldung“), die Uhrzeit und die letzte Fehlermeldung der App, falls es eine gab. Dazu deine Beschreibung und das Bildschirmfoto. Bist du angemeldet, sehen die Admins deinen Namen. An die Betreuer geht er nur, wenn du es wählst.
 
-> Schreib nichts Vertrauliches in die Meldung, z. B. keine Passwörter. Leiten die Admins die Meldung weiter, wird sie bei den Betreuern in einem privaten GitHub-Repository gespeichert.
+> Schreib nichts Vertrauliches in die Meldung, z. B. keine Passwörter. Leiten die Admins die Meldung weiter, speichern die Betreuer sie auf ihrem Server und löschen sie spätestens 30 Tage, nachdem sie erledigt ist.
 
 ## Gut zu wissen
 
