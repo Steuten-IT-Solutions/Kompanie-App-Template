@@ -143,9 +143,12 @@ final class WordPressLogin
                     $this->sync->forget($id);
                 }
                 return [];
-            case 'session_ended':
-                $session = $data['session'] ?? null;
-                $this->sessions->endExternal(is_string($session) && preg_match(self::CODE, $session) === 1 ? $session : '');
+            case 'sessions':
+                // Auf der Webseite wurde etwas abgemeldet: Sitzungen der App, deren Anmeldung dort nicht mehr gilt, enden.
+                $id = is_int($data['id'] ?? null) ? $this->sync->localId($data['id']) : null;
+                if ($id !== null && is_array($data['valid'] ?? null)) {
+                    $this->sessions->keepExternal($id, array_values(array_filter($data['valid'], 'is_string')));
+                }
                 return [];
             case 'disconnect':
                 $this->link->disconnect();

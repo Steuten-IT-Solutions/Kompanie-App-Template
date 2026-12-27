@@ -989,6 +989,13 @@ final class Kernel
         return $this->link ?? throw new \LogicException('App nicht zusammengesetzt.');
     }
 
+    /** Code zum Verbinden für das Plugin „Kompanie-Verbindung“ */
+    public function wordPressCode(): string
+    {
+        $link = $this->wordPressLink();
+        return $link->createCode(($this->env ?? throw new \LogicException('App nicht zusammengesetzt.'))->wordPressUrl('nachricht'));
+    }
+
     /** Verbindung mit WordPress (WordPressLogin) */
     private function sendWordPress(string $step): void
     {

@@ -1,0 +1,196 @@
+<?php
+/**
+ * Prüfungen für tests/verbindung/run-tests.sh (startet die beiden Server und setzt WP_URL, APP_URL, WP_PATH, WP_CLI).
+ * Exit-Code 1, wenn ein Test fehlschlägt.
+ */
+
+declare(strict_types=1);
+
+$root = dirname(__DIR__, 2);
+require $root . '/adapters/standalone/autoload.php';
+require $root . '/tests/contract/Checks.php';
+require __DIR__ . '/Browser.php';
+
+use KompanieApp\Contract\Checks;
+use KompanieApp\Core\Auth\Roles;
+use KompanieApp\Standalone\HttpContext;
+use KompanieApp\Standalone\Kernel;
+use KompanieApp\Standalone\Setup;
+use KompanieApp\Verbindung\Browser;
+
+$c = new Checks(true);
+$wpUrl = (string) getenv('WP_URL');
+$appUrl = (string) getenv('APP_URL');
+$app = $root . '/adapters/standalone';
+
+/** Eigener Prozess mit frischem Zustand, wie eine Anfrage */
+$wp = static function (string $php) use ($wpUrl): string {
+    $cmd = [PHP_BINARY, (string) getenv('WP_CLI'), '--allow-root', '--path=' . getenv('WP_PATH'), '--url=' . $wpUrl, 'eval', $php];
+    $p = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+    $out = (string) stream_get_contents($pipes[1]);
+    $err = (string) stream_get_contents($pipes[2]);
+    if (proc_close($p) !== 0) {
+        throw new RuntimeException("wp eval: $out $err");
+    }
+    return trim($out);
+};
+$kernel = new Kernel($app, new HttpContext([], ['REQUEST_METHOD' => 'GET', 'HTTP_HOST' => 'localhost'], '/app/'));
+$db = $kernel->db();
+$row = static fn (string $login): ?array => $db->selectOne('SELECT * FROM {users} WHERE login = ?', [$login]);
+$message = static function (string $url, string $key, string $to, string $action, array $data, array $change = []): array {
+    $body = (string) json_encode($change + ['to' => $to, 'action' => $action, 'time' => time(), 'nonce' => bin2hex(random_bytes(16)), 'data' => $data]);
+    $send = static fn (): array => (new Browser())->open('POST', $url, $body, ['Content-Type: application/json', 'X-Kompanie-Signature: ' . hash_hmac('sha256', $body, $key)]);
+    return [$send(), $send];
+};
+
+$c->section('Vorbereitung');
+Setup::createAdmin($kernel, 'Anna Admin', 'anna', 'anna@example.com', 'anna-passwort');
+// Dieselbe Person mit gleichem Benutzernamen und gleicher Adresse: wird zugeordnet, nicht doppelt angelegt.
+$kernel->users()->create('Max', 'Muster', 'max', 'max@example.com', 'altes-passwort', Roles::MEMBER);
+// Gleicher Benutzername, andere Adresse: eine andere Person, wird nicht überschrieben.
+$kernel->users()->create('Otto', 'App', 'otto', 'otto@example.com', 'altes-passwort', Roles::MEMBER);
+$wp('foreach ([["max","max@example.com","Max Muster"],["mia","mia@example.com","Mia Musterfrau"],["otto","otto@example.org","Otto Web"],["rita","rita@example.com","Rita Redaktion"]] as [$l,$e,$n]) {
+    $id = wp_insert_user(["user_login" => $l, "user_email" => $e, "display_name" => $n, "user_pass" => "$l-passwort", "role" => $l === "rita" ? "editor" : "subscriber"]);
+    if ($l === "mia") { update_user_option($id, "kompanie_app_role", "member", false); update_user_option($id, "kompanie_app_account", "1", false); }
+}');
+$anna = new Browser();
+$c->ok($anna->api('POST', '/auth/login', ['username' => 'anna', 'password' => 'anna-passwort'])[0] === 200, 'Vor dem Verbinden meldet die App selbst an');
+
+$c->section('Verbinden');
+$code = trim((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$app/bin/kompanie.php") . ' wordpress-code 2>/dev/null'));
+$c->ok(str_starts_with($code, 'kompanie1.'), 'Die App gibt einen Code aus');
+$pair = static fn (string $code): string => $wp('try { KompanieVerbindung\Link::pair(' . var_export($code, true) . '); echo "ok"; } catch (RuntimeException $e) { echo $e->getMessage(); }');
+$c->ok(str_contains($pair('unsinn'), 'kein gültiger Code'), 'Unsinn statt Code → verständliche Meldung');
+$c->ok($pair($code) === 'ok', 'Mit dem Code verbunden');
+$c->ok(str_contains($pair($code), 'nicht angenommen'), 'Derselbe Code gilt kein zweites Mal');
+if ($c->failed !== []) {
+    exit(1); // Ohne Verbindung sagen die übrigen Prüfungen nichts.
+}
+$link = json_decode($wp('echo wp_json_encode(KompanieVerbindung\Link::current());'), true);
+$key = (string) ($link['key'] ?? '');
+$c->ok(($link['app'] ?? '') === $appUrl, 'Das Plugin kennt die Adresse der App');
+$c->ok($wp('echo KompanieVerbindung\Queue::syncAll() ? "ok" : "nein";') === 'ok', 'Alle Konten abgeglichen');
+$c->ok(($row('max')['external_id'] ?? null) !== null && $row('max')['level'] === Roles::MEMBER, 'Gleicher Benutzername und gleiche E-Mail → zugeordnet, Rolle der App bleibt');
+$c->ok($row('mia') !== null && $row('mia')['level'] === Roles::MEMBER, 'Neues Konto übernommen, Rolle aus dem früheren Plugin');
+$c->ok(($row('otto')['external_id'] ?? null) === null && $row('otto')['name'] === 'Otto App', 'Gleicher Benutzername, andere E-Mail → nicht überschrieben');
+$c->ok(count(json_decode($wp('echo wp_json_encode(get_option("kompanie_verbindung_stand"));'), true)['skipped'] ?? []) === 1, 'Das Plugin nennt das übersprungene Konto');
+$c->ok(($row('admin')['level'] ?? '') === Roles::ADMIN, 'Administrator der Webseite ist Admin der App');
+$c->ok(($row('rita')['level'] ?? '') === Roles::GUEST, 'Redakteurin ohne Rolle in der App ist Gast');
+
+$c->section('Anmelden über die Webseite');
+$c->ok($anna->api('GET', '/config')[1]['auth']['mode'] === 'redirect', 'Die App leitet zur Webseite weiter');
+$c->ok((new Browser())->api('POST', '/auth/login', ['username' => 'max', 'password' => 'altes-passwort'])[0] >= 400, 'Mit einem Passwort der App geht es nicht mehr');
+$loginUrl = static fn (Browser $b): string => (string) $b->api('GET', '/config')[1]['auth']['loginUrl'];
+$me = static fn (Browser $b): ?string => ($r = $b->api('GET', '/me'))[0] === 200 ? (string) ($r[1]['username'] ?? $r[1]['login'] ?? $r[1]['name'] ?? '?') : null;
+$mia = new Browser();
+$mia->signIn($loginUrl($mia), 'mia', 'falsch');
+$c->ok($me($mia) === null, 'Falsches Passwort → nicht angemeldet');
+$mia->signIn($loginUrl($mia), 'mia', 'mia-passwort');
+$c->ok($me($mia) !== null && str_starts_with($mia->trail[0], $appUrl), 'Nach der Anmeldung auf der Webseite in der App angemeldet');
+$sessions = static fn (string $login): array => $db->select('SELECT s.* FROM {sessions} s JOIN {users} u ON u.id = s.user_id WHERE u.login = ?', [$login]);
+$c->ok(count($sessions('mia')) === 1 && strlen((string) $sessions('mia')[0]['external_session']) === 64, 'Sitzung der App gehört zur Sitzung der Webseite');
+$again = new Browser();
+$again->cookies[$wpUrl] = $mia->cookies[$wpUrl];
+$again->open('GET', $loginUrl($again));
+$c->ok($me($again) !== null, 'Schon auf der Webseite angemeldet → ohne Eingabe in der App');
+// Einmalcode eines anderen Browsers: ohne den passenden Zufallswert im Cookie wertlos
+$victim = new Browser();
+$attacker = new Browser();
+$attacker->cookies[$wpUrl] = $mia->cookies[$wpUrl];
+$attacker->open('GET', $loginUrl($attacker), null, [], false);
+$state = $attacker->cookies[preg_replace('#^(https?://[^/]+).*$#', '$1', $appUrl)]['kompanie_login_state'] ?? '';
+$attacker->open('GET', $wpUrl . '/?kompanie-verbindung=anmelden&state=' . $state, null, [], false);
+$stolen = $wp('$id = get_user_by("login", "mia")->ID; echo KompanieVerbindung\Login::issue($id, "x", ' . var_export($state, true) . ', true, ' . var_export($appUrl, true) . ');');
+$victim->open('GET', $stolen);
+$c->ok($me($victim) === null, 'Fremder Einmalcode meldet niemanden an');
+$attacker->open('GET', $stolen);
+$c->ok($me($attacker) === null, 'Einmalcode ohne gültige Sitzung auf der Webseite gilt nicht');
+
+$c->section('Änderungen auf der Webseite');
+$wp('wp_update_user(["ID" => get_user_by("login", "mia")->ID, "display_name" => "Mia Neu", "user_email" => "mia.neu@example.com"]);');
+$c->ok($row('mia')['name'] === 'Mia Neu' && $row('mia')['email'] === 'mia.neu@example.com', 'Name und E-Mail kommen sofort in die App');
+$wp('wp_insert_user(["user_login" => "neu", "user_email" => "neu@example.com", "user_pass" => "neu-passwort", "role" => "subscriber"]);');
+$c->ok(($row('neu')['level'] ?? '') === Roles::GUEST, 'Neuer Benutzer ist als Gast in der App');
+$wp('get_user_by("login", "max")->set_role("administrator");');
+$c->ok($row('max')['level'] === Roles::ADMIN, 'Zum Administrator gemacht → Admin der App');
+$wp('get_user_by("login", "max")->set_role("subscriber");');
+$c->ok($row('max')['level'] === Roles::MEMBER, 'Kein Administrator mehr → wieder die eigene Rolle');
+$wp('require_once ABSPATH . "wp-admin/includes/user.php"; wp_delete_user(get_user_by("login", "neu")->ID);');
+$c->ok($row('neu') === null, 'Gelöschter Benutzer ist auch in der App weg');
+$c->ok($me($mia) !== null, 'Mia ist noch angemeldet');
+$wp('reset_password(get_user_by("login", "mia"), "mia-neues-passwort");');
+$c->ok($me($mia) === null && $me($again) === null, 'Passwort auf der Webseite geändert → in der App überall abgemeldet');
+
+$c->section('Änderungen in der App');
+$admin = new Browser();
+$admin->signIn($loginUrl($admin), 'admin', 'admin-pass');
+$c->ok($me($admin) !== null, 'Admin angemeldet');
+[$s, $created] = $admin->api('POST', '/users', ['name' => 'Karl Kern', 'username' => 'karl', 'email' => 'karl@example.com', 'level' => 'member']);
+$c->ok($s < 300 && $row('karl') !== null && $row('karl')['external_id'] !== null, 'In der App angelegt → Konto der Webseite');
+$user = static fn (string $login): array => (array) json_decode($wp('$u = get_user_by("login", ' . var_export($login, true) . '); echo $u ? wp_json_encode(["id" => $u->ID, "email" => $u->user_email, "name" => $u->display_name, "roles" => $u->roles, "role" => get_user_option("kompanie_app_role", $u->ID), "account" => get_user_option("kompanie_app_account", $u->ID)]) : "[]";'), true);
+$karl = $user('karl');
+$c->ok(($karl['roles'] ?? []) === ['subscriber'] && ($karl['role'] ?? '') === 'member' && ($karl['account'] ?? '') === '1', 'Auf der Webseite Abonnent, Rolle der App vermerkt');
+$password = (string) ($created['password'] ?? $created['users'][0]['password'] ?? '');
+$karlB = new Browser();
+$karlB->signIn($loginUrl($karlB), 'karl', $password);
+$c->ok($password !== '' && $me($karlB) !== null, 'Das Startpasswort aus der App gilt auf der Webseite');
+$c->ok($karlB->api('POST', '/me/password', ['current_password' => 'falsch', 'new_password' => 'karl-neues-passwort'])[0] === 400, 'Falsches bisheriges Passwort → abgelehnt');
+$c->ok($karlB->api('POST', '/me/password', ['current_password' => $password, 'new_password' => 'karl-neues-passwort'])[0] === 200, 'Eigenes Passwort in der App geändert');
+$c->ok($wp('echo wp_check_password("karl-neues-passwort", get_user_by("login", "karl")->user_pass) ? "ja" : "nein";') === 'ja', 'Es gilt auf der Webseite');
+$c->ok($me($karlB) !== null, 'Auf diesem Gerät in der App angemeldet geblieben');
+
+$c->section('Rechte an Konten der Webseite');
+$api = $wpUrl . '/?rest_route=/kompanie-verbindung/v1/nachricht';
+$rita = $user('rita');
+$max = $user('max');
+$byRight = ['actor' => $max['id'], 'system' => false, 'app_right' => true];
+$answer = static fn (array $r): array => (array) json_decode($r[0][1], true);
+$c->ok(($answer($message($api, $key, 'wordpress', 'account_password', ['id' => $rita['id'], 'password' => 'uebernommen'] + $byRight))['ok'] ?? null) === false, 'Passwort einer Redakteurin: nur mit dem Recht auf der Webseite');
+$c->ok(($answer($message($api, $key, 'wordpress', 'account_role', ['id' => 1, 'role' => 'guest'] + $byRight))['ok'] ?? null) === false, 'Rolle eines Administrators ist nicht änderbar');
+$c->ok(($answer($message($api, $key, 'wordpress', 'account_password', ['id' => $karl['id'], 'password' => 'von-max-gesetzt'] + $byRight))['ok'] ?? null) === true, 'Konto der Kompanie: mit dem Recht in der App');
+$c->ok(($answer($message($api, $key, 'wordpress', 'account_password', ['id' => $karl['id'], 'password' => 'x'] + ['app_right' => false] + $byRight))['ok'] ?? null) === false, 'Ohne Recht → abgelehnt');
+
+$c->section('Echtheit der Nachrichten');
+$appApi = (string) $link['api'];
+$ping = $message($appApi, $key, 'app', 'ping', []);
+$c->ok($ping[0][0] === 200, 'Signierte Nachricht angenommen');
+$c->ok($ping[1]()[0] === 403, 'Dieselbe noch einmal → abgelehnt');
+$c->ok($message($appApi, str_repeat('0', 64), 'app', 'ping', [])[0][0] === 403, 'Falscher Schlüssel → abgelehnt');
+$c->ok($message($appApi, $key, 'wordpress', 'ping', [])[0][0] === 403, 'An die andere Seite gerichtet → abgelehnt');
+$c->ok($message($appApi, $key, 'app', 'ping', [], ['time' => time() - 400])[0][0] === 403, 'Zu alt → abgelehnt');
+$verify = $message($api, $key, 'wordpress', 'password_verify', ['id' => 1, 'password' => 'x']);
+$c->ok($verify[0][0] === 200 && $verify[1]()[0] === 403, 'Webseite: angenommen, beim zweiten Mal abgelehnt');
+$c->ok($message($api, str_repeat('0', 64), 'wordpress', 'password_verify', ['id' => 1, 'password' => 'x'])[0][0] === 403, 'Webseite: falscher Schlüssel → abgelehnt');
+
+$c->section('Abmelden');
+$mia = new Browser();
+$mia->signIn($loginUrl($mia), 'mia', 'mia-neues-passwort');
+$logout = (string) $mia->api('GET', '/config')[1]['auth']['logoutUrl'];
+$mia->open('GET', preg_replace('/([?&]t=)[^&]+/', '$1falsch', $logout));
+$c->ok($me($mia) !== null, 'Abmelden mit falschem Token wirkt nicht');
+$mia->open('GET', $logout);
+$c->ok($me($mia) === null, 'In der App abgemeldet');
+$c->ok(!str_contains($mia->open('GET', $wpUrl . '/wp-admin/profile.php')[1], 'mia.neu@example.com'), 'Auf der Webseite auch');
+$mia->signIn($loginUrl($mia), 'mia', 'mia-neues-passwort');
+$other = new Browser();
+$other->signIn($loginUrl($other), 'mia', 'mia-neues-passwort');
+[, $html] = $mia->open('GET', $wpUrl . '/wp-admin/profile.php');
+preg_match('#href=[\'"]([^\'"]*action=logout[^\'"]*)#', $html, $m);
+$mia->open('GET', html_entity_decode($m[1] ?? ''));
+$c->ok($me($mia) === null, 'Auf der Webseite abgemeldet → auch in der App');
+$c->ok($me($other) !== null, 'Das andere Gerät bleibt angemeldet');
+
+$c->section('App nicht erreichbar');
+$wp('$l = get_option("kompanie_verbindung_link"); update_option("test_api", $l["api"]); $l["api"] = "http://localhost:1/"; update_option("kompanie_verbindung_link", $l);
+    wp_update_user(["ID" => get_user_by("login", "mia")->ID, "display_name" => "Mia Später"]);');
+$c->ok($row('mia')['name'] === 'Mia Neu', 'Änderung kommt noch nicht an');
+$wp('$l = get_option("kompanie_verbindung_link"); $l["api"] = get_option("test_api"); update_option("kompanie_verbindung_link", $l);');
+$c->ok($wp('echo KompanieVerbindung\Queue::flush() ? "ok" : "nein";') === 'ok' && $row('mia')['name'] === 'Mia Später', 'Beim nächsten Lauf nachgeholt');
+
+$c->section('Lösen');
+$wp('KompanieVerbindung\Link::disconnect();');
+$c->ok($anna->api('GET', '/config')[1]['auth']['mode'] === 'form', 'Die App meldet wieder selbst an');
+$c->ok($user('karl') !== [] && $row('karl') !== null, 'Alle Konten bleiben');
+
+echo "\n", $c->passed, ' ok, ', count($c->failed), " fehlgeschlagen\n";
+exit($c->failed === [] ? 0 : 1);

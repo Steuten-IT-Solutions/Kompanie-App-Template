@@ -152,10 +152,20 @@ final class Sessions implements DeviceSessions
         return $this->db->execute('DELETE FROM {sessions} WHERE id = ? AND user_id = ?', [$sessionId, $userId]) > 0;
     }
 
-    /** Sitzung der verbundenen Webseite beendet: die damit begonnenen Sitzungen der App auch. */
-    public function endExternal(string $external): int
+    /**
+     * Nur Sitzungen behalten, deren Anmeldung auf der verbundenen Webseite noch gilt. Sitzungen ohne eine solche (nach einem
+     * neuen Passwort in der App) bleiben, solange die Person dort überhaupt noch angemeldet ist.
+     *
+     * @param list<string> $valid
+     */
+    public function keepExternal(int $userId, array $valid): void
     {
-        return $external === '' ? 0 : $this->db->execute('DELETE FROM {sessions} WHERE external_session = ?', [$external]);
+        foreach ($this->db->select('SELECT id, external_session FROM {sessions} WHERE user_id = ?', [$userId]) as $row) {
+            $external = (string) $row['external_session'];
+            if ($external === '' ? $valid === [] : !in_array($external, $valid, true)) {
+                $this->db->execute('DELETE FROM {sessions} WHERE id = ?', [(int) $row['id']]);
+            }
+        }
     }
 
     public function endOthers(int $userId): int

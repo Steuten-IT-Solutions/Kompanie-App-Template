@@ -10,6 +10,8 @@
  *   php bin/kompanie.php export [--out=datei.json] [--encrypt]   --encrypt: mit dem Passwort für Sicherungen verschlüsselt
  *   php bin/kompanie.php import datei.json [--passphrase-file=…]   verschlüsselte Sicherungen fragen nach dem Passwort
  *   php bin/kompanie.php status
+ *   php bin/kompanie.php wordpress-code        Code zum Verbinden mit dem WordPress-Plugin „Kompanie-Verbindung“
+ *   php bin/kompanie.php wordpress-disconnect  Verbindung mit WordPress lösen, die App meldet wieder selbst an
  *   php bin/kompanie.php update-check   Update-Liste prüfen und anzeigen
  *   php bin/kompanie.php update [--version=…] [--major] [--without-drive]   neueste (oder angegebene) Version einspielen
  *   php bin/kompanie.php rollback --version=… [--without-drive]   auf eine ältere Version zurück
@@ -83,6 +85,18 @@ try {
             if (!isset($opt['password'])) {
                 echo "  Startpasswort: {$r['password']}\n  (Bitte nach der ersten Anmeldung unter Konto ändern.)\n";
             }
+            break;
+
+        case 'wordpress-code':
+            $kernel->upgrade();
+            echo $kernel->wordPressCode(), "\n";
+            fwrite(STDERR, "Diesen Code in WordPress unter Einstellungen → Kompanie-Verbindung einfügen. Er gilt 30 Minuten.\n");
+            break;
+
+        case 'wordpress-disconnect':
+            $kernel->upgrade();
+            $kernel->wordPressLink()->disconnect();
+            echo "Die Verbindung ist gelöst. Anmelden geht jetzt mit den Passwörtern der App (reset-password).\n";
             break;
 
         case 'reset-password':

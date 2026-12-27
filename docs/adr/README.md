@@ -17,6 +17,7 @@ das alte still zu übergehen.
 | [0007](0007-mcp-server-aktuell-halten.md) | MCP-Server mit den Funktionen der App aktuell halten | angenommen | `packages/core/tests/McpCoverageTest.php`, `scripts/check-mcp-backlog.sh` |
 | [0008](0008-ki-zugang-liest-alles-in-angehakten-bereichen.md) | KI-Zugang liest alles, was die Person sieht, nur in angehakten Bereichen | angenommen | `packages/core/tests/McpServerTest.php`, `packages/core/tests/OAuthTest.php` |
 | [0009](0009-konten-loescht-nur-die-person-selbst.md) | Konten löscht nur die Person selbst | angenommen | `packages/core/tests/FormerMembersTest.php` |
+| [0010](0010-app-und-wordpress-sind-getrennte-programme.md) | App und WordPress sind getrennte Programme | angenommen | `scripts/check-core-boundary.sh`, `tests/verbindung/run-tests.sh` |
 
 ## Ein neues ADR anlegen
 
