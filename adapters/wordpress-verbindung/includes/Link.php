@@ -146,5 +146,6 @@ final class Link
         }
         delete_option(self::OPTION);
         Queue::unschedule();
+        RequestLog::remove();
     }
 }

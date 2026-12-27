@@ -10209,7 +10209,7 @@ paths:
   /admin/request-log:
     get:
       tags: [Wartung]
-      summary: Anfragen-Protokoll (nur WordPress zeichnet auf) - Stand und Übersicht
+      summary: Anfragen-Protokoll - Stand und Übersicht
       x-capability: manage_settings
       responses:
         '200':

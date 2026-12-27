@@ -64,6 +64,15 @@ final class Messages
             case 'sessions_end':
                 Accounts::endSessionsOf($d);
                 return [];
+            case 'versions':
+                return SiteInfo::versions();
+            case 'requests':
+                // Mit until: aufzeichnen bis dahin; sonst abholen.
+                if (is_int($d['until'] ?? null)) {
+                    RequestLog::set($d['until']);
+                    return [];
+                }
+                return ['lines' => RequestLog::take()];
             case 'news_page':
                 return News::page($d);
             case 'news_item':

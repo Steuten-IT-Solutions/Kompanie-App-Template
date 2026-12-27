@@ -13,6 +13,7 @@ require __DIR__ . '/Browser.php';
 
 use KompanieApp\Contract\Checks;
 use KompanieApp\Core\Auth\Roles;
+use KompanieApp\Standalone\Config;
 use KompanieApp\Standalone\HttpContext;
 use KompanieApp\Standalone\Kernel;
 use KompanieApp\Standalone\Setup;
@@ -247,6 +248,48 @@ $package('echt');
 $c->ok($install() === 'ok|9.9.9', 'Richtig signiertes Paket eingespielt');
 $c->ok($wp('echo KompanieVerbindung\Link::call("ping", [])["version"] ?? "";') !== '' && $offered() === '-', 'Das neue Plugin ist verbunden und aktuell');
 
+$c->section('Zustand der App, Anfragen-Protokoll, KI-Assistenten');
+// OAuth braucht Adressen ohne ?r=…; diese Prüfungen rufen die API trotzdem über index.php auf. Schon hier,
+// weil PHP geänderte Dateien (Opcache) erst nach zwei Sekunden bemerkt.
+$config = Config::load($kernel->dataDir());
+Config::write($kernel->dataDir(), ['url_mode' => 'rewrite'] + $config->toArray());
+$versions = $anna->api('GET', '/admin/status')[1]['versions']['wordpress'] ?? [];
+$c->ok(($versions['version'] ?? null) === $wp('bloginfo("version");') && isset($versions['theme']['slug']), 'Die App kennt die Version von WordPress und das Theme');
+$c->ok(in_array(['kompanie-verbindung', true], array_map(static fn (array $p): array => [$p['slug'], $p['active']], $versions['plugins'] ?? []), true), 'und die Plugins');
+$visitor = new Browser();
+$visitor->open('GET', $wpUrl . '/?s=Geheim');
+$requests = static fn (): array => $anna->api('GET', '/admin/request-log')[1];
+$c->ok($requests()['total'] === 0, 'Protokoll aus → nichts notiert');
+$c->ok($anna->api('PUT', '/admin/request-log', ['on' => true])[0] === 200, 'Eingeschaltet');
+$visitor->open('GET', $wpUrl . '/?s=Geheim&token=streng-geheim');
+$visitor->open('GET', $wpUrl . '/wp-login.php');
+$wp('delete_transient("doing_cron"); wp_schedule_single_event(time() - 5, "kompanie_test_aufgabe");');
+$visitor->open('GET', $wpUrl . '/wp-cron.php');
+$buffer = $wp('foreach (glob(wp_upload_dir()["basedir"] . "/kompanie-verbindung-*/anfragen.log") as $f) { echo file_get_contents($f); }');
+$c->ok(str_contains($buffer, '/?s&token') && !str_contains(strtolower($buffer), 'geheim') && !str_contains($buffer, '127.0.0.1'), 'Notiert ohne Werte der Parameter und ohne volle IP-Adresse');
+$summary = (string) json_encode($requests(), JSON_UNESCAPED_SLASHES);
+$kinds = array_filter($requests()['kinds'] ?? [], static fn (array $k): bool => $k['count'] > 0);
+$c->ok(isset($kinds['page'], $kinds['login'], $kinds['cron'], $kinds['app-api']), 'Übersicht mit Seiten, Anmeldung, Cron und der App: ' . implode(', ', array_keys($kinds)));
+$c->ok(str_contains($summary, 'kompanie_test_aufgabe'), 'Aufgaben des Cron-Laufs mit Namen');
+$c->ok($wp('echo KompanieVerbindung\RequestLog::take();') === '' || !str_contains($wp('echo KompanieVerbindung\RequestLog::take();'), 'token'), 'Abgeholtes liegt nicht mehr bei WordPress');
+$visitor->open('GET', $wpUrl . '/?stuendlich=1');
+$wp('KompanieVerbindung\RequestLog::deliver();');
+$c->ok(str_contains((string) json_encode($requests(), JSON_UNESCAPED_SLASHES), '/?stuendlich'), 'Stündlich geschickt');
+$anna->api('PUT', '/admin/request-log', ['on' => false]);
+$before = $requests()['total'];
+$visitor->open('GET', $wpUrl . '/');
+$c->ok($requests()['total'] === $before, 'Ausgeschaltet → WordPress notiert nichts mehr');
+
+$kernel->app()->accessTokens()->setEnabled(true);
+$wellKnown = $wpUrl . '/.well-known/oauth-authorization-server/app/api/v1';
+$meta = $visitor->open('GET', $wellKnown);
+$direct = $visitor->open('GET', $appUrl . 'index.php?r=/api/v1/.well-known/oauth-authorization-server');
+$c->ok($meta[0] === 200 && $meta[1] !== '' && json_decode($meta[1], true) === json_decode($direct[1], true), 'Angaben für KI-Assistenten an der Wurzel der Domain wie in der App');
+$c->ok(json_decode($visitor->open('GET', $wpUrl . '/.well-known/oauth-authorization-server/fremd')[1], true) === null, 'Andere Adressen beantwortet WordPress selbst');
+$kernel->app()->accessTokens()->setEnabled(false);
+$c->ok($visitor->open('GET', $wellKnown)[0] === 404, 'Zugang für KI-Assistenten aus → 404');
+Config::write($kernel->dataDir(), $config->toArray());
+
 $c->section('Echtheit der Nachrichten');
 $appApi = (string) $link['api'];
 $ping = $message($appApi, $key, 'app', 'ping', []);
@@ -287,6 +330,7 @@ $c->ok($wp('echo KompanieVerbindung\Queue::flush() ? "ok" : "nein";') === 'ok' &
 $c->section('Lösen');
 $wp('KompanieVerbindung\Link::disconnect();');
 $c->ok($anna->api('GET', '/admin/wordpress')[1]['connected'] === false, 'Im Plugin gelöst, die App weiß es');
+$c->ok($wp('echo count(glob(wp_upload_dir()["basedir"] . "/kompanie-verbindung-*"));') === '0', 'Das Protokoll ist bei WordPress gelöscht');
 $c->ok($anna->api('GET', '/config')[1]['auth']['mode'] === 'form', 'Die App meldet wieder selbst an');
 $c->ok($user('karl') !== [] && $row('karl') !== null, 'Alle Konten bleiben');
 $c->ok($anna->api('GET', '/config')[0] === 200 && ($kernel->app()->settings->fresh('news_source') === 'wordpress'), 'Die Beiträge liest die App weiter, jetzt von außen');

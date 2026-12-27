@@ -277,6 +277,7 @@ final class Kernel
             healthChecks: new StandaloneHealthChecks($config, $httpClient, $cache, $settings, $this),
             packageConfig: $package,
             websiteHost: new StandaloneWebsiteHost($this->root, $this->env, $httpClient),
+            platformVersions: new LinkedPlatformVersions($this->link, $cache),
             testCopy: $config->testCopy(),
             siteLink: new StandaloneSiteLink($this->link, $this->env, new PluginPackage($this->root), $config->testCopy()),
         );
@@ -342,6 +343,7 @@ final class Kernel
     {
         if (self::website()) {
             $this->handleWebsite();
+            $this->recordRequest('page');
             return;
         }
         $path = $this->requestPath();
@@ -1136,6 +1138,7 @@ final class Kernel
      */
     private function afterResponse(): void
     {
+        $this->recordRequest(str_starts_with($this->requestPath(), '/api/') ? 'app-api' : 'app');
         try {
             if (!$this->scheduler()->anyDue()) {
                 return;
@@ -1148,6 +1151,32 @@ final class Kernel
             }
         } catch (\Throwable $e) {
             error_log('Kompanie-App: Aufgaben: ' . $e->getMessage());
+        }
+    }
+
+    /** Anfragen-Protokoll (RequestLogService), wenn ein Admin es eingeschaltet hat; vor den Hintergrundaufgaben, damit die Dauer stimmt */
+    private function recordRequest(string $kind): void
+    {
+        try {
+            $app = $this->app;
+            if ($app === null || !$app->requestLog()->active()) {
+                return;
+            }
+            $text = static fn (string $key): string => is_string($_SERVER[$key] ?? null) ? $_SERVER[$key] : '';
+            $start = is_numeric($_SERVER['REQUEST_TIME_FLOAT'] ?? null) ? (float) $_SERVER['REQUEST_TIME_FLOAT'] : microtime(true);
+            $app->requestLog()->record([
+                'at' => $start,
+                'kind' => $kind,
+                'method' => $this->http->method(),
+                'uri' => $text('REQUEST_URI'),
+                'ms' => (int) round((microtime(true) - $start) * 1000),
+                'status' => (int) http_response_code(),
+                'auth' => $app->authContext->currentUser() !== null,
+                'agent' => $text('HTTP_USER_AGENT'),
+                'ip' => $text('REMOTE_ADDR'),
+            ]);
+        } catch (\Throwable) {
+            // Das Protokoll darf keine Anfrage stören.
         }
     }
 

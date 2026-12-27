@@ -9,6 +9,7 @@ use KompanieApp\Core\Auth\Roles;
 use KompanieApp\Core\Domain\RequestLogService;
 use KompanieApp\Core\Http\Request;
 use KompanieApp\Core\Http\Response;
+use KompanieApp\Core\Tests\Support\FakeSiteLink;
 use KompanieApp\Core\Tests\Support\FakeUsers;
 use KompanieApp\Core\Tests\Support\FixedClock;
 use KompanieApp\Core\Tests\Support\TestApp;
@@ -67,6 +68,34 @@ final class RequestLogTest extends TestCase
         $this->clock->at = new \DateTimeImmutable('2026-12-01 10:00:01 UTC');
         $this->assertFalse($log->active(), 'nach sieben Tagen von selbst aus');
         $this->assertFalse($this->call('GET', '/admin/request-log')->data['on']);
+    }
+
+    public function testCollectsTheRequestsOfTheConnectedWebsite(): void
+    {
+        $link = new FakeSiteLink();
+        $app = TestApp::create(TestApp::connection(), $this->users, clock: $this->clock, siteLink: $link);
+        $log = $app->requestLog();
+        $link->requests = [$this->entry()];
+        $this->assertSame(0, $log->summary()['total'], 'nie eingeschaltet: nichts übernommen');
+
+        $log->set(true);
+        $this->assertSame($this->clock->now()->getTimestamp() + 7 * 86400, $link->until);
+        $link->requests = [
+            $this->entry(['kind' => 'cron', 'uri' => '/wp-cron.php?doing_wp_cron=1', 'hooks' => ['wp_version_check' => 40]]),
+            $this->entry(['at' => (float) $this->clock->now()->getTimestamp() - 20 * 86400]),
+        ];
+        $s = $log->summary();
+        $this->assertSame(1, $s['total'], 'älter als die Löschfrist: weggelassen');
+        $this->assertSame([], $link->requests);
+
+        $log->set(false);
+        $this->assertSame(0, $link->until);
+        $link->requests = [$this->entry()];
+        $this->assertSame(2, $log->summary()['total'], 'vor dem Ausschalten notiert: kommt noch dazu');
+        $link->requests = [$this->entry()];
+        $log->clear();
+        $this->assertSame([], $link->requests, 'Löschen gilt auch für die Webseite');
+        $this->assertSame(0, $log->summary()['total']);
     }
 
     public function testRecordsWithoutParameterValuesAndWithShortenedIp(): void

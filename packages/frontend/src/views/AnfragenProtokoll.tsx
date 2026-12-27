@@ -6,7 +6,7 @@ import { localeTag, t, tn } from '../i18n';
 import { ErrorBox, Loading, useAsync } from '../ui';
 
 /**
- * Anfragen-Protokoll (nur WordPress): Schalter für wenige Tage und Übersicht, welche PHP-Anfragen beim Webspace
+ * Anfragen-Protokoll: Schalter für wenige Tage und Übersicht, welche PHP-Anfragen beim Webspace
  * ankommen, auch von Crawlern und Cronjobs. Für Gespräche mit dem Hoster über Antwortzeiten.
  */
 export default function AnfragenProtokoll() {

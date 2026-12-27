@@ -6,13 +6,13 @@ namespace KompanieApp\Core\Port;
 
 /**
  * Versionen der Plattform, auf der die App läuft, für die Sicherheitsprüfung durch Admins (Domain\SoftwareVersions).
- * Nur der WordPress-Adapter hat eine; die eigenständige Version läuft ohne Plattform.
+ * Die eigenständige Version hat nur dann eine, wenn sie mit einer WordPress-Webseite verbunden ist.
  */
 interface PlatformVersions
 {
     /**
      * WordPress mit aktivem Theme und allen installierten Plugins (auch inaktiven). Was sich nicht ermitteln lässt, ist
-     * null; die Methode wirft keinen Fehler.
+     * null; die Methode wirft keinen Fehler. Null ohne Plattform.
      *
      * @return array{
      *     version: ?string,
@@ -20,7 +20,7 @@ interface PlatformVersions
      *     plugins: ?array<int, array{slug: string, file: string, name: ?string, version: ?string, active: bool}>,
      *     mustUsePlugins: ?array<int, array{slug: string, file: string, name: ?string, version: ?string, active: bool}>,
      *     dropins: ?array<int, array{slug: string, file: string, name: ?string, version: ?string, active: bool}>
-     * }
+     * }|null
      */
-    public function wordpress(): array;
+    public function wordpress(): ?array;
 }

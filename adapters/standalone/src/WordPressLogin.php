@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KompanieApp\Standalone;
 
 use KompanieApp\Core\App;
+use KompanieApp\Core\Http\Request;
 
 /**
  * Adressen der Verbindung mit WordPress (WordPressLink), aufgerufen vom Browser bzw. vom Plugin:
@@ -147,6 +148,13 @@ final class WordPressLogin
             case 'news_changed':
                 $this->news->changed();
                 return [];
+            case 'requests':
+                $this->app->requestLog()->collect(StandaloneSiteLink::requests(is_string($data['lines'] ?? null) ? $data['lines'] : ''));
+                return [];
+            case 'well_known':
+                $route = $this->app->oauth()->wellKnownRoute(is_string($data['path'] ?? null) ? $data['path'] : '');
+                $res = $route !== null ? $this->app->api()->handle(new Request('GET', $route)) : null;
+                return $res !== null ? ['status' => $res->status, 'data' => $res->data] : [];
             case 'content':
                 $viewer = is_int($data['account'] ?? null) ? $this->sync->localId($data['account']) : null;
                 return $this->content->block(
