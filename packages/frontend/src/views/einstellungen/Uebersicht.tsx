@@ -1,5 +1,5 @@
 import { t } from '../../i18n';
-import { can, newsTitle } from '../../api';
+import { can, config, newsTitle } from '../../api';
 import { Empty, Loading, RowOpen, useAsync } from '../../ui';
 import { navigate, useEntryState } from '../../router';
 import { menuSources, prefetchOnTap, sources, usePrefetchMenu } from '../../viewData';
@@ -44,6 +44,7 @@ export const PAGES = [
   { id: 'google', group: 'Verbindungen', title: t('Google-Zugang') },
   { id: 'galerie', group: 'Verbindungen', title: sec.gallery },
   { id: 'news', group: 'Verbindungen', title: newsTitle() },
+  { id: 'wordpress', group: 'Verbindungen', title: t('WordPress') },
   { id: 'kalender', group: 'Termine und Kalender', title: t('Kalender') },
   { id: 'zustand', group: 'Betrieb', title: t('Zustand und Updates') },
   { id: 'datensicherung', group: 'Betrieb', title: t('Datensicherung') },
@@ -58,7 +59,7 @@ export const MOVED: Record<string, string> = { zugang: 'rollen', geburtstage: 'k
 
 /**
  * Übersicht (Issue #348): Kacheln, nach Gruppen geordnet; Neuigkeiten nur, wenn der Server die Quelle einstellen lässt
- * (ältere WordPress-Server nicht), Nutzung nur mit dem Recht.
+ * (ältere WordPress-Server nicht), Nutzung nur mit dem Recht, WordPress nur in der eigenständigen Version.
  */
 export function Overview() {
   // Erst nach dem Laden zeigen (beim nächsten Öffnen sofort aus dem Speicher): Sonst rückt „Neuigkeiten“ nachträglich
@@ -66,7 +67,12 @@ export function Overview() {
   const { data, loading } = useAsync(sources.settings.load, sources.settings.deps, sources.settings.key);
   // Beim Zurückkommen von einer Seite steht die Suche noch da
   const [query, setQuery] = useEntryState('settings-query', '');
-  const pages = PAGES.filter((p) => (p.id !== 'news' || !!data?.news) && (p.id !== 'nutzung' || can('view_activity')));
+  const pages = PAGES.filter(
+    (p) =>
+      (p.id !== 'news' || !!data?.news) &&
+      (p.id !== 'nutzung' || can('view_activity')) &&
+      (p.id !== 'wordpress' || config?.variant === 'standalone'),
+  );
   usePrefetchMenu(
     'einstellungen',
     pages.map((p) => p.id),

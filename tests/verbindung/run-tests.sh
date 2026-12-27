@@ -8,6 +8,23 @@
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 
+# Pakete für die Updates des Plugins: richtig signiert, mit fremdem Schlüssel und nach dem Signieren geändert. Das Plugin
+# liegt hier als Kopie, weil WordPress beim Update den alten Ordner löscht.
+rm "$T/wp/wp-content/plugins/kompanie-verbindung"
+cp -r "$ROOT/adapters/wordpress-verbindung" "$T/wp/wp-content/plugins/kompanie-verbindung"
+PACKAGED="$ROOT/adapters/standalone/src/lib/verbindung"
+trap 'rm -rf "$PACKAGED"; cleanup' EXIT
+mkdir -p "$PACKAGED" "$T/pakete" "$T/wp/wp-content/mu-plugins"
+export PAKETE="$T/pakete"
+php "$ROOT/tests/verbindung/pakete.php" "$PAKETE" "$T/wp/wp-content/plugins/kompanie-verbindung"
+cp "$PAKETE/echt.zip" "$PACKAGED/kompanie-verbindung.zip"
+# wordpress.org ohne Netz: Erst nach seiner Antwort fragt WordPress die Plugins mit eigener Update URI.
+cat > "$T/wp/wp-content/mu-plugins/ohne-wordpress-org.php" <<'PHP'
+<?php
+add_filter('pre_http_request', static fn ($pre, $args, $url) => str_contains((string) $url, 'api.wordpress.org')
+    ? ['headers' => [], 'body' => '{"plugins":[],"no_update":[],"translations":[]}', 'response' => ['code' => 200, 'message' => 'OK'], 'cookies' => [], 'filename' => null] : $pre, 10, 3);
+PHP
+
 wp plugin activate kompanie-verbindung --quiet
 start_app
 start_wp

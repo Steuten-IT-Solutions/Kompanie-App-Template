@@ -27,6 +27,7 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   { page: 'galerie', label: t('Einreichen von Bildern und Videos durch Mitglieder erlauben') },
   { page: 'galerie', label: t('Knöpfe zum Herunterladen zeigen') },
   { page: 'news', label: t('Adresse des Feeds'), words: 'RSS' },
+  { page: 'wordpress', label: t('Webseite mit WordPress verbinden'), words: t('Plugin Homepage Anmeldung') },
   { page: 'kalender', label: t('Google-Kalender-IDs') },
   { page: 'kalender', label: t('Geheime iCal-Adresse'), words: 'ICS' },
   { page: 'kalender', label: t('Zu- und Absagen bei Terminen'), words: t('Rückmeldung Teilnahme') },

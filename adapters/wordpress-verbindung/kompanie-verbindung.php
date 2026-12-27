@@ -9,7 +9,7 @@
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       kompanie-verbindung
- * Update URI:        false
+ * Update URI:        https://kompanie-verbindung.invalid/
  *
  * Eigenständiges Programm (ADR 0010): enthält keinen Code der App und lädt keinen. Beide reden nur über HTTP miteinander.
  */
@@ -23,12 +23,13 @@ if (version_compare(PHP_VERSION, '8.1', '<')) {
     return;
 }
 
-foreach (['Link', 'Accounts', 'Queue', 'Login', 'Messages', 'Content', 'News', 'Shortcodes', 'Api', 'AppSettings', 'Settings', 'ProfileField'] as $kompanie_verbindung_class) {
+foreach (['Link', 'Updates', 'Accounts', 'Queue', 'Login', 'Messages', 'Content', 'News', 'Shortcodes', 'Api', 'AppSettings', 'Settings', 'ProfileField'] as $kompanie_verbindung_class) {
     require_once __DIR__ . '/includes/' . $kompanie_verbindung_class . '.php';
 }
 unset($kompanie_verbindung_class);
 
 KompanieVerbindung\Queue::init();
+KompanieVerbindung\Updates::init();
 KompanieVerbindung\Login::init();
 KompanieVerbindung\Messages::init();
 KompanieVerbindung\News::init();

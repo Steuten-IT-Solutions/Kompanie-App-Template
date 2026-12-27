@@ -58,10 +58,18 @@ $c->ok($anna->api('POST', '/auth/login', ['username' => 'anna', 'password' => 'a
 
 $c->section('Verbinden');
 $code = trim((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$app/bin/kompanie.php") . ' wordpress-code 2>/dev/null'));
-$c->ok(str_starts_with($code, 'kompanie1.'), 'Die App gibt einen Code aus');
+$c->ok(str_starts_with($code, 'kompanie1.'), 'Code auf der Kommandozeile');
+$old = $code;
+$status = $anna->api('GET', '/admin/wordpress')[1];
+$c->ok($status['available'] === true && $status['connected'] === false && is_string($status['plugin']), 'Einstellungen der App: noch nicht verbunden, Plugin zum Herunterladen');
+$c->ok(str_starts_with($anna->open('GET', $status['plugin'])[1], 'PK') && (new Browser())->open('GET', $status['plugin'])[0] === 404, 'Herunterladen geht nur angemeldet');
+$code = (string) ($anna->api('POST', '/admin/wordpress/code', [])[1]['code'] ?? '');
+$c->ok(str_starts_with($code, 'kompanie1.') && $code !== $old, 'Code in den Einstellungen der App');
 $pair = static fn (string $code): string => $wp('try { KompanieVerbindung\Link::pair(' . var_export($code, true) . '); echo "ok"; } catch (RuntimeException $e) { echo $e->getMessage(); }');
 $c->ok(str_contains($pair('unsinn'), 'kein gültiger Code'), 'Unsinn statt Code → verständliche Meldung');
+$c->ok(str_contains($pair($old), 'nicht angenommen'), 'Ein neuer Code macht den vorigen ungültig');
 $c->ok($pair($code) === 'ok', 'Mit dem Code verbunden');
+$c->ok($anna->api('GET', '/admin/wordpress')[1]['site'] === $wpUrl . '/', 'Die App zeigt die verbundene Webseite');
 $c->ok(str_contains($pair($code), 'nicht angenommen'), 'Derselbe Code gilt kein zweites Mal');
 if ($c->failed !== []) {
     exit(1); // Ohne Verbindung sagen die übrigen Prüfungen nichts.
@@ -220,6 +228,25 @@ $c->ok($row('karl')['level'] === 'member' && $row('karl')['first_name'] === 'Kar
 $c->ok(count(array_filter($changes(), static fn (string $r): bool => str_starts_with($r, 'admin|') && str_contains($r, 'Karlo'))) >= 1, 'Beides im Änderungsprotokoll');
 $c->ok(!str_contains($admin->open('GET', "$wpUrl/wp-admin/profile.php")[1], 'Rolle in der App'), 'Die eigene Rolle lässt sich nicht ändern');
 
+$c->section('Updates des Plugins');
+// Signierte Pakete liegen in tests/verbindung/run-tests.sh bereit; wordpress.org antwortet dort ohne Updates.
+$offered = static fn (): string => $wp('delete_site_transient("update_plugins"); wp_update_plugins(); echo get_site_transient("update_plugins")->response["kompanie-verbindung/kompanie-verbindung.php"]->new_version ?? "-";');
+$install = static fn (): string => $wp('require_once ABSPATH . "wp-admin/includes/class-wp-upgrader.php"; require_once ABSPATH . "wp-admin/includes/plugin.php"; require_once ABSPATH . "wp-admin/includes/file.php"; require_once ABSPATH . "wp-admin/includes/misc.php";
+    $u = new Plugin_Upgrader(new Automatic_Upgrader_Skin()); $r = $u->bulk_upgrade(["kompanie-verbindung/kompanie-verbindung.php"])["kompanie-verbindung/kompanie-verbindung.php"] ?? null;
+    wp_clean_plugins_cache(false); echo is_array($r) ? "ok" : implode(" ", $u->skin->get_upgrade_messages()), "|", get_plugins()["kompanie-verbindung/kompanie-verbindung.php"]["Version"] ?? "fehlt";');
+$package = static function (string $name): void {
+    $dir = dirname(__DIR__, 2) . '/adapters/standalone/src/lib/verbindung';
+    copy((string) getenv('PAKETE') . "/$name.zip", "$dir/kompanie-verbindung.zip");
+    copy((string) getenv('PAKETE') . "/$name.json", "$dir/kompanie-verbindung.json");
+};
+$package('fremd');
+$c->ok($offered() === '-', 'Mit fremdem Schlüssel signiert → kein Update');
+$package('verfaelscht');
+$c->ok($offered() === '9.9.9' && str_contains($install(), 'beschädigt') && str_ends_with($install(), '|0.1.0'), 'Paket passt nicht zur Signatur → nicht eingespielt');
+$package('echt');
+$c->ok($install() === 'ok|9.9.9', 'Richtig signiertes Paket eingespielt');
+$c->ok($wp('echo KompanieVerbindung\Link::call("ping", [])["version"] ?? "";') !== '' && $offered() === '-', 'Das neue Plugin ist verbunden und aktuell');
+
 $c->section('Echtheit der Nachrichten');
 $appApi = (string) $link['api'];
 $ping = $message($appApi, $key, 'app', 'ping', []);
@@ -259,6 +286,7 @@ $c->ok($wp('echo KompanieVerbindung\Queue::flush() ? "ok" : "nein";') === 'ok' &
 
 $c->section('Lösen');
 $wp('KompanieVerbindung\Link::disconnect();');
+$c->ok($anna->api('GET', '/admin/wordpress')[1]['connected'] === false, 'Im Plugin gelöst, die App weiß es');
 $c->ok($anna->api('GET', '/config')[1]['auth']['mode'] === 'form', 'Die App meldet wieder selbst an');
 $c->ok($user('karl') !== [] && $row('karl') !== null, 'Alle Konten bleiben');
 $c->ok($anna->api('GET', '/config')[0] === 200 && ($kernel->app()->settings->fresh('news_source') === 'wordpress'), 'Die Beiträge liest die App weiter, jetzt von außen');

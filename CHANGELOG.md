@@ -34,6 +34,10 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   von WordPress werden zu Konten der App und melden sich mit ihrem bisherigen Benutzernamen und Passwort an; Rollen und
   Daten bleiben erhalten. Der Installer richtet die App dafür auf Wunsch auch in einem eigenen Ordner neben WordPress ein,
   auch als **Testkopie**: Sie verschickt keine E-Mails und Benachrichtigungen und ändert nichts in Google Drive.
+- **Eigenständige App mit WordPress verbinden**: Ein kleines Plugin verbindet eine WordPress-Webseite mit der eigenständigen
+  App. Alle melden sich mit ihrem Benutzer von WordPress an, neue Konten und geänderte Passwörter gleichen sich von selbst ab,
+  und WordPress zeigt auf Wunsch Termine, Galerie, Ämter und Mitglieder aus der App. Plugin und Anleitung stehen unter
+  [Einstellungen → WordPress](app:einstellungen/wordpress).
 
 ## [0.19.0] – 2026-12-27
 

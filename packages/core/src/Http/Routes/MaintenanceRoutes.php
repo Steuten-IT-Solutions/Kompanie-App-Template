@@ -176,6 +176,21 @@ trait MaintenanceRoutes
                 $a->accessTokens()->revoke($r->id());
                 return ['deleted' => true];
             }, null, $denySettings),
+            // Verbindung mit einer WordPress-Webseite (Port\SiteLink): Stand, Code zum Verbinden, lösen
+            new Route('GET', '/admin/wordpress', Cap::ManageSettings, fn () => $this->siteLink()->status(), null, $denySettings),
+            new Route('POST', '/admin/wordpress/code', Cap::ManageSettings, function () {
+                $this->requireAdminForSiteLink();
+                try {
+                    return $this->siteLink()->createCode();
+                } catch (\DomainException $e) {
+                    throw ApiError::invalid($e->getMessage());
+                }
+            }, null, $denySettings),
+            new Route('DELETE', '/admin/wordpress', Cap::ManageSettings, function () {
+                $this->requireAdminForSiteLink();
+                $this->siteLink()->disconnect();
+                return $this->siteLink()->status();
+            }, null, $denySettings),
             new Route('GET', '/admin/former/retention', Cap::ManageSettings, fn () => $a->formerMembers()->retentionStatus(), null, $denySettings),
             new Route('PUT', '/admin/former/retention', Cap::ManageSettings, fn (Request $r) => $a->formerMembers()->setRetention($r->body, Input::bool($r->input('preview'))), null, $denySettings),
             new Route('GET', '/admin/backup/drive', Cap::ManageSettings, fn () => $a->backupUpload()->status(), null, $denySettings),
@@ -218,5 +233,18 @@ trait MaintenanceRoutes
                 return ['done' => true];
             }, null, $denySettings),
         ];
+    }
+
+    private function siteLink(): \KompanieApp\Core\Port\SiteLink
+    {
+        return $this->app->siteLink ?? throw ApiError::notFound(I18n::t('Verbinden mit WordPress geht nur in der eigenständigen Version.'));
+    }
+
+    /** Wer die Webseite verbindet, bestimmt, wer sich als wer anmeldet: nur Admins, nicht jeder mit „Einstellungen“ (das Recht kann auch von der Webseite kommen). */
+    private function requireAdminForSiteLink(): void
+    {
+        if (!$this->user()->isAdmin()) {
+            throw ApiError::forbidden(I18n::t('Nur Admins können die App mit WordPress verbinden.'));
+        }
     }
 }

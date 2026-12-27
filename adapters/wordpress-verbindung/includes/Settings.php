@@ -72,7 +72,7 @@ final class Settings
         }
         echo '<p>Verbunden mit <a href="' . esc_url($link['app']) . '">' . esc_html($link['name']) . '</a>. Alle melden sich weiter auf dieser Webseite an, auch für die App.</p>';
         try {
-            echo '<p>Die App ist erreichbar, Version ' . esc_html((string) (Link::call('ping', [], 5)['version'] ?? '?')) . '.</p>';
+            echo '<p>Die App ist erreichbar, Version ' . esc_html((string) (Link::call('ping', [], 5)['version'] ?? '?')) . '. Dieses Plugin: Version ' . esc_html(Updates::version()) . '.</p>';
         } catch (\RuntimeException $e) {
             echo '<div class="notice notice-error inline"><p>' . esc_html($e->getMessage()) . ' Startet auch die App selbst nicht, hilft der Reparaturmodus ihres Installers (install.php).</p></div>';
         }

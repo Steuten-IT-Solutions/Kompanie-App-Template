@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KompanieApp\Standalone;
 
 use KompanieApp\Core\App;
+use KompanieApp\Core\Auth\Capability;
 use KompanieApp\Core\Auth\Preview;
 use KompanieApp\Core\Auth\User;
 use KompanieApp\Core\Config\KompanieConfig;
@@ -57,7 +58,7 @@ use KompanieApp\Core\Storage\Sql\PdoConnection;
  *   /terminanhang/<termin>/<datei>  Anhang eines Google-Termins aus Drive (wer den internen Kalender sieht)
  *   /sicherung               Datensicherung herunterladen, nur Admins (index.php?r=/sicherung);
  *                            ?datei=<Name> eine Sicherung, die auf dem Server liegt
- *   /wordpress/…             Verbindung mit WordPress: anmelden, zurueck, abmelden, nachricht (WordPressLogin)
+ *   /wordpress/…             Verbindung mit WordPress: anmelden, zurueck, abmelden, nachricht (WordPressLogin), plugin
  *   /cron?key=…              Aufgaben         (index.php?r=/cron&key=…)
  *   /webseite.css?v=…        Stylesheet der Webseite (index.php?r=/webseite.css&v=…)
  *
@@ -277,6 +278,7 @@ final class Kernel
             packageConfig: $package,
             websiteHost: new StandaloneWebsiteHost($this->root, $this->env, $httpClient),
             testCopy: $config->testCopy(),
+            siteLink: new StandaloneSiteLink($this->link, $this->env, new PluginPackage($this->root), $config->testCopy()),
         );
         $this->app->watchFatals();
         return $this->app;
@@ -423,6 +425,8 @@ final class Kernel
             $this->sendGoogleCallback();
         } elseif (preg_match('#^/wordpress/(anmelden|zurueck|abmelden|nachricht)$#', $path, $m)) {
             $this->sendWordPress($m[1]);
+        } elseif ($path === '/wordpress/plugin') {
+            $this->sendWordPressPlugin();
         } elseif ($path === '/cron') {
             $this->sendCron();
             return;
@@ -998,11 +1002,16 @@ final class Kernel
         return $this->link ?? throw new \LogicException('App nicht zusammengesetzt.');
     }
 
-    /** Code zum Verbinden für das Plugin „Kompanie-Verbindung“ */
-    public function wordPressCode(): string
+    /** Das Plugin „Kompanie-Verbindung“ zum Herunterladen (Einstellungen → WordPress) */
+    private function sendWordPressPlugin(): void
     {
-        $link = $this->wordPressLink();
-        return $link->createCode(($this->env ?? throw new \LogicException('App nicht zusammengesetzt.'))->wordPressUrl('nachricht'));
+        $file = $this->app()->authContext->currentUser()?->can(Capability::ManageSettings) === true ? (new PluginPackage($this->root))->file() : null;
+        $this->sendBody($file === null ? ['status' => 404, 'headers' => ['Cache-Control' => 'no-store']] : ['status' => 200, 'path' => $file, 'headers' => [
+            'Content-Type' => 'application/zip',
+            'Content-Disposition' => 'attachment; filename="' . PluginPackage::FILE . '"',
+            'Cache-Control' => 'no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]]);
     }
 
     private function websiteContent(): WebsiteContent
@@ -1032,7 +1041,7 @@ final class Kernel
     {
         $app = $this->app();
         $link = $this->wordPressLink();
-        $login = new WordPressLogin($app, $link, $this->sync ?? throw new \LogicException('App nicht zusammengesetzt.'), $this->auth(), $this->sessions(), $this->users(), $this->http, $this->websiteContent(), $this->linkedNews ?? throw new \LogicException('App nicht zusammengesetzt.'), new LinkedApi($app, $this->auth(), $this->users(), $this->sync));
+        $login = new WordPressLogin($app, $link, $this->sync ?? throw new \LogicException('App nicht zusammengesetzt.'), $this->auth(), $this->sessions(), $this->users(), $this->http, $this->websiteContent(), $this->linkedNews ?? throw new \LogicException('App nicht zusammengesetzt.'), new LinkedApi($app, $this->auth(), $this->users(), $this->sync), new PluginPackage($this->root));
         header('Cache-Control: no-store');
         // Einmalcode und state nicht als Referrer weitergeben.
         header('Referrer-Policy: no-referrer');

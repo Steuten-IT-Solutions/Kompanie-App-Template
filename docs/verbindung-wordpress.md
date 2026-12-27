@@ -4,15 +4,17 @@ Stand: im Aufbau. Entscheidung und Gründe: [ADR 0010](adr/0010-app-und-wordpres
 
 Die eigenständige App und das WordPress-Plugin „Kompanie-Verbindung“ (`adapters/wordpress-verbindung/`) sind zwei Programme,
 die nur über HTTP miteinander reden. In der App gehören dazu `WordPressLink`, `WordPressSync`, `LinkedUsers`,
-`WordPressLogin`, `LinkedNews` und `WebsiteContent` in `adapters/standalone/src/`.
+`WordPressLogin`, `LinkedNews`, `LinkedApi`, `WebsiteContent`, `StandaloneSiteLink` und `PluginPackage` in
+`adapters/standalone/src/`.
 
 ## Verbinden
 
-1. In der App einen Code erzeugen: `php bin/kompanie.php wordpress-code`. Er gilt 30 Minuten und einmal.
+1. In der App unter Einstellungen → WordPress das Plugin herunterladen und einen Code erstellen (nur Admins), oder
+   `php bin/kompanie.php wordpress-code`. Er gilt 30 Minuten und einmal.
 2. In WordPress unter Einstellungen → Kompanie-Verbindung einfügen. Das Plugin gleicht danach alle Benutzer ab.
 
 Der Code enthält die Adresse der App und den künftigen gemeinsamen Schlüssel (`kompanie1.` und Base64Url von
-`{"url", "key"}`). Lösen lässt sich die Verbindung im Plugin oder mit `php bin/kompanie.php wordpress-disconnect`.
+`{"url", "key"}`). Lösen lässt sich die Verbindung im Plugin, in der App oder mit `php bin/kompanie.php wordpress-disconnect`.
 
 ## Nachrichten
 
@@ -40,6 +42,7 @@ An die App (`<App>/wordpress/nachricht`):
 | `api`          | `account`, `method`, `path`, `body`, `target`                        | Anfrage im Namen des Benutzers, siehe unten                                 |
 | `roles`        | `account`, `target`                                                  | Rolle eines Kontos und welche `account` vergeben darf                       |
 | `news_changed` |                                                                      | Beiträge der Webseite geändert: Gemerktes vergessen                         |
+| `plugin`       | `zip`                                                                | signierte Angaben zum Plugin im Paket der App, mit `zip` auch das Paket     |
 | `disconnect`   |                                                                      | Verbindung lösen                                                            |
 
 An WordPress (REST-Route `kompanie-verbindung/v1/nachricht`): `account_create`, `account_update`, `account_password`,
@@ -102,6 +105,16 @@ verbinden geht nur in der App, weil die Anmeldung bei Google zur Sitzung dort ge
 
 `accounts` und `deleted` nennen in `actors`, wer ein Konto in WordPress geändert hat; die App trägt es unter diesem Namen ins
 Änderungsprotokoll ein. Der stündliche Abgleich nennt niemanden und macht keine Einträge.
+
+## Plugin ausliefern und aktualisieren
+
+`scripts/package.php` legt das Plugin als `src/lib/verbindung/kompanie-verbindung.zip` in das eigenständige Paket, mit
+derselben Versionsnummer. So passen App und Plugin zusammen; ein eigenes Release gibt es nicht. Nach einem Update der App
+bietet WordPress das neue Plugin an (`Updates`, Update URI mit eigenem Host).
+
+Der App vertraut das Plugin dabei nicht: Neben dem ZIP liegen Version und SHA-256, signiert mit dem Schlüssel der Releases.
+Das Plugin prüft sie mit den Schlüsseln in `update-keys.json` (beim Packen eingetragen) und lehnt alles andere ab. Wer die App
+übernimmt, kann so keinen Code auf die Webseite bringen. Ohne `update-keys.json` (Entwicklung) gibt es keine Updates.
 
 ## Grenzen
 

@@ -63,6 +63,7 @@ import type {
   FormerRetention,
   RequestLogState,
   RequestLogSummary,
+  SiteLink,
   UpdateStatus,
   UpdateUploadInfo,
 } from './api/betrieb';
@@ -1513,6 +1514,10 @@ export const api = {
   adminAiAccess: () => request<AiAccess>('GET', '/admin/ai-access'),
   setAiAccess: (enabled: boolean) => request<{ enabled: boolean }>('PUT', '/admin/ai-access', { enabled }),
   revokeAiAccess: (id: number) => request<{ deleted: boolean }>('DELETE', `/admin/ai-access/${id}`),
+  /** Verbindung mit einer WordPress-Webseite (nur eigenständige Version, manage_settings) */
+  siteLink: () => request<SiteLink>('GET', '/admin/wordpress'),
+  createSiteLinkCode: () => request<{ code: string; expires: number }>('POST', '/admin/wordpress/code'),
+  disconnectSite: () => request<SiteLink>('DELETE', '/admin/wordpress'),
   /** Anmeldung eines KI-Assistenten: Anfrage zeigen und zustimmen bzw. ablehnen; Antwort ist die Rücksprung-Adresse. */
   oauthRequest: (key: string) => request<OAuthRequest>('GET', `/oauth/requests/${encodeURIComponent(key)}`),
   decideOAuthRequest: (key: string, approve: boolean, scope?: 'read' | 'write', areas?: string[]) =>

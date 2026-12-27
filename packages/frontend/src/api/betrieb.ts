@@ -203,6 +203,18 @@ export interface SoftwareVersions {
   } | null;
 }
 
+/** Verbindung mit einer WordPress-Webseite über das Plugin „Kompanie-Verbindung“ */
+export interface SiteLink {
+  /** false: Testkopie */
+  available: boolean;
+  connected: boolean;
+  site: string | null;
+  /** Unix-Zeit */
+  since: number | null;
+  /** Adresse zum Herunterladen des Plugins */
+  plugin: string | null;
+}
+
 /** Anfragen-Protokoll (nur WordPress zeichnet auf): an für wenige Tage, danach von selbst aus. */
 export interface RequestLogState {
   on: boolean;

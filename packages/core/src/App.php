@@ -223,6 +223,8 @@ final class App
          * weder Mails noch Push-Nachrichten und legt nichts in Google Drive ab. Der Adapter gibt dazu $http nur lesend.
          */
         public readonly bool $testCopy = false,
+        /** Verbindung mit einer WordPress-Webseite; null, wo es keine gibt (die App ist selbst ein Plugin). */
+        public readonly ?\KompanieApp\Core\Port\SiteLink $siteLink = null,
     ) {
         // Vorschau „App als Rolle ansehen“ (Issue #63): Wer die Anfrage stellt und die Adressen geschützter Dateien gehen
         // über die Vorschau – so gilt sie überall gleich, ohne dass Dienste oder Adapter sie kennen müssen.

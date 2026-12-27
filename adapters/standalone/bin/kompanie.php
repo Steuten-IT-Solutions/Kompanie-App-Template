@@ -89,7 +89,7 @@ try {
 
         case 'wordpress-code':
             $kernel->upgrade();
-            echo $kernel->wordPressCode(), "\n";
+            echo $kernel->app()->siteLink?->createCode()['code'], "\n";
             fwrite(STDERR, "Diesen Code in WordPress unter Einstellungen → Kompanie-Verbindung einfügen. Er gilt 30 Minuten.\n");
             break;
 

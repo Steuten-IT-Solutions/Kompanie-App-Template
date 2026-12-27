@@ -31,6 +31,7 @@ final class WordPressLogin
         private readonly WebsiteContent $content,
         private readonly LinkedNews $news,
         private readonly LinkedApi $api,
+        private readonly PluginPackage $plugin,
     ) {
     }
 
@@ -124,6 +125,10 @@ final class WordPressLogin
                 return ['name' => $this->app->config->name(), 'app' => $this->app->env->appUrl(), 'version' => $this->app->env->version()];
             case 'ping':
                 return ['version' => $this->app->env->version()];
+            case 'plugin':
+                // Das Plugin fragt nach seiner aktuellen Version (signed) und holt sie mit zip ab.
+                $file = ($data['zip'] ?? null) === true ? $this->plugin->file() : null;
+                return ['signed' => $this->plugin->signed()] + ($file !== null ? ['zip' => base64_encode((string) file_get_contents($file))] : []);
             case 'accounts':
                 $stored = 0;
                 $skipped = [];

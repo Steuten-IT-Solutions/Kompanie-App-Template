@@ -25,6 +25,7 @@ import { Calendar, CalendarFeedSetting, CalendarResponses, EventKinds } from './
 import { MailSection } from './einstellungen/Mail';
 import { PushSettings } from './einstellungen/Push';
 import { MOVED, Overview, PAGES } from './einstellungen/Uebersicht';
+import { WordPressSection } from './einstellungen/WordPress';
 import { AiAccessSection, RegistrationSection } from './einstellungen/Zugang';
 
 /**
@@ -60,6 +61,7 @@ export default function Einstellungen({ path, onToast }: { path: string[]; onToa
         </>
       )}
       {page.id === 'ki-zugang' && <AiAccessSection onToast={onToast} />}
+      {page.id === 'wordpress' && <WordPressSection onToast={onToast} />}
       {page.id === 'aufbewahrung' && <FormerRetentionSection onToast={onToast} />}
       {page.id === 'benachrichtigungen' && <PushSettings onToast={onToast} />}
       {page.id === 'email' && <MailSection onToast={onToast} />}
