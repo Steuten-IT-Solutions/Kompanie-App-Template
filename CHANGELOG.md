@@ -27,6 +27,8 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ## [Unveröffentlicht]
 
+## [0.19.0] – 2026-12-27
+
 ### Neu
 
 - **Eigenes Konto selbst löschen**: Jede Person kann ihr Konto unter [Meins → Konto](app:meins/konto) im Bereich „Konto
@@ -43,7 +45,8 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 - **Webseite mit mehreren Seiten und Menü**: In der eigenständigen Version besteht die Webseite für Besucher jetzt aus
   beliebig vielen eurer Seiten. Unter [Verwaltung → Webseite](app:verwaltung/webseite) bestimmt ihr, welche dort stehen,
   unter welcher Adresse (z. B. `/ueber-uns`), welche im Menü und in welcher Reihenfolge. Impressum und
-  Datenschutzerklärung können jetzt eigene Seiten sein.
+  Datenschutzerklärung können jetzt eigene Seiten sein. Für den Kopf der Startseite könnt ihr ein Bild hochladen und je Seite
+  festlegen, ob Suchmaschinen sie aufnehmen sollen. Seiten mit Ansprechpartnern bleiben von selbst draußen.
 - **Webseite auf Englisch**: Ist Englisch in der App eingeschaltet, gibt es auch die Webseite auf Englisch, mit eigenen
   Adressen (z. B. `/en/about-us`) und einem Wechsel der Sprache in der Kopfzeile. Eine Seite erscheint dort, sobald ihr Titel
   unter [Einstellungen → Sprachen](app:einstellungen/sprachen) übersetzt ist. Online geht die englische Webseite, wenn es
@@ -55,9 +58,6 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Besucher mit einem Knopf in ihren Kalender.
 - **Block „Neueste Beiträge“**: Eigene Seiten, Neuigkeiten und Nachrichten am Brett können die letzten Beiträge aus den
   Neuigkeiten zeigen, z. B. auf der Startseite der Webseite. Er steht beim Einfügen eines Blocks unter „Text und Medien“.
-- **Webseite mit Kopfbild und Wahl für Suchmaschinen**: Unter [Verwaltung → Webseite](app:verwaltung/webseite) könnt ihr
-  ein Bild für den Kopf der Startseite hochladen und je Seite festlegen, ob Suchmaschinen sie aufnehmen sollen. Seiten mit
-  Ansprechpartnern bleiben von selbst draußen.
 - **Eigene Seiten als Entwurf vorbereiten**: Unter [Verwaltung → Seiten](app:verwaltung/seiten) könnt ihr eine neue Seite
   als Entwurf anlegen oder Änderungen an einer bestehenden als Entwurf speichern. Andere sehen sie erst nach dem
   Veröffentlichen. Veröffentlichte Seiten lassen sich zurückziehen. Mit eingeschalteter Webseite kann eine Seite auch nur
