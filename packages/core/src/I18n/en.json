@@ -8,6 +8,7 @@
   "Als Admin siehst und änderst du alles, deshalb ist er für dich besonders wichtig.": "As an admin you can see and change everything, so it is especially important for you.",
   "Das Konto ist auf der Webseite angelegt, ließ sich aber nicht in die App übernehmen. Bitte im Plugin „Kompanie-Verbindung“ die Konten abgleichen.": "The account was created on the website but could not be added to the app. Please synchronise the accounts in the plugin “Kompanie-Verbindung”.",
   "Der Code zum Verbinden gilt nicht mehr. Bitte in der App einen neuen erstellen.": "The connection code is no longer valid. Please create a new one in the app.",
+  "Dieses Konto kennt die App noch nicht. Bitte im Plugin „Jetzt abgleichen“ wählen.": "The app does not know this account yet. Please choose “Jetzt abgleichen” (sync now) in the plugin.",
   "Die App ist nicht mit WordPress verbunden.": "The app is not connected to WordPress.",
   "Die Webseite hat die Änderung abgelehnt.": "The website rejected the change.",
   "Die Webseite hat eine ungültige Adresse gemeldet.": "The website reported an invalid address.",
