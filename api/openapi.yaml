@@ -13469,6 +13469,11 @@ components:
             description: 'Nur für Admins (nicht in der Vorschau): Adresse zum Herunterladen der Datensicherung als Datei (<App>/sicherung), Stück für Stück erzeugt; mit ?datei=<id> eine Sicherung, die auf dem Server liegt (GET /admin/backup/server); sonst null',
           }
         maintenance: { $ref: '#/components/schemas/MaintenanceInfo' }
+        testCopy:
+          {
+            type: boolean,
+            description: 'Testkopie der echten App (beim Installieren gewählt): verschickt keine E-Mails und Benachrichtigungen, ändert nichts in Google Drive; die App zeigt dazu auf jeder Seite einen Hinweis',
+          }
         navigation:
           description: 'Einrichtbare Navigation (Issue #277, Einstellungen → Navigation), für Angemeldete und ohne eigene Leiste für Gäste auch für sie; null = Standardnavigation'
           oneOf:

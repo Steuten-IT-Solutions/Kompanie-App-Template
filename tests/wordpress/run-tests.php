@@ -1330,6 +1330,14 @@ $row = array_values(array_filter($acc, static fn (array $a): bool => $a['id'] ==
 $c->ok(($row['login'] ?? '') === 'kpwp_verloren' && ($row['app_role'] ?? '') === 'member' && ($row['app_account'] ?? false) === true
     && ($row['first_name'] ?? '') === 'Vera' && wp_check_password('Geheim-123', (string) ($row['pass'] ?? '')), 'Sicherung enthält die Konten mit Passwort-Hash, Namen und Rolle in der App');
 $c->ok(in_array($admin, array_column($acc, 'id'), true), 'Sicherung enthält alle Benutzer der Website, auch Administratoren');
+// Umzug in die eigenständige Version: Sie übernimmt Konten, Rollen und Passwörter aus dieser Sicherung.
+foreach (['PasswordCheck', 'WordPressAccounts'] as $class) {
+    require_once dirname(__DIR__, 2) . '/adapters/standalone/src/' . $class . '.php';
+}
+$moved = array_column(KompanieApp\Standalone\WordPressAccounts::toUsers($backup->export()), null, 'id');
+$c->ok(($moved[$verloren]['level'] ?? '') === 'member' && ($moved[$verloren]['name'] ?? '') === 'Vera Loren' && ($moved[$admin]['level'] ?? '') === 'admin', 'Umzug: Konten mit ID, Namen und Rolle für die eigenständige Version');
+$c->ok(KompanieApp\Standalone\PasswordCheck::verify('Geheim-123', (string) ($moved[$verloren]['password_hash'] ?? '')) && !KompanieApp\Standalone\PasswordCheck::verify('Geheim-124', (string) ($moved[$verloren]['password_hash'] ?? '')), 'Umzug: Passwort-Hash dieser WordPress-Version gilt in der eigenständigen Version');
+$c->ok($data['siteUrl'] === home_url('/') && $data['appUrl'] === $app->env->appUrl(), 'Sicherung nennt Webseite und Adresse der App');
 $member2 = $d->createUser('kpwp_rolle', 'member');
 $withAccounts = $backup->export();
 wp_delete_user($verloren);

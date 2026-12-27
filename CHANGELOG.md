@@ -27,6 +27,14 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- **Umzug von WordPress in die eigenständige Version**: Die eigenständige Version spielt unter
+  [Einstellungen → Datensicherung](app:einstellungen/datensicherung) jetzt auch eine Sicherung der WordPress-Version ein. Alle Benutzer
+  von WordPress werden zu Konten der App und melden sich mit ihrem bisherigen Benutzernamen und Passwort an; Rollen und
+  Daten bleiben erhalten. Der Installer richtet die App dafür auf Wunsch auch in einem eigenen Ordner neben WordPress ein,
+  auch als **Testkopie**: Sie verschickt keine E-Mails und Benachrichtigungen und ändert nichts in Google Drive.
+
 ## [0.19.0] – 2026-12-27
 
 ### Neu

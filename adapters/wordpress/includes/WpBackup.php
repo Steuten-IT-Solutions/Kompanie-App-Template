@@ -65,6 +65,9 @@ final class WpBackup implements BackupProvider
             'version' => $this->version,
             'kompanie' => $this->kompanie,
             'site' => self::site(),
+            // Für den Umzug in die eigenständige Version: woher die Beiträge kommen und zu welcher Adresse die Push-Abos gehören.
+            'siteUrl' => home_url('/'),
+            'appUrl' => (new WpEnvironment())->appUrl(),
             'schema' => ['core' => (int) get_option(WpSettings::PREFIX . Migrator::SETTING, 0)],
         ];
     }

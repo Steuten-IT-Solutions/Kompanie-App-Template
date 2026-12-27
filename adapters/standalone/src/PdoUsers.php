@@ -140,7 +140,7 @@ final class PdoUsers implements UserDirectory
     public function verifyPassword(int $id, string $password): bool
     {
         $hash = $this->db->scalar('SELECT password_hash FROM {users} WHERE id = ?', [$id]);
-        return is_string($hash) && password_verify($password, $hash);
+        return is_string($hash) && PasswordCheck::verify($password, $hash);
     }
 
     public function setPassword(int $id, string $password): void

@@ -146,7 +146,7 @@ final class SessionAuth implements Authenticator, AuthContext
         }
         // Auch ohne Konto einen Hash gleicher Stärke prüfen, damit die Antwortzeit nichts verrät.
         $hash = $row ? (string) $row['password_hash'] : $this->dummyHash();
-        if (!password_verify($password, $hash) || !$row) {
+        if (!PasswordCheck::verify($password, $hash) || !$row) {
             throw new ApiError(400, 'login_failed', I18n::t('Benutzername oder Passwort ist falsch.'));
         }
         $this->throttle->success($account, $ip, $knownDevice);

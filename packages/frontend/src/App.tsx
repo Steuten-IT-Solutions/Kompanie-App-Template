@@ -765,6 +765,11 @@ export default function App({ notice = null }: { notice?: string | null }) {
         head
       )}
 
+      {config.testCopy && (
+        <div className="offline" role="note">
+          {t('Testkopie: Diese App verschickt nichts und ändert nichts in Google Drive. Eingaben hier landen nicht in der echten App.')}
+        </div>
+      )}
       {maintenance && (
         <ErrorBoundary>
           <Suspense fallback={null}>
