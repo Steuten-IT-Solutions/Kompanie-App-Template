@@ -68,6 +68,13 @@ Besucher sehen dort nur, was auch Gäste in der App sehen. Interne Termine und B
 
 Für die Startseite gibt es in {bereich.pages} die Blöcke **Neueste Beiträge** und **Nächste Termine**.
 
+### Alben auf der Webseite zeigen
+Der Block **Album** in {bereich.pages} zeigt einige Bilder eines Albums. Tippen Besucher darauf, öffnet sich das Album auf der Webseite, mit allen öffentlichen Bildern und Videos. Interne Bilder sehen sie nie; ein Album nur mit internen Bildern gibt es dort nicht.
+
+Sollen Besucher alle Alben finden, wähle unter **Seite hinzufügen** **Galerie (Alben mit öffentlichen Bildern)**. Die Seite zeigt alle Alben mit öffentlichen Bildern, nach Jahren geordnet. Ohne eigene Eingabe heißt sie `/galerie`.
+
+Auf Bildern sind oft Personen zu sehen. Deshalb bitten die Galerie und ihre Alben Suchmaschinen von selbst, sie nicht aufzunehmen. Mit dem Häkchen **In Suchmaschinen** an der Galerie änderst du das. Nimm nur Bilder als öffentlich auf, die ihr veröffentlichen dürft.
+
 ### Seiten aus Suchmaschinen heraushalten
 Mit dem Häkchen **In Suchmaschinen** erlaubst du Suchmaschinen wie Google, eine Seite aufzunehmen. Ohne Häkchen bittet die Seite sie, das nicht zu tun. Das wirkt erst, wenn die Suchmaschine die Seite wieder besucht, und nur, wenn sie sich daran hält; lesen kann die Seite weiter jeder. Seiten mit dem Block **Ansprechpartner** haben das Häkchen von selbst nicht, weil dort Personen stehen. Willst du eine solche Seite trotzdem in Suchmaschinen, setze es.
 

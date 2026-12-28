@@ -36,10 +36,10 @@ use KompanieApp\Core\Website\WebsiteRenderer;
  * in slugs of the page. A language goes online by itself once home page, imprint and privacy policy have a version (or
  * the link from the settings); pages without one are just missing there.
  *
- * News and events of the App can be pages of the website as well (SiteAreas): in pages with a fixed negative id.
+ * News, events and the gallery of the App can be pages of the website as well (SiteAreas): in pages with a fixed negative id.
  *
  * @phpstan-type Entry array{id: int, slug: string, menu: bool, index: bool|null, slugs: array<string, string>}
- * @phpstan-type SitePage array{id: int, slug: string, menu: bool, index: bool|null, slugs: array<string, string>, title: string, versions: array<string, array{title: string, slug: string}>, public: bool, published: bool}
+ * @phpstan-type SitePage array{id: int, slug: string, menu: bool, index: bool|null, slugs: array<string, string>, title: string, versions: array<string, array{title: string, slug: string}>, public: bool, published: bool, implicit?: bool}
  * @phpstan-type Legal array{imprint: array{page_id: int|null, url: string|null}, privacy: array{page_id: int|null, url: string|null}}
  */
 final class WebsiteService
@@ -377,7 +377,7 @@ final class WebsiteService
             // News and events of the App: also possible as pages of the website, visible as soon as guests see them
             'areas' => (new SiteAreas($this->app))->describe(),
             'pages_enabled' => $this->app->features()->enabled(PageService::FEATURE),
-            'site_pages' => array_map(fn (array $p): array => ['versions' => $versions($p)] + array_diff_key($p, ['slugs' => 1]) + ['kind' => SiteAreas::IDS[$p['id']] ?? 'page', 'indexed' => $p['index'] ?? !($people[$p['id']] ?? false), 'home' => $p['id'] === $home, 'url' => $this->urlOf($p)], $site),
+            'site_pages' => array_map(fn (array $p): array => ['versions' => $versions($p)] + array_diff_key($p, ['slugs' => 1]) + ['kind' => SiteAreas::IDS[$p['id']] ?? 'page', 'indexed' => $p['index'] ?? (SiteAreas::isArea($p['id']) ? SiteAreas::indexed($p['id']) : !($people[$p['id']] ?? false)), 'home' => $p['id'] === $home, 'url' => $this->urlOf($p)], $site),
             'languages' => array_map(function (string $l) use ($site, $legal): array {
                 $without = $this->missingIn($l, $site, $legal);
                 return ['locale' => $l, 'online' => $without === [], 'missing' => $without, 'url' => $this->localeUrl($l)];
@@ -683,7 +683,7 @@ final class WebsiteService
     private function answer(string $slug, ?string $locale, array $query): array
     {
         [$slug, $path] = explode('/', $slug, 2) + [1 => ''];
-        $pages = $this->sitePages();
+        $pages = $this->withAlbums($this->sitePages());
         $legal = $this->legal($pages, $locale);
         $online = $legal['imprint']['url'] !== null && $legal['privacy']['url'] !== null;
         $locales = $online ? $this->onlineLocales($pages, $legal) : [];
@@ -725,7 +725,30 @@ final class WebsiteService
     }
 
     /**
-     * News or events: the list, one entry, or an entry as calendar file; null when there is nothing at this address.
+     * Adds the gallery if it is not one of the pages, so that single albums (block „Album“, buttons) still open on the
+     * website. Then only the albums have an address, there is no list of all of them (implicit).
+     *
+     * @param list<SitePage> $pages
+     * @return list<SitePage>
+     */
+    private function withAlbums(array $pages): array
+    {
+        $id = SiteAreas::GALLERY;
+        if (in_array($id, array_column($pages, 'id'), true) || !(new SiteAreas($this->app))->visible($id)) {
+            return $pages;
+        }
+        $versions = [];
+        foreach ($this->translatedTitles([$id])[$id] ?? [] as $locale => $title) {
+            $used = array_map(static fn (array $p): string => $p['versions'][$locale]['slug'] ?? '', $pages);
+            $versions[$locale] = ['title' => $title, 'slug' => $this->freeSlug($title, $used, $locale)];
+        }
+        $title = self::areaTitle($id, I18n::base());
+        $pages[] = ['id' => $id, 'slug' => $this->freeSlug($title, array_column($pages, 'slug')), 'menu' => false, 'index' => null, 'slugs' => [], 'title' => $title, 'versions' => $versions, 'public' => true, 'published' => true, 'implicit' => true];
+        return $pages;
+    }
+
+    /**
+     * News, events or gallery: the list, one entry, or an entry as calendar file; null when there is nothing at this address.
      *
      * @param SitePage $area
      * @param array<mixed> $query
@@ -737,8 +760,12 @@ final class WebsiteService
     {
         $areas = new SiteAreas($this->app);
         $list = $this->urlOf($area, $locale);
-        $index = $area['index'] ?? true;
+        $index = $area['index'] ?? SiteAreas::indexed($area['id']);
+        $listed = !($area['implicit'] ?? false);
         if ($path === '') {
+            if (!$listed) {
+                return null;
+            }
             $page = isset($query['seite']) ? Input::integer($query['seite']) : 1;
             $html = $page !== null && $page >= 1 && $page <= 10000 ? $areas->listHtml($area['id'], $list, $page) : null;
             if ($page === null || $html === null) {
@@ -755,8 +782,9 @@ final class WebsiteService
         $base = $entry['paths'][I18n::base()];
         $right = $entry['paths'][$locale ?? I18n::base()] ?? $base;
         $url = $this->urlOf($area, $locale, $right);
+        $photo = $entry['kind'] === 'gallery' && isset($query['bild']) ? Input::integer($query['bild']) ?? 0 : null;
         if ($path !== $right) {
-            return ['status' => 301, 'html' => '', 'location' => $url];
+            return ['status' => 301, 'html' => '', 'location' => $photo === null ? $url : SiteAreas::photoUrl($url, $photo)];
         }
         if (isset($query['ics']) && $entry['kind'] === 'events') {
             return ['status' => 200, 'html' => $areas->ics($entry, $url), 'location' => null, 'type' => 'text/calendar; charset=utf-8', 'file' => $right . '.ics'];
@@ -770,7 +798,12 @@ final class WebsiteService
         $canonical = $locale === null || isset($entry['paths'][$locale]) ? $url : $this->urlOf($area, null, $base);
         $site = $renderer($canonical, $languages);
         $untranslated = is_string($entry['data']['untranslated'] ?? null) ? $entry['data']['untranslated'] : null;
-        return ['status' => 200, 'html' => $site->html($entry['title'], $areas->entryHtml($entry, $site->blockHtml(), $list, $url), $index && $entry['index'], $untranslated), 'location' => null];
+        $html = $entry['kind'] === 'gallery' ? $areas->albumHtml($entry, $listed ? $list : null, $url, $photo) : $areas->entryHtml($entry, $site->blockHtml(), $list, $url);
+        if ($html === null) {
+            return null;
+        }
+        // Single pictures: search engines get the album only.
+        return ['status' => 200, 'html' => $site->html($entry['title'], $html, $index && $entry['index'] && $photo === null, $untranslated), 'location' => null];
     }
 
     /**
@@ -785,13 +818,21 @@ final class WebsiteService
     {
         $menu = [];
         $urls = [];
+        $albums = null;
         // The area Seiten can be off while the website is still set up: then no page answers.
         if ($online && $this->app->features()->enabled(PageService::FEATURE)) {
             foreach ($pages as $p) {
                 if ($p['public']) {
                     // Links to a page without a version in this language lead to the one in the base language.
                     $version = $locale !== null ? ($p['versions'][$locale] ?? null) : null;
-                    $urls[$p['id']] = $this->urlOf($p, $version !== null ? $locale : null);
+                    $url = $this->urlOf($p, $version !== null ? $locale : null);
+                    if ($p['id'] === SiteAreas::GALLERY) {
+                        $albums = $url;
+                    }
+                    if ($p['implicit'] ?? false) {
+                        continue;
+                    }
+                    $urls[$p['id']] = $url;
                     if ($p['menu'] && ($locale === null || $version !== null)) {
                         $menu[] = ['title' => $version['title'] ?? $p['title'], 'url' => $urls[$p['id']], 'current' => $current !== null && $current['id'] === $p['id']];
                     }
@@ -812,6 +853,7 @@ final class WebsiteService
             $canonical ?? ($current !== null ? $this->urlOf($current, $locale) : null),
             $current !== null && $current['id'] === $this->homePageId() ? $this->headerImage() : null,
             $languages ?? $this->languageLinks($current, $locale, $locales),
+            $albums,
         );
     }
 

@@ -38,7 +38,7 @@ final class WebsiteRenderer
     }
 
     /**
-     * A page with content that is HTML already (news and events, SiteAreas).
+     * A page with content that is HTML already (news, events and albums, SiteAreas).
      *
      * @param string|null $untranslated in a further language: what is only there in the base language (ContentTranslations NONE, PARTLY)
      */
@@ -56,7 +56,7 @@ final class WebsiteRenderer
 
     public function blockHtml(): BlockHtml
     {
-        return new BlockHtml($this->app, $this->frame->pageUrls);
+        return new BlockHtml($this->app, $this->frame->pageUrls, $this->frame->albumsUrl);
     }
 
     /** While there is no home page: a short note with the way to the App (if there is one for visitors), not indexed. */

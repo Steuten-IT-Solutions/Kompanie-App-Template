@@ -6147,7 +6147,7 @@ paths:
                     type: object
                     required: [id]
                     properties:
-                      id: { type: integer, description: 'Eigene Seite, -1 für die Neuigkeiten oder -2 für die Termine der App' }
+                      id: { type: integer, description: 'Eigene Seite, -1 für die Neuigkeiten, -2 für die Termine oder -3 für die Galerie der App' }
                       slug:
                         type: string
                         maxLength: 60
@@ -15362,13 +15362,13 @@ components:
               indexed: { type: boolean, description: 'Nähmen Suchmaschinen sie ohne eigene Wahl auf? false bei Ansprechpartnern' }
         areas:
           type: array
-          description: Neuigkeiten und öffentliche Termine der App, die ebenfalls als Seite auf die Webseite können (Liste und je Eintrag eine Seite)
+          description: Neuigkeiten, öffentliche Termine und Galerie der App, die ebenfalls als Seite auf die Webseite können (Liste und je Eintrag bzw. Album eine Seite)
           items:
             type: object
             required: [id, kind, title, visible]
             properties:
-              id: { type: integer, enum: [-1, -2], description: 'Feste Kennung in pages: -1 Neuigkeiten, -2 Termine' }
-              kind: { type: string, enum: [news, events] }
+              id: { type: integer, enum: [-1, -2, -3], description: 'Feste Kennung in pages: -1 Neuigkeiten, -2 Termine, -3 Galerie' }
+              kind: { type: string, enum: [news, events, gallery] }
               title: { type: string }
               visible: { type: boolean, description: 'Bereich an und für Gäste sichtbar; sonst fehlt die Seite auf der Webseite' }
         header_image:
@@ -15388,7 +15388,7 @@ components:
             type: object
             required: [kind, id, title, slug, menu, index, indexed, public, published, home, url, versions]
             properties:
-              kind: { type: string, enum: [page, news, events], description: 'page: eigene Seite; sonst eine Liste der App (areas)' }
+              kind: { type: string, enum: [page, news, events, gallery], description: 'page: eigene Seite; sonst eine Liste der App (areas)' }
               id: { type: integer }
               title: { type: string }
               slug: { type: string, description: 'Teil der Adresse, z. B. ueber-uns; bei der Startseite ohne Wirkung' }

@@ -500,7 +500,7 @@ final class Kernel
             // Always fresh (upcoming events, countdown), but without personal data: no-cache, not no-store.
             header('Cache-Control: no-cache');
             $this->securityHeaders();
-            header("Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
+            header("Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self' data:; media-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
             echo $res['html'];
         } catch (\Throwable $e) {
             error_log('Kompanie-App: Webseite: ' . $e::class . ': ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
