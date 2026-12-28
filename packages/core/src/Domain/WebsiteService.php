@@ -11,6 +11,7 @@ use KompanieApp\Core\Domain\Blocks\Blocks;
 use KompanieApp\Core\Domain\Blocks\ContactsBlock;
 use KompanieApp\Core\Http\ApiError;
 use KompanieApp\Core\I18n\I18n;
+use KompanieApp\Core\Website\ContactForm;
 use KompanieApp\Core\Website\SiteAreas;
 use KompanieApp\Core\Website\SiteFrame;
 use KompanieApp\Core\Website\Slug;
@@ -29,14 +30,14 @@ use KompanieApp\Core\Website\WebsiteRenderer;
  *
  * Setting website: home_page_id, imprint_page_id, privacy_page_id, pages (list of id, slug, menu, index in the order of
  * the menu; index: may search engines list the page, null = not while it shows people), header_image (rich_images, home
- * page only), short (do short addresses work on this server?). Only what is published reaches the website (PageService).
+ * page only), contact_email (where messages from the contact form go), short (do short addresses work on this server?). Only what is published reaches the website (PageService).
  *
  * Further languages (those switched on in the App, besides the base language): a page has a version there as soon as its
  * title is translated (ContentTranslations, Einstellungen → Sprachen). It is at /en/<slug>, the slug stored per language
  * in slugs of the page. A language goes online by itself once home page, imprint and privacy policy have a version (or
  * the link from the settings); pages without one are just missing there.
  *
- * News, events and the gallery of the App can be pages of the website as well (SiteAreas): in pages with a fixed negative id.
+ * News, events and the gallery of the App and a contact form can be pages of the website as well (SiteAreas): in pages with a fixed negative id.
  *
  * @phpstan-type Entry array{id: int, slug: string, menu: bool, index: bool|null, slugs: array<string, string>}
  * @phpstan-type SitePage array{id: int, slug: string, menu: bool, index: bool|null, slugs: array<string, string>, title: string, versions: array<string, array{title: string, slug: string}>, public: bool, published: bool, implicit?: bool}
@@ -87,6 +88,13 @@ final class WebsiteService
     public function homePageId(): ?int
     {
         return $this->savedPageId('home_page_id');
+    }
+
+    /** Address for messages from the contact form; empty: there is none, then the form is not on the website. */
+    public function contactEmail(): string
+    {
+        $email = $this->saved()['contact_email'] ?? '';
+        return is_string($email) ? $email : '';
     }
 
     private function short(): bool
@@ -374,7 +382,7 @@ final class WebsiteService
             // Home page set, but deleted or no longer public: the website shows a placeholder.
             'home_page_missing' => $home !== null && !in_array($home, array_column($pages, 'id'), true),
             'pages' => $pages,
-            // News and events of the App: also possible as pages of the website, visible as soon as guests see them
+            // News, events and gallery of the App and the contact form: also possible as pages of the website, visible as soon as guests see them
             'areas' => (new SiteAreas($this->app))->describe(),
             'pages_enabled' => $this->app->features()->enabled(PageService::FEATURE),
             'site_pages' => array_map(fn (array $p): array => ['versions' => $versions($p)] + array_diff_key($p, ['slugs' => 1]) + ['kind' => SiteAreas::IDS[$p['id']] ?? 'page', 'indexed' => $p['index'] ?? (SiteAreas::isArea($p['id']) ? SiteAreas::indexed($p['id']) : !($people[$p['id']] ?? false)), 'home' => $p['id'] === $home, 'url' => $this->urlOf($p)], $site),
@@ -383,6 +391,8 @@ final class WebsiteService
                 return ['locale' => $l, 'online' => $without === [], 'missing' => $without, 'url' => $this->localeUrl($l)];
             }, $this->app->contentTranslations()->locales()),
             'header_image' => $this->headerImage(),
+            // Without mail the contact form is missing on the website, whatever the address is.
+            'contact' => ['email' => $this->contactEmail(), 'mail' => $this->app->mail()->configured()],
             'imprint_page_id' => $legal['imprint']['page_id'],
             'privacy_page_id' => $legal['privacy']['page_id'],
             'legal' => ['imprint_url' => $legal['imprint']['url'], 'privacy_url' => $legal['privacy']['url'], 'online' => $missing === null, 'message' => $missing],
@@ -401,7 +411,8 @@ final class WebsiteService
     /**
      * @param array<string, mixed> $in each optional: home_page_id, imprint_page_id, privacy_page_id (id of a page with
      *     audience public or null), pages (all pages of the website in the order of the menu: id (or SiteAreas::IDS), slug, menu, index, slugs
-     *     (language => slug); without slug it comes from the title), header_image (uid of an uploaded image or null)
+     *     (language => slug); without slug it comes from the title), header_image (uid of an uploaded image or null),
+     *     contact_email (for messages from the contact form, empty for none)
      * @return array<string, mixed> like describe()
      */
     public function update(array $in, User $actor): array
@@ -419,7 +430,14 @@ final class WebsiteService
                 $new[$key] = $id;
             }
         }
-        $pages = array_key_exists('pages', $in) ? $this->validPages($in['pages']) : self::entries($this->sitePages());
+        if (array_key_exists('contact_email', $in)) {
+            $email = is_string($in['contact_email']) ? trim($in['contact_email']) : '';
+            if ($email !== '' && (filter_var($email, FILTER_VALIDATE_EMAIL) === false || mb_strlen($email) > MemberService::EMAIL_MAX)) {
+                throw ApiError::invalid(I18n::t('Bitte eine gültige E-Mail-Adresse für das Kontaktformular angeben.'));
+            }
+            $new['contact_email'] = $email;
+        }
+        $pages = array_key_exists('pages', $in) ? $this->validPages($in['pages'], $new['contact_email'] ?? $this->contactEmail()) : self::entries($this->sitePages());
         if (array_key_exists('header_image', $in)) {
             $new['header_image'] = $this->claimHeaderImage($in['header_image'], $actor);
         }
@@ -501,8 +519,25 @@ final class WebsiteService
         return self::areaTitle($area, I18n::base());
     }
 
-    /** @return list<Entry> */
-    private function validPages(mixed $in): array
+    /**
+     * The contact form can be added together with its address, so this looks at the new one.
+     */
+    private function requireContact(string $email): string
+    {
+        if (!$this->app->mail()->configured()) {
+            throw ApiError::invalid(I18n::t('Das Kontaktformular braucht den Mailversand. Bitte zuerst unter Einstellungen → E-Mail einrichten.'));
+        }
+        if ($email === '') {
+            throw ApiError::invalid(I18n::t('Bitte angeben, an welche E-Mail-Adresse die Nachrichten aus dem Kontaktformular gehen.'));
+        }
+        return self::areaTitle(SiteAreas::CONTACT, I18n::base());
+    }
+
+    /**
+     * @param string $contactEmail address of the contact form after this change
+     * @return list<Entry>
+     */
+    private function validPages(mixed $in, string $contactEmail): array
     {
         if (!is_array($in) || !array_is_list($in) || count($in) > self::PAGES_MAX) {
             throw ApiError::invalid(I18n::t('Ungültige Seiten.'));
@@ -517,7 +552,11 @@ final class WebsiteService
             if (!is_array($entry) || $id === null || ($id <= 0 && !SiteAreas::isArea($id)) || isset($titles[$id])) {
                 throw ApiError::invalid(I18n::t('Ungültige Seiten.'));
             }
-            $titles[$id] = $known[$id] ?? (SiteAreas::isArea($id) ? $this->requireVisible($id) : $this->requirePublic($id));
+            $titles[$id] = $known[$id] ?? match (true) {
+                $id === SiteAreas::CONTACT => $this->requireContact($contactEmail),
+                SiteAreas::isArea($id) => $this->requireVisible($id),
+                default => $this->requirePublic($id),
+            };
             $slug = $this->validSlug($entry['slug'] ?? null, array_column($out, 'slug'));
             if (I18n::isLocale($slug)) {
                 throw ApiError::invalid(I18n::t('Die Adresse „{slug}“ geht nicht: Unter ihr steht die Webseite in einer anderen Sprache.', ['slug' => $slug]));
@@ -662,25 +701,35 @@ final class WebsiteService
      * /<id>-<title> behind it for one entry), or in a further language en or en/<slug>. While no home page is set (or it is gone), and before imprint and privacy policy are online, the home
      * page is a short note that points to the App, not indexed; the same while the area is off.
      *
-     * @param array<mixed> $query parameters of the address: seite (page of the news), ics (event as calendar file)
+     * @param array<mixed> $query parameters of the address: seite (page of the news), bild (picture of an album), ics (event
+     *     as calendar file), gesendet (message of the contact form is on its way)
+     * @param array<mixed>|null $form sent contact form (POST), null for reading; every other address answers it with 405
+     * @param string $client address of the sender, for the limit of the contact form
      * @return array{status: int, html: string, location: string|null, type?: string, file?: string}
      */
-    public function render(string $path = '', array $query = []): array
+    public function render(string $path = '', array $query = [], ?array $form = null, string $client = ''): array
     {
         if (!$this->enabled()) {
+            if ($form !== null) {
+                return ['status' => 405, 'html' => '', 'location' => null];
+            }
             return ['status' => 200, 'html' => (new WebsiteRenderer($this->app, $this->host()))->placeholder(), 'location' => null];
         }
         [$first, $rest] = explode('/', $path, 2) + [1 => ''];
         $locale = in_array($first, $this->app->contentTranslations()->locales(), true) ? $first : null;
         // Everything below in the language of the page: own texts, dates, names of offices, albums …
-        return I18n::in($locale ?? I18n::base(), fn (): array => $this->answer($locale === null ? $path : $rest, $locale, $query));
+        return I18n::in($locale ?? I18n::base(), function () use ($locale, $path, $rest, $query, $form, $client): array {
+            $slug = $locale === null ? $path : $rest;
+            return $form === null ? $this->answer($slug, $locale, $query) : $this->answer($slug, $locale, [], ['fields' => $form, 'client' => $client]);
+        });
     }
 
     /**
      * @param array<mixed> $query
+     * @param array{fields: array<mixed>, client: string}|null $sent contact form
      * @return array{status: int, html: string, location: string|null, type?: string, file?: string}
      */
-    private function answer(string $slug, ?string $locale, array $query): array
+    private function answer(string $slug, ?string $locale, array $query, ?array $sent = null): array
     {
         [$slug, $path] = explode('/', $slug, 2) + [1 => ''];
         $pages = $this->withAlbums($this->sitePages());
@@ -697,6 +746,13 @@ final class WebsiteService
             if ($allowed && $own !== null && ($slug === '' ? $p['id'] === $home : $own === $slug)) {
                 $current = $p;
             }
+        }
+        if ($sent !== null && ($current === null || $current['id'] !== SiteAreas::CONTACT || $path !== '')) {
+            return ['status' => 405, 'html' => '', 'location' => null];
+        }
+        if ($current !== null && $current['id'] === SiteAreas::CONTACT && $path === '' && $this->app->features()->enabled(PageService::FEATURE)) {
+            $renderer = new WebsiteRenderer($this->app, $this->host(), $this->frame($pages, $legal, $online, $current, $locale, $locales));
+            return $this->contactAnswer($renderer, $current, $this->urlOf($current, $locale), $legal['privacy']['url'], isset($query['gesendet']), $sent);
         }
         if ($current !== null && SiteAreas::isArea($current['id'])) {
             $answer = !$this->app->features()->enabled(PageService::FEATURE) ? null : $this->areaAnswer($current, $path, $query, $locale, fn (string $canonical, array $languages): WebsiteRenderer => new WebsiteRenderer(
@@ -722,6 +778,32 @@ final class WebsiteService
         return $slug === '' && $path === '' && $locale === null
             ? ['status' => 200, 'html' => $renderer->placeholder(), 'location' => null]
             : ['status' => 404, 'html' => $renderer->notFound(), 'location' => null];
+    }
+
+    /**
+     * The contact form, or its answer to a sent one. After sending, a redirect leads to the thanks, so that reloading does
+     * not send the message again.
+     *
+     * @param SitePage $page
+     * @param array{fields: array<mixed>, client: string}|null $sent
+     * @return array{status: int, html: string, location: string|null}
+     */
+    private function contactAnswer(WebsiteRenderer $renderer, array $page, string $url, ?string $privacyUrl, bool $thanks, ?array $sent): array
+    {
+        $form = new ContactForm($this->app);
+        $status = 200;
+        $error = null;
+        if ($sent !== null) {
+            try {
+                $form->submit($sent['fields'], $sent['client']);
+                return ['status' => 303, 'html' => '', 'location' => SiteAreas::with($url, 'gesendet=1')];
+            } catch (ApiError $e) {
+                $status = $e->status;
+                $error = $e;
+            }
+        }
+        $html = $thanks ? $form->thanks() : $form->html($privacyUrl, $sent['fields'] ?? [], $error);
+        return ['status' => $status, 'html' => $renderer->html(SiteAreas::title(SiteAreas::CONTACT), $html, !$thanks && $error === null && ($page['index'] ?? true)), 'location' => null];
     }
 
     /**

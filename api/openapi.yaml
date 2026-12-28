@@ -6147,7 +6147,7 @@ paths:
                     type: object
                     required: [id]
                     properties:
-                      id: { type: integer, description: 'Eigene Seite, -1 für die Neuigkeiten, -2 für die Termine oder -3 für die Galerie der App' }
+                      id: { type: integer, description: 'Eigene Seite, -1 für die Neuigkeiten, -2 für die Termine oder -3 für die Galerie der App, -4 für das Kontaktformular (braucht contact_email und den Mailversand)' }
                       slug:
                         type: string
                         maxLength: 60
@@ -6159,6 +6159,7 @@ paths:
                         additionalProperties: { type: string, maxLength: 60 }
                         description: 'Adresse je eingeschalteter weiterer Sprache, z. B. {"en": "about-us"} für /en/about-us; leer: aus dem übersetzten Titel; ohne Angabe bleibt sie'
                 header_image: { type: [string, 'null'], description: 'Kopfbild der Startseite: uid aus POST /rich-images; null entfernt es' }
+                contact_email: { type: string, maxLength: 100, description: 'Wohin Nachrichten aus dem Kontaktformular gehen; leer: ohne Formular' }
       responses:
         '200':
           description: Neuer Stand
@@ -15335,6 +15336,7 @@ components:
           home_page_missing,
           pages,
           areas,
+          contact,
           pages_enabled,
           site_pages,
           languages,
@@ -15367,10 +15369,10 @@ components:
             type: object
             required: [id, kind, title, visible]
             properties:
-              id: { type: integer, enum: [-1, -2, -3], description: 'Feste Kennung in pages: -1 Neuigkeiten, -2 Termine, -3 Galerie' }
-              kind: { type: string, enum: [news, events, gallery] }
+              id: { type: integer, enum: [-1, -2, -3, -4], description: 'Feste Kennung in pages: -1 Neuigkeiten, -2 Termine, -3 Galerie, -4 Kontaktformular' }
+              kind: { type: string, enum: [news, events, gallery, contact] }
               title: { type: string }
-              visible: { type: boolean, description: 'Bereich an und für Gäste sichtbar; sonst fehlt die Seite auf der Webseite' }
+              visible: { type: boolean, description: 'Bereich an und für Gäste sichtbar (Kontaktformular: Adresse und Mailversand da); sonst fehlt die Seite auf der Webseite' }
         header_image:
           type: [object, 'null']
           description: Kopfbild der Startseite
@@ -15380,6 +15382,13 @@ components:
             url: { type: string }
             width: { type: integer }
             height: { type: integer }
+        contact:
+          type: object
+          description: Kontaktformular
+          required: [email, mail]
+          properties:
+            email: { type: string, description: 'Wohin die Nachrichten gehen; leer: ohne Formular' }
+            mail: { type: boolean, description: Der Mailversand ist eingerichtet }
         pages_enabled: { type: boolean, description: Bereich pages an }
         site_pages:
           type: array
@@ -15388,7 +15397,7 @@ components:
             type: object
             required: [kind, id, title, slug, menu, index, indexed, public, published, home, url, versions]
             properties:
-              kind: { type: string, enum: [page, news, events, gallery], description: 'page: eigene Seite; sonst eine Liste der App (areas)' }
+              kind: { type: string, enum: [page, news, events, gallery, contact], description: 'page: eigene Seite; sonst eine Liste der App oder das Kontaktformular (areas)' }
               id: { type: integer }
               title: { type: string }
               slug: { type: string, description: 'Teil der Adresse, z. B. ueber-uns; bei der Startseite ohne Wirkung' }

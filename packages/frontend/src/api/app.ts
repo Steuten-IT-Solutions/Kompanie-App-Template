@@ -306,10 +306,10 @@ export interface FeatureInfo {
 /** Zustand der Einstiegsdatei der Webseite (Issue #273, eigenständige Version). */
 export type WebsiteEntryState = 'installed' | 'missing' | 'outdated' | 'occupied' | 'not_writable' | 'root';
 
-/** News oder Termine der App als Seite der Webseite, mit fester negativer id; visible: Gäste sehen den Bereich */
+/** News, Termine oder Galerie der App oder das Kontaktformular als Seite der Webseite, mit fester negativer id; visible: Besucher sehen sie */
 export interface WebsiteArea {
   id: number;
-  kind: 'news' | 'events' | 'gallery';
+  kind: 'news' | 'events' | 'gallery' | 'contact';
   title: string;
   visible: boolean;
 }
@@ -341,6 +341,8 @@ export interface WebsiteInput {
   pages?: { id: number; slug: string; menu: boolean; index: boolean | null; slugs?: Record<string, string> }[];
   /** Kennung eines hochgeladenen Bildes (POST /rich-images); null: ohne */
   header_image?: string | null;
+  /** Wohin Nachrichten aus dem Kontaktformular gehen; leer: ohne Formular */
+  contact_email?: string;
 }
 
 /** Verwaltung → Webseite: Seiten, Menü, Impressum und Datenschutz, Einstiegsdatei (manage_website). */
@@ -355,6 +357,8 @@ export interface WebsiteSettings {
   areas: WebsiteArea[];
   /** Kopfbild der Startseite */
   header_image: { uid: string; url: string; width: number; height: number } | null;
+  /** Kontaktformular: Empfänger (leer: keiner); mail: Der Mailversand ist eingerichtet */
+  contact: { email: string; mail: boolean };
   pages_enabled: boolean;
   /** Seiten der Webseite in der Reihenfolge des Menüs */
   site_pages: WebsitePage[];

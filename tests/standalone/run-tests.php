@@ -1381,6 +1381,20 @@ try {
         $c->ok($s === 301 && str_ends_with($h['location'] ?? '', "aktuelles/$post-neues-zelt"), 'Alter Titel führt zur Adresse des Beitrags');
         [$s, $ics, $h] = $fetch("http://127.0.0.1:$sitePort/termine/$event-sommerfest?ics=1");
         $c->ok($s === 200 && str_starts_with($h['content-type'] ?? '', 'text/calendar') && str_contains($h['content-disposition'] ?? '', "$event-sommerfest.ics") && str_contains($ics, 'SUMMARY:Sommerfest'), 'Termin als Kalenderdatei');
+        // Kontaktformular: POST nur dort, ohne Cookie; der Versand selbst ist in ContactFormTest geprüft
+        $d->request('PATCH', '/admin/mail', ['from' => 'info@example.org', 'host' => 'smtp.example.org']);
+        $c->ok($d->request('PATCH', '/admin/website', ['contact_email' => 'info@example.org', 'pages' => [['id' => -4, 'menu' => true]]])[0] === 200, 'Kontaktformular auf der Webseite');
+        [$s, $html, $h] = $fetch("http://127.0.0.1:$sitePort/kontakt");
+        $c->ok($s === 200 && str_contains($html, '<form class="site-form" method="post">') && str_contains($h['content-security-policy'] ?? '', "form-action 'self'") && !isset($h['set-cookie']), 'Webseite unter /kontakt');
+        $send = static function (string $address) use ($sitePort): array {
+            $options = ['method' => 'POST', 'header' => 'Content-Type: application/x-www-form-urlencoded', 'content' => http_build_query(['name' => 'Erika', 'email' => 'erika@example.com', 'message' => 'Hallo', 'token' => 'x']), 'ignore_errors' => true];
+            $body = (string) file_get_contents("http://127.0.0.1:$sitePort/$address", false, stream_context_create(['http' => $options]));
+            return [(int) (explode(' ', $http_response_header[0] ?? '')[1] ?? 0), $body];
+        };
+        [$s, $html] = $send('kontakt');
+        $c->ok($s === 400 && str_contains($html, 'role="alert"') && str_contains($html, 'value="Erika"'), 'Formular ohne gültige Zeitmarke: Hinweis, Eingaben bleiben');
+        $c->ok($send('')[0] === 405, 'Startseite nimmt kein Formular an');
+        $d->request('PATCH', '/admin/website', ['contact_email' => '', 'pages' => [['id' => $about['id'] ?? 0, 'menu' => true]]]);
         $d->request('DELETE', "/news/$post");
         $d->request('DELETE', "/events/$event");
         $d->request('PATCH', '/admin/settings', ['news_source' => $sourceBefore]);

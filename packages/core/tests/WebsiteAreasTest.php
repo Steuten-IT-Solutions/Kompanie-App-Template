@@ -96,6 +96,7 @@ final class WebsiteAreasTest extends TestCase
             ['id' => -1, 'kind' => 'news', 'title' => 'Aktuelles', 'visible' => true],
             ['id' => -2, 'kind' => 'events', 'title' => 'Termine', 'visible' => true],
             ['id' => -3, 'kind' => 'gallery', 'title' => 'Galerie', 'visible' => false],
+            ['id' => -4, 'kind' => 'contact', 'title' => 'Kontakt', 'visible' => false],
         ], $d['areas']);
         $d = $this->areas();
         $this->assertSame(['page', 'news', 'events'], array_column($d['site_pages'], 'kind'));
@@ -224,7 +225,7 @@ final class WebsiteAreasTest extends TestCase
         $caps = $this->app->roles()->find(Roles::GUEST)['capabilities'] ?? [];
         $this->app->roles()->update(Roles::GUEST, ['capabilities' => array_values(array_diff($caps, ['view_news', 'view_events']))]);
         $d = $this->ok('GET', '/admin/website');
-        $this->assertSame([false, false, false], array_column($d['areas'], 'visible'));
+        $this->assertSame([false, false, false, false], array_column($d['areas'], 'visible'));
         $this->assertSame([true, false, false], array_column($d['site_pages'], 'public'), 'die Verwaltung sagt, was fehlt');
         foreach (['aktuelles', 'aktuelles/' . $id . '-fest', 'termine'] as $path) {
             $this->assertSame(404, $this->app->website()->render($path)['status'], $path);

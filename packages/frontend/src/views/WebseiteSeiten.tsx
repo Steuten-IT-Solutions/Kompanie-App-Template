@@ -14,6 +14,7 @@ interface Draft {
   privacy: number | null;
   image: { uid: string; url: string } | null;
   pages: Entry[];
+  contact: string;
 }
 
 const draftOf = (site: WebsiteSettings): Draft => ({
@@ -22,9 +23,10 @@ const draftOf = (site: WebsiteSettings): Draft => ({
   privacy: site.privacy_page_id,
   image: site.header_image,
   pages: site.site_pages,
+  contact: site.contact.email,
 });
 
-/** Neuigkeiten, Termine oder Galerie der App statt einer eigenen Seite */
+/** Neuigkeiten, Termine oder Galerie der App oder das Kontaktformular statt einer eigenen Seite */
 const isArea = (p: Entry): boolean => p.kind !== undefined && p.kind !== 'page';
 
 /** Was gespeichert wird (PATCH /admin/website). */
@@ -41,6 +43,7 @@ export function websiteInput(d: Draft): Required<WebsiteInput> {
       slugs: Object.fromEntries(Object.entries(p.versions ?? {}).map(([lang, v]) => [lang, v.slug.trim()])),
     })),
     header_image: d.image?.uid ?? null,
+    contact_email: d.contact.trim(),
   };
 }
 
@@ -99,7 +102,9 @@ export function WebsitePagesForm({
   const changed = JSON.stringify(websiteInput(draft)) !== JSON.stringify(websiteInput(draftOf(site)));
   const fixed = [draft.home, draft.imprint, draft.privacy];
   const addable = site.pages.filter((p) => !draft.pages.some((e) => e.id === p.id));
-  const areas = site.areas.filter((a) => a.visible && !draft.pages.some((e) => e.id === a.id));
+  const areas = site.areas.filter(
+    (a) => (a.kind === 'contact' ? site.contact.mail && draft.contact.trim() !== '' : a.visible) && !draft.pages.some((e) => e.id === a.id),
+  );
   const prefix = (site.url ?? '').replace(/^https?:\/\//, '') + (site.addresses.short ? '' : '?page=');
   const setSlug = (id: number, lang: string, slug: string) =>
     setPages((list) =>
@@ -215,6 +220,37 @@ export function WebsitePagesForm({
         </p>
       </section>
 
+      <section className="card settings-section">
+        <h3>{t('Kontaktformular')}</h3>
+        {site.contact.mail ? (
+          <>
+            <label className="field">
+              <span>{t('Nachrichten gehen an')}</span>
+              <input
+                type="email"
+                value={draft.contact}
+                maxLength={100}
+                autoCapitalize="none"
+                autoComplete="off"
+                onChange={(e) => patch({ contact: e.target.value })}
+              />
+            </label>
+            <p className="muted small">
+              {t(
+                'Besucher schreiben euch darüber eine E-Mail. Die App speichert die Nachricht nicht. Tragt hier die Adresse ein und fügt unten unter „Seiten und Menü“ die Seite „Kontakt“ hinzu.',
+              )}
+            </p>
+            <p className="muted small">{t('Bitte nennt das Kontaktformular in eurer Datenschutzerklärung.')}</p>
+          </>
+        ) : (
+          <p className="muted">
+            {t(
+              'Damit Besucher euch über die Webseite schreiben können, richtet bitte zuerst den Mailversand unter Einstellungen → E-Mail ein.',
+            )}
+          </p>
+        )}
+      </section>
+
       {site.languages.length > 0 && <WebsiteLanguages site={site} />}
 
       <section className="card settings-section">
@@ -237,15 +273,17 @@ export function WebsitePagesForm({
                     {p.title} {p.id === draft.home && <span className="badge">{t('Startseite')}</span>}{' '}
                     {p.id === draft.imprint && <span className="badge">{t('Impressum')}</span>}{' '}
                     {p.id === draft.privacy && <span className="badge">{t('Datenschutz')}</span>}{' '}
-                    {isArea(p) && <span className="badge">{t('Liste aus der App')}</span>}
+                    {isArea(p) && <span className="badge">{p.kind === 'contact' ? t('Formular') : t('Liste aus der App')}</span>}
                   </div>
                   {!p.public && (
                     <p className="form-error">
-                      {isArea(p)
-                        ? t('Fehlt auf der Webseite: Der Bereich ist aus, oder Gäste dürfen ihn nicht sehen.')
-                        : p.published
-                          ? t('Diese Seite ist nur noch für Mitglieder und fehlt deshalb auf der Webseite.')
-                          : t('Diese Seite ist ein Entwurf. Auf der Webseite erscheint sie, sobald sie veröffentlicht ist.')}
+                      {p.kind === 'contact'
+                        ? t('Fehlt auf der Webseite: Es ist keine E-Mail-Adresse eingetragen, oder der Mailversand ist nicht eingerichtet.')
+                        : isArea(p)
+                          ? t('Fehlt auf der Webseite: Der Bereich ist aus, oder Gäste dürfen ihn nicht sehen.')
+                          : p.published
+                            ? t('Diese Seite ist nur noch für Mitglieder und fehlt deshalb auf der Webseite.')
+                            : t('Diese Seite ist ein Entwurf. Auf der Webseite erscheint sie, sobald sie veröffentlicht ist.')}
                     </p>
                   )}
                   {p.id !== draft.home && (
@@ -363,7 +401,9 @@ export function WebsitePagesForm({
                     ? t('{title} (Liste der Neuigkeiten)', { title: a.title })
                     : a.kind === 'events'
                       ? t('{title} (Liste der öffentlichen Termine)', { title: a.title })
-                      : t('{title} (Alben mit öffentlichen Bildern)', { title: a.title })}
+                      : a.kind === 'contact'
+                        ? t('{title} (Kontaktformular)', { title: a.title })
+                        : t('{title} (Alben mit öffentlichen Bildern)', { title: a.title })}
                 </option>
               ))}
               {addable.map((p) => (
@@ -372,7 +412,7 @@ export function WebsitePagesForm({
                 </option>
               ))}
             </select>
-            {areas.length > 0 && (
+            {areas.some((a) => a.kind !== 'contact') && (
               <small className="muted">
                 {t(
                   'Die Listen der Neuigkeiten, Termine und Alben bleiben von selbst aktuell. Besucher sehen dort, was Gäste auch in der App sehen.',

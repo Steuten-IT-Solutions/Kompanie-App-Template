@@ -174,6 +174,42 @@ hr {
   background: #fff;
   color: var(--site-primary);
 }
+.block-notice + .site-form {
+  margin-top: 16px;
+}
+.site-form {
+  display: grid;
+  gap: 16px;
+}
+.site-form p {
+  margin: 0;
+}
+.site-form label {
+  display: grid;
+  gap: 4px;
+  font-weight: 700;
+}
+.site-form input,
+.site-form textarea {
+  width: 100%;
+  padding: 10px 12px;
+  font: inherit;
+  font-weight: 400;
+  color: inherit;
+  background: #fff;
+  border: 1px solid #8a9099;
+  border-radius: 10px;
+}
+.site-form .site-btn {
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+/* Field that only programs fill in (FormTrap) */
+.site-form-trap {
+  position: absolute;
+  left: -10000px;
+}
 .block-countdown-parts {
   display: flex;
   gap: 12px;
@@ -571,6 +607,8 @@ a.block-album-grid,
   .block-document,
   .site-news li,
   .site-footer,
+  .site-form input,
+  .site-form textarea,
   .site-btn-secondary {
     background: #1f2226;
     border-color: #363a40;
