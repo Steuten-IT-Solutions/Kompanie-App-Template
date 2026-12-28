@@ -10,6 +10,9 @@ use KompanieApp\Core\Port\SiteLink;
 final class FakeSiteLink implements SiteLink
 {
     public bool $connected = true;
+    public ?int $until = null;
+    /** @var list<array{at: float, kind: string, method: string, uri: string, ms: int, status: int, auth: bool, agent: string, ip: string, hooks: array<string, int>}> */
+    public array $requests = [];
 
     public function __construct(private readonly bool $testCopy = false)
     {
@@ -28,5 +31,17 @@ final class FakeSiteLink implements SiteLink
     public function disconnect(): void
     {
         $this->connected = false;
+    }
+
+    public function recordRequests(int $until): void
+    {
+        $this->until = $until;
+    }
+
+    public function takeRequests(): array
+    {
+        $taken = $this->requests;
+        $this->requests = [];
+        return $taken;
     }
 }

@@ -215,7 +215,7 @@ export interface SiteLink {
   plugin: string | null;
 }
 
-/** Anfragen-Protokoll (nur WordPress zeichnet auf): an für wenige Tage, danach von selbst aus. */
+/** Anfragen-Protokoll: an für wenige Tage, danach von selbst aus. */
 export interface RequestLogState {
   on: boolean;
   /** läuft bis (Unix-Zeit), null wenn aus */

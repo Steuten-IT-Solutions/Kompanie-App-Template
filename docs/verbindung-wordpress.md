@@ -43,10 +43,12 @@ An die App (`<App>/wordpress/nachricht`):
 | `roles`        | `account`, `target`                                                  | Rolle eines Kontos und welche `account` vergeben darf                       |
 | `news_changed` |                                                                      | Beiträge der Webseite geändert: Gemerktes vergessen                         |
 | `plugin`       | `zip`                                                                | signierte Angaben zum Plugin im Paket der App, mit `zip` auch das Paket     |
+| `requests`     | `lines`                                                              | Anfragen der Webseite für das Anfragen-Protokoll                            |
+| `well_known`   | `path`                                                               | Angaben für die Anmeldung von KI-Assistenten; leer, wenn nicht für die App  |
 | `disconnect`   |                                                                      | Verbindung lösen                                                            |
 
 An WordPress (REST-Route `kompanie-verbindung/v1/nachricht`): `account_create`, `account_update`, `account_password`,
-`account_role`, `account_leave`, `account_return`, `password_verify`, `sessions_end`, `redeem`, `news_page`, `news_item`. Änderungen nennen dazu, wer
+`account_role`, `account_leave`, `account_return`, `password_verify`, `sessions_end`, `redeem`, `news_page`, `news_item`, `versions`, `requests`. Änderungen nennen dazu, wer
 handelt (`actor`), ob die App selbst handelt (`system`) und ob die Person das Recht in der App hat (`app_right`). Konten mit
 Rechten auf der Webseite (z. B. Redakteure) ändert nur, wer sie auch in WordPress ändern darf; Administratoren ändert die App
 nie.
@@ -65,6 +67,8 @@ Die Sitzung der App merkt sich, zu welcher Sitzung der Webseite sie gehört. Wer
 - Zugeordnet wird über die ID des Benutzers in WordPress (`users.external_id`). Beim ersten Abgleich wird ein vorhandenes
   Konto der App nur übernommen, wenn Benutzername **und** E-Mail-Adresse gleich sind. Gehört der Benutzername in der App zu einer
   anderen Person, wird der Benutzer übersprungen und im Plugin genannt.
+- Mitglieder bekommen auf der Webseite die WordPress-Rolle `kompanie_member` wie im früheren Plugin (Verwalter und Leitung
+  `kompanie_organizer` und `kompanie_manager`), damit die Webseite Inhalte nur für sie zeigen kann.
 - Administratoren der Webseite sind Admins der App. Ihre eigene Rolle gilt wieder, sobald sie es nicht mehr sind.
 - Änderungen in WordPress merkt sich das Plugin und schickt sie am Ende der Anfrage. Ist die App nicht erreichbar, holt es sie
   mit WP-Cron nach; stündlich gleicht es alle Konten ab. Ein Abgleich löscht nie etwas.
@@ -105,6 +109,15 @@ verbinden geht nur in der App, weil die Anmeldung bei Google zur Sitzung dort ge
 
 `accounts` und `deleted` nennen in `actors`, wer ein Konto in WordPress geändert hat; die App trägt es unter diesem Namen ins
 Änderungsprotokoll ein. Der stündliche Abgleich nennt niemanden und macht keine Einträge.
+
+## Zustand, Anfragen-Protokoll, KI-Assistenten
+
+- `versions` liefert WordPress, Theme und Plugins für „Zustand der App“ (`LinkedPlatformVersions`, fünf Minuten gemerkt).
+- Schaltet ein Admin das Anfragen-Protokoll ein, schickt die App `requests` mit `until`. Das Plugin schreibt so lange mit
+  (`RequestLog`, geschützter Ordner unter `uploads`, ohne Werte von Parametern und mit gekürzter IP-Adresse). Die App holt
+  die Zeilen mit `requests` ohne `until`, wenn jemand die Übersicht öffnet; sonst schickt das Plugin sie stündlich.
+- KI-Assistenten suchen die Angaben für die Anmeldung zuerst an der Wurzel der Domain. Dort antwortet WordPress; gehört die
+  Adresse zur App, holt das Plugin die Antwort mit `well_known`.
 
 ## Plugin ausliefern und aktualisieren
 

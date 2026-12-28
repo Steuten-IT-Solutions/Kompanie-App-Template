@@ -64,6 +64,7 @@ final class Queue
         });
         add_action(self::HOOK, static function (): void {
             self::syncAll();
+            RequestLog::deliver();
         });
         add_action('init', static function (): void {
             if (Link::current() !== null && !wp_next_scheduled(self::HOOK)) {

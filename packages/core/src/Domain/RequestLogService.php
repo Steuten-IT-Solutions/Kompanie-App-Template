@@ -12,6 +12,7 @@ use KompanieApp\Core\App;
  * im Browser sähe sie nicht.
  *
  * - Vorgabe aus. Eingeschaltet läuft es ON_DAYS Tage und schaltet sich dann selbst ab.
+ * - Ist die App mit einer Webseite verbunden (Port\SiteLink), schreibt die ihre Anfragen selbst mit; collect() holt sie.
  * - Der Adapter ruft record() einmal je Anfrage auf (WordPress: Action shutdown). Ist es aus, kostet das nur das Lesen
  *   einer Einstellung; an schreibt es eine Zeile (JSON) in eine Datei je Tag. Keine Datenbank: kein Schreiben in die
  *   Tabellen bei jedem Seitenaufruf.
@@ -109,12 +110,14 @@ final class RequestLogService
             $s['secret'] = bin2hex(random_bytes(12));
         }
         $this->app->settings->set(self::SETTING, $s);
+        $this->app->siteLink?->recordRequests($s['until']);
         return $this->state();
     }
 
     /** Alle Dateien sofort löschen. */
     public function clear(): void
     {
+        $this->app->siteLink?->takeRequests();
         foreach ($this->files() as $file) {
             @unlink($file);
         }
@@ -128,9 +131,33 @@ final class RequestLogService
      */
     public function record(array $r): void
     {
-        if (!$this->active()) {
+        if ($this->active()) {
+            $this->write($r);
+        }
+    }
+
+    /**
+     * Anfragen der verbundenen Webseite dazunehmen; ohne $requests dort abholen. Auch noch nach dem Ausschalten: Notiert
+     * hat die Webseite sie, solange das Protokoll an war.
+     *
+     * @param list<array{at: float, kind: string, method: string, uri: string, ms: int, status: int, auth: bool, agent: string, ip: string, hooks?: array<string, int>}>|null $requests
+     */
+    public function collect(?array $requests = null): void
+    {
+        if ($this->stored()['secret'] === '') {
             return;
         }
+        $now = $this->app->time()->timestamp();
+        foreach ($requests ?? $this->app->siteLink?->takeRequests() ?? [] as $r) {
+            if ($r['at'] > $now - self::KEEP_DAYS * 86400 && $r['at'] < $now + 86400) {
+                $this->write($r);
+            }
+        }
+    }
+
+    /** @param array{at: float, kind: string, method: string, uri: string, ms: int, status: int, auth: bool, agent: string, ip: string, hooks?: array<string, int>} $r */
+    private function write(array $r): void
+    {
         try {
             $file = $this->file(gmdate('Y-m-d', (int) $r['at']));
             if (is_file($file) && (int) @filesize($file) >= self::MAX_BYTES_PER_DAY) {
@@ -181,6 +208,7 @@ final class RequestLogService
      */
     public function summary(): array
     {
+        $this->collect();
         $total = 0;
         $kinds = array_fill_keys(self::KINDS, ['count' => 0, 'ms' => 0]);
         $days = [];

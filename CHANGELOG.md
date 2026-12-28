@@ -38,6 +38,9 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   App. Alle melden sich mit ihrem Benutzer von WordPress an, neue Konten und geänderte Passwörter gleichen sich von selbst ab,
   und WordPress zeigt auf Wunsch Termine, Galerie, Ämter und Mitglieder aus der App. Plugin und Anleitung stehen unter
   [Einstellungen → WordPress](app:einstellungen/wordpress).
+- **Anfragen-Protokoll auch in der eigenständigen App**: Unter [Einstellungen → Zustand und Updates](app:einstellungen/zustand)
+  lässt sich jetzt auch dort eine Woche lang aufzeichnen, welche Anfragen beim Webspace ankommen, mit Verbindung auch die von
+  WordPress. Vorgabe ist aus.
 
 ## [0.19.0] – 2026-12-27
 

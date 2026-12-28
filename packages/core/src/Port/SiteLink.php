@@ -29,4 +29,14 @@ interface SiteLink
 
     /** Verbindung lösen: Die App meldet wieder selbst an, die Konten bleiben. */
     public function disconnect(): void;
+
+    /** Anfragen-Protokoll: Die Webseite soll ihre Anfragen bis $until (Unix-Zeit, 0: nicht mehr) mitschreiben. Ist sie nicht erreichbar, bleibt es dabei. */
+    public function recordRequests(int $until): void;
+
+    /**
+     * Anfragen, die die Webseite seit dem letzten Abholen notiert hat (leer ohne Verbindung).
+     *
+     * @return list<array{at: float, kind: string, method: string, uri: string, ms: int, status: int, auth: bool, agent: string, ip: string, hooks: array<string, int>}>
+     */
+    public function takeRequests(): array;
 }
