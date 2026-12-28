@@ -67,6 +67,8 @@ type AdminTab = { id: string; label: string; on: boolean; route?: string; group?
 export function adminTabs(): AdminTab[] {
   const points = canPoints();
   const websiteOnly = !!config?.websiteOnly;
+  // Gäste dürfen News, Termine und Galerie sehen, haben aber keine Verwaltung.
+  const siteAreas = websiteOnly && !!config?.user;
   const tabs = (
     [
       { id: 'mitglieder', label: t('Mitglieder'), on: memberListAllowed() },
@@ -100,9 +102,9 @@ export function adminTabs(): AdminTab[] {
       { id: 'seiten', label: sec.pages, on: canPages(), group: SETUP },
       { id: 'webseite', label: t('Webseite'), on: canWebsite(), group: SETUP },
       // Nur die Webseite gebucht: Was in der App in der Navigation steht, wird hier gepflegt.
-      { id: 'news', label: newsTitle(), on: websiteOnly && !!config?.features.news, route: 'news' },
-      { id: 'termine', label: sec.events, on: websiteOnly && !!config?.features.events, route: 'termine' },
-      { id: 'galerie', label: sec.gallery, on: websiteOnly && !!config?.features.gallery, route: 'galerie' },
+      { id: 'news', label: newsTitle(), on: siteAreas && !!config?.features.news, route: 'news' },
+      { id: 'termine', label: sec.events, on: siteAreas && !!config?.features.events, route: 'termine' },
+      { id: 'galerie', label: sec.gallery, on: siteAreas && !!config?.features.gallery, route: 'galerie' },
       { id: 'anwesenheit', label: sec.attendance, on: seeAttendance() },
       { id: 'brett', label: sec.board, on: boardSeesAll(), route: 'brett' },
       { id: 'umfragen', label: sec.polls, on: canManagePolls(), route: 'umfragen/verwalten' },

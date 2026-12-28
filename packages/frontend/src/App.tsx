@@ -523,10 +523,13 @@ export default function App({ notice = null }: { notice?: string | null }) {
   // Nur die Webseite gebucht: Die App ist bloß ihre Verwaltung. Was auf der Webseite steht, wird dort gepflegt (adminTabs);
   // ohne Anmeldung gibt es keine Bereiche, nur das Anmeldeformular.
   const websiteOnly = !!config?.websiteOnly;
+  if (websiteOnly && !user) {
+    allowed.termine = allowed.news = allowed.galerie = allowed.sponsoren = allowed.seiten = false;
+  }
   const navEntries = buildNav(websiteOnly ? null : navigationFor(config, guestView), {
     // Eigene Seiten (Issue #287): jede, die die Person lesen darf (/config), als eigener Punkt
     visible: (t: NavTarget) =>
-      websiteOnly && (!user || isPageTarget(t) || WEBSITE_TARGETS.includes(t))
+      websiteOnly && (isPageTarget(t) || WEBSITE_TARGETS.includes(t) || !user)
         ? false
         : t === 'brett'
           ? shown('brett')
