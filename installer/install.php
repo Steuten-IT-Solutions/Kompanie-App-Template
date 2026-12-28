@@ -147,8 +147,9 @@ function ki_http_get($url, $timeout)
  *                               derselben Hauptversion, nie ein Wechsel der Hauptversion. Leer = unbekannt
  *                               (Datei VERSION beschädigt): nur, wenn alle freigegebenen Versionen eine
  *                               einzige Hauptversion haben.
+ * @param bool $early Testkopie: die Vorabversion, wenn sie neuer ist als die stabile
  */
-function ki_stable_entry($installed = null)
+function ki_stable_entry($installed = null, $early = false)
 {
     global $KONFIG;
     if ($KONFIG['updatesUrl'] === '' || !$KONFIG['trustedKeys']) {
@@ -176,6 +177,10 @@ function ki_stable_entry($installed = null)
     $withdrawn = isset($list['withdrawn']) ? (array) $list['withdrawn'] : array();
     if ($stable !== null && in_array($stable, $withdrawn, true)) {
         $stable = null;
+    }
+    $preview = isset($list['channels']['early']) ? $list['channels']['early'] : null;
+    if ($early && $preview !== null && !in_array($preview, $withdrawn, true) && ($stable === null || version_compare($preview, $stable, '>'))) {
+        $stable = $preview;
     }
     if ($installed !== null) {
         $history = isset($list['stableHistory']) ? (array) $list['stableHistory'] : array();
@@ -613,7 +618,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ki_checks_ok($checks)) {
         }
 
         $testCopy = ki_post('test_copy') === '1';
-        $entry = ki_stable_entry();
+        $entry = ki_stable_entry(null, $testCopy);
         $work = ki_fetch_package($entry);
         // Eine ältere Version kennt die Testkopie nicht und verschickte Mails wie die echte App.
         if ($testCopy && !is_file($work . '/kompanie-app/core/Infra/ReadOnlyHttpClient.php')) {
@@ -705,5 +710,5 @@ ki_page('Installation', ($err !== '' ? '<div class="error">' . ki_h($err) . '</d
         . '<label for="db_user">Benutzer</label><input id="db_user" name="db_user" value="' . ki_h(ki_post('db_user')) . '">'
         . '<label for="db_pass">Passwort</label><input id="db_pass" name="db_pass" type="password"></details>'
         . '<p><label><input type="checkbox" name="test_copy" value="1"' . (ki_post('test_copy') === '1' ? ' checked' : '') . '> Nur eine Testkopie</label></p>'
-        . '<p class="hint">Zum Ausprobieren mit einer Sicherung der echten App: Die Testkopie verschickt keine E-Mails und keine Benachrichtigungen und ändert nichts in Google Drive. Das lässt sich später nicht umstellen; für die echte App neu installieren.</p>'
+        . '<p class="hint">Zum Ausprobieren mit einer Sicherung der echten App: Die Testkopie verschickt keine E-Mails und keine Benachrichtigungen und ändert nichts in Google Drive. Sie bekommt die neueste Version, auch wenn die noch nicht für alle freigegeben ist. Das lässt sich später nicht umstellen; für die echte App neu installieren.</p>'
         . '<button class="btn" type="submit">App installieren</button></form>' : ''));
