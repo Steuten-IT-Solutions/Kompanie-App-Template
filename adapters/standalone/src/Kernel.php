@@ -480,12 +480,16 @@ final class Kernel
                 header('Location: ' . $this->env->appUrl(), true, 302);
                 return;
             }
-            if (!in_array($this->http->method(), ['GET', 'HEAD'], true)) {
+            // POST only sends the contact form; it needs no session, so there is nothing for a CSRF token to protect.
+            $post = $this->http->method() === 'POST';
+            $res = $post || in_array($this->http->method(), ['GET', 'HEAD'], true)
+                ? $site->render($this->websiteSlug(), $_GET, $post ? $_POST : null, $this->http->clientIp())
+                : ['status' => 405];
+            if ($res['status'] === 405) {
                 header('Allow: GET, HEAD');
                 $this->sendPlain(405, I18n::t('Diese Adresse lässt sich nur aufrufen.'));
                 return;
             }
-            $res = $site->render($this->websiteSlug(), $_GET);
             http_response_code($res['status']);
             if ($res['location'] !== null) {
                 header('Cache-Control: no-cache');
@@ -500,7 +504,7 @@ final class Kernel
             // Always fresh (upcoming events, countdown), but without personal data: no-cache, not no-store.
             header('Cache-Control: no-cache');
             $this->securityHeaders();
-            header("Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self' data:; media-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
+            header("Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self' data:; media-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'");
             echo $res['html'];
         } catch (\Throwable $e) {
             error_log('Kompanie-App: Webseite: ' . $e::class . ': ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());

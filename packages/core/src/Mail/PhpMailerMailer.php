@@ -164,6 +164,7 @@ final class PhpMailerMailer implements Mailer
     private function build(PHPMailer $m, Mail $mail): PHPMailer
     {
         $m->clearAllRecipients();
+        $m->clearReplyTos();
         $m->clearAttachments();
         $m->clearCustomHeaders();
         $m->CharSet = PHPMailer::CHARSET_UTF8;
@@ -182,6 +183,9 @@ final class PhpMailerMailer implements Mailer
             }
         } else {
             $m->addAddress($mail->to, $mail->toName);
+        }
+        if ($mail->replyTo !== null) {
+            $m->addReplyTo($mail->replyTo['email'], $mail->replyTo['name']);
         }
         $m->isHTML(true);
         $m->Subject = $mail->subject;

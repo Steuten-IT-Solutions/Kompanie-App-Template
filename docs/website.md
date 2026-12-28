@@ -53,6 +53,12 @@ German.
   (`WebsiteService::withAlbums()`, then under `/galerie/…` without a list), so the block `album` and buttons to `#/galerie/<id>`
   stay on the website. `noindex` unless `index` is true, single pictures always. Videos come through the App
   (`media-src 'self'`).
+- **Contact form** (`SiteAreas::CONTACT`, -4, `Website/ContactForm`): name, email address and message go by mail to `contact_email`,
+  with the visitor as reply address; nothing is stored. The page is missing while there is no address or mail is not set up.
+  `POST` to the same address, without scripts, cookies or a CSRF token (it needs no session); any other address answers `POST`
+  with 405. After sending, a redirect (303) to `?gesendet=1` shows the thanks. Against spam: honeypot and signed time
+  (`Domain/FormTrap`), at most two links, five messages per sender and hour (only a hash of the IP address, in the cache) and
+  100 per day.
 - **Links between pages**: `#/news`, `#/news/<id>`, `#/termine` and `#/termine/termin/<id>` lead to these pages if they are there;
   `#/seiten/<id>` in a button leads to the page's address on the website if it is there (`BlockHtml`).
 - **Routes** `GET`/`PATCH /admin/website`, `POST /admin/website/entry`, `POST /admin/website/addresses` (tag `Webseite` in `api/openapi.yaml`).

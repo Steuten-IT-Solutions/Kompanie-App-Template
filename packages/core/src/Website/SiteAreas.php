@@ -17,7 +17,7 @@ use KompanieApp\Core\I18n\I18n;
 
 /**
  * Areas of the App as pages of the website (Issue #273): News („Aktuelles“), the public events („Termine“) and the gallery
- * („Galerie“), each a list with one page per post, event or album. They stand among the own pages in the setting website (address, menu, order),
+ * („Galerie“), each a list with one page per post, event or album, and the contact form („Kontakt“, ContactForm). They stand among the own pages in the setting website (address, menu, order),
  * with a fixed negative ID instead of the ID of an own page (IDS), so an older version of the App simply skips them.
  *
  * - Visitors see what a guest without login sees in the App: the area must be on and guests need view_news,
@@ -28,6 +28,7 @@ use KompanieApp\Core\I18n\I18n;
  *   come from other servers, which the website does not load from.
  * - Albums only have their public pictures and videos; an album without any is missing. They can be opened even while the
  *   gallery is not among the pages (WebsiteService::withAlbums()), so that the block „Album“ never leads away from the website.
+ * - The contact form is there as soon as the App can send mail and has an address for the messages.
  * - Further languages: the lists exist in every language; an entry without a translation is shown in the base language
  *   with a note, and for search engines its address in the base language counts.
  *
@@ -38,7 +39,8 @@ final class SiteAreas
     public const NEWS = -1;
     public const EVENTS = -2;
     public const GALLERY = -3;
-    public const IDS = [self::NEWS => 'news', self::EVENTS => 'events', self::GALLERY => 'gallery'];
+    public const CONTACT = -4;
+    public const IDS = [self::NEWS => 'news', self::EVENTS => 'events', self::GALLERY => 'gallery', self::CONTACT => 'contact'];
     /** Posts per page of the list */
     public const PER_PAGE = 10;
 
@@ -57,7 +59,8 @@ final class SiteAreas
         return match ($id) {
             self::NEWS => I18n::t('Aktuelles'),
             self::EVENTS => I18n::t('Termine'),
-            default => I18n::t('Galerie'),
+            self::GALLERY => I18n::t('Galerie'),
+            default => I18n::t('Kontakt'),
         };
     }
 
@@ -69,6 +72,7 @@ final class SiteAreas
             self::NEWS => $this->app->features()->enabled('news') && $guest->can(Capability::ViewNews) && $this->app->newsService()->available(),
             self::EVENTS => $this->app->features()->enabled('events') && $guest->can(Capability::ViewEvents),
             self::GALLERY => $this->app->features()->enabled('gallery') && $guest->can(Capability::ViewGallery) && $this->app->gallery()->isConfigured(),
+            self::CONTACT => $this->app->website()->contactEmail() !== '' && $this->app->mail()->configured(),
             default => false,
         };
     }
@@ -100,7 +104,7 @@ final class SiteAreas
      */
     public function entry(int $area, string $path): ?array
     {
-        if (preg_match('~^([1-9]\d{0,17})(-[^/]*)?$~D', $path, $m) !== 1 || !$this->visible($area)) {
+        if ($area === self::CONTACT || preg_match('~^([1-9]\d{0,17})(-[^/]*)?$~D', $path, $m) !== 1 || !$this->visible($area)) {
             return null;
         }
         $id = (int) $m[1];
@@ -189,7 +193,7 @@ final class SiteAreas
     }
 
     /** Address with one more parameter. */
-    private static function with(string $url, string $query): string
+    public static function with(string $url, string $query): string
     {
         return $url . (str_contains($url, '?') ? '&' : '?') . $query;
     }
