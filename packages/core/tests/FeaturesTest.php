@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace KompanieApp\Core\Tests;
 
+use KompanieApp\Core\App;
 use KompanieApp\Core\Auth\Roles;
 use KompanieApp\Core\Domain\Features;
 use KompanieApp\Core\Domain\GalleryService;
+use KompanieApp\Core\Http\ApiError;
 use KompanieApp\Core\Http\Request;
 use KompanieApp\Core\Tests\Support\FakeUsers;
+use KompanieApp\Core\Tests\Support\FakeWebsiteHost;
 use KompanieApp\Core\Tests\Support\MemorySettings;
 use KompanieApp\Core\Tests\Support\TestApp;
 use PHPUnit\Framework\TestCase;
@@ -111,5 +114,33 @@ final class FeaturesTest extends TestCase
         $this->assertArrayHasKey(GalleryService::TASK, $app->scheduler->scheduled);
         $app->features()->update(['gallery' => false]);
         $this->assertArrayNotHasKey(GalleryService::TASK, $app->scheduler->scheduled);
+    }
+
+    public function testUnbookedWebsiteCannotBeSwitchedOnButStaysOn(): void
+    {
+        $settings = new MemorySettings();
+        $create = static fn (array $package): App => TestApp::create(TestApp::connection(), settings: $settings, features: false, packageConfig: $package, websiteHost: new FakeWebsiteHost());
+        $item = static fn (App $app): array => array_column($app->features()->describe(), null, 'key')['website'];
+
+        $app = $create(['offer' => 'app', 'support' => 'hilfe@example.org']);
+        $this->assertFalse($item($app)['booked']);
+        $this->assertSame('hilfe@example.org', $item($app)['contact']);
+        $this->assertTrue($app->features()->update(['pages' => true, 'website' => false])['pages'], 'die übrigen Bereiche gehen');
+        try {
+            $app->features()->update(['website' => true]);
+            $this->fail('nicht gebucht');
+        } catch (ApiError $e) {
+            $this->assertSame(400, $e->status);
+            $this->assertStringContainsString('nicht gebucht', $e->getMessage());
+        }
+
+        foreach ([[], ['offer' => 'both'], ['offer' => 'website']] as $package) {
+            $this->assertTrue($item($create($package))['booked']);
+            $this->assertNull($item($create($package))['contact']);
+        }
+        $create(['offer' => 'both'])->features()->update(['website' => true]);
+        $app = $create(['offer' => 'app']);
+        $this->assertTrue($app->features()->enabled('website'), 'schon an: bleibt an');
+        $this->assertTrue($app->features()->update(['events' => true, 'website' => true])['website']);
     }
 }

@@ -79,6 +79,18 @@ final class UpdateService
         return $this->target !== null && $this->updatesUrl() !== '' && Version::valid($this->currentVersion);
     }
 
+    /**
+     * Gebuchtes Angebot (UpdateList::OFFERS), null = keine Angabe, dann ist alles möglich. Es steht in der zuletzt geprüften
+     * Update-Liste; bis zur ersten Prüfung gilt die Angabe im Paket.
+     */
+    public function offer(): ?string
+    {
+        $state = $this->settings->get(self::STATE, []);
+        $list = is_array($state) ? ($state['list'] ?? null) : null;
+        $offer = is_array($list) && $this->configured() ? ($list['offer'] ?? null) : ($this->config['offer'] ?? null);
+        return in_array($offer, UpdateList::OFFERS, true) ? $offer : null;
+    }
+
     public function channel(): string
     {
         $c = (string) $this->settings->get(self::CHANNEL, 'stable');

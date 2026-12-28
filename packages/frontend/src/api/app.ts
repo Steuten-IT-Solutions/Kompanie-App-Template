@@ -294,6 +294,10 @@ export interface FeatureInfo {
   configured: boolean | null;
   /** Abschnitt der Einstellungen bzw. Schritt der Ersteinrichtung, z. B. „kalender“ */
   setup: string | null;
+  /** false = gehört nicht zum gebuchten Angebot, lässt sich nicht einschalten */
+  booked: boolean;
+  /** Kontakt zum Dazubuchen, nur wenn nicht gebucht */
+  contact: string | null;
 }
 
 /** Sponsor (Issue #279): Name (auch Alternativtext), Link (nur https, leer ohne), Logo. */

@@ -148,6 +148,25 @@ kompanie-beispieldorf      unbefristet
 - Die Läufe nennen übersprungene Kompanien mit Grund in ihrem Protokoll. Weil das Kern-Repo öffentlich ist, sind diese
   Protokolle öffentlich lesbar.
 
+## Gebuchtes Angebot
+
+Was eine Kompanie gebucht hat, steht in der **Variable `KOMPANIE_ANGEBOT`** des Kern-Repos (am selben Ort und mit demselben
+Aufbau wie `KOMPANIE_WARTUNG`): Name des Kompanie-Repos, dann `app`, `webseite` oder `kombi`.
+
+```text
+kompanie-musterstadt       app
+kompanie-beispieldorf      kombi
+```
+
+- Beim Veröffentlichen kommt die Angabe ([`scripts/angebot.php`](../scripts/angebot.php)) in das Paket (`offer` in
+  `update.json`, gilt ab der Einrichtung) und in die signierte Update-Liste (Feld `offer`, gilt nach der ersten Prüfung).
+- **`app`:** Der Bereich _Webseite_ lässt sich nicht einschalten; in _Einstellungen → Bereiche_ steht „Nicht gebucht“ mit
+  dem Kontakt aus `KOMPANIE_SUPPORT`. Ist er schon an, bleibt er an.
+- **Ohne Eintrag** bleibt alles möglich. Ein Fehler im Aufbau bricht die Läufe ab.
+- **Ändern:** Die Prüfsumme der Paket-Konfiguration ändert sich, deshalb baut der nächste Abgleich eine neue Version (bei
+  laufender Wartung). Die App übernimmt die Angabe mit der nächsten Prüfung auf Updates, auch vor dem Einspielen.
+- Es ist ein Hinweis, kein Kopierschutz: Der Code steht unter der GPL.
+
 ## Branches: develop und main
 
 - **develop**: Alle Änderungen kommen per Pull Request nach `develop`. Jeder Merge startet „Kompanien

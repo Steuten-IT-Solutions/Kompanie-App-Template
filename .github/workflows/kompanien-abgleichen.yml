@@ -58,6 +58,8 @@ jobs:
           SUPPORT: ${{ vars.KOMPANIE_SUPPORT }}
           # Wartungsabo je Kompanie (scripts/wartung.php): Nur Kompanien mit laufender Wartung bekommen neue Versionen.
           WARTUNG: ${{ vars.KOMPANIE_WARTUNG }}
+          # Gebuchtes Angebot je Kompanie (scripts/angebot.php)
+          ANGEBOT: ${{ vars.KOMPANIE_ANGEBOT }}
         run: scripts/find-pending.sh >> "$GITHUB_OUTPUT"
 
   veroeffentlichen:

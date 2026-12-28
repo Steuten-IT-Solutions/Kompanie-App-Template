@@ -20,12 +20,15 @@ use KompanieApp\Core\I18n\I18n;
  * - blockedCores: Kern-Versionen mit zurückgezogenem Release; sie gehen nie mehr direkt nach stable
  * - maintenance (optional): letzter Tag des Wartungsabos (JJJJ-MM-TT, UTC) oder „unbefristet“; danach entstehen für
  *   die Kompanie keine neuen Versionen mehr (scripts/wartung.php), die App zeigt das Admins an
+ * - offer (optional): gebuchtes Angebot, app (nur die App), website (nur die Webseite) oder both; ohne Angabe ist alles
+ *   möglich (scripts/angebot.php)
  */
 final class UpdateList
 {
     public const FORMAT = 1;
     public const TYPE = 'updates';
     public const CHANNELS = ['early', 'stable'];
+    public const OFFERS = ['app', 'website', 'both'];
     private const MAX_VERSIONS = 60;
 
     /** @param array<string, mixed> $data */
@@ -103,6 +106,30 @@ final class UpdateList
             $this->data['maintenance'] = $until;
             $this->touch();
         }
+    }
+
+    /** Gebuchtes Angebot (OFFERS); null = keine Angabe. */
+    public function offer(): ?string
+    {
+        $o = $this->data['offer'] ?? null;
+        return in_array($o, self::OFFERS, true) ? $o : null;
+    }
+
+    /** Setzt das gebuchte Angebot; null entfernt die Angabe. */
+    public function setOffer(?string $offer): void
+    {
+        if ($offer !== null && !in_array($offer, self::OFFERS, true)) {
+            throw new \RuntimeException("Unbekanntes Angebot: $offer (" . implode(', ', self::OFFERS) . ').');
+        }
+        if (($this->data['offer'] ?? null) === $offer) {
+            return;
+        }
+        if ($offer === null) {
+            unset($this->data['offer']);
+        } else {
+            $this->data['offer'] = $offer;
+        }
+        $this->touch();
     }
 
     /** Ist die Wartung an diesem Tag (JJJJ-MM-TT, UTC) vorbei? Ohne Angabe nie. */

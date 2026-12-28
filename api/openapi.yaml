@@ -12203,7 +12203,7 @@ components:
         details: { type: boolean }
     Feature:
       type: object
-      required: [key, label, description, enabled, requires, configured, setup]
+      required: [key, label, description, enabled, requires, configured, setup, booked, contact]
       properties:
         key:
           type: string
@@ -12245,6 +12245,12 @@ components:
         setup:
           type: [string, 'null']
           description: Abschnitt der Einstellungen bzw. Schritt der Ersteinrichtung, z. B. `kalender`
+        booked:
+          type: boolean
+          description: Ob der Bereich zum gebuchten Angebot gehört; sonst lässt er sich nicht einschalten (400), bleibt aber an, wenn er es schon ist
+        contact:
+          type: [string, 'null']
+          description: Kontakt zum Dazubuchen, nur wenn nicht gebucht
     RegistrationSettings:
       type: object
       required: [enabled, default_role, email_confirmation, pending, link]
