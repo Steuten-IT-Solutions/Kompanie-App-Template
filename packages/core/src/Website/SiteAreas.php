@@ -164,7 +164,7 @@ final class SiteAreas
 
     /**
      * Posts with date, title and beginning, each with the way to its page ($url: address of the list on the website, null:
-     * not there, then in the App) or, from another website, to the original.
+     * not there, then in the App if visitors have one) or, from another website, to the original.
      *
      * @param list<array<string, mixed>> $items
      */
@@ -175,7 +175,9 @@ final class SiteAreas
         foreach ($items as $n) {
             $link = (string) ($n['link'] ?? '');
             if ($inApp) {
-                $attr = ' href="' . self::e($url !== null ? $url . '/' . self::path((string) $n['id'], (string) $n['title']) : $this->app->env->appUrl() . '#/news/' . rawurlencode((string) $n['id'])) . '"';
+                $href = $url !== null ? $url . '/' . self::path((string) $n['id'], (string) $n['title'])
+                    : ($this->app->features()->websiteOnly() ? null : $this->app->env->appUrl() . '#/news/' . rawurlencode((string) $n['id']));
+                $attr = $href !== null ? ' href="' . self::e($href) . '"' : '';
             } else {
                 $attr = $link !== '' ? ' href="' . self::e($link) . '" target="_blank" rel="noopener noreferrer"' : '';
             }

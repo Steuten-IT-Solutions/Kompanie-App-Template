@@ -148,6 +148,8 @@ export interface AppConfig {
   resetUrl?: string;
   auth: { mode: 'form' | 'redirect'; loginUrl: string | null; logoutUrl: string | null; devices?: boolean; secondFactor?: boolean };
   features: Record<Feature, boolean>;
+  /** Nur die Webseite gebucht: Die App ist bloß ihre Verwaltung (Features::websiteOnly im Kern); fehlt bei älteren Servern */
+  websiteOnly?: boolean;
   /** Handbuch auf der Webseite der Kompanie (GitHub Pages); null ohne Update-Adresse */
   handbookUrl?: string | null;
   /** Links auf Impressum und Datenschutzerklärung der Kompanie (Einstellungen → Impressum und Datenschutz); null ohne */

@@ -53,6 +53,13 @@ German.
 - **Routes** `GET`/`PATCH /admin/website`, `POST /admin/website/entry`, `POST /admin/website/addresses` (tag `Webseite` in `api/openapi.yaml`).
 - **Status page**: `WebsiteService::statusItem()` while the area is on.
 
+- **Only the website booked** (`offer: website` in the update list, `Features::websiteOnly()`, `websiteOnly` in `/config`): the
+  App is just the administration of the website. The website never links to it (header, footer, placeholder; buttons and
+  links to `#/…` that are not on the website are left out, `BlockHtml::href()`), and with the area off its address shows the
+  placeholder instead of redirecting. `Features::WEBSITE_AREAS` are the areas that can be switched on; the others are missing
+  from the list unless one is still on. In the App they are tiles of the Verwaltung instead of tabs, guests only get the login
+  form, and setup skips the members.
+
 ## Standalone version
 
 The program stays in its folder (usually `/app/`); the website is served from the folder above it.

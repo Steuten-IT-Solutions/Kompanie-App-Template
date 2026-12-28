@@ -103,5 +103,6 @@ Gibt es im Ordner über der App schon eine Datei `.htaccess`, ändert die App si
 - Seiten mit dem Block **Ansprechpartner** zeigen Personen. Suchmaschinen sollen sie deshalb von selbst nicht aufnehmen, siehe oben.
 - Im Fuß jeder Seite stehen Impressum, Datenschutz und der Weg zur App.
 - Ist der Bereich **Webseite** aus, leitet die Adresse der Webseite zur App weiter.
+- Habt ihr nur die Webseite gebucht, ohne die App, fehlt der Weg zur App überall, auch im Hinweis vor dem Start. Knöpfe und Links, die sonst in die App führen, lässt die Webseite weg. Ihr pflegt sie weiter hier; die Adresse der Verwaltung kennt nur, wem ihr sie gebt.
 - Die **Statusseite** unter **Einstellungen** zeigt, ob die Webseite erreichbar ist, ob Impressum und Datenschutzerklärung da sind und ob sie eine Startseite hat. Einmal am Tag prüft die App dabei, ob die kurzen Adressen noch gehen.
 - Die Webseite gibt es nur in der eigenständigen Version. Unter WordPress pflegt ihr eure Seiten weiter in WordPress.

@@ -40,7 +40,10 @@ export default function Einrichtung({ onToast }: { onToast: (msg: string) => voi
   if (features.error) return <ErrorBox message={features.error} onRetry={features.reload} />;
   const s = settings.data!;
   const list = features.data!;
-  const value = chosen ?? (Object.fromEntries(list.map((x) => [x.key, x.enabled])) as Record<Feature, boolean>);
+  // Nur die Webseite gebucht: Sie und die Seiten sind vorausgewählt, der Schritt „Mitglieder“ entfällt.
+  const websiteOnly = !!config?.websiteOnly;
+  const preset = (key: Feature) => websiteOnly && (key === 'website' || key === 'pages');
+  const value = chosen ?? (Object.fromEntries(list.map((x) => [x.key, x.enabled || preset(x.key)])) as Record<Feature, boolean>);
   // Der Zustand wird nur für die Statusmeldungen gebraucht; fehlt er, geht es ohne diese Frage weiter.
   const reportsAvailable = !!status.data?.statusReports.available;
   // Folgeschritte nach der Auswahl (nicht nach „eingerichtet“: genau das passiert in diesen Schritten).
@@ -48,7 +51,7 @@ export default function Einrichtung({ onToast }: { onToast: (msg: string) => voi
   if (value.calendar) steps.push('kalender');
   if (value.gallery) steps.push('galerie');
   if (value.news && s.news) steps.push('news');
-  steps.push('rechtliches', 'mitglieder', 'fertig');
+  steps.push('rechtliches', ...(websiteOnly ? [] : (['mitglieder'] as const)), 'fertig');
   const step = steps[Math.min(index, steps.length - 1)];
   const next = () => setIndex(index + 1);
   const onSaved = (n: AdminSettings) => settings.setData(n);
@@ -80,7 +83,7 @@ export default function Einrichtung({ onToast }: { onToast: (msg: string) => voi
       // Kalender, Galerie und News sind jetzt ggf. eingerichtet: Tabs der App neu bestimmen.
       applyFeatures(await api.features());
       onToast(t('Einrichtung abgeschlossen'));
-      navigate('verwaltung');
+      navigate(websiteOnly && config?.features.website ? 'verwaltung/webseite' : 'verwaltung');
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -97,15 +100,17 @@ export default function Einrichtung({ onToast }: { onToast: (msg: string) => voi
         <section className="card settings-section">
           <h3>{t('Willkommen!')}</h3>
           <p>
-            {t(
-              'Die App läuft. Wähle zuerst, welche Bereiche eure Kompanie nutzen möchte. Danach verbinden wir die gewählten Bereiche, z. B. mit dem Kalender oder den Fotos.',
-            )}
+            {websiteOnly
+              ? t('Hier pflegt ihr eure Webseite. Wähle zuerst, was auf ihr stehen soll. Danach richten wir die gewählten Bereiche ein.')
+              : t(
+                  'Die App läuft. Wähle zuerst, welche Bereiche eure Kompanie nutzen möchte. Danach verbinden wir die gewählten Bereiche, z. B. mit dem Kalender oder den Fotos.',
+                )}
           </p>
           <FeatureSwitches list={list} value={value} disabled={busy} onChange={(key, on) => setChosen({ ...value, [key]: on })} />
           <p className="muted small">
             {t('Die Auswahl lässt sich jederzeit unter Einstellungen → Bereiche ändern. Die folgenden Schritte lassen sich überspringen.')}
           </p>
-          {!Object.values(value).some(Boolean) && (
+          {!websiteOnly && !Object.values(value).some(Boolean) && (
             <p className="small">{t('Ohne Bereich zeigt die App nur die Installationsanleitung.')}</p>
           )}
           {error && (
@@ -119,14 +124,15 @@ export default function Einrichtung({ onToast }: { onToast: (msg: string) => voi
         </section>
       )}
       {/* Google-Zugang beim ersten Schritt, der ihn braucht: Galerie, sonst Kalender (für Kalender-IDs). */}
-      {/* key: Die Formulare übernehmen ihre Felder einmal; weicht der frische Stand vom gespeicherten ab, neu aufbauen. */}
+      {/* key: Die Formulare übernehmen ihre Felder einmal; weicht der frische Stand vom gespeicherten ab, neu aufbauen.
+          Mit dem Namen davor: Geschwister mit gleichem key ließe React beim Schrittwechsel stehen. */}
       {(step === 'galerie' || (step === 'kalender' && !value.gallery)) && (
-        <GoogleAccess key={settings.revision} settings={s} onSaved={onSaved} onToast={onToast} />
+        <GoogleAccess key={`google-${settings.revision}`} settings={s} onSaved={onSaved} onToast={onToast} />
       )}
-      {step === 'kalender' && <Calendar key={settings.revision} settings={s} onSaved={onSaved} onToast={onToast} />}
-      {step === 'galerie' && <Gallery key={settings.revision} settings={s} onSaved={onSaved} onToast={onToast} />}
-      {step === 'news' && <News key={settings.revision} settings={s} onSaved={onSaved} onToast={onToast} />}
-      {step === 'rechtliches' && <Legal key={settings.revision} settings={s} onSaved={onSaved} onToast={onToast} />}
+      {step === 'kalender' && <Calendar key={`kalender-${settings.revision}`} settings={s} onSaved={onSaved} onToast={onToast} />}
+      {step === 'galerie' && <Gallery key={`galerie-${settings.revision}`} settings={s} onSaved={onSaved} onToast={onToast} />}
+      {step === 'news' && <News key={`news-${settings.revision}`} settings={s} onSaved={onSaved} onToast={onToast} />}
+      {step === 'rechtliches' && <Legal key={`rechtliches-${settings.revision}`} settings={s} onSaved={onSaved} onToast={onToast} />}
       {step === 'mitglieder' && (
         <section className="card settings-section">
           <h3>{t('Mitglieder übernehmen')}</h3>
@@ -158,7 +164,11 @@ export default function Einrichtung({ onToast }: { onToast: (msg: string) => voi
             </label>
           )}
           <p className="small">
-            {t('Weitere Mitglieder legst du unter Verwaltung an; sie bekommen von dir Benutzername und Startpasswort.')}
+            {websiteOnly
+              ? t(
+                  'Wer die Webseite mit pflegen soll, bekommt unter Verwaltung → Mitglieder ein eigenes Konto mit Benutzername und Startpasswort.',
+                )
+              : t('Weitere Mitglieder legst du unter Verwaltung an; sie bekommen von dir Benutzername und Startpasswort.')}
           </p>
           {error && (
             <p className="form-error" role="alert">

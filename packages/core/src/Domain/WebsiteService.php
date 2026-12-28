@@ -660,13 +660,16 @@ final class WebsiteService
      * The website's answer for an address: status and HTML (or another type, then with file, the name for downloading), or
      * location for a permanent redirect. $path is empty for the home page, the slug of a page (for news and events with
      * /<id>-<title> behind it for one entry), or in a further language en or en/<slug>. While no home page is set (or it is gone), and before imprint and privacy policy are online, the home
-     * page is a short note that points to the App, not indexed.
+     * page is a short note that points to the App, not indexed; the same while the area is off.
      *
      * @param array<mixed> $query parameters of the address: seite (page of the news), ics (event as calendar file)
      * @return array{status: int, html: string, location: string|null, type?: string, file?: string}
      */
     public function render(string $path = '', array $query = []): array
     {
+        if (!$this->enabled()) {
+            return ['status' => 200, 'html' => (new WebsiteRenderer($this->app, $this->host()))->placeholder(), 'location' => null];
+        }
         [$first, $rest] = explode('/', $path, 2) + [1 => ''];
         $locale = in_array($first, $this->app->contentTranslations()->locales(), true) ? $first : null;
         // Everything below in the language of the page: own texts, dates, names of offices, albums …

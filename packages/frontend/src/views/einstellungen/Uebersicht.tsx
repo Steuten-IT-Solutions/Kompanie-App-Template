@@ -57,6 +57,9 @@ export const PAGES = [
 /** Frühere eigene Seiten, jetzt Abschnitt einer anderen (Links aus Handbuch, Hinweisen und Lesezeichen gehen weiter). */
 export const MOVED: Record<string, string> = { zugang: 'rollen', geburtstage: 'kalender' };
 
+/** Nur die Webseite gebucht: Diese Seiten betreffen die App und fehlen in der Übersicht. */
+const APP_ONLY: string[] = ['navigation', 'wordpress', 'kalender'];
+
 /**
  * Übersicht (Issue #348): Kacheln, nach Gruppen geordnet; Neuigkeiten nur, wenn der Server die Quelle einstellen lässt
  * (ältere WordPress-Server nicht), Nutzung nur mit dem Recht, WordPress nur in der eigenständigen Version.
@@ -71,7 +74,8 @@ export function Overview() {
     (p) =>
       (p.id !== 'news' || !!data?.news) &&
       (p.id !== 'nutzung' || can('view_activity')) &&
-      (p.id !== 'wordpress' || config?.variant === 'standalone'),
+      (p.id !== 'wordpress' || config?.variant === 'standalone') &&
+      !(config?.websiteOnly && APP_ONLY.includes(p.id)),
   );
   usePrefetchMenu(
     'einstellungen',

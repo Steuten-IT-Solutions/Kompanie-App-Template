@@ -13536,6 +13536,11 @@ components:
             description: 'Nur für Admins (nicht in der Vorschau): Adresse zum Herunterladen der Datensicherung als Datei (<App>/sicherung), Stück für Stück erzeugt; mit ?datei=<id> eine Sicherung, die auf dem Server liegt (GET /admin/backup/server); sonst null',
           }
         maintenance: { $ref: '#/components/schemas/MaintenanceInfo' }
+        websiteOnly:
+          {
+            type: boolean,
+            description: 'Nur die Webseite gebucht (Angebot `website` in der Update-Liste): Die App ist dann bloß ihre Verwaltung; Navigation, Einrichtung und Verwaltung zeigen nur, was eine Webseite braucht',
+          }
         testCopy:
           {
             type: boolean,
