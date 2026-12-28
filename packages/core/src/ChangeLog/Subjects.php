@@ -118,7 +118,7 @@ final class Subjects
         '/jubilees/settings' => ['levels' => 'Jubiläen (Jahre)'],
         '/passive-members/settings' => ['fee_cents' => 'Jahresbeitrag (Vorschlag, Cent)', 'methods' => 'Zahlungsarten', 'birthday_ages' => 'Geburtstage: Alter', 'birthday_days' => 'Geburtstage: Tage vorher'],
         '/admin/wordpress' => ['connected' => 'Verbunden', 'site' => 'Webseite'],
-        '/admin/website' => ['home_page_title' => 'Startseite der Webseite', 'entry.state' => 'Einstiegsdatei', 'addresses.short' => 'Kurze Adressen'],
+        '/admin/website' => ['home_page_title' => 'Startseite der Webseite', 'entry.state' => 'Einstiegsdatei', 'addresses.short' => 'Kurze Adressen', 'contact.email' => 'E-Mail-Adresse des Kontaktformulars'],
     ];
 
     /** Felder, deren Wert der Schlüssel einer Rolle ist (in der Anzeige ihr Name) */
@@ -1029,8 +1029,8 @@ final class Subjects
             '/admin/backup/server' => ['available', 'can_restore', 'last_ok', 'last_try', 'error', 'every_days', 'keep', 'files'],
             '/admin/former/retention' => ['due', 'soon'],
             '/admin/wordpress' => ['available', 'since', 'plugin'],
-            // Startseite als Titel (home_page_title), Seiten, Impressum und Datenschutz lesbar in websiteFields()
-            '/admin/website' => ['home_page_id', 'home_page_missing', 'pages', 'areas', 'pages_enabled', 'site_pages', 'languages', 'header_image', 'header_image.', 'imprint_page_id', 'privacy_page_id', 'legal.', 'addresses.state', 'addresses.content', 'url', 'entry.file', 'entry.folder', 'entry.content', 'entry.message'],
+            // Startseite als Titel (home_page_title), Seiten, Impressum und Datenschutz lesbar in websiteFields(); contact.mail: Zustand, ob E-Mail eingerichtet ist
+            '/admin/website' => ['home_page_id', 'home_page_missing', 'pages', 'areas', 'pages_enabled', 'site_pages', 'languages', 'header_image', 'header_image.', 'imprint_page_id', 'privacy_page_id', 'legal.', 'addresses.state', 'addresses.content', 'url', 'entry.file', 'entry.folder', 'entry.content', 'entry.message', 'contact.mail'],
         ];
     }
 
