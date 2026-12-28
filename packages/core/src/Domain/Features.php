@@ -82,6 +82,9 @@ final class Features
      */
     private const HOSTED = ['website'];
 
+    /** Bereiche des Angebots „nur Webseite“ (websiteOnly): was auf ihr stehen kann. Alle anderen gehören zur App. */
+    private const WEBSITE_AREAS = ['website', 'pages', 'news', 'events', 'gallery', 'sponsors'];
+
     /** @var array<string, bool>|null */
     private ?array $state = null;
 
@@ -131,7 +134,18 @@ final class Features
      */
     public function booked(string $feature): bool
     {
-        return $feature !== 'website' || $this->app->updates()->offer() !== 'app';
+        return $this->websiteOnly()
+            ? in_array($feature, self::WEBSITE_AREAS, true)
+            : $feature !== 'website' || $this->app->updates()->offer() !== 'app';
+    }
+
+    /**
+     * Ist nur die Webseite gebucht? Dann ist die App bloß ihre Verwaltung: Die Webseite nennt sie nicht, und Einrichtung,
+     * Navigation und Verwaltung zeigen nur, was eine Webseite braucht. Ohne einen Ort für die Webseite nie.
+     */
+    public function websiteOnly(): bool
+    {
+        return $this->available('website') && $this->app->updates()->offer() === 'website';
     }
 
     /** Ein Satz, wofür der Bereich da ist (in der Sprache der Anfrage). */
@@ -189,7 +203,8 @@ final class Features
     {
         $out = [];
         foreach (self::DEFINITIONS as $key => $def) {
-            if (!$this->available($key)) {
+            // Nur Webseite gebucht: Bereiche der App gar nicht erst zeigen, außer einer ist noch an (zum Ausschalten).
+            if (!$this->available($key) || ($this->websiteOnly() && !$this->booked($key) && !$this->enabled($key))) {
                 continue;
             }
             $out[] = [

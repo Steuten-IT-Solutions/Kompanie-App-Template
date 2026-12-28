@@ -898,6 +898,8 @@ final class Api
                 'secondFactor' => $user !== null && !$a->preview()->active() && $a->secondFactor()->available(),
             ],
             'features' => $features,
+            // Nur die Webseite gebucht (Features::websiteOnly): Die App ist dann bloß ihre Verwaltung
+            'websiteOnly' => $a->features()->websiteOnly(),
             // Fehlermeldungen (Issue #64): gehen zuerst an die Admins, darum immer möglich (Knopf „Fehler melden“);
             // openReports: offene Meldungen für alle mit view_reports (Zähler in der Verwaltung), sonst null
             'reports' => true,

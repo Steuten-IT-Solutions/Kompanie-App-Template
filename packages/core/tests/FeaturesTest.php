@@ -143,4 +143,29 @@ final class FeaturesTest extends TestCase
         $this->assertTrue($app->features()->enabled('website'), 'schon an: bleibt an');
         $this->assertTrue($app->features()->update(['events' => true, 'website' => true])['website']);
     }
+
+    /** Nur die Webseite gebucht: nur ihre Bereiche, sonst nichts einschaltbar; was schon an ist, bleibt sichtbar. */
+    public function testWebsiteOnly(): void
+    {
+        $settings = new MemorySettings();
+        $create = static fn (string $offer, bool $host = true): App => TestApp::create(TestApp::connection(), settings: $settings, features: false, packageConfig: ['offer' => $offer], websiteHost: $host ? new FakeWebsiteHost() : null);
+        $app = $create('website');
+        $this->assertTrue($app->features()->websiteOnly());
+        $this->assertTrue($app->api()->config()['websiteOnly']);
+        $this->assertEqualsCanonicalizing(['events', 'news', 'gallery', 'sponsors', 'pages', 'website'], array_column($app->features()->describe(), 'key'));
+        try {
+            $app->features()->update(['points' => true]);
+            $this->fail('nicht gebucht');
+        } catch (ApiError $e) {
+            $this->assertSame(400, $e->status);
+        }
+
+        $create('both')->features()->update(['points' => true]);
+        $app = $create('website');
+        $this->assertContains('points', array_column($app->features()->describe(), 'key'), 'noch an: lässt sich hier ausschalten');
+        $this->assertTrue($app->features()->enabled('points'));
+
+        $this->assertFalse($create('both')->features()->websiteOnly());
+        $this->assertFalse($create('website', false)->features()->websiteOnly(), 'ohne Ort für die Webseite nie');
+    }
 }

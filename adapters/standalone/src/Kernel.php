@@ -464,7 +464,7 @@ final class Kernel
 
     /**
      * Website (Issue #273), through the entry file in the folder above the program: the home page and the other pages as
-     * plain HTML for everyone, without session or cookies. While the area is off, visitors go to the App.
+     * plain HTML for everyone, without session or cookies. While the area is off, visitors go to the App (if they have one).
      */
     private function handleWebsite(): void
     {
@@ -474,7 +474,8 @@ final class Kernel
                 return;
             }
             $site = $this->app()->website();
-            if (!$site->enabled()) {
+            // Only the website booked: visitors have no App to go to, they see the note „Hier entsteht unsere Webseite“.
+            if (!$site->enabled() && !$this->app()->features()->websiteOnly()) {
                 header('Cache-Control: no-store');
                 header('Location: ' . $this->env->appUrl(), true, 302);
                 return;

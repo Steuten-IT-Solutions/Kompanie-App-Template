@@ -10,7 +10,7 @@ use KompanieApp\Core\I18n\I18n;
 /**
  * Blocks as HTML for the website (Issue #273), from the data Blocks::forViewer() returns for a guest. Mirrors the App's
  * BlocksView (packages/frontend/src/blocks/BlocksView.tsx) without scripts: links into the App (#/…) point to the App's
- * address, the countdown shows the time left when the page is loaded. Unknown types are skipped.
+ * address (without an App for visitors, Features::websiteOnly(), they are left out), the countdown shows the time left when the page is loaded. Unknown types are skipped.
  */
 final class BlockHtml
 {
@@ -138,7 +138,11 @@ final class BlockHtml
     {
         $url = (string) ($b['url'] ?? '');
         $external = str_starts_with($url, 'https://');
-        return '<p class="block-button"><a class="site-btn' . (($b['style'] ?? '') === 'secondary' ? ' site-btn-secondary' : '') . '" href="' . self::e($this->href($url)) . '"'
+        $href = $this->href($url);
+        if ($href === null) {
+            return '';
+        }
+        return '<p class="block-button"><a class="site-btn' . (($b['style'] ?? '') === 'secondary' ? ' site-btn-secondary' : '') . '" href="' . self::e($href) . '"'
             . ($external ? ' target="_blank" rel="noopener noreferrer"' : '') . '>' . self::e((string) ($b['label'] ?? '')) . '</a></p>';
     }
 
@@ -147,7 +151,7 @@ final class BlockHtml
     {
         $events = is_array($b['events'] ?? null) ? array_values($b['events']) : [];
         return self::heading($b) . SiteAreas::eventList($events, $this->pageUrls[SiteAreas::EVENTS] ?? null)
-            . '<p><a href="' . self::e($this->href('#/termine')) . '">' . self::e(I18n::t('Alle Termine')) . '</a></p>';
+            . $this->more('#/termine', I18n::t('Alle Termine'));
     }
 
     /** @param array<string, mixed> $b */
@@ -156,7 +160,7 @@ final class BlockHtml
         $news = is_array($b['news'] ?? null) ? array_values($b['news']) : [];
         return self::heading($b)
             . ($news === [] ? '<p class="muted">' . self::e(I18n::t('Noch keine Beiträge.')) . '</p>' : (new SiteAreas($this->app))->newsList($news, $this->pageUrls[SiteAreas::NEWS] ?? null))
-            . '<p><a href="' . self::e($this->href('#/news')) . '">' . self::e(I18n::t('Alle Beiträge')) . '</a></p>';
+            . $this->more('#/news', I18n::t('Alle Beiträge'));
     }
 
     /** @param array<string, mixed> $b */
@@ -219,13 +223,14 @@ final class BlockHtml
         if (!is_array($a)) {
             return '';
         }
-        $link = self::e($this->href('#/galerie/' . (int) $a['id']));
-        $out = '<h2>' . self::e((string) $a['title']) . '</h2><a class="block-album-grid" href="' . $link . '" aria-label="' . self::e(I18n::t('Album {title} öffnen', ['title' => (string) $a['title']])) . '">';
+        $link = $this->href('#/galerie/' . (int) $a['id']);
+        $out = '<h2>' . self::e((string) $a['title']) . '</h2>' . ($link === null ? '<div class="block-album-grid">'
+            : '<a class="block-album-grid" href="' . self::e($link) . '" aria-label="' . self::e(I18n::t('Album {title} öffnen', ['title' => (string) $a['title']])) . '">');
         foreach (is_array($a['photos'] ?? null) ? $a['photos'] : [] as $p) {
             $size = (int) ($p['width'] ?? 0) > 0 && (int) ($p['height'] ?? 0) > 0 ? ' width="' . (int) $p['width'] . '" height="' . (int) $p['height'] . '"' : '';
             $out .= '<img src="' . self::e((string) $p['thumb']) . '" alt="" loading="lazy"' . $size . '>';
         }
-        return $out . '</a><p><a href="' . $link . '">' . self::e(I18n::t('Alle {count} im Album ansehen', ['count' => (int) ($a['total'] ?? 0)])) . '</a></p>';
+        return $out . ($link === null ? '</div>' : '</a>' . $this->more('#/galerie/' . (int) $a['id'], I18n::t('Alle {count} im Album ansehen', ['count' => (int) ($a['total'] ?? 0)])));
     }
 
     /** @param array<string, mixed> $b */
@@ -298,8 +303,18 @@ final class BlockHtml
         return 'https://www.openstreetmap.org/search?query=' . rawurlencode($place);
     }
 
-    /** Own pages, news and events that are on the website stay there; other pages of the App (#/…) at the App's address. */
-    private function href(string $url): string
+    /** Link below a list to all of it; nothing if visitors cannot open that. */
+    private function more(string $url, string $label): string
+    {
+        $href = $this->href($url);
+        return $href === null ? '' : '<p><a href="' . self::e($href) . '">' . self::e($label) . '</a></p>';
+    }
+
+    /**
+     * Own pages, news and events that are on the website stay there; other pages of the App (#/…) at the App's address, or
+     * null if there is no App for visitors.
+     */
+    private function href(string $url): ?string
     {
         // One post or event: only its ID, the website then redirects to the full address.
         if (preg_match('~^#/(?:(news)|termine)(?:/(?:termin/)?(\d+))?$~D', $url, $m) === 1) {
@@ -312,7 +327,10 @@ final class BlockHtml
         if (preg_match('~^#/seiten/(\d+)$~D', $url, $m) === 1 && isset($this->pageUrls[(int) $m[1]])) {
             return $this->pageUrls[(int) $m[1]];
         }
-        return str_starts_with($url, '#/') ? $this->app->env->appUrl() . $url : $url;
+        if (!str_starts_with($url, '#/')) {
+            return $url;
+        }
+        return $this->app->features()->websiteOnly() ? null : $this->app->env->appUrl() . $url;
     }
 
     /**

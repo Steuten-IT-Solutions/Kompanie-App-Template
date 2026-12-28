@@ -43,6 +43,11 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   lässt sich jetzt auch dort eine Woche lang aufzeichnen, welche Anfragen beim Webspace ankommen, mit Verbindung auch die von
   WordPress. Vorgabe ist aus.
 
+### Behoben
+
+- **Einrichtungsassistent zeigt nur noch den aktuellen Schritt**: Der Abschnitt „Google-Zugang“ blieb bei der ersten
+  Einrichtung auch in allen späteren Schritten stehen.
+
 ## [0.19.0] – 2026-12-27
 
 ### Neu

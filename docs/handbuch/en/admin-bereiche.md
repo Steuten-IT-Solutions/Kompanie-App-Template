@@ -30,6 +30,7 @@ Below a switch it also says, if necessary:
 - {bereich.calendar}, {bereich.gallery}, {bereich.news} and {bereich.mail} only appear for the others once they are also set up ({bereich.mail}: sending emails under **Email**).
 - Sections with their own tasks bring a role when switched on, for example “Manage {bereich.points}”. If a role with this name already exists, the app doesn’t create a second one. If you switch the section off and nobody has the role, it disappears again. {bereich.calendar}, {bereich.birthdays} and {bereich.directory} don’t bring their own role, {bereich.news} only with the source **Write in the app** or, with WordPress, **Posts of this WordPress site** (“Manage {bereich.news}”, see [Set up {bereich.news}](seite:admin-neuigkeiten)). More under [Roles](seite:admin-rollen-und-mitglieder).
 - If you switch on a section with its own notifications (e.g. {bereich.board}, {bereich.polls}, {bereich.birthdays} or {bereich.news}), devices already registered for notifications get these notifications too. Anyone who switched a type off themselves doesn’t get it back.
+- If you have booked only the website, only the sections that can appear on it are listed here: {bereich.events}, {bereich.news}, {bereich.gallery}, {bereich.sponsors}, {bereich.pages} and the **Website**. You then find them as tiles under **Admin**.
 - With WordPress you can also switch the sections on and off on the app’s page in the WordPress back end.
 
 ## See also

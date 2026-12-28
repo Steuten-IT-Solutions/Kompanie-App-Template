@@ -99,5 +99,6 @@ If there is already a file `.htaccess` in the folder above the app, the app neve
 - Pages with the **Contacts** block show people. By default, search engines are therefore asked not to index them, see above.
 - The footer of every page has the legal notice, the privacy policy and the way to the app.
 - If the **Website** section is off, the website’s address forwards to the app.
+- If you have booked only the website, without the app, the way to the app is missing everywhere, also in the note before the start. The website leaves out buttons and links that would otherwise lead to the app. You still maintain it here; only people you give it to know the address of the admin area.
 - The **Status and updates** page under **Settings** shows whether the website can be reached, whether the legal notice and privacy policy are there and whether it has a start page. Once a day the app also checks whether the short addresses still work.
 - The website only exists in the standalone version. With WordPress you keep maintaining your pages in WordPress.
