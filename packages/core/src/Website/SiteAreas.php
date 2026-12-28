@@ -10,31 +10,35 @@ use KompanieApp\Core\Auth\User;
 use KompanieApp\Core\Domain\AppNewsSource;
 use KompanieApp\Core\Domain\Blocks\ContactsBlock;
 use KompanieApp\Core\Domain\EventService;
+use KompanieApp\Core\Domain\GalleryUploadService;
 use KompanieApp\Core\Domain\Ics;
 use KompanieApp\Core\Http\ApiError;
 use KompanieApp\Core\I18n\I18n;
 
 /**
- * Areas of the App as pages of the website (Issue #273): News („Aktuelles“) and the public events („Termine“), each a
- * list with one page per post or event. They stand among the own pages in the setting website (address, menu, order),
+ * Areas of the App as pages of the website (Issue #273): News („Aktuelles“), the public events („Termine“) and the gallery
+ * („Galerie“), each a list with one page per post, event or album. They stand among the own pages in the setting website (address, menu, order),
  * with a fixed negative ID instead of the ID of an own page (IDS), so an older version of the App simply skips them.
  *
- * - Visitors see what a guest without login sees in the App: the area must be on and guests need view_news or
- *   view_events. Otherwise the page is missing on the website, like an own page that is only for members.
+ * - Visitors see what a guest without login sees in the App: the area must be on and guests need view_news,
+ *   view_events or view_gallery. Otherwise the page is missing on the website, like an own page that is only for members.
  * - Addresses: <slug> is the list, <slug>/<id>-<title> one entry. Only the ID counts; with an old title WebsiteService
  *   redirects to the current address.
  * - News from another website or feed (RemoteNewsSource) are only listed and link to the original: their HTML and pictures
  *   come from other servers, which the website does not load from.
+ * - Albums only have their public pictures and videos; an album without any is missing. They can be opened even while the
+ *   gallery is not among the pages (WebsiteService::withAlbums()), so that the block „Album“ never leads away from the website.
  * - Further languages: the lists exist in every language; an entry without a translation is shown in the base language
  *   with a note, and for search engines its address in the base language counts.
  *
- * @phpstan-type Entry array{kind: 'news'|'events', title: string, paths: array<string, string>, index: bool, data: array<string, mixed>}
+ * @phpstan-type Entry array{kind: 'news'|'events'|'gallery', title: string, paths: array<string, string>, index: bool, data: array<string, mixed>}
  */
 final class SiteAreas
 {
     public const NEWS = -1;
     public const EVENTS = -2;
-    public const IDS = [self::NEWS => 'news', self::EVENTS => 'events'];
+    public const GALLERY = -3;
+    public const IDS = [self::NEWS => 'news', self::EVENTS => 'events', self::GALLERY => 'gallery'];
     /** Posts per page of the list */
     public const PER_PAGE = 10;
 
@@ -50,7 +54,11 @@ final class SiteAreas
     /** Title of the page in the current language. */
     public static function title(int $id): string
     {
-        return $id === self::NEWS ? I18n::t('Aktuelles') : I18n::t('Termine');
+        return match ($id) {
+            self::NEWS => I18n::t('Aktuelles'),
+            self::EVENTS => I18n::t('Termine'),
+            default => I18n::t('Galerie'),
+        };
     }
 
     /** Do visitors see this area (area on, guests may see it)? */
@@ -60,6 +68,7 @@ final class SiteAreas
         return match ($id) {
             self::NEWS => $this->app->features()->enabled('news') && $guest->can(Capability::ViewNews) && $this->app->newsService()->available(),
             self::EVENTS => $this->app->features()->enabled('events') && $guest->can(Capability::ViewEvents),
+            self::GALLERY => $this->app->features()->enabled('gallery') && $guest->can(Capability::ViewGallery) && $this->app->gallery()->isConfigured(),
             default => false,
         };
     }
@@ -70,6 +79,12 @@ final class SiteAreas
         return array_map(fn (int $id): array => ['id' => $id, 'kind' => self::IDS[$id], 'title' => self::title($id), 'visible' => $this->visible($id)], array_keys(self::IDS));
     }
 
+    /** May search engines list the area unless the administration says otherwise? Not the gallery: its pictures show people. */
+    public static function indexed(int $id): bool
+    {
+        return $id !== self::GALLERY;
+    }
+
     /** Last part of the address of an entry: ID and title, e.g. 12-sommerfest. */
     public static function path(int|string $id, string $title): string
     {
@@ -78,7 +93,7 @@ final class SiteAreas
     }
 
     /**
-     * One post or event in the current language; null when there is none. paths: last part of its address per language, as
+     * One post, event or album in the current language; null when there is none. paths: last part of its address per language, as
      * far as the title is translated (always in the base language).
      *
      * @return Entry|null
@@ -102,6 +117,14 @@ final class SiteAreas
             $kind = AppNewsSource::KIND;
             // Like own pages: search engines do not list what shows people (block contacts).
             $index = !in_array(ContactsBlock::TYPE, array_column((array) ($data['blocks'] ?? []), 'type'), true);
+        } elseif ($area === self::GALLERY) {
+            $data = $this->app->gallery()->album($id, false);
+            if ($data === null) {
+                return null;
+            }
+            $base = (string) (I18n::in(I18n::base(), fn (): ?array => $this->app->gallery()->album($id, false))['title'] ?? '');
+            $kind = GalleryUploadService::KIND;
+            $index = true;
         } else {
             $data = $this->app->events()->get($id);
             if ($data === null) {
@@ -131,6 +154,9 @@ final class SiteAreas
         if ($area === self::EVENTS) {
             return $page === 1 ? self::eventList(array_values($this->app->events()->upcoming()), $url) : null;
         }
+        if ($area === self::GALLERY) {
+            return $page === 1 ? $this->albumList($url) : null;
+        }
         try {
             $res = $this->app->newsService()->page($page, self::PER_PAGE);
         } catch (ApiError) {
@@ -154,6 +180,12 @@ final class SiteAreas
     public static function pageUrl(string $url, int $page): string
     {
         return $page <= 1 ? $url : self::with($url, 'seite=' . $page);
+    }
+
+    /** Address of one picture or video of an album. */
+    public static function photoUrl(string $url, int $photo): string
+    {
+        return self::with($url, 'bild=' . $photo);
     }
 
     /** Address with one more parameter. */
@@ -209,6 +241,79 @@ final class SiteAreas
                 . ((string) ($e['location'] ?? '') !== '' ? '<span class="muted"> · ' . self::e((string) $e['location']) . '</span>' : '') . '</span></li>';
         }
         return $out . '</ul>';
+    }
+
+    /** Albums with public pictures by year, each with its title picture. $url: address of the list */
+    private function albumList(string $url): string
+    {
+        $out = '';
+        foreach ($this->app->gallery()->overview(false) as $year) {
+            $out .= '<h2>' . self::e($year['year']) . '</h2><ul class="site-albums">';
+            foreach ($year['albums'] as $a) {
+                $count = (int) $a['count'];
+                $out .= '<li><a href="' . self::e($url . '/' . self::path((int) $a['id'], (string) $a['title'])) . '">'
+                    . (is_string($a['cover']) && $a['cover'] !== '' ? '<img src="' . self::e($a['cover']) . '" alt="" loading="lazy">' : self::play())
+                    . '<strong>' . self::e((string) $a['title']) . '</strong><span class="muted">' . self::e(self::mediaCount($count, (int) $a['video_count'])) . '</span></a></li>';
+            }
+            $out .= '</ul>';
+        }
+        return $out !== '' ? $out : '<p class="muted">' . self::e(I18n::t('Noch keine Bilder in der Galerie.')) . '</p>';
+    }
+
+    private static function mediaCount(int $count, int $videos): string
+    {
+        return match (true) {
+            $videos === 0 => I18n::tn('{count} Bild', '{count} Bilder', $count),
+            $videos === $count => I18n::tn('{count} Video', '{count} Videos', $count),
+            default => I18n::tn('{count} Bild oder Video', '{count} Bilder und Videos', $count),
+        };
+    }
+
+    /** Tile of a video without a preview picture. */
+    private static function play(): string
+    {
+        return '<span class="site-play" aria-hidden="true">▶</span>';
+    }
+
+    /**
+     * An album: all its public pictures and videos, or with $photo one of them, large, with the way to the next. Null if the
+     * album does not have it (any more).
+     *
+     * @param Entry $entry
+     * @param string|null $listUrl address of the list of all albums, if it is on the website
+     * @param string $url address of the album
+     */
+    public function albumHtml(array $entry, ?string $listUrl, string $url, ?int $photo = null): ?string
+    {
+        $photos = array_values((array) $entry['data']['photos']);
+        $count = count($photos);
+        $label = static fn (int $i): string => ($photos[$i]['type'] ?? '') === 'video'
+            ? I18n::t('Video {number} von {count}', ['number' => $i + 1, 'count' => $count])
+            : I18n::t('Bild {number} von {count}', ['number' => $i + 1, 'count' => $count]);
+        $size = static fn (array $p): string => (int) $p['width'] > 0 && (int) $p['height'] > 0 ? ' width="' . (int) $p['width'] . '" height="' . (int) $p['height'] . '"' : '';
+        $to = static fn (int $i): string => self::e(self::photoUrl($url, (int) $photos[$i]['id']));
+        if ($photo === null) {
+            $out = '<div class="block-album-grid">';
+            foreach ($photos as $i => $p) {
+                $out .= '<a href="' . $to($i) . '" aria-label="' . self::e($label($i)) . '">'
+                    . ($p['thumb'] !== '' ? '<img src="' . self::e((string) $p['thumb']) . '" alt="" loading="lazy"' . $size($p) . '>' : self::play())
+                    . ($p['type'] === 'video' && $p['thumb'] !== '' ? '<span class="site-play-mark" aria-hidden="true">▶</span>' : '') . '</a>';
+            }
+            return $out . '</div>' . ($listUrl !== null ? '<p><a href="' . self::e($listUrl) . '">' . self::e(I18n::t('Alle Alben')) . '</a></p>' : '');
+        }
+        $i = array_search($photo, array_map(static fn (array $p): int => (int) $p['id'], $photos), true);
+        if ($i === false) {
+            return null;
+        }
+        $p = $photos[$i];
+        $media = $p['type'] === 'video'
+            ? '<video controls preload="metadata"' . ($p['large'] !== '' ? ' poster="' . self::e((string) $p['large']) . '"' : '') . $size($p) . '><source src="' . self::e((string) $p['video']) . '" type="' . self::e((string) $p['mime']) . '"></video>'
+            : '<img src="' . self::e((string) $p['large']) . '" alt="' . self::e($label($i)) . '"' . $size($p) . '>';
+        $nav = $i > 0 ? '<a class="site-btn site-btn-secondary" rel="prev" href="' . $to($i - 1) . '">' . self::e(I18n::t('Zurück')) . '</a>' : '';
+        $nav .= $i < $count - 1 ? '<a class="site-btn site-btn-secondary" rel="next" href="' . $to($i + 1) . '">' . self::e(I18n::t('Weiter')) . '</a>' : '';
+        return '<figure class="site-photo">' . $media . '<figcaption class="muted">' . self::e($label($i)) . '</figcaption></figure>'
+            . ($nav !== '' ? '<nav class="site-pages" aria-label="' . self::e(I18n::t('Weitere Bilder')) . '">' . $nav . '</nav>' : '')
+            . '<p><a href="' . self::e($url) . '">' . self::e(I18n::t('Alle Bilder des Albums')) . '</a></p>';
     }
 
     /**

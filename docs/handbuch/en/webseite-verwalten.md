@@ -64,6 +64,13 @@ Visitors only see what guests see in the app, too. Internal events and members-o
 
 For the start page, {bereich.pages} has the blocks **Latest posts** and **Upcoming events**.
 
+### Show albums on the website
+The **Album** block in {bereich.pages} shows a few photos from an album. When visitors tap it, the album opens on the website with all its public photos and videos. They never see internal photos; an album with only internal photos does not exist there.
+
+If visitors should find all albums, choose **Gallery (albums with public photos)** at **Add page**. The page shows all albums with public photos, sorted by year. Without an entry of your own, it is at `/galerie`.
+
+Photos often show people. The gallery and its albums therefore ask search engines not to list them. You change that with the **In search engines** checkbox at the gallery. Only make photos public that you are allowed to publish.
+
 ### Keep pages out of search engines
 With **In search engines** ticked, you allow search engines such as Google to list a page. Without the tick, the page asks them not to. This only takes effect once the search engine visits the page again, and only if it respects the request; anyone can still read the page. Pages with the **Contacts** block don’t have the tick by default because they show people. If you want such a page in search engines anyway, tick it.
 

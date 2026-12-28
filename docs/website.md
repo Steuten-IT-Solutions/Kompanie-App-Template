@@ -48,6 +48,11 @@ German.
   pictures, and link to the original. The titles are translated by the App; an entry without a translation is shown in the
   base language with a note, and its `rel="canonical"` is the address there. They cannot be home page, imprint or privacy
   policy.
+- **Gallery** (`SiteAreas::GALLERY`, -3): the list of all albums with public pictures if it is one of the `pages`; `/<slug>/<id>-<title>`
+  is an album, with `?bild=<id>` one picture or video large. Albums have an address even while the gallery is not a page
+  (`WebsiteService::withAlbums()`, then under `/galerie/…` without a list), so the block `album` and buttons to `#/galerie/<id>`
+  stay on the website. `noindex` unless `index` is true, single pictures always. Videos come through the App
+  (`media-src 'self'`).
 - **Links between pages**: `#/news`, `#/news/<id>`, `#/termine` and `#/termine/termin/<id>` lead to these pages if they are there;
   `#/seiten/<id>` in a button leads to the page's address on the website if it is there (`BlockHtml`).
 - **Routes** `GET`/`PATCH /admin/website`, `POST /admin/website/entry`, `POST /admin/website/addresses` (tag `Webseite` in `api/openapi.yaml`).
@@ -71,7 +76,7 @@ The program stays in its folder (usually `/app/`); the website is served from th
   `index.html` …: never replaced), `not_writable` (the Verwaltung shows the content for uploading by hand), `root` (the
   App is at the top of the address, so there is no folder above it).
 - `Kernel::handleHttp()` answers through `handleWebsite()` when `KOMPANIE_WEBSITE` is defined: the home page with a
-  strict CSP (`default-src 'none'; style-src 'self'; img-src 'self' data:`), `Cache-Control: no-cache`, no session. With
+  strict CSP (`default-src 'none'; style-src 'self'; img-src 'self' data:; media-src 'self'`), `Cache-Control: no-cache`, no session. With
   the area off it redirects to the App. The stylesheet is the App route `webseite.css?v=<hash>`.
 - **Addresses**: `/?page=ueber-uns` works everywhere; `/ueber-uns` needs rules (`StandaloneWebsiteHost::rules()`, or
   `try_files … /index.php` on nginx). `setUpShortAddresses()` creates `.htaccess` only where there is none, then requests an

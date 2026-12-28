@@ -14,8 +14,11 @@ use KompanieApp\Core\I18n\I18n;
  */
 final class BlockHtml
 {
-    /** @param array<int, string> $pageUrls own pages and areas (SiteAreas) that are on the website (page ID => address there) */
-    public function __construct(private readonly App $app, private readonly array $pageUrls = [])
+    /**
+     * @param array<int, string> $pageUrls own pages and areas (SiteAreas) that are on the website (page ID => address there)
+     * @param string|null $albumsUrl address in front of the single albums on the website
+     */
+    public function __construct(private readonly App $app, private readonly array $pageUrls = [], private readonly ?string $albumsUrl = null)
     {
     }
 
@@ -223,14 +226,15 @@ final class BlockHtml
         if (!is_array($a)) {
             return '';
         }
-        $link = $this->href('#/galerie/' . (int) $a['id']);
+        // The block only has what guests see, so the album is on the website as well.
+        $link = $this->albumsUrl !== null ? $this->albumsUrl . '/' . SiteAreas::path((int) $a['id'], (string) $a['title']) : $this->href('#/galerie/' . (int) $a['id']);
         $out = '<h2>' . self::e((string) $a['title']) . '</h2>' . ($link === null ? '<div class="block-album-grid">'
             : '<a class="block-album-grid" href="' . self::e($link) . '" aria-label="' . self::e(I18n::t('Album {title} öffnen', ['title' => (string) $a['title']])) . '">');
         foreach (is_array($a['photos'] ?? null) ? $a['photos'] : [] as $p) {
             $size = (int) ($p['width'] ?? 0) > 0 && (int) ($p['height'] ?? 0) > 0 ? ' width="' . (int) $p['width'] . '" height="' . (int) $p['height'] . '"' : '';
             $out .= '<img src="' . self::e((string) $p['thumb']) . '" alt="" loading="lazy"' . $size . '>';
         }
-        return $out . ($link === null ? '</div>' : '</a>' . $this->more('#/galerie/' . (int) $a['id'], I18n::t('Alle {count} im Album ansehen', ['count' => (int) ($a['total'] ?? 0)])));
+        return $out . ($link === null ? '</div>' : '</a><p><a href="' . self::e($link) . '">' . self::e(I18n::t('Alle {count} im Album ansehen', ['count' => (int) ($a['total'] ?? 0)])) . '</a></p>');
     }
 
     /** @param array<string, mixed> $b */
@@ -326,6 +330,17 @@ final class BlockHtml
         }
         if (preg_match('~^#/seiten/(\d+)$~D', $url, $m) === 1 && isset($this->pageUrls[(int) $m[1]])) {
             return $this->pageUrls[(int) $m[1]];
+        }
+        if ($url === '#/galerie' && isset($this->pageUrls[SiteAreas::GALLERY])) {
+            return $this->pageUrls[SiteAreas::GALLERY];
+        }
+        // An album or one picture of it, unless only members see it.
+        if ($this->albumsUrl !== null && preg_match('~^#/galerie/(\d+)(?:/bild/(\d+))?$~D', $url, $m) === 1) {
+            $album = $this->app->gallery()->album((int) $m[1], false);
+            if ($album !== null) {
+                $url = $this->albumsUrl . '/' . SiteAreas::path((int) $album['id'], (string) $album['title']);
+                return isset($m[2]) ? SiteAreas::photoUrl($url, (int) $m[2]) : $url;
+            }
         }
         if (!str_starts_with($url, '#/')) {
             return $url;

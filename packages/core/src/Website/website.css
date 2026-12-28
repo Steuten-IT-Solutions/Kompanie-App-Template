@@ -400,6 +400,76 @@ hr {
   object-fit: cover;
   border-radius: 6px;
 }
+a.block-album-grid,
+.block-album-grid a {
+  text-decoration: none;
+}
+.block-album-grid a {
+  position: relative;
+}
+.block-album-grid a img {
+  display: block;
+  height: auto;
+}
+/* Videos: tile without a preview picture, sign on one with a preview picture */
+.site-play {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  background: var(--site-primary);
+  color: #fff;
+  border-radius: 6px;
+  font-size: 1.6rem;
+}
+.site-play-mark {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 65%);
+  color: #fff;
+  font-size: 0.85rem;
+}
+/* Galerie: albums of a year */
+.site-albums {
+  list-style: none;
+  margin: 0 0 24px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 16px;
+}
+.site-albums a {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-decoration: none;
+}
+.site-albums img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.site-albums strong {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+.site-photo {
+  margin: 0 0 16px;
+  text-align: center;
+}
+.site-photo img,
+.site-photo video {
+  display: block;
+  max-width: 100%;
+  max-height: 80vh;
+  width: auto;
+  height: auto;
+  margin: 0 auto 8px;
+  border-radius: 8px;
+}
 .block-document {
   display: flex;
   flex-direction: column;

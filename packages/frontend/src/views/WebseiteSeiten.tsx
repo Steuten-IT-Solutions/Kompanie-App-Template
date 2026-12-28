@@ -24,7 +24,7 @@ const draftOf = (site: WebsiteSettings): Draft => ({
   pages: site.site_pages,
 });
 
-/** Neuigkeiten oder Termine der App statt einer eigenen Seite */
+/** Neuigkeiten, Termine oder Galerie der App statt einer eigenen Seite */
 const isArea = (p: Entry): boolean => p.kind !== undefined && p.kind !== 'page';
 
 /** Was gespeichert wird (PATCH /admin/website). */
@@ -224,7 +224,7 @@ export function WebsitePagesForm({
         </p>
         <p className="muted small">
           {t(
-            'Seiten mit Ansprechpartnern stehen von selbst nicht in Suchmaschinen wie Google, bis ihr das Häkchen „In Suchmaschinen“ setzt.',
+            'Seiten mit Ansprechpartnern und die Galerie stehen von selbst nicht in Suchmaschinen wie Google, bis ihr das Häkchen „In Suchmaschinen“ setzt.',
           )}
         </p>
         {draft.pages.length > 0 && (
@@ -352,7 +352,7 @@ export function WebsitePagesForm({
                 if (area)
                   setPages((list) => [
                     ...list,
-                    { ...area, slug: '', menu: true, public: true, published: true, index: null, indexed: true },
+                    { ...area, slug: '', menu: true, public: true, published: true, index: null, indexed: area.kind !== 'gallery' },
                   ]);
               }}
             >
@@ -361,7 +361,9 @@ export function WebsitePagesForm({
                 <option key={a.id} value={a.id}>
                   {a.kind === 'news'
                     ? t('{title} (Liste der Neuigkeiten)', { title: a.title })
-                    : t('{title} (Liste der öffentlichen Termine)', { title: a.title })}
+                    : a.kind === 'events'
+                      ? t('{title} (Liste der öffentlichen Termine)', { title: a.title })
+                      : t('{title} (Alben mit öffentlichen Bildern)', { title: a.title })}
                 </option>
               ))}
               {addable.map((p) => (
@@ -373,7 +375,7 @@ export function WebsitePagesForm({
             {areas.length > 0 && (
               <small className="muted">
                 {t(
-                  'Die Listen der Neuigkeiten und Termine bleiben von selbst aktuell. Besucher sehen dort, was Gäste auch in der App sehen.',
+                  'Die Listen der Neuigkeiten, Termine und Alben bleiben von selbst aktuell. Besucher sehen dort, was Gäste auch in der App sehen.',
                 )}
               </small>
             )}

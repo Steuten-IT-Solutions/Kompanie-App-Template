@@ -309,7 +309,7 @@ export type WebsiteEntryState = 'installed' | 'missing' | 'outdated' | 'occupied
 /** News oder Termine der App als Seite der Webseite, mit fester negativer id; visible: Gäste sehen den Bereich */
 export interface WebsiteArea {
   id: number;
-  kind: 'news' | 'events';
+  kind: 'news' | 'events' | 'gallery';
   title: string;
   visible: boolean;
 }
