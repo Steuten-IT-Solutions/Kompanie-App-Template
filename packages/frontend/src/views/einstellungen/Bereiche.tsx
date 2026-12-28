@@ -7,7 +7,8 @@ import { scrollToSetup } from './gemeinsam';
 
 /**
  * Schalter je Bereich mit einem Satz, wofür er da ist. Gemeinsam für die Ersteinrichtung und die Einstellungen.
- * Ein Bereich, der einen anderen braucht, lässt sich erst einschalten, wenn der andere an ist.
+ * Ein Bereich, der einen anderen braucht, lässt sich erst einschalten, wenn der andere an ist; einer, der nicht zum
+ * gebuchten Angebot gehört, gar nicht.
  */
 export function FeatureSwitches({
   list,
@@ -29,18 +30,25 @@ export function FeatureSwitches({
       {list.map((f) => {
         const missing = f.requires.filter((r) => !value[r]);
         const blocked = !value[f.key] && missing.length > 0;
+        const unbooked = !value[f.key] && !f.booked;
         return (
           <label key={f.key} className="toggle feature-toggle">
             <input
               type="checkbox"
               checked={value[f.key]}
-              disabled={disabled || blocked}
+              disabled={disabled || blocked || unbooked}
               onChange={(e) => onChange(f.key, e.target.checked)}
             />
             <span>
               <strong>{f.label}</strong>
               <span className="small muted feature-desc">{f.description}</span>
-              {blocked && (
+              {unbooked && (
+                <span className="small feature-desc">
+                  <strong>{t('Nicht gebucht.')}</strong>{' '}
+                  {f.contact ? t('Zum Dazubuchen: {contact}', { contact: f.contact }) : t('Zum Dazubuchen wende dich an euren Anbieter.')}
+                </span>
+              )}
+              {blocked && !unbooked && (
                 <span className="small feature-desc">{t('Braucht {areas}.', { areas: missing.map(label).join(` ${t('und')} `) })}</span>
               )}
               {onSetup && value[f.key] && f.configured === false && f.setup && (

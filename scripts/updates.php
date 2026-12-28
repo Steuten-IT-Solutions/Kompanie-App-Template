@@ -15,6 +15,8 @@
  *
  *   php scripts/updates.php --list=updates.json [--add=…] --maintenance=JJJJ-MM-TT|unbefristet|keine
  *       setzt „Wartung bis“ in der Liste (keine = Angabe entfernen); die App zeigt es Admins an
+ *   php scripts/updates.php --list=updates.json [--add=…] --offer=app|website|both|keine
+ *       setzt das gebuchte Angebot in der Liste (keine = Angabe entfernen), siehe scripts/angebot.php
  *   php scripts/updates.php --list=updates.json [--add=…] --changelog=datei --changelog-version=1.2.3.4
  *       legt changelog.json (signiert) neben die Liste: das Changelog dieser Version aus scripts/changelog.php --app. Die App
  *       zeigt damit unter „Was ist neu“ auch Änderungen, die noch nicht installiert sind
@@ -37,7 +39,7 @@ use KompanieApp\Core\Update\UpdateList;
 use KompanieApp\Core\Update\UpdateService;
 use KompanieApp\Core\Update\Version;
 
-$opt = getopt('', ['list:', 'add:', 'base-url:', 'channel:', 'promote:', 'withdraw:', 'show', 'kompanie:', 'stable-core:', 'dry-run', 'next-version:', 'find:', 'core-code:', 'config-hash:', 'checked-version', 'maintenance:', 'changelog:', 'changelog-version:']);
+$opt = getopt('', ['list:', 'add:', 'base-url:', 'channel:', 'promote:', 'withdraw:', 'show', 'kompanie:', 'stable-core:', 'dry-run', 'next-version:', 'find:', 'core-code:', 'config-hash:', 'checked-version', 'maintenance:', 'offer:', 'changelog:', 'changelog-version:']);
 $fail = static function (string $msg): never {
     fwrite(STDERR, "Fehler: $msg\n");
     exit(1);
@@ -126,6 +128,11 @@ try {
         $m = (string) $opt['maintenance'];
         $list->setMaintenance($m === 'keine' ? null : $m);
         echo 'Wartung bis: ', $list->maintenance() ?? '–', "\n";
+    }
+    if (isset($opt['offer'])) {
+        $o = (string) $opt['offer'];
+        $list->setOffer($o === 'keine' ? null : $o);
+        echo 'Angebot: ', $list->offer() ?? '–', "\n";
     }
     if (isset($opt['promote'])) {
         $list->promote((string) $opt['promote']);

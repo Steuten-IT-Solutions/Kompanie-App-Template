@@ -16,6 +16,7 @@ Je Bereich ein Schalter mit seinem Namen und einem Satz, wofür er da ist: {bere
 Unter einem Schalter steht außerdem, falls nötig:
 - **Braucht …**: Der Bereich lässt sich erst einschalten, wenn der genannte an ist. Das betrifft {bereich.polls}; sie brauchen das {bereich.board}. Die **Webseite** braucht {bereich.pages}.
 - **Noch nicht eingerichtet.** mit **Jetzt einrichten**: Der Bereich ist an, aber noch nicht verbunden (bei {bereich.calendar}, {bereich.gallery} und {bereich.news}; bei {bereich.mail} fehlt der Mailversand unter **E-Mail**). **Jetzt einrichten** öffnet die passende Seite der Einstellungen.
+- **Nicht gebucht.**: Der Bereich gehört nicht zu eurem Angebot und lässt sich nicht einschalten. Daneben steht, an wen ihr euch zum Dazubuchen wendet. Das kann nur die **Webseite** betreffen.
 
 ## So gehst du vor
 ### Einen Bereich einschalten

@@ -155,7 +155,7 @@ SHA1=1111111111111111111111111111111111111111
 SHA2=2222222222222222222222222222222222222222
 SHA3=3333333333333333333333333333333333333333
 pub() { env REPO=org/kompanie-test KOMPANIE_SHA="$1" CONFIG=config/kompanie.example.json DIST="$T/checked/dist" BRAND="$T/checked/brand" \
-  SCREENSHOTS="$T/checked/screenshots" STABLE_CORE="${2:-}" TRUST_SIGNING_KEY=1 GIT_REMOTE="file://$T/remote.git" GH="$T/gh" GH_TOKEN=x WARTUNG="${WARTUNG:-}" scripts/publish-release.sh; }
+  SCREENSHOTS="$T/checked/screenshots" STABLE_CORE="${2:-}" TRUST_SIGNING_KEY=1 GIT_REMOTE="file://$T/remote.git" GH="$T/gh" GH_TOKEN=x WARTUNG="${WARTUNG:-}" ANGEBOT="${ANGEBOT:-}" scripts/publish-release.sh; }
 pages() { rm -rf "$T/pages" && git clone --quiet --branch gh-pages "file://$T/remote.git" "$T/pages"; }
 list() { php scripts/updates.php --list="$T/pages/updates.json" --show; }
 
@@ -179,11 +179,15 @@ grep -q "schon als Version $CORE.1 veröffentlicht" <<< "$OUT2" && [ ! -d "$T/re
 # Abbruch nach dem Anlegen des Entwurfs (Liste nicht aktualisiert): Entwurf wird ersetzt, dann veröffentlicht
 mkdir -p "$T/releases/v$CORE.2" && echo alt > "$T/releases/v$CORE.2/release.json" && touch "$T/releases/v$CORE.2/DRAFT"
 ! grep -q '"maintenance"' <<< "$(list)" && ok "Ohne Variable KOMPANIE_WARTUNG keine Angabe zur Wartung" || fail "Wartung ohne Variable"
+! grep -q '"offer"' <<< "$(list)" && ok "Ohne Variable KOMPANIE_ANGEBOT keine Angabe zum Angebot" || fail "Angebot ohne Variable"
+export ANGEBOT='kompanie-test app'   # auch für die folgenden Läufe: gehört zur Paket-Konfiguration
 WARTUNG=$'andere 2026-01-01\nkompanie-test 2027-06-30' pub "$SHA2" > /dev/null
 pages
 grep -q kompanie-app-signed "$T/releases/v$CORE.2/release.json" && [ ! -f "$T/releases/v$CORE.2/DRAFT" ] && grep -q "\"$CORE.2\"" <<< "$(list)" \
   && ok "Entwurf eines abgebrochenen Laufs wird ersetzt und veröffentlicht" || fail "Abgebrochener Entwurf"
 grep -q '"maintenance": "2027-06-30"' <<< "$(list)" && ok "Veröffentlichen schreibt „Wartung bis“ der Kompanie in die Liste" || fail "Wartung beim Veröffentlichen: $(list | grep -i maint)"
+grep -q '"offer": "app"' <<< "$(list)" && grep -q '"offer": "app"' <<< "$(unzip -p "$T/releases/v$CORE.2/kompanie-app-standalone.zip" kompanie-app/update.json)" \
+  && ok "Veröffentlichen schreibt das Angebot in Liste und Paket" || fail "Angebot beim Veröffentlichen"
 
 # Abbruch nach dem Push, vor dem Veröffentlichen: der nächste Lauf macht den Entwurf öffentlich
 touch "$T/releases/v$CORE.2/DRAFT"

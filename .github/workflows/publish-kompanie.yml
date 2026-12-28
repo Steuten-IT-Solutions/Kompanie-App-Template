@@ -222,4 +222,6 @@ jobs:
           SUPPORT: ${{ vars.KOMPANIE_SUPPORT }}
           # „Wartung bis“ dieser Kompanie für die Update-Liste (scripts/wartung.php)
           WARTUNG: ${{ vars.KOMPANIE_WARTUNG }}
+          # Gebuchtes Angebot je Kompanie (scripts/angebot.php)
+          ANGEBOT: ${{ vars.KOMPANIE_ANGEBOT }}
         run: core/scripts/publish-release.sh

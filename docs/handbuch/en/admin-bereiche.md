@@ -14,6 +14,7 @@ One switch per section with its name and a sentence on what it is for: {bereich.
 Below a switch it also says, if necessary:
 - **Needs …**: the section can only be switched on when the one named is on. This concerns {bereich.polls}; they need the {bereich.board}. The **Website** needs {bereich.pages}.
 - **Not set up yet.** with **Set up now**: the section is on but not connected yet (for {bereich.calendar}, {bereich.gallery} and {bereich.news}; for {bereich.mail}, sending emails under **Email** is missing). **Set up now** opens the matching settings page.
+- **Not booked.**: the section is not part of what you have booked and cannot be switched on. Next to it you see whom to contact to add it. This can only concern the **Website**.
 
 ## Step by step
 ### Switch a section on

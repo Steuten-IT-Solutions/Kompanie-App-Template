@@ -4,9 +4,9 @@
  *
  *   php scripts/package.php --config=pfad/kompanie.json --version=0.1.0.3 --out=dist/release [--kompanie=org/repo]
  *       [--kompanie-commit=sha] [--dist=ordner --brand=brand.json] [--updates-url=…] [--status-url=https://…]
- *       [--report-url=https://…] [--support="Text"] [--trust-signing-key]
+ *       [--report-url=https://…] [--support="Text"] [--offer=app|website|both] [--trust-signing-key]
  *       php scripts/package.php --code-hash     nur die Prüfsumme des Programmcodes ausgeben (für STABLE_CORE)
- *       php scripts/package.php --config-hash --kompanie=org/repo [--status-url=… --report-url=… --support=…]
+ *       php scripts/package.php --config-hash --kompanie=org/repo [--status-url=… --report-url=… --support=… --offer=…]
  *                                               nur die Prüfsumme der Paket-Konfiguration (update.json)
  *
  * Vorher: scripts/build-frontend.sh mit KOMPANIE_CONFIG/KOMPANIE_ASSETS derselben Kompanie
@@ -41,10 +41,11 @@ require $root . '/adapters/standalone/autoload.php';
 use KompanieApp\Core\Storage\Sql\Migrations as CoreMigrations;
 use KompanieApp\Core\Update\SignedEnvelope;
 use KompanieApp\Core\Update\TrustedKeys;
+use KompanieApp\Core\Update\UpdateList;
 use KompanieApp\Core\Update\Version;
 use KompanieApp\Standalone\Migrations as StandaloneMigrations;
 
-$opt = getopt('', ['config:', 'version:', 'out:', 'kompanie::', 'kompanie-commit::', 'dist::', 'brand::', 'require-signature', 'updates-url::', 'status-url::', 'report-url::', 'support::', 'trust-signing-key', 'code-hash', 'config-hash']);
+$opt = getopt('', ['config:', 'version:', 'out:', 'kompanie::', 'kompanie-commit::', 'dist::', 'brand::', 'require-signature', 'updates-url::', 'status-url::', 'report-url::', 'support::', 'offer::', 'trust-signing-key', 'code-hash', 'config-hash']);
 $config = (string) ($opt['config'] ?? '');
 $version = (string) ($opt['version'] ?? '');
 $out = rtrim((string) ($opt['out'] ?? ''), '/');
@@ -233,6 +234,14 @@ $updateJson = [
 $reportUrl = kompanie_https((string) ($opt['report-url'] ?? ''), '--report-url', $fail);
 if ($reportUrl !== '') {
     $updateJson['reportUrl'] = $reportUrl;
+}
+// Gebuchtes Angebot (scripts/angebot.php), ebenso nur, wenn gesetzt. Es gilt ab der Einrichtung; danach zählt die Update-Liste.
+$offer = (string) ($opt['offer'] ?? '');
+if ($offer !== '') {
+    if (!in_array($offer, UpdateList::OFFERS, true)) {
+        $fail('--offer muss ' . implode(', ', UpdateList::OFFERS) . ' sein.');
+    }
+    $updateJson['offer'] = $offer;
 }
 $updateEntry = ['content' => json_encode($updateJson, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n"];
 // Prüfsumme der Paket-Konfiguration (Update-Adresse, Schlüssel, Status- und Fehlermeldungen, Hilfe): Ändert sich etwas
