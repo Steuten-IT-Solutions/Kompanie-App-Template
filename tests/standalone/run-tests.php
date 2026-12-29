@@ -1174,6 +1174,22 @@ try {
         $c->ok(!$copyApp->mail()->configured() && !$copyApp->mailer()->check()['ok'], 'Testkopie verschickt keine E-Mails, obwohl der Mailserver eingetragen ist');
         $c->ok(!$copyApp->push()->supported(), 'Testkopie verschickt keine Benachrichtigungen');
         $c->ok(!$copyApp->statusReporter()->enabled() && $copyApp->http instanceof \KompanieApp\Core\Infra\ReadOnlyHttpClient, 'Testkopie meldet nichts an die Betreuer und ändert nichts über HTTP');
+        // Schalter in den Einstellungen: steht in config.php und gilt ab der nächsten Anfrage
+        $page = static function (string $route) use ($app, $copyHttp): string {
+            $_GET = ['r' => $route];
+            ob_start();
+            (fn () => $route === '/' ? $this->sendApp() : $this->sendManifest())->call(new Kernel($app, new HttpContext($_GET, ['HTTP_HOST' => 'kopie.example', 'REQUEST_METHOD' => 'GET'], '/')));
+            return (string) ob_get_clean();
+        };
+        $c->ok(str_contains($page('/manifest'), 'app/icons/test/icon-192.png'), 'Testsystem: gekennzeichnetes App-Symbol im Manifest');
+        $c->ok(str_contains($page('/'), 'app/icons/test/apple-touch-icon.png'), 'Testsystem: gekennzeichnetes Symbol für iPhone und Browser-Tab');
+        $secret = $copy->config()->secret();
+        $copyApp->testSystem?->set(false);
+        $real = new Kernel($app, $copyHttp);
+        $c->ok(!$real->app()->testCopy && $real->app()->mail()->configured() && $real->config()->secret() === $secret, 'Schalter aus: Mails gehen wieder, übrige config.php unverändert');
+        $c->ok(!str_contains($page('/manifest') . $page('/'), 'icons/test/'), 'Schalter aus: Symbol ohne Kennzeichnung');
+        $real->app()->testSystem?->set(true);
+        $c->ok((new Kernel($app, $copyHttp))->app()->testCopy, 'Schalter wieder an');
     } finally {
         putenv("KOMPANIE_DATA_DIR=$data");
         exec('rm -rf ' . escapeshellarg($copyDir));

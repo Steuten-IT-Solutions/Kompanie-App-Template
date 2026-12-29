@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace KompanieApp\Contract;
 
+use KompanieApp\Core\Infra\BufferedStream;
 use KompanieApp\Core\Infra\SequentialHttp;
 use KompanieApp\Core\Port\ExtendedHttpClient;
+use KompanieApp\Core\Port\StreamingHttpClient;
 
 /**
  * Nur für Tests: simuliert Google Drive, einen Kalender (https://kalender.test/test.ics)
@@ -13,7 +15,7 @@ use KompanieApp\Core\Port\ExtendedHttpClient;
  * Inhalte wie in der WordPress-Testinstanz (scripts/setup-test-wp.sh, tests/wordpress/drive-mock.php).
  * Mehrere Anfragen und Downloads nacheinander (SequentialHttp), damit dieselben Wege wie mit cURL laufen.
  */
-final class MockHttp implements ExtendedHttpClient
+final class MockHttp implements ExtendedHttpClient, StreamingHttpClient
 {
     use SequentialHttp;
 
@@ -120,6 +122,11 @@ final class MockHttp implements ExtendedHttpClient
             }
         }
         return $ok(['files' => $files]);
+    }
+
+    public function stream(string $url, array $headers, \Closure $onHead, \Closure $onData, int $timeoutSeconds = 120): bool
+    {
+        return BufferedStream::emit($this->request('GET', $url, $headers, null, $timeoutSeconds), $onHead, $onData);
     }
 
     private static function ics(): string

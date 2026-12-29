@@ -49,6 +49,7 @@ export const PAGES = [
   { id: 'zustand', group: 'Betrieb', title: t('Zustand und Updates') },
   { id: 'datensicherung', group: 'Betrieb', title: t('Datensicherung') },
   { id: 'wartung', group: 'Betrieb', title: t('Wartungsmodus') },
+  { id: 'testsystem', group: 'Betrieb', title: t('Testsystem') },
   { id: 'aenderungsprotokoll', group: 'Betrieb', title: t('Änderungsprotokoll') },
   { id: 'nutzung', group: 'Betrieb', title: t('Nutzung') },
   { id: 'neuerungen', group: 'Betrieb', title: t('Was ist neu') },
@@ -62,7 +63,7 @@ const APP_ONLY: string[] = ['navigation', 'wordpress', 'kalender'];
 
 /**
  * Übersicht (Issue #348): Kacheln, nach Gruppen geordnet; Neuigkeiten nur, wenn der Server die Quelle einstellen lässt
- * (ältere WordPress-Server nicht), Nutzung nur mit dem Recht, WordPress nur in der eigenständigen Version.
+ * (ältere WordPress-Server nicht), Nutzung nur mit dem Recht, WordPress und Testsystem nur in der eigenständigen Version.
  */
 export function Overview() {
   // Erst nach dem Laden zeigen (beim nächsten Öffnen sofort aus dem Speicher): Sonst rückt „Neuigkeiten“ nachträglich
@@ -74,7 +75,7 @@ export function Overview() {
     (p) =>
       (p.id !== 'news' || !!data?.news) &&
       (p.id !== 'nutzung' || can('view_activity')) &&
-      (p.id !== 'wordpress' || config?.variant === 'standalone') &&
+      ((p.id !== 'wordpress' && p.id !== 'testsystem') || config?.variant === 'standalone') &&
       !(config?.websiteOnly && APP_ONLY.includes(p.id)),
   );
   usePrefetchMenu(

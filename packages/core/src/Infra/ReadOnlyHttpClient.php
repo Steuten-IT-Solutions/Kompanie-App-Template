@@ -59,6 +59,6 @@ final class ReadOnlyHttpClient implements ExtendedHttpClient, StreamingHttpClien
 
     private static function blocked(): \RuntimeException
     {
-        return new \RuntimeException(I18n::t('Diese App ist eine Testkopie und ändert nichts außerhalb der App.'));
+        return new \RuntimeException(I18n::t('Diese App ist ein Testsystem und ändert nichts außerhalb der App.'));
     }
 }

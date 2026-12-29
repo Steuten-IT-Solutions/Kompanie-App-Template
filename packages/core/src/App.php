@@ -63,6 +63,7 @@ use KompanieApp\Core\Domain\ScoreService;
 use KompanieApp\Core\Domain\SettingsService;
 use KompanieApp\Core\Domain\ServerBackupService;
 use KompanieApp\Core\Domain\TileLayoutService;
+use KompanieApp\Core\Domain\TestSystemService;
 use KompanieApp\Core\Domain\TitleService;
 use KompanieApp\Core\Domain\StatusService;
 use KompanieApp\Core\Domain\SoftwareVersions;
@@ -219,12 +220,14 @@ final class App
         /** Versionen der Plattform (WordPress, Theme, Plugins) für Admins; null ohne Plattform (eigenständige Version). */
         public readonly ?PlatformVersions $platformVersions = null,
         /**
-         * Testkopie: eine zweite Installation mit den Daten der echten App (z. B. um einen Umzug zu prüfen). Sie verschickt
+         * Testsystem (Testkopie): eine zweite Installation, oft mit den Daten der echten App. Sie verschickt
          * weder Mails noch Push-Nachrichten und legt nichts in Google Drive ab. Der Adapter gibt dazu $http nur lesend.
          */
         public readonly bool $testCopy = false,
         /** Verbindung mit einer WordPress-Webseite; null, wo es keine gibt (die App ist selbst ein Plugin). */
         public readonly ?\KompanieApp\Core\Port\SiteLink $siteLink = null,
+        /** Schalter „Testsystem“ in den Einstellungen; null, wo es keinen gibt (WordPress-Plugin). */
+        public readonly ?\KompanieApp\Core\Port\TestSystem $testSystem = null,
     ) {
         // Vorschau „App als Rolle ansehen“ (Issue #63): Wer die Anfrage stellt und die Adressen geschützter Dateien gehen
         // über die Vorschau – so gilt sie überall gleich, ohne dass Dienste oder Adapter sie kennen müssen.
@@ -1128,6 +1131,12 @@ final class App
     public function maintenance(): MaintenanceService
     {
         return $this->service(MaintenanceService::class, fn () => new MaintenanceService($this));
+    }
+
+    /** Schalter „Testsystem“ (Einstellungen → Testsystem) */
+    public function testSystemSwitch(): TestSystemService
+    {
+        return $this->service(TestSystemService::class, fn () => new TestSystemService($this));
     }
 
     public function navigation(): NavigationService

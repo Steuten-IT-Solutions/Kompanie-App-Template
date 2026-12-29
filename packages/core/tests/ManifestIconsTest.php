@@ -37,6 +37,17 @@ final class ManifestIconsTest extends TestCase
         rmdir($dir);
     }
 
+    public function testTestsystemNimmtDieGekennzeichnetenIcons(): void
+    {
+        $dir = sys_get_temp_dir() . '/kompanie-icons-' . bin2hex(random_bytes(4));
+        mkdir($dir . '/test', 0777, true);
+        file_put_contents($dir . '/icon-192.png', 'echt');
+        file_put_contents($dir . '/test/icon-192.png', 'test');
+        $src = ManifestIcons::entries('https://example.org/app/icons/', $dir, true)[0]['src'];
+        $this->assertSame('https://example.org/app/icons/test/icon-192.png?v=' . substr(hash('sha256', 'test'), 0, 12), $src);
+        exec('rm -rf ' . escapeshellarg($dir));
+    }
+
     public function testEtagDesManifestsFolgtDemInhalt(): void
     {
         $etag = FileCache::contentEtag('{"orientation":"portrait"}');

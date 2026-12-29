@@ -46,6 +46,7 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
     label: t('Änderungen protokollieren (wer, wann, was, mit alten und neuen Werten)'),
     words: t('Löschfrist Datenschutz DSGVO'),
   },
+  { page: 'testsystem', label: t('Diese App ist ein Testsystem'), words: t('Testkopie Entwicklung keine Mails Symbol') },
   { page: 'nutzung', label: t('Erfassung je Person') },
 ];
 

@@ -191,6 +191,9 @@ trait MaintenanceRoutes
                 $this->siteLink()->disconnect();
                 return $this->siteLink()->status();
             }, null, $denySettings),
+            // Schalter „Testsystem“ (Port\TestSystem): sperrt Mails und Push, kennzeichnet das App-Symbol
+            new Route('GET', '/admin/test-system', Cap::ManageSettings, fn () => $a->testSystemSwitch()->status(), null, $denySettings),
+            new Route('PUT', '/admin/test-system', Cap::ManageSettings, fn (Request $r) => $a->testSystemSwitch()->set($r->input('enabled')), null, $denySettings),
             new Route('GET', '/admin/former/retention', Cap::ManageSettings, fn () => $a->formerMembers()->retentionStatus(), null, $denySettings),
             new Route('PUT', '/admin/former/retention', Cap::ManageSettings, fn (Request $r) => $a->formerMembers()->setRetention($r->body, Input::bool($r->input('preview'))), null, $denySettings),
             new Route('GET', '/admin/backup/drive', Cap::ManageSettings, fn () => $a->backupUpload()->status(), null, $denySettings),

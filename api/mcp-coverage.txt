@@ -69,6 +69,7 @@ GET /board/mail                   | Wer eine Nachricht vom Brett per E-Mail bek√
 * /admin/birthdays                | Einstellungen bleiben der App vorbehalten
 * /admin/website*                 | Einstellungen bleiben der App vorbehalten
 * /admin/wordpress*               | Einstellungen bleiben der App vorbehalten
+* /admin/test-system              | Einstellungen bleiben der App vorbehalten
 * /admin/maintenance              | Einstellungen bleiben der App vorbehalten
 * /admin/request-log              | Einstellungen bleiben der App vorbehalten
 * /admin/activity/settings        | Einstellungen bleiben der App vorbehalten
