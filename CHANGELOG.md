@@ -52,6 +52,11 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 - **Einrichtungsassistent zeigt nur noch den aktuellen Schritt**: Der Abschnitt „Google-Zugang“ blieb bei der ersten
   Einrichtung auch in allen späteren Schritten stehen.
 
+### Sicherheit
+
+- **Baustein für den Mailversand auf PHPMailer 7.5.3 aktualisiert**: Darin ist eine Schwachstelle behoben, die nur bei
+  japanischen Zeichensätzen auftritt. Die App verschickt Mails immer in UTF-8 und war nach unserer Prüfung nicht betroffen.
+
 ## [0.19.0] – 2026-12-27
 
 ### Neu
