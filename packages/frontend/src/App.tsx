@@ -784,7 +784,9 @@ export default function App({ notice = null }: { notice?: string | null }) {
 
       {config.testCopy && (
         <div className="offline" role="note">
-          {t('Testkopie: Diese App verschickt nichts und ändert nichts in Google Drive. Eingaben hier landen nicht in der echten App.')}
+          {t(
+            'Testsystem: Diese App verschickt keine E-Mails und Benachrichtigungen und ändert nichts in Google Drive. Eingaben hier landen nicht in der echten App.',
+          )}
         </div>
       )}
       {maintenance && (

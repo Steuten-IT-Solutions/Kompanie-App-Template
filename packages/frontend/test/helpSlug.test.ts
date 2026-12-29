@@ -156,6 +156,7 @@ const PATHS = [
     'email',
     'zustand',
     'wartung',
+    'testsystem',
     'datensicherung',
     'neuerungen',
   ].map((s) => ['einstellungen', s]),

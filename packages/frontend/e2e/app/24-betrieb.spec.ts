@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { askCancel, askOk } from '../ask';
-import { quietPage, test, ADMIN_PASSWORD, adminMenu, login, shot } from './helpers';
+import { quietPage, test, ADMIN_PASSWORD, STANDALONE, adminMenu, login, shot } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -215,4 +215,33 @@ test('Nutzung: Admin sieht aktive Konten, Nutzung je Bereich und den Verlauf ein
   await schalter.click();
   await expect(schalter).toBeChecked();
   await expect(members).toBeVisible();
+});
+
+test('Testsystem: Schalter mit Rückfrage, Hinweis auf jeder Seite und gekennzeichnetes Symbol', async ({ page }) => {
+  test.skip(!STANDALONE, 'nur in der eigenständigen Version');
+  await login(page, 'admin', ADMIN_PASSWORD);
+  await page.goto('/app/#/einstellungen/testsystem');
+  const toggle = page.getByLabel('Diese App ist ein Testsystem');
+  const icon = async () => (await (await page.request.get('/app/manifest.webmanifest')).json()).icons[0].src as string;
+  const note = page.getByRole('note').filter({ hasText: 'Testsystem:' });
+  await expect(toggle).not.toBeChecked();
+  expect(await icon()).not.toContain('/icons/test/');
+  try {
+    await toggle.click();
+    await askOk(page);
+    await expect(note).toBeVisible();
+    await expect(toggle).toBeChecked();
+    const marked = await icon();
+    expect(marked).toContain('/icons/test/icon-192.png');
+    expect((await page.request.get(marked)).ok()).toBe(true);
+    await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', /icons\/test\/apple-touch-icon\.png$/);
+  } finally {
+    // Die anderen Tests brauchen die App ohne Sperre.
+    if (await toggle.isChecked()) {
+      await toggle.click();
+      await askOk(page);
+    }
+  }
+  await expect(note).toHaveCount(0);
+  await expect(toggle).not.toBeChecked();
 });

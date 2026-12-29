@@ -209,7 +209,7 @@ export interface AppConfig {
   backupUrl?: string | null;
   /** Wartungsmodus (Issue #42): an, Begründung (Klartext), seit (Unix-Zeit) */
   maintenance?: MaintenanceInfo;
-  /** Testkopie der echten App: verschickt nichts, Hinweis auf jeder Seite */
+  /** Testsystem (Einstellungen → Testsystem): verschickt nichts, Hinweis auf jeder Seite */
   testCopy?: boolean;
   /** Einrichtbare Navigation (Issue #277): null bzw. fehlt = Standardnavigation */
   navigation?: NavigationSetting | null;

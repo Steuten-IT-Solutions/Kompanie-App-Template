@@ -290,6 +290,16 @@ final class MailService
         return $stats;
     }
 
+    /**
+     * Alle wartenden Mails verwerfen (Schalter „Testsystem“): Sonst gingen beim Ausschalten auf einmal alte Mails hinaus.
+     */
+    public function discardPending(): void
+    {
+        foreach (['board_mails', 'mailing_recipients', 'notification_mails'] as $table) {
+            $this->app->db->execute('UPDATE {' . $table . '} SET status = ?, updated_at = ? WHERE status = ?', [BoardMailService::CANCELLED, $this->app->time()->nowUtc(), BoardMailService::PENDING]);
+        }
+    }
+
     /** Wartende Mail fällig? Nach einem Fehler erst nach einer Pause (5, 10, 20, 40 Minuten). */
     public static function isDue(int $attempts, string $updatedAt, int $nowTs): bool
     {

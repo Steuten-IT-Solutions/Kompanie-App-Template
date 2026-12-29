@@ -66,7 +66,7 @@ final class TestCopyTest extends TestCase
                 $http->request($method, $url);
                 $this->fail("$method $url ging hinaus");
             } catch (\RuntimeException $e) {
-                $this->assertStringContainsString('Testkopie', $e->getMessage());
+                $this->assertStringContainsString('Testsystem', $e->getMessage());
             }
         }
         $this->assertSame([], $this->sent);

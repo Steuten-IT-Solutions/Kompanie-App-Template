@@ -219,6 +219,11 @@ final class PushRepository
         ], $rows));
     }
 
+    public function clearQueue(): void
+    {
+        $this->db->execute('DELETE FROM {push_queue}');
+    }
+
     /** @param list<int> $ids */
     public function dequeue(array $ids): void
     {

@@ -12,7 +12,7 @@ final class BlockedMailer implements Mailer
 {
     public static function message(): string
     {
-        return I18n::t('Diese App ist eine Testkopie und verschickt keine E-Mails.');
+        return I18n::t('Diese App ist ein Testsystem und verschickt keine E-Mails.');
     }
 
     public function check(): array

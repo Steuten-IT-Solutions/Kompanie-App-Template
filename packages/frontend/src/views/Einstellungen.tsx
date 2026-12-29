@@ -25,6 +25,7 @@ import { Calendar, CalendarFeedSetting, CalendarResponses, EventKinds } from './
 import { MailSection } from './einstellungen/Mail';
 import { PushSettings } from './einstellungen/Push';
 import { MOVED, Overview, PAGES } from './einstellungen/Uebersicht';
+import { TestSystemSection } from './einstellungen/Testsystem';
 import { WordPressSection } from './einstellungen/WordPress';
 import { AiAccessSection, RegistrationSection } from './einstellungen/Zugang';
 
@@ -69,6 +70,7 @@ export default function Einstellungen({ path, onToast }: { path: string[]; onToa
       {page.id === 'nutzung' && <Nutzung onToast={onToast} />}
       {page.id === 'zustand' && <Wartung part="zustand" onToast={onToast} />}
       {page.id === 'wartung' && <MaintenanceCard onToast={onToast} />}
+      {page.id === 'testsystem' && <TestSystemSection onToast={onToast} />}
       {page.id === 'datensicherung' && <Wartung part="datensicherung" onToast={onToast} />}
       {page.id === 'neuerungen' && <Neuerungen focus={path[1]} onToast={onToast} />}
       {(page.id === 'google' ||

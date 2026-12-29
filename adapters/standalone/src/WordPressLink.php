@@ -66,7 +66,7 @@ final class WordPressLink
     public function createCode(string $apiUrl): string
     {
         if ($this->testCopy) {
-            throw new \DomainException(I18n::t('Eine Testkopie lässt sich nicht mit WordPress verbinden.'));
+            throw new \DomainException(I18n::t('Ein Testsystem lässt sich nicht mit WordPress verbinden.'));
         }
         $key = bin2hex(random_bytes(32));
         $this->settings->set(self::PENDING_SETTING, ['key' => $key, 'expires' => time() + self::CODE_LIFETIME]);

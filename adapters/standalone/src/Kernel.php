@@ -280,6 +280,7 @@ final class Kernel
             platformVersions: new LinkedPlatformVersions($this->link, $cache),
             testCopy: $config->testCopy(),
             siteLink: new StandaloneSiteLink($this->link, $this->env, new PluginPackage($this->root), $config->testCopy()),
+            testSystem: new StandaloneTestSystem($data, $this->link),
         );
         $this->app->watchFatals();
         return $this->app;
@@ -641,7 +642,7 @@ final class Kernel
             'orientation' => 'any',
             'background_color' => '#ffffff',
             'theme_color' => $c->primaryColor(),
-            'icons' => ManifestIcons::entries($icons, $this->appDir() . '/icons'),
+            'icons' => ManifestIcons::entries($icons, $this->appDir() . '/icons', $app->testCopy),
             'share_target' => ShareTarget::entry($app->env->appUrl()),
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         if ($this->notModified(FileCache::contentEtag($body))) {
@@ -955,6 +956,10 @@ final class Kernel
         $html = (string) file_get_contents($file);
         // Relative Pfade aus dem Vite-Build (base: './') auf das App-Verzeichnis umbiegen.
         $base = htmlspecialchars($app->env->appUrl() . 'app/', ENT_QUOTES);
+        // Testsystem: auch das Symbol im Browser-Tab und auf dem iPhone mit Kennzeichnung (wie im Manifest)
+        if ($app->testCopy) {
+            $html = str_replace('./' . ManifestIcons::DIR, './' . ManifestIcons::DIR . ManifestIcons::TEST_DIR, $html);
+        }
         $html = str_replace(['"./', "'./"], ['"' . $base, "'" . $base], $html);
         $pos = stripos($html, '<head>');
         $html = $pos === false ? $head . $html : substr_replace($html, $head, $pos + 6, 0);

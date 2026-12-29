@@ -39,6 +39,10 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   App. Alle melden sich mit ihrem Benutzer von WordPress an, neue Konten und geänderte Passwörter gleichen sich von selbst ab,
   und WordPress zeigt auf Wunsch Termine, Galerie, Ämter und Mitglieder aus der App. Plugin und Anleitung stehen unter
   [Einstellungen → WordPress](app:einstellungen/wordpress).
+- **Schalter für Testsysteme**: Betreibt ihr eine zweite App zum Ausprobieren, macht ihr sie unter
+  [Einstellungen → Testsystem](app:einstellungen/testsystem) zum Testsystem. Sie verschickt dann keine E-Mails und
+  Benachrichtigungen, ändert nichts in Google Drive, und ihr App-Symbol trägt einen roten Streifen „TEST“. Eine eingespielte
+  Sicherung ändert den Schalter nicht. Es gibt ihn nur in der eigenständigen Version.
 - **Anfragen-Protokoll auch in der eigenständigen App**: Unter [Einstellungen → Zustand und Updates](app:einstellungen/zustand)
   lässt sich jetzt auch dort eine Woche lang aufzeichnen, welche Anfragen beim Webspace ankommen, mit Verbindung auch die von
   WordPress. Vorgabe ist aus.
@@ -47,6 +51,11 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 - **Einrichtungsassistent zeigt nur noch den aktuellen Schritt**: Der Abschnitt „Google-Zugang“ blieb bei der ersten
   Einrichtung auch in allen späteren Schritten stehen.
+
+### Sicherheit
+
+- **Baustein für den Mailversand auf PHPMailer 7.5.3 aktualisiert**: Darin ist eine Schwachstelle behoben, die nur bei
+  japanischen Zeichensätzen auftritt. Die App verschickt Mails immer in UTF-8 und war nach unserer Prüfung nicht betroffen.
 
 ## [0.19.0] – 2026-12-27
 
@@ -129,6 +138,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 ## [0.18.0] – 2026-12-23
 
 ### Neu
+
 - **Was ist neu zeigt auch neuere Versionen**: Unter [Einstellungen → Was ist neu](app:einstellungen/neuerungen) stehen
   jetzt auch die Änderungen von Versionen, die es schon gibt, die bei euch aber noch nicht installiert sind. So seht ihr
   vor einem Update, was es bringt. Sie tragen das Zeichen **noch nicht installiert**, die laufende Version das Zeichen
@@ -152,6 +162,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   über das, was dort einzustellen ist, z. B. „SMTP“, „Backup“ oder „Terminarten“.
 
 ### Geändert
+
 - **Meins mit Tabs statt Aufklappmenü**: Oben unter **Meins** stehen jetzt alle eigenen Bereiche als Tabs mit Symbol und
   Name, z. B. Übersicht, Punkte und Konto. Man sieht sie auf einen Blick und wechselt mit einem Tipp, ohne erst ein Menü
   aufzuklappen. Auf dem Handy stehen sie bei vielen Bereichen in zwei Zeilen, am Computer in einer.
@@ -162,6 +173,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   [Verwaltung → Mitglieder](app:verwaltung/mitglieder) beim jeweiligen Mitglied.
 
 ### Behoben
+
 - **Abgemeldete Ansicht nach der Anmeldung**: Sehr selten blieb direkt nach der Anmeldung oder nach geänderten Rechten
   beim nächsten Öffnen die alte Ansicht stehen, bis man die App selbst neu lud. Die App versucht es jetzt von selbst noch
   einmal.
@@ -179,6 +191,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 - **Inaktive Einträge besser lesbar**: Inaktive Titel, Dienstgrade, Kompanien und Katalogeinträge waren zu blass.
 
 ### Sicherheit
+
 - **KI-Zugang besser geschützt**: Fremde konnten mit vielen unbenutzten Einträgen verhindern, dass sich neue
   KI-Assistenten verbinden. Jetzt ist die Zahl je Absender begrenzt, und nie benutzte Einträge weichen, wenn es zu viele
   werden. Außerdem folgt die App keinen Weiterleitungen mehr, wenn sie die Angaben eines KI-Programms lädt.
@@ -188,6 +201,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 ## [0.17.0] – 2026-12-22
 
 ### Neu
+
 - **Genaue Versionen für KI-Assistenten**: Ein verbundener KI-Assistent eines Admins liest im Zustand der App jetzt
   auch die genauen Versionen von PHP und Datenbank (MySQL, MariaDB oder SQLite) und bei WordPress von WordPress, dem
   aktiven Theme und allen installierten Plugins, auch inaktiven. So kann er prüfen, ob etwas veraltet ist. Die Angaben
@@ -207,6 +221,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   oben in der App zeigt, wie weit es ist.
 
 ### Geändert
+
 - **Konto-Seite mit eingeklappten Bereichen**: Unter [Meins → Konto](app:meins/konto) sind alle Bereiche (Kontakt,
   Geburtstag, Benachrichtigungen, Signatur, Darstellung, Kalender abonnieren, KI-Assistenten, Passwort ändern usw.)
   zunächst eingeklappt; nur Name und Rolle stehen offen da. Ein Tipp auf die Überschrift klappt einen Bereich auf.
@@ -215,6 +230,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 ## [0.16.0] – 2026-12-21
 
 ### Neu
+
 - **Links in PDFs antippen**: In einer PDF, die die App selbst anzeigt (unter [Dokumente](app:dokumente) und bei Anhängen
   an [Terminen](app:termine)), lassen sich Links jetzt direkt antippen. Webadressen und E-Mail-Adressen öffnen sich
   außerhalb der App, Verweise auf eine andere Seite der PDF springen dorthin. Auch Adressen, die nur als Text dastehen
@@ -514,8 +530,8 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Sekunden für Abgleich und Aufbereiten zusammen) und fragt dafür öfter nach. Bisher konnte die erste Anfrage auf
   kleinen Webspaces in das Zeitlimit des Hosters laufen. Was danach noch aufzubereiten ist, erledigt die App im
   Hintergrund, auch wenn man die Seite schließt.
-- **Blöcke beim Einfügen nach Gruppen geordnet**: Das Fenster **+ Block einfügen** ordnet die Blöcke in Gruppen: *Text und Medien* (Text, Bild, Album, Dokument),
-  *Termine und Ablauf*, *Personen und Zahlen*, *Mitmachen und Links* und *Gestaltung*.
+- **Blöcke beim Einfügen nach Gruppen geordnet**: Das Fenster **+ Block einfügen** ordnet die Blöcke in Gruppen: _Text und Medien_ (Text, Bild, Album, Dokument),
+  _Termine und Ablauf_, _Personen und Zahlen_, _Mitmachen und Links_ und _Gestaltung_.
 
 ### Behoben
 

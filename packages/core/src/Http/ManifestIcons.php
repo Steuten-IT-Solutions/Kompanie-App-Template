@@ -12,6 +12,10 @@ namespace KompanieApp\Core\Http;
  */
 final class ManifestIcons
 {
+    /** Ordner der Icons in der gebauten App, darin der mit den gekennzeichneten für ein Testsystem (packages/branding/brand.mjs) */
+    public const DIR = 'icons/';
+    public const TEST_DIR = 'test/';
+
     private const ICONS = [
         ['icon-192.png', '192x192', null],
         ['icon-512.png', '512x512', null],
@@ -19,8 +23,12 @@ final class ManifestIcons
     ];
 
     /** @return list<array<string, string>> */
-    public static function entries(string $baseUrl, string $dir): array
+    public static function entries(string $baseUrl, string $dir, bool $test = false): array
     {
+        if ($test) {
+            $baseUrl .= self::TEST_DIR;
+            $dir .= '/' . rtrim(self::TEST_DIR, '/');
+        }
         $out = [];
         foreach (self::ICONS as [$file, $sizes, $purpose]) {
             $hash = @hash_file('sha256', $dir . '/' . $file);

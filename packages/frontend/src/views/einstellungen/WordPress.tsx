@@ -81,7 +81,7 @@ export function WordPressSection({ onToast }: { onToast: (msg: string) => void }
         )}
       </p>
       {!s.available ? (
-        <p className="small muted">{t('Eine Testkopie lässt sich nicht mit WordPress verbinden.')}</p>
+        <p className="small muted">{t('Ein Testsystem lässt sich nicht mit WordPress verbinden.')}</p>
       ) : (
         <>
           <ol className="stack">

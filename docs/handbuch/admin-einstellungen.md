@@ -3,14 +3,17 @@ titel: Einstellungen
 reihenfolge: 110
 rechte: [manage_settings]
 ---
+
 Hier stellst du die App für eure Kompanie ein: welche Bereiche es gibt, wer was darf, die Verbindungen zu Google und den Zustand der App. Die Seite sehen nur {rolle.admin}s.
 
 ![Die Übersicht der Einstellungen mit Kacheln je Gruppe](bild:admin-einstellungen)
 
 ## So öffnest du die Seite
+
 Tippe unten auf **Verwaltung** und dann auf **Einstellungen**.
 
 ## Was du hier siehst
+
 Kacheln, nach Gruppen geordnet. Tippe auf eine Kachel, um ihre Seite zu öffnen. Mit **‹ Einstellungen** oben kommst du von dort zurück zur Übersicht.
 
 Weißt du nicht, auf welcher Seite etwas steht, gib es oben unter **Einstellungen durchsuchen …** ein, z. B. „SMTP“ oder „Backup“. Die App zeigt die passenden Seiten und darunter, welche Einstellung passt.
@@ -36,13 +39,16 @@ Weißt du nicht, auf welcher Seite etwas steht, gib es oben unter **Einstellunge
   - **Zustand und Updates**: Ampel je Bereich, installierte Version, Updates und Fehlerprotokoll. Siehe [Zustand und Updates](seite:admin-zustand).
   - **Datensicherung**: Sicherung herunterladen oder einspielen. Siehe [Datensicherung](seite:admin-updates-und-sicherung).
   - **Wartungsmodus**: die App vorübergehend nur für {rolle.admin}s öffnen. Siehe [Wartungsmodus](seite:admin-wartungsmodus).
+  - **Testsystem**: eine zweite App zum Ausprobieren verschickt nichts und bekommt ein gekennzeichnetes Symbol (nur in der eigenständigen Version).
   - **Änderungsprotokoll**: ob die App Änderungen aufzeichnet und nach wie vielen Tagen sie die Einträge löscht. Siehe [Änderungen](seite:admin-aenderungen).
   - **Nutzung**: wer die App wann nutzt und welche Bereiche. Siehe [Nutzung](seite:admin-nutzung).
   - **Was ist neu**: Änderungen von Version zu Version. Siehe [Was ist neu](seite:admin-neuerungen).
 
 ## Gut zu wissen
+
 - Mit WordPress kommen die {bereich.news} anfangs aus den Beiträgen der Webseite; unter **Neuigkeiten** kannst du auf **In der App schreiben** wechseln. Einige Einstellungen findest du mit WordPress zusätzlich im WordPress-Backend auf der Seite der App.
 - Klappt etwas nicht, hilft oft [Häufige Probleme](seite:haeufige-probleme).
 
 ## Siehe auch
+
 - [Einrichtungsassistent](seite:admin-einrichtung)
