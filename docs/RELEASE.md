@@ -98,8 +98,15 @@ Im Kern-Repo *Issues → New issue*:
 | | Beispiel | Woher |
 |---|---|---|
 | Kern | `1.4.0` | Datei [`VERSION`](../VERSION), Tag `v1.4.0` |
-| Kompanie | `1.4.0.27` | Kern-Version plus fortlaufende Nummer je Kompanie (aus deren Update-Liste) |
+| Kompanie | `1.4.0.27` | Kern-Version plus fortlaufende Nummer, für denselben Programmcode bei allen Kompanien gleich (aus den Update-Listen) |
 | geprüfter Kern | `1.4.0 3f2a…` | Datei [`STABLE_CORE`](../STABLE_CORE): Kern-Version und `coreCode` aus der `release.json` der auf der Demo geprüften Version |
+
+**Gleiche Nummern bei allen Kompanien:** Vor dem Veröffentlichen liest der Job die Update-Listen aller Kompanien mit
+laufender Wartung (`scripts/fetch-update-lists.sh`). Hat eine andere denselben Programmcode schon unter einer höheren
+Nummer, bekommt die Kompanie dieselbe, sonst eins mehr als die höchste Nummer aller. Schlägt der Bau einer Kompanie
+fehl oder ändert sich nur ihr Logo, fehlt danach bei einer Kompanie eine Nummer; ab der nächsten Kern-Änderung sind
+alle wieder gleich. Lücken in den Nummern sind also normal. Ist eine Liste nicht lesbar, wird mit Warnung ohne sie
+veröffentlicht.
 
 `coreCode` ist eine Prüfsumme über alle versionierten Dateien, die in die Pakete eingehen: Kern, Adapter,
 Installer, Oberfläche, Branding, Build- und Paket-Skripte, `package.json`/`package-lock.json` und `VERSION` (eine

@@ -12,6 +12,8 @@
 #   optional STATUS_URL (Empfang der Statusmeldungen, https://…), REPORT_URL (Empfang der Fehlermeldungen, https://…)
 #   und SUPPORT (Kontakt für Hilfe), WARTUNG (Variable KOMPANIE_WARTUNG: „Wartung bis“ dieser Kompanie kommt in die
 #   Update-Liste, scripts/wartung.php), ANGEBOT (Variable KOMPANIE_ANGEBOT: gebuchtes Angebot, scripts/angebot.php).
+#   OTHER_LISTS (Ordner mit den Update-Listen der anderen Kompanien aus scripts/fetch-update-lists.sh: gleicher
+#   Programmcode, gleiche Versionsnummer; ohne Angabe zählt die Kompanie für sich).
 #   Für Tests: GIT_REMOTE (statt GitHub), GH (Befehl statt gh), STABLE_CORE (statt der Datei), TRUST_SIGNING_KEY=1.
 #
 # Ablauf und Wiederholbarkeit: Das Release entsteht als Entwurf (unsichtbar) und wird erst veröffentlicht,
@@ -112,7 +114,7 @@ if [ -n "$KNOWN" ]; then
   echo "Dieser Stand ist schon als Version $KNOWN_VERSION veröffentlicht."
   exit 0
 fi
-VERSION="$(updates --next-version="$CORE")"
+VERSION="$(updates --next-version="$CORE" --core-code="$CODE" ${OTHER_LISTS:+--others="$OTHER_LISTS"})"
 BASE_URL="https://github.com/${REPO}/releases/download/v${VERSION}/"
 
 php "$ROOT/scripts/package.php" --config="$CONFIG" --dist="$DIST" --brand="$BRAND/brand.json" --version="$VERSION" \
