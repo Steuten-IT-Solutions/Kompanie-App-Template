@@ -996,7 +996,7 @@ Ablauf, Probelauf, Bericht und Rückfallplan beschreibt das Übernahme-Plugin in
 - **Unit-Tests** für den Kern (PHPUnit), mit Test-Umsetzungen der Ports.
 - **Repository-Contract-Tests** gegen MySQL/MariaDB und SQLite.
 - **API-Contract-Tests** gegen beide Adapter.
-- **E2E-Tests** (Playwright) gegen beide Adapter.
+- **E2E-Tests** (Playwright) gegen beide Adapter, in der CI je Adapter in vier Teilen gleichzeitig. Welche Datei in welchem Teil läuft, steht in `packages/frontend/e2e/teile.ts`; eine neue Datei muss dort eingetragen werden.
 - **Installer und Updater** (`tests/update/run-tests.sh`, mit dem PHP-Testserver): frische Installation mit `install.php`, Update, Zurückrollen, Zurückziehen, manipuliertes Paket, ältere Liste, Reparaturmodus, Liste einer fremden Kompanie. Release-Ablauf: `tests/release/run-tests.sh`. Geplant: Apache und nginx, zu alte PHP-Version.
 - **Rückwärtstest** (geplant): Contract-Tests der vorigen Version gegen den Datenbestand der neuen.
 - **Branding:** Kontrastprüfung, Icon-Erzeugung, Screenshots.
