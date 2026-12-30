@@ -12,25 +12,26 @@ use KompanieApp\Core\Port\StreamingHttpClient;
  * HTTP für eine Testkopie (App::$testCopy): Lesen geht, Ändern nicht. Eine Testkopie arbeitet mit den Zugangsdaten der
  * echten App; ohne diese Sperre änderte sie z. B. deren Ordner in Google Drive oder widerriefe deren Google-Zugang.
  *
- * Erlaubt sind GET und HEAD, dazu POST an die eine Adresse, über die Google einen Zugriffsschlüssel zum Lesen ausstellt.
+ * Erlaubt sind GET und HEAD, dazu POST an zwei Adressen: über die eine stellt Google einen Zugriffsschlüssel zum Lesen aus,
+ * an die andere ($statusUrl) gehen die Statusmeldungen, mit eigener Kennung und als Testsystem gekennzeichnet.
  */
 final class ReadOnlyHttpClient implements ExtendedHttpClient, StreamingHttpClient
 {
     private const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 
-    public function __construct(private readonly ExtendedHttpClient&StreamingHttpClient $http)
+    public function __construct(private readonly ExtendedHttpClient&StreamingHttpClient $http, private readonly string $statusUrl = '')
     {
     }
 
-    public static function allows(string $method, string $url): bool
+    private function allows(string $method, string $url): bool
     {
         $method = strtoupper($method);
-        return $method === 'GET' || $method === 'HEAD' || ($method === 'POST' && $url === self::TOKEN_URL);
+        return $method === 'GET' || $method === 'HEAD' || ($method === 'POST' && ($url === self::TOKEN_URL || ($this->statusUrl !== '' && $url === $this->statusUrl)));
     }
 
     public function request(string $method, string $url, array $headers = [], ?string $body = null, int $timeoutSeconds = 15, bool $followRedirects = true): array
     {
-        if (!self::allows($method, $url)) {
+        if (!$this->allows($method, $url)) {
             throw self::blocked();
         }
         return $this->http->request($method, $url, $headers, $body, $timeoutSeconds, $followRedirects);
@@ -38,7 +39,7 @@ final class ReadOnlyHttpClient implements ExtendedHttpClient, StreamingHttpClien
 
     public function requestAll(array $requests, int $timeoutSeconds = 15): array
     {
-        $allowed = array_filter($requests, static fn (array $r): bool => self::allows($r['method'], $r['url']));
+        $allowed = array_filter($requests, fn (array $r): bool => $this->allows($r['method'], $r['url']));
         $responses = $allowed !== [] ? $this->http->requestAll($allowed, $timeoutSeconds) : [];
         $out = [];
         foreach (array_keys($requests) as $key) {

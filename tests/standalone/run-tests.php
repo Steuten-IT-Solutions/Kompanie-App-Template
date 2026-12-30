@@ -1159,6 +1159,7 @@ try {
     $backup->import((string) json_encode($export));
     $kernel->db()->execute('DELETE FROM {login_attempts}');
     // Testkopie: Installation mit den Daten der echten App, die nichts nach außen schickt.
+    $app0Id = $kernel->app()->statusReporter()->installationId();
     $copyDir = $data . '-kopie';
     putenv("KOMPANIE_DATA_DIR=$copyDir");
     try {
@@ -1173,7 +1174,12 @@ try {
         $c->ok($copyApp->testCopy && $copyApp->settings->get('smtp_host') === 'smtp.example', 'Testkopie bleibt nach dem Einspielen einer Sicherung eine Testkopie');
         $c->ok(!$copyApp->mail()->configured() && !$copyApp->mailer()->check()['ok'], 'Testkopie verschickt keine E-Mails, obwohl der Mailserver eingetragen ist');
         $c->ok(!$copyApp->push()->supported(), 'Testkopie verschickt keine Benachrichtigungen');
-        $c->ok(!$copyApp->statusReporter()->enabled() && $copyApp->http instanceof \KompanieApp\Core\Infra\ReadOnlyHttpClient, 'Testkopie meldet nichts an die Betreuer und ändert nichts über HTTP');
+        $c->ok($copyApp->http instanceof \KompanieApp\Core\Infra\ReadOnlyHttpClient && !isset($copyApp->packageConfig['reportUrl']), 'Testkopie ändert nichts über HTTP und leitet keine Fehlermeldungen weiter');
+        $copyApp->settings->set(\KompanieApp\Core\Update\StatusReporter::SETTING, false);
+        $c->ok(!$copyApp->statusReporter()->enabled(), 'Testkopie ohne Zustimmung: keine Statusmeldungen');
+        $copyApp->settings->set(\KompanieApp\Core\Update\StatusReporter::SETTING, true);
+        $c->ok($copyApp->statusReporter()->enabled() && $copyApp->statusReporter()->payload()['test'] === true, 'Testkopie mit Zustimmung: Statusmeldungen, als Testsystem gekennzeichnet');
+        $c->ok($copyApp->statusReporter()->installationId() !== $app0Id, 'Testkopie hat eine eigene Installations-ID');
         // Schalter in den Einstellungen: steht in config.php und gilt ab der nächsten Anfrage
         $page = static function (string $route) use ($app, $copyHttp): string {
             $_GET = ['r' => $route];

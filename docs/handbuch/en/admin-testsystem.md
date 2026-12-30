@@ -14,6 +14,7 @@ While **This app is a test system** is on:
 
 - The app sends **no emails and no notifications**, to anyone. This also applies to **Forgot password** and the test email.
 - It still reads from Google Drive but **changes nothing there**. Backups to Google Drive pause as well.
+- **Status reports** to the people who look after the app continue if you agreed to them. There the app is marked as a test system. **Bug reports** stay in the test system and can’t be forwarded.
 - The **app icon** has a red “TEST” band, on the home screen and in the browser tab.
 - A note appears at the top of every page.
 

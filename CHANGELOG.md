@@ -42,7 +42,8 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 - **Schalter für Testsysteme**: Betreibt ihr eine zweite App zum Ausprobieren, macht ihr sie unter
   [Einstellungen → Testsystem](app:einstellungen/testsystem) zum Testsystem. Sie verschickt dann keine E-Mails und
   Benachrichtigungen, ändert nichts in Google Drive, und ihr App-Symbol trägt einen roten Streifen „TEST“. Eine eingespielte
-  Sicherung ändert den Schalter nicht. Es gibt ihn nur in der eigenständigen Version.
+  Sicherung ändert den Schalter nicht. Statusmeldungen an die Betreuer der App gehen weiter, wenn ihr ihnen zugestimmt habt,
+  dort steht die App dann als Testsystem. Es gibt den Schalter nur in der eigenständigen Version.
 - **Anfragen-Protokoll auch in der eigenständigen App**: Unter [Einstellungen → Zustand und Updates](app:einstellungen/zustand)
   lässt sich jetzt auch dort eine Woche lang aufzeichnen, welche Anfragen beim Webspace ankommen, mit Verbindung auch die von
   WordPress. Vorgabe ist aus.

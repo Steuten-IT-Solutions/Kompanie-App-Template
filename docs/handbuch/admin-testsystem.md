@@ -17,6 +17,7 @@ Ist **Diese App ist ein Testsystem** an, gilt:
 
 - Die App verschickt **keine E-Mails und keine Benachrichtigungen**, an niemanden. Das gilt auch für **Passwort vergessen** und die Testmail.
 - Sie liest weiter aus Google Drive, **ändert dort aber nichts**. Auch Sicherungen in Google Drive pausieren.
+- **Statusmeldungen** an die Betreuer der App gehen weiter, wenn ihr ihnen zugestimmt habt. Dort ist die App als Testsystem gekennzeichnet. **Fehlermeldungen** bleiben im Testsystem und lassen sich nicht weiterleiten.
 - Das **App-Symbol** trägt einen roten Streifen „TEST“, auf dem Startbildschirm und im Tab des Browsers.
 - Oben auf jeder Seite steht ein Hinweis.
 
