@@ -23,7 +23,7 @@ import { sources } from '../viewData';
 import { confirmAsk } from '../ask';
 import { UPDATE_ACCEPT, uploadUpdatePackage } from '../updateUpload';
 import { IconButton } from '../icons';
-import { serverBackupLabel, serverBackupUrl } from '../serverBackup';
+import { backupDownloadUrl, serverBackupLabel, serverBackupUrl } from '../serverBackup';
 import { localeTag, t } from '../i18n';
 import { contractText, maintenanceText } from '../wartungsabo';
 import AnfragenProtokoll from './AnfragenProtokoll';
@@ -810,6 +810,8 @@ function Datensicherung({
   const [passphrase, setPassphrase] = useState('');
   const [uploadShare, setUploadShare] = useState<number | null>(null);
   const [restoring, setRestoring] = useState(false);
+  /** Änderungsprotokoll mit in die Datei (für einen Umzug) */
+  const [changeLog, setChangeLog] = useState(false);
   /** Schon hochgeladene Datei: nach einem falschen Passwort nicht noch einmal hochladen */
   const uploaded = useRef<{ file: File; id: string } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -821,8 +823,7 @@ function Datensicherung({
     // verschlüsselt, außer auf ausdrücklichen Wunsch.
     if (config?.backupUrl) {
       const a = document.createElement('a');
-      const url = config.backupUrl;
-      a.href = encrypted && !plain ? `${url}${url.includes('?') ? '&' : '?'}verschluesselt=1` : url;
+      a.href = backupDownloadUrl(config.backupUrl, { encrypted: !!encrypted && !plain, changeLog });
       a.download = '';
       document.body.appendChild(a);
       a.click();
@@ -838,7 +839,7 @@ function Datensicherung({
     }
     setBusy(true);
     try {
-      const data = await api.backup();
+      const data = await api.backup(changeLog);
       const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -931,6 +932,10 @@ function Datensicherung({
           'Enthält Termine, Punkte, Kasse, Galerie-Verzeichnis, Dokumente, Abzeichen und Einstellungen, die Konten (Passwörter als Prüfwerte, aus denen sich einfache Passwörter erraten lassen) und Zugangsschlüssel. Die Datei bitte wie ein Passwort behandeln und nicht nur auf dem Server aufbewahren. Vor jedem Update sichert die App automatisch auf dem Server und, wenn die Sicherungen in Google Drive eingeschaltet sind, auch dort.',
         )}
       </p>
+      <label className="toggle">
+        <input type="checkbox" checked={changeLog} disabled={busy} onChange={(e) => setChangeLog(e.target.checked)} />
+        <span>{t('Änderungsprotokoll mitnehmen (nur für einen Umzug)')}</span>
+      </label>
       <div className="button-row single">
         <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void download()}>
           {encrypted

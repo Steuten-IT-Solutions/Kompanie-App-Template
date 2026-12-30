@@ -10719,6 +10719,11 @@ paths:
         dazu unter `files` die Dateien der Dokumente und Abzeichen als Base64 sowie die Push-Abos).
         Enthält Zugangsschlüssel – sicher aufbewahren.
       x-capability: manage_settings
+      parameters:
+        - name: change_log
+          in: query
+          description: 1 = mit Änderungsprotokoll (für einen Umzug); Wiederherstellen ersetzt dann auch das Protokoll
+          schema: { type: string, enum: ['1'] }
       responses:
         '200':
           description: Sicherung (mit Content-Disposition attachment)

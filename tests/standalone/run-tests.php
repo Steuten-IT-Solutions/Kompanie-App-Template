@@ -1101,6 +1101,28 @@ try {
     $kernel->db()->execute('DELETE FROM {push_subscriptions}');
     $kernel->db()->execute('DELETE FROM {settings} WHERE name = ?', [Backup::PUSH_SETTING]);
     $kernel->db()->execute('DELETE FROM {sessions}');
+    // Änderungsprotokoll: nur auf Wunsch in der Sicherung (Umzug), dann ersetzt es das vorhandene samt Schalter und Frist.
+    $log = new \KompanieApp\Core\Storage\ChangeLogRepository($kernel->db());
+    $logRow = static fn (string $label): array => ['at' => 1900000000, 'actor_id' => $anna, 'actor_name' => 'Anna', 'area' => 'app', 'type' => 'Test', 'item' => '1', 'label' => $label, 'action' => 'update', 'subject_user_id' => $max, 'personal' => true, 'changes' => [['f' => 'E-Mail', 'o' => 'alt', 'n' => 'neu', 'p' => 1]], 'batch' => 'b1', 'via' => 'KI'];
+    $log->clear();
+    $log->insert($logRow('Aus dem alten Protokoll'));
+    $kernel->app()->settings->set('change_log_days', 700);
+    $plain = $backup->export();
+    $c->ok(!isset($plain['tables']['change_log']) && !isset($plain['settings']['change_log_days']), 'Sicherung ohne Änderungsprotokoll und seine Frist');
+    $moving = $backup->withChangeLog()->export();
+    $c->ok(count($moving['tables']['change_log'] ?? []) === 1 && ($moving['settings']['change_log_days'] ?? null) === 700 && !isset($backup->export()['tables']['change_log']), 'Für den Umzug: Sicherung mit Änderungsprotokoll und Frist');
+    $wanted = $log->of('subject_user_id', $max);
+    $log->clear();
+    $log->insert($logRow('Neue Installation'));
+    $kernel->app()->settings->set('change_log_days', 30);
+    $kernel->app()->settings->set('change_log', 'off');
+    $backup->import((string) json_encode($plain));
+    $c->ok(array_column($log->of('subject_user_id', $max), 'label') === ['Neue Installation'] && $kernel->app()->settings->fresh('change_log_days') === 30, 'Wiederherstellen ohne Änderungsprotokoll lässt das vorhandene stehen');
+    $backup->import((string) json_encode($moving));
+    $c->ok($log->of('subject_user_id', $max) === $wanted && $kernel->app()->settings->fresh('change_log_days') === 700 && $kernel->app()->settings->fresh('change_log') !== 'off', 'Wiederherstellen mit Änderungsprotokoll: alle Einträge, Frist und Schalter der Sicherung');
+    $log->clear();
+    $kernel->db()->execute('DELETE FROM {settings} WHERE name = ?', ['change_log_days']);
+    $kernel->db()->execute('DELETE FROM {sessions}');
     $noAdmin = $export;
     $noAdmin['tables']['users'] = array_values(array_filter($export['tables']['users'], static fn ($u) => $u['level'] !== 'admin'));
     try {

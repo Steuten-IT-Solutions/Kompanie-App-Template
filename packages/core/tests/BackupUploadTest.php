@@ -72,6 +72,11 @@ final class BackupUploadTest extends TestCase
             {
             }
 
+            public function withChangeLog(): static
+            {
+                return $this;
+            }
+
             public function canImport(): bool
             {
                 return false;

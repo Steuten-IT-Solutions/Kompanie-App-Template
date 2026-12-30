@@ -1417,7 +1417,7 @@ export const api = {
     request<{ installed: string }>('POST', '/admin/update/rollback', { version, without_drive: withoutDrive }),
   updateOptions: (data: { auto?: boolean; channel?: 'stable' | 'early'; status_reports?: boolean }) =>
     request<UpdateStatus>('PATCH', '/admin/update', data),
-  backup: () => request<Record<string, unknown>>('GET', '/admin/backup'),
+  backup: (changeLog = false) => request<Record<string, unknown>>('GET', `/admin/backup${changeLog ? '?change_log=1' : ''}`),
   /** Auskunft nach Art. 15 DSGVO: alle eigenen Daten bzw. die einer Person (create_users), als JSON */
   myData: () => request<unknown>('GET', '/me/data'),
   memberData: (id: number) => request<unknown>('GET', `/members/${id}/data`),

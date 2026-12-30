@@ -3432,6 +3432,7 @@
   "Sicherung heruntergeladen": "Backup downloaded",
   "Sicherung herunterladen": "Download backup",
   "Sicherung in Google Drive abgelegt": "Backup saved to Google Drive",
+  "Änderungsprotokoll mitnehmen (nur für einen Umzug)": "Take the change log along (only for a move)",
   "Sicherung unverschlüsselt herunterladen": "Download backup unencrypted",
   "Sicherung verschlüsselt herunterladen": "Download backup encrypted",
   "Sicherung vor dem Update vom {when}": "Backup before the update on {when}",

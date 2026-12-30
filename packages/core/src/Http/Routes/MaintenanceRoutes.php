@@ -127,9 +127,9 @@ trait MaintenanceRoutes
                 $a->scheduleTasks();
                 return $a->updates()->status();
             }, null, $denySettings),
-            new Route('GET', '/admin/backup', Cap::ManageSettings, function () use ($a) {
+            new Route('GET', '/admin/backup', Cap::ManageSettings, function (Request $r) use ($a) {
                 $backup = $a->backup ?? throw new ApiError(404, 'not_available', I18n::t('Die Datensicherung gibt es in dieser Installation nicht.'));
-                $data = $backup->export();
+                $data = ($r->queryFlag('change_log') ? $backup->withChangeLog() : $backup)->export();
                 $a->settings->set(StatusService::BACKUP_SETTING, $a->time()->timestamp());
                 $name = 'sicherung-' . $a->time()->format($a->time()->timestamp(), 'Y-m-d') . '.json';
                 return Response::attachment($data, $name);

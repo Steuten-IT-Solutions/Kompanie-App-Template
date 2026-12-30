@@ -19,6 +19,12 @@ interface BackupProvider
      */
     public function exportTo($out): void;
 
+    /**
+     * Dieselbe Datensicherung mit dem Änderungsprotokoll (Storage\Backup::MOVE_TABLES) für einen Umzug. Von selbst ist es
+     * nie dabei: Eine aufbewahrte Sicherung brächte sonst Werte zurück, die inzwischen gelöscht sind.
+     */
+    public function withChangeLog(): static;
+
     /** Ersetzt alle Daten durch die Sicherung. @throws \RuntimeException mit verständlicher Meldung */
     public function import(string $json): void;
 

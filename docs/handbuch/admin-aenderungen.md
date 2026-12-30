@@ -51,7 +51,7 @@ Nicht aufgezeichnet werden das Anmelden, Abstimmungen in Umfragen, Benachrichtig
 - Passwörter, Zugangsdaten und Schlüssel kommen nie ins Protokoll, bei Fotos, Logos, Abzeichen und Dateien nur, dass sie geändert wurden.
 - Bei Seiten, News und Nachrichten am Brett steht der Inhalt als reiner Text da. Lange Werte werden gekürzt.
 - Wird ein Konto gelöscht, verlieren die Einträge über diese Person ihre Werte. Es bleibt z. B. **Mitglied „Max Muster“ gelöscht** mit dem Namen dessen, der gelöscht hat. Was die Person selbst geändert hat, bleibt mit ihrem Namen bis zum Ende der Frist.
-- Die Einträge bleiben auf eurem Server und kommen nicht in die Datensicherung. In der Auskunft über eine Person (**Meine Daten**) stehen die Einträge über sie mit Werten und die Einträge, die sie gemacht hat, ohne Werte.
+- Die Einträge bleiben auf eurem Server und kommen nicht in die Datensicherung, außer du nimmst sie für einen Umzug mit. In der Auskunft über eine Person (**Meine Daten**) stehen die Einträge über sie mit Werten und die Einträge, die sie gemacht hat, ohne Werte.
 - Andere Plugins, die direkt in die Datenbank schreiben, gehen an der App vorbei; das steht nicht im Protokoll.
 - Schaust du dir die App gerade als andere Rolle an, kannst du nichts ändern, also entsteht auch kein Eintrag.
 - Sehen dürfen das Protokoll {rolle.admin}s und alle, deren Rolle das Recht **Änderungen ansehen** hat.
