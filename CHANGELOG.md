@@ -58,6 +58,8 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 - **Große Sicherungen lassen sich wieder einspielen**: _Sicherung wiederherstellen_ unter
   [Einstellungen → Datensicherung](app:einstellungen/datensicherung) brach auf manchem Webspace mit „Fehler 413“ ab, weil die
   Datei zu groß für eine Anfrage war. Die App lädt sie jetzt in kleinen Stücken hoch und zeigt den Fortschritt.
+- **Kurze Hinweise bleiben lange genug stehen**: Kamen zwei Hinweise wie „Nachricht geändert“ kurz nacheinander,
+  verschwand der zweite manchmal sofort wieder.
 
 ### Sicherheit
 
