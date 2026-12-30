@@ -243,6 +243,18 @@ pub "$SHA3" > /dev/null
 pub "$SHA2" > /dev/null
 [ -d "$T/releases/v$CORE.4" ] && ok "Revert auf einen früheren Stand wird neu veröffentlicht" || fail "Revert nicht veröffentlicht"
 
+# Gleiche Nummern bei allen Kompanien: Liste einer anderen Kompanie, die zwei Nummern weiter ist
+mkdir -p "$T/others"
+next() { php scripts/updates.php --list="$T/pages/updates.json" --next-version="$CORE" --core-code="$1" --others="$T/others" 2> "$T/next.err"; }
+pages
+[ "$(next neu)" = "$CORE.5" ] && ok "Ohne andere Listen: nächste eigene Nummer" || fail "Nummer ohne andere Listen: $(next neu)"
+php scripts/package.php --config=config/kompanie.example.json --version="$CORE.6" --out="$T/r6" --kompanie=org/andere --require-signature --trust-signing-key > /dev/null
+php scripts/updates.php --list="$T/others/andere.json" --add="$T/r6/release.json" --base-url="$BASE/v$CORE.6/" > /dev/null
+[ "$(next neu)" = "$CORE.7" ] && [ "$(next "$(php scripts/package.php --code-hash)")" = "$CORE.6" ] \
+  && ok "Neuer Code: eins mehr als die höchste Nummer aller; gleicher Code: dieselbe Nummer" || fail "Nummer mit anderen Listen: $(next neu)"
+cp "$T/bad.json" "$T/others/andere.json"
+[ "$(next neu)" = "$CORE.5" ] && grep -q '::warning::.*andere.json' "$T/next.err" && ok "Manipulierte Liste einer anderen Kompanie zählt nicht mit (Warnung)" || fail "Manipulierte andere Liste: $(next neu)"
+
 # Manipuliertes theme.css (z. B. aus einem kompromittierten Build) kommt nicht in die Download-Seite
 cp -r "$T/checked/brand" "$T/brand-boese"
 printf '</style><script>alert(1)</script>\n' >> "$T/brand-boese/theme.css"
