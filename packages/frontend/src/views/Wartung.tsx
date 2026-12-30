@@ -14,7 +14,8 @@ import {
   type UpdateStatus,
   type UpdateStep,
 } from '../api';
-import { filePayload, isEncryptedFile } from '../backupFile';
+import { isEncryptedFile } from '../backupFile';
+import { uploadInChunks } from '../chunkUpload';
 import { uploadStatsText } from '../backupUploadStats';
 import brand from '../generated/brand';
 import { ErrorBox, Loading, useAsync } from '../ui';
@@ -22,7 +23,7 @@ import { sources } from '../viewData';
 import { confirmAsk } from '../ask';
 import { UPDATE_ACCEPT, uploadUpdatePackage } from '../updateUpload';
 import { IconButton } from '../icons';
-import { serverBackupLabel, serverBackupUrl } from '../serverBackup';
+import { backupDownloadUrl, serverBackupLabel, serverBackupUrl } from '../serverBackup';
 import { localeTag, t } from '../i18n';
 import { contractText, maintenanceText } from '../wartungsabo';
 import AnfragenProtokoll from './AnfragenProtokoll';
@@ -807,6 +808,12 @@ function Datensicherung({
   // Verschlüsselte Datei zum Wiederherstellen: wartet auf das Passwort für Sicherungen.
   const [pending, setPending] = useState<File | null>(null);
   const [passphrase, setPassphrase] = useState('');
+  const [uploadShare, setUploadShare] = useState<number | null>(null);
+  const [restoring, setRestoring] = useState(false);
+  /** Änderungsprotokoll mit in die Datei (für einen Umzug) */
+  const [changeLog, setChangeLog] = useState(false);
+  /** Schon hochgeladene Datei: nach einem falschen Passwort nicht noch einmal hochladen */
+  const uploaded = useRef<{ file: File; id: string } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   async function download(plain = false) {
@@ -816,8 +823,7 @@ function Datensicherung({
     // verschlüsselt, außer auf ausdrücklichen Wunsch.
     if (config?.backupUrl) {
       const a = document.createElement('a');
-      const url = config.backupUrl;
-      a.href = encrypted && !plain ? `${url}${url.includes('?') ? '&' : '?'}verschluesselt=1` : url;
+      a.href = backupDownloadUrl(config.backupUrl, { encrypted: !!encrypted && !plain, changeLog });
       a.download = '';
       document.body.appendChild(a);
       a.click();
@@ -833,7 +839,7 @@ function Datensicherung({
     }
     setBusy(true);
     try {
-      const data = await api.backup();
+      const data = await api.backup(changeLog);
       const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -873,20 +879,50 @@ function Datensicherung({
     await send(file, false);
   }
 
+  /** Hochgeladene Datei löschen, wenn sie nicht (mehr) gebraucht wird: Sie enthält alle Daten. */
+  function discardUpload() {
+    const id = uploaded.current?.id;
+    uploaded.current = null;
+    if (id) void api.cancelBackupUpload(id).catch(() => undefined);
+  }
+
   async function send(file: File, encrypted: boolean, pass?: string) {
     setBusy(true);
+    setRestoring(true);
     setError(null);
     try {
-      await api.restoreBackup(await filePayload(file, encrypted), pass);
+      // In Stücken: Viele Webserver nehmen eine ganze Sicherung nicht in einer Anfrage an (413). Nach einem falschen
+      // Passwort liegt die Datei noch auf dem Server.
+      if (uploaded.current?.file !== file) {
+        discardUpload();
+        try {
+          const id = await uploadInChunks(
+            file,
+            { start: api.startBackupUpload, chunk: api.backupUploadChunk, cancel: api.cancelBackupUpload },
+            setUploadShare,
+          );
+          uploaded.current = { file, id };
+        } finally {
+          setUploadShare(null);
+        }
+      }
+      await api.restoreBackup(uploaded.current!.id, pass);
+      uploaded.current = null;
       setPending(null);
       onToast(t('Sicherung wiederhergestellt'));
       setTimeout(() => window.location.reload(), 1500);
     } catch (err) {
+      if (!encrypted) discardUpload();
+      else if (err instanceof ApiError && err.status === 404) uploaded.current = null; // Sitzung abgelaufen: neu hochladen
       setError((err as Error).message);
     } finally {
       setBusy(false);
+      setRestoring(false);
     }
   }
+
+  const progress =
+    uploadShare !== null ? t('Wird hochgeladen … {percent} %', { percent: Math.round(uploadShare * 100) }) : t('Stellt wieder her …');
 
   return (
     <section className="card settings-section" aria-labelledby="backup-title">
@@ -896,6 +932,10 @@ function Datensicherung({
           'Enthält Termine, Punkte, Kasse, Galerie-Verzeichnis, Dokumente, Abzeichen und Einstellungen, die Konten (Passwörter als Prüfwerte, aus denen sich einfache Passwörter erraten lassen) und Zugangsschlüssel. Die Datei bitte wie ein Passwort behandeln und nicht nur auf dem Server aufbewahren. Vor jedem Update sichert die App automatisch auf dem Server und, wenn die Sicherungen in Google Drive eingeschaltet sind, auch dort.',
         )}
       </p>
+      <label className="toggle">
+        <input type="checkbox" checked={changeLog} disabled={busy} onChange={(e) => setChangeLog(e.target.checked)} />
+        <span>{t('Änderungsprotokoll mitnehmen (nur für einen Umzug)')}</span>
+      </label>
       <div className="button-row single">
         <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void download()}>
           {encrypted
@@ -913,6 +953,11 @@ function Datensicherung({
           {t('Sicherung wiederherstellen …')}
         </button>
       </div>
+      {restoring && (
+        <p className="small" role="status">
+          {progress}
+        </p>
+      )}
       {unverified && (
         <p className="small">
           {t(
@@ -946,7 +991,7 @@ function Datensicherung({
             <button type="submit" className="btn btn-primary" disabled={busy || passphrase === ''}>
               {busy ? t('Stellt wieder her …') : t('Wiederherstellen')}
             </button>
-            <button type="button" className="btn btn-link" disabled={busy} onClick={() => setPending(null)}>
+            <button type="button" className="btn btn-link" disabled={busy} onClick={() => (discardUpload(), setPending(null))}>
               {t('Abbrechen')}
             </button>
           </div>

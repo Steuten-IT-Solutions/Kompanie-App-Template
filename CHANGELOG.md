@@ -32,7 +32,7 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 - **Umzug von WordPress in die eigenständige Version**: Die eigenständige Version spielt unter
   [Einstellungen → Datensicherung](app:einstellungen/datensicherung) jetzt auch eine Sicherung der WordPress-Version ein. Alle Benutzer
   von WordPress werden zu Konten der App und melden sich mit ihrem bisherigen Benutzernamen und Passwort an; Rollen und
-  Daten bleiben erhalten. Der Installer richtet die App dafür auf Wunsch auch in einem eigenen Ordner neben WordPress ein,
+  Daten bleiben erhalten, auf Wunsch auch das Änderungsprotokoll (Häkchen beim Herunterladen der Sicherung). Der Installer richtet die App dafür auf Wunsch auch in einem eigenen Ordner neben WordPress ein,
   auch als **Testkopie**: Sie verschickt keine E-Mails und Benachrichtigungen und ändert nichts in Google Drive.
   Sie bekommt die neueste Version, auch eine Vorabversion.
 - **Eigenständige App mit WordPress verbinden**: Ein kleines Plugin verbindet eine WordPress-Webseite mit der eigenständigen
@@ -52,6 +52,9 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 - **Einrichtungsassistent zeigt nur noch den aktuellen Schritt**: Der Abschnitt „Google-Zugang“ blieb bei der ersten
   Einrichtung auch in allen späteren Schritten stehen.
+- **Große Sicherungen lassen sich wieder einspielen**: _Sicherung wiederherstellen_ unter
+  [Einstellungen → Datensicherung](app:einstellungen/datensicherung) brach auf manchem Webspace mit „Fehler 413“ ab, weil die
+  Datei zu groß für eine Anfrage war. Die App lädt sie jetzt in kleinen Stücken hoch und zeigt den Fortschritt.
 
 ### Sicherheit
 

@@ -1417,7 +1417,7 @@ export const api = {
     request<{ installed: string }>('POST', '/admin/update/rollback', { version, without_drive: withoutDrive }),
   updateOptions: (data: { auto?: boolean; channel?: 'stable' | 'early'; status_reports?: boolean }) =>
     request<UpdateStatus>('PATCH', '/admin/update', data),
-  backup: () => request<Record<string, unknown>>('GET', '/admin/backup'),
+  backup: (changeLog = false) => request<Record<string, unknown>>('GET', `/admin/backup${changeLog ? '?change_log=1' : ''}`),
   /** Auskunft nach Art. 15 DSGVO: alle eigenen Daten bzw. die einer Person (create_users), als JSON */
   myData: () => request<unknown>('GET', '/me/data'),
   memberData: (id: number) => request<unknown>('GET', `/members/${id}/data`),
@@ -1425,9 +1425,15 @@ export const api = {
   formerRetention: () => request<FormerRetention>('GET', '/admin/former/retention'),
   /** preview: nur zeigen, wen die Frist beim nächsten Lauf löscht, ohne zu speichern */
   setFormerRetention: (data: { years: number; preview?: boolean }) => request<FormerRetention>('PUT', '/admin/former/retention', data),
-  /** Inhalt aus filePayload() (backupFile.ts); verschlüsselte Sicherungen mit dem Passwort für Sicherungen */
-  restoreBackup: (payload: { backup: string } | { backup_base64: string }, passphrase?: string) =>
-    request<{ restored: boolean }>('POST', '/admin/backup', { ...payload, ...(passphrase ? { passphrase } : {}), confirm: true }),
+  // Sicherung zum Wiederherstellen in Stücken hochladen (chunkUpload.ts), dann mit restoreBackup einspielen
+  startBackupUpload: (size: number) =>
+    request<{ id: string; chunk_size: number; max_bytes: number }>('POST', '/admin/backup/upload', { size }),
+  backupUploadChunk: (upload: string, offset: number, data: string) =>
+    request<{ received: number }>('POST', '/admin/backup/upload/chunk', { upload, offset, data }),
+  cancelBackupUpload: (upload: string) => request<{ cancelled: boolean }>('POST', '/admin/backup/upload/cancel', { upload }),
+  /** upload: Kennung der hochgeladenen Datei; verschlüsselte Sicherungen mit dem Passwort für Sicherungen */
+  restoreBackup: (upload: string, passphrase?: string) =>
+    request<{ restored: boolean }>('POST', '/admin/backup', { upload, ...(passphrase ? { passphrase } : {}), confirm: true }),
   backupEncryption: () => request<BackupEncryptionStatus>('GET', '/admin/backup/encryption'),
   setBackupEncryption: (passphrase: string, passphrase_confirm: string) =>
     request<BackupEncryptionStatus>('PUT', '/admin/backup/encryption', { passphrase, passphrase_confirm }),

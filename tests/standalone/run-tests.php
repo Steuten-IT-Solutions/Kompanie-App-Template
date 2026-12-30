@@ -1101,6 +1101,28 @@ try {
     $kernel->db()->execute('DELETE FROM {push_subscriptions}');
     $kernel->db()->execute('DELETE FROM {settings} WHERE name = ?', [Backup::PUSH_SETTING]);
     $kernel->db()->execute('DELETE FROM {sessions}');
+    // Änderungsprotokoll: nur auf Wunsch in der Sicherung (Umzug), dann ersetzt es das vorhandene samt Schalter und Frist.
+    $log = new \KompanieApp\Core\Storage\ChangeLogRepository($kernel->db());
+    $logRow = static fn (string $label): array => ['at' => 1900000000, 'actor_id' => $anna, 'actor_name' => 'Anna', 'area' => 'app', 'type' => 'Test', 'item' => '1', 'label' => $label, 'action' => 'update', 'subject_user_id' => $max, 'personal' => true, 'changes' => [['f' => 'E-Mail', 'o' => 'alt', 'n' => 'neu', 'p' => 1]], 'batch' => 'b1', 'via' => 'KI'];
+    $log->clear();
+    $log->insert($logRow('Aus dem alten Protokoll'));
+    $kernel->app()->settings->set('change_log_days', 700);
+    $plain = $backup->export();
+    $c->ok(!isset($plain['tables']['change_log']) && !isset($plain['settings']['change_log_days']), 'Sicherung ohne Änderungsprotokoll und seine Frist');
+    $moving = $backup->withChangeLog()->export();
+    $c->ok(count($moving['tables']['change_log'] ?? []) === 1 && ($moving['settings']['change_log_days'] ?? null) === 700 && !isset($backup->export()['tables']['change_log']), 'Für den Umzug: Sicherung mit Änderungsprotokoll und Frist');
+    $wanted = $log->of('subject_user_id', $max);
+    $log->clear();
+    $log->insert($logRow('Neue Installation'));
+    $kernel->app()->settings->set('change_log_days', 30);
+    $kernel->app()->settings->set('change_log', 'off');
+    $backup->import((string) json_encode($plain));
+    $c->ok(array_column($log->of('subject_user_id', $max), 'label') === ['Neue Installation'] && $kernel->app()->settings->fresh('change_log_days') === 30, 'Wiederherstellen ohne Änderungsprotokoll lässt das vorhandene stehen');
+    $backup->import((string) json_encode($moving));
+    $c->ok($log->of('subject_user_id', $max) === $wanted && $kernel->app()->settings->fresh('change_log_days') === 700 && $kernel->app()->settings->fresh('change_log') !== 'off', 'Wiederherstellen mit Änderungsprotokoll: alle Einträge, Frist und Schalter der Sicherung');
+    $log->clear();
+    $kernel->db()->execute('DELETE FROM {settings} WHERE name = ?', ['change_log_days']);
+    $kernel->db()->execute('DELETE FROM {sessions}');
     $noAdmin = $export;
     $noAdmin['tables']['users'] = array_values(array_filter($export['tables']['users'], static fn ($u) => $u['level'] !== 'admin'));
     try {
@@ -1247,6 +1269,42 @@ try {
     $c->ok($d->request('POST', '/admin/backup', ['backup_base64' => base64_encode($raw), 'confirm' => true, 'passphrase' => 'falsch'])[0] === 400, 'Falsches Passwort → 400');
     [$s, $r] = $d->request('POST', '/admin/backup', ['backup_base64' => base64_encode($raw), 'confirm' => true, 'passphrase' => $pass]);
     $c->ok($s === 200 && (int) $kernel->db()->scalar("SELECT COUNT(*) FROM {events} WHERE title = 'Sicherungstest'") === 1, 'Verschlüsselte Sicherung mit Passwort wiederhergestellt');
+    // In Stücken hochgeladen (so macht es die App; viele Webserver lehnen eine große Anfrage mit 413 ab)
+    $sendUp = static function (string $bytes) use ($d): string {
+        [, $up] = $d->request('POST', '/admin/backup/upload', ['size' => strlen($bytes)]);
+        $step = max(1, (int) ceil(strlen($bytes) / 3));
+        foreach (str_split($bytes, $step) as $i => $part) {
+            $d->request('POST', '/admin/backup/upload/chunk', ['upload' => $up['id'] ?? '', 'offset' => $i * $step, 'data' => base64_encode($part)]);
+        }
+        return (string) ($up['id'] ?? '');
+    };
+    $gone = static fn (): bool => (int) $kernel->db()->scalar("SELECT COUNT(*) FROM {events} WHERE title = 'Sicherungstest'") === 0;
+    $dropEvent = static fn () => $d->request('DELETE', '/events/' . (int) $kernel->db()->scalar("SELECT id FROM {events} WHERE title = 'Sicherungstest'"));
+    $upDir = $data . '/files/' . \KompanieApp\Core\Domain\BackupRestoreUpload::DIR;
+    $d->forgetSessions();
+    $d->actAs($anna);
+    $dropEvent();
+    $id = $sendUp($raw);
+    $c->ok(count(glob($upDir . '/*.backup') ?: []) === 1 && ($d->request('POST', '/admin/backup', ['upload' => $id, 'confirm' => true])[1]['code'] ?? '') === 'passphrase_required', 'In Stücken hochgeladen: ohne Passwort → passphrase_required');
+    $c->ok($d->request('POST', '/admin/backup', ['upload' => $id, 'confirm' => true, 'passphrase' => 'falsch'])[0] === 400 && $gone(), 'In Stücken: falsches Passwort → 400, Datei bleibt für den nächsten Versuch');
+    $c->ok($d->request('POST', '/admin/backup', ['upload' => $id, 'passphrase' => $pass])[0] === 400 && $gone(), 'In Stücken: ohne Bestätigung → 400');
+    $c->ok($d->request('POST', '/admin/backup', ['upload' => $id, 'confirm' => true, 'passphrase' => $pass])[0] === 200 && !$gone(), 'In Stücken: verschlüsselte Sicherung wiederhergestellt');
+    $c->ok((glob($upDir . '/*.{backup,json}', GLOB_BRACE) ?: []) === [], 'Hochgeladene Datei danach gelöscht');
+    foreach (['JSON' => (string) json_encode($dl), 'gepackt (.json.gz)' => (string) gzencode((string) json_encode($dl))] as $kind => $bytes) {
+        $d->forgetSessions();
+        $d->actAs($anna);
+        $dropEvent();
+        $wasGone = $gone();
+        $c->ok($d->request('POST', '/admin/backup', ['upload' => $sendUp($bytes), 'confirm' => true])[0] === 200 && $wasGone && !$gone(), "In Stücken: Sicherung als $kind wiederhergestellt");
+    }
+    $d->forgetSessions();
+    $d->actAs($anna);
+    $id = $sendUp('keine Sicherung');
+    $c->ok($d->request('POST', '/admin/backup', ['upload' => $id, 'confirm' => true])[0] === 400 && !$gone(), 'In Stücken: andere Datei abgelehnt');
+    $c->ok($d->request('POST', '/admin/backup/upload/cancel', ['upload' => $id])[0] === 200 && (glob($upDir . '/*.{backup,json}', GLOB_BRACE) ?: []) === [], 'Hochladen abgebrochen: Datei gelöscht');
+    $d->actAs($max);
+    $c->ok($d->request('POST', '/admin/backup/upload', ['size' => 10])[0] === 403, 'Mitglied darf keine Sicherung hochladen');
+    $d->actAs($anna);
     $c->ok(is_array($kernel->app()->settings->fresh(\KompanieApp\Core\Storage\BackupCrypto::SETTING)), 'Passwort für Sicherungen bleibt nach dem Wiederherstellen eingerichtet (gehört zur Installation)');
     // Kommandozeile: verschlüsselt exportieren (keine Reste daneben), nur mit dem Passwort importieren.
     $cli = static function (string ...$args) use ($app, $data): array {

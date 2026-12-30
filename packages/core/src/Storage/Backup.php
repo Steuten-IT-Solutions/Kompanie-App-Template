@@ -40,6 +40,9 @@ use KompanieApp\Core\Storage\Sql\Schema;
  * nicht in Sicherungen weiterleben.
  * Auch nicht die Zugänge für KI-Assistenten (access_tokens): Sie gehören zu dieser Installation und werden nach einem
  * Wiederherstellen neu freigegeben.
+ * Auch nicht das Änderungsprotokoll (change_log): Es enthält Werte, die beim Löschen eines Kontos und nach der Frist
+ * wegfallen. Nur auf ausdrücklichen Wunsch beim Herunterladen, für einen Umzug, kommt es mit (MOVE_TABLES,
+ * BackupProvider::withChangeLog()); Wiederherstellen ersetzt dann auch das Protokoll, sonst bleibt das vorhandene.
  * Die Kopie vergangener Termine aus Google/iCal für das Kalender-Abo (calendar_archive, Issue #571) ist enthalten: Google
  * und iCal liefern sie nicht mehr, nach einem Umzug fehlten sie sonst im Abo. Eine ältere Sicherung ohne diese Tabelle
  * lässt die vorhandene Kopie stehen (KEEP_IF_MISSING).
@@ -94,7 +97,10 @@ final class Backup
      * Tabellen, die beim Wiederherstellen nur geleert werden, wenn die Sicherung sie enthält: Push-Abos waren früher nicht
      * in Sicherungen; eine ältere Sicherung soll die Geräte nicht abmelden (der Schlüssel bleibt dann ebenfalls).
      */
-    public const KEEP_IF_MISSING = ['push_subscriptions', 'calendar_archive'];
+    public const KEEP_IF_MISSING = ['push_subscriptions', 'calendar_archive', ...self::MOVE_TABLES];
+    /** Nur auf Wunsch in der Sicherung (Umzug): Änderungsprotokoll mit seinem Schalter und seiner Frist (sonst LOCAL_SETTINGS). */
+    public const MOVE_TABLES = ['change_log'];
+    public const MOVE_SETTINGS = ['change_log', 'change_log_days'];
     /** Tabelle und Einstellung, die nur zu einer Sicherung derselben Adresse passen (pushBelongsHere()). */
     public const PUSH_TABLE = 'push_subscriptions';
     public const PUSH_SETTING = 'push_vapid';
@@ -124,6 +130,18 @@ final class Backup
             $out[$t] = $this->db->select('SELECT * FROM {' . $t . '} ORDER BY 1');
         }
         return $out;
+    }
+
+    /**
+     * Welche Einstellungen eine Sicherung auslässt: mit Änderungsprotokoll (MOVE_TABLES) gehören sein Schalter und seine
+     * Frist dazu, sonst löschte die Vorgabe der neuen Installation ältere Einträge.
+     *
+     * @param list<string> $skip
+     * @return list<string>
+     */
+    public static function skipSettings(array $skip, bool $withChangeLog): array
+    {
+        return $withChangeLog ? array_values(array_diff($skip, self::MOVE_SETTINGS)) : $skip;
     }
 
     /**

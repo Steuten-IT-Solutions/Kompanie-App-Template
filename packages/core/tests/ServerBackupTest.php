@@ -64,6 +64,11 @@ final class ServerBackupTest extends TestCase
                 $this->holder->imported = $json;
             }
 
+            public function withChangeLog(): static
+            {
+                return $this;
+            }
+
             public function canImport(): bool
             {
                 return true;

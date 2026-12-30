@@ -1299,6 +1299,14 @@ update_option(KompanieApp\WordPress\WpSettings::PREFIX . 'kp_test_opt', 'nachher
 $backup->import($streamed);
 $c->ok((int) $app->db->scalar('SELECT COUNT(*) FROM {events} WHERE title = ?', ['Aus der Sicherung']) === 1, 'Wiederherstellen bringt die Termine zurück');
 $c->ok(get_option(KompanieApp\WordPress\WpSettings::PREFIX . 'kp_test_opt') === 'vorher' && get_option(KompanieApp\WordPress\WpSettings::PREFIX . 'update_state') === ['serial' => 5], 'Einstellungen zurück, Update-Zustand bleibt');
+// Änderungsprotokoll nur auf Wunsch (Umzug in die eigenständige Version)
+$logId = $app->db->insert('change_log', ['at' => 1900000000, 'actor_id' => $admin, 'actor_name' => 'Admin', 'area' => 'app', 'type' => 'Test', 'item' => '1', 'label' => 'Für den Umzug', 'action' => 'update', 'subject_user_id' => null, 'personal' => 0, 'changes' => '[]', 'batch' => '', 'via' => '']);
+$moving = $backup->withChangeLog()->export();
+$c->ok(!isset($data['tables']['change_log']) && in_array('Für den Umzug', array_column($moving['tables']['change_log'] ?? [], 'label'), true), 'Änderungsprotokoll nur mit withChangeLog in der Sicherung');
+$app->db->execute('DELETE FROM {change_log} WHERE id = ?', [$logId]);
+$backup->import((string) json_encode($moving));
+$c->ok($app->db->scalar('SELECT label FROM {change_log} WHERE id = ?', [$logId]) === 'Für den Umzug', 'Wiederherstellen bringt das mitgenommene Änderungsprotokoll zurück');
+$app->db->execute('DELETE FROM {change_log} WHERE id = ?', [$logId]);
 $fremd = $data;
 $fremd['site'] = 'andere-website.example';
 try {

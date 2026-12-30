@@ -52,7 +52,7 @@ function ki_page($title, $body)
         . 'body{margin:0;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:#f4f5f3;color:#1b1d21}'
         . 'header{background:' . $color . ';color:#fff;padding:22px 16px}header h1{margin:0 auto;max-width:720px;font-size:1.4rem}'
         . 'main{max-width:720px;margin:0 auto;padding:20px 16px 40px}.card{background:#fff;border:1px solid #dcdfd9;border-radius:12px;padding:18px 20px;margin:0 0 16px}'
-        . 'h2{font-size:1.15rem;margin:0 0 10px}label{display:block;margin:12px 0 4px;font-weight:600}input,select{width:100%;box-sizing:border-box;padding:10px;border:1px solid #b9beb6;border-radius:8px;font:inherit}'
+        . 'h2{font-size:1.15rem;margin:0 0 10px}label{display:block;margin:12px 0 4px;font-weight:600}input,select{width:100%;box-sizing:border-box;padding:10px;border:1px solid #b9beb6;border-radius:8px;font:inherit}input[type=checkbox]{width:18px;height:18px;margin:0 8px 0 0;vertical-align:-3px}'
         . '.btn{display:inline-block;margin-top:16px;background:' . $color . ';color:#fff;border:0;border-radius:9px;padding:12px 20px;font:inherit;font-weight:700;cursor:pointer;text-decoration:none}'
         . '.ok{color:#1f6b3a}.bad{color:#a3301a;font-weight:600}.hint{color:#5d6168;font-size:.92rem}ul.checks{list-style:none;padding:0;margin:0}ul.checks li{padding:6px 0;border-bottom:1px solid #eceee9}'
         . '.error{background:#fbe9e4;border:1px solid #e9b7a8;color:#7a2412;border-radius:10px;padding:12px 14px;margin:0 0 16px}details{margin-top:12px}code{background:#eceee9;padding:1px 5px;border-radius:4px}'
@@ -710,5 +710,5 @@ ki_page('Installation', ($err !== '' ? '<div class="error">' . ki_h($err) . '</d
         . '<label for="db_user">Benutzer</label><input id="db_user" name="db_user" value="' . ki_h(ki_post('db_user')) . '">'
         . '<label for="db_pass">Passwort</label><input id="db_pass" name="db_pass" type="password"></details>'
         . '<p><label><input type="checkbox" name="test_copy" value="1"' . (ki_post('test_copy') === '1' ? ' checked' : '') . '> Nur eine Testkopie</label></p>'
-        . '<p class="hint">Zum Ausprobieren mit einer Sicherung der echten App: Die Testkopie verschickt keine E-Mails und keine Benachrichtigungen und ändert nichts in Google Drive. Sie bekommt die neueste Version, auch wenn die noch nicht für alle freigegeben ist. Das lässt sich später nicht umstellen; für die echte App neu installieren.</p>'
+        . '<p class="hint">Zum Ausprobieren mit einer Sicherung der echten App: Die Testkopie verschickt keine E-Mails und keine Benachrichtigungen und ändert nichts in Google Drive. Sie bekommt die neueste Version, auch wenn die noch nicht für alle freigegeben ist. Umstellen lässt sich das später in der App unter Einstellungen → Testsystem.</p>'
         . '<button class="btn" type="submit">App installieren</button></form>' : ''));

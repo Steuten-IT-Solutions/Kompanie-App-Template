@@ -170,6 +170,11 @@ final class UpdateServiceTest extends TestCase
             {
             }
 
+            public function withChangeLog(): static
+            {
+                return $this;
+            }
+
             public function canImport(): bool
             {
                 return true;

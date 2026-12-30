@@ -29,21 +29,37 @@ final class StandaloneBackup implements BackupProvider
     /** Einstellungen des WordPress-Plugins ohne Bedeutung für die eigenständige Version. */
     private const WORDPRESS_SETTINGS = ['roles_version', 'names_split'];
 
+    /** Mit Änderungsprotokoll (withChangeLog()) */
+    private bool $changeLog = false;
+
     public function __construct(private readonly Kernel $kernel)
     {
+    }
+
+    public function withChangeLog(): static
+    {
+        $copy = clone $this;
+        $copy->changeLog = true;
+        return $copy;
+    }
+
+    /** @return list<string> */
+    private function tables(): array
+    {
+        return $this->changeLog ? [...self::TABLES, ...Backup::MOVE_TABLES] : self::TABLES;
     }
 
     /** @return array<string, mixed> */
     public function export(): array
     {
         $app = $this->kernel->app();
-        $tables = (new Backup($this->kernel->db()))->dump(self::TABLES);
+        $tables = (new Backup($this->kernel->db()))->dump($this->tables());
         return [...$this->head(), 'tables' => $tables, 'files' => Backup::dumpFiles($app->files, $tables), ...$this->tail()];
     }
 
     public function exportTo($out): void
     {
-        (new Backup($this->kernel->db()))->write($out, self::TABLES, $this->kernel->app()->files, $this->head(), $this->tail());
+        (new Backup($this->kernel->db()))->write($out, $this->tables(), $this->kernel->app()->files, $this->head(), $this->tail());
     }
 
     /** @return array<string, mixed> Felder vor tables */
@@ -70,8 +86,9 @@ final class StandaloneBackup implements BackupProvider
     private function tail(): array
     {
         $settings = [];
+        $skip = Backup::skipSettings(self::SKIP_SETTINGS, $this->changeLog);
         foreach ($this->kernel->db()->select('SELECT name, value FROM {settings} ORDER BY name') as $r) {
-            if (!in_array($r['name'], self::SKIP_SETTINGS, true)) {
+            if (!in_array($r['name'], $skip, true)) {
                 $settings[(string) $r['name']] = json_decode((string) $r['value'], true);
             }
         }
@@ -105,9 +122,14 @@ final class StandaloneBackup implements BackupProvider
             if (!$pushHere) {
                 $tables = $backup->dropForeignPush($tables);
             }
-            $backup->restore($tables, self::TABLES);
+            $backup->restore($tables, [...self::TABLES, ...Backup::MOVE_TABLES]);
+            $skip = Backup::skipSettings(self::SKIP_SETTINGS, isset($tables['change_log']));
+            if (isset($tables['change_log'])) {
+                // Fehlen Schalter und Frist in der Sicherung, galt dort die Vorgabe: Die Werte von hier gehen nicht weiter.
+                $db->execute('DELETE FROM {settings} WHERE name IN (?, ?)', Backup::MOVE_SETTINGS);
+            }
             foreach ((array) ($data['settings'] ?? []) as $name => $value) {
-                if (is_string($name) && !in_array($name, self::SKIP_SETTINGS, true) && ($pushHere || $name !== Backup::PUSH_SETTING)) {
+                if (is_string($name) && !in_array($name, $skip, true) && ($pushHere || $name !== Backup::PUSH_SETTING)) {
                     $db->execute('DELETE FROM {settings} WHERE name = ?', [$name]);
                     $db->insert('settings', ['name' => $name, 'value' => (string) json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
                 }

@@ -1,13 +1,23 @@
 // Sicherungen auf dem Server (src/serverBackup.ts): Adresse zum Herunterladen, Beschriftung in der Liste.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { serverBackupLabel, serverBackupUrl } from '../src/serverBackup.ts';
+import { backupDownloadUrl, serverBackupLabel, serverBackupUrl } from '../src/serverBackup.ts';
 
 test('Adresse mit schönen Pfaden und mit index.php?r=…', () => {
   const id = 'sicherung-20261111-120000-' + 'a'.repeat(32) + '.json';
   assert.equal(serverBackupUrl('https://example.org/app/sicherung', id), `https://example.org/app/sicherung?datei=${id}`);
   assert.equal(serverBackupUrl('https://example.org/index.php?r=/sicherung', id), `https://example.org/index.php?r=/sicherung&datei=${id}`);
   assert.equal(serverBackupUrl('https://example.org/app/sicherung', 'a b&c'), 'https://example.org/app/sicherung?datei=a%20b%26c');
+});
+
+test('Neue Sicherung: verschlüsselt und mit Änderungsprotokoll nur auf Wunsch', () => {
+  const url = 'https://example.org/app/sicherung';
+  assert.equal(backupDownloadUrl(url, { encrypted: false, changeLog: false }), url);
+  assert.equal(backupDownloadUrl(url, { encrypted: true, changeLog: true }), `${url}?verschluesselt=1&protokoll=1`);
+  assert.equal(
+    backupDownloadUrl('https://example.org/index.php?r=/sicherung', { encrypted: false, changeLog: true }),
+    'https://example.org/index.php?r=/sicherung&protokoll=1',
+  );
 });
 
 test('Beschriftung: Art, Version vor Updates, Größe in MB', () => {

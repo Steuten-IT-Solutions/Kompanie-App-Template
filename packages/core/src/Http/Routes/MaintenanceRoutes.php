@@ -6,6 +6,7 @@ namespace KompanieApp\Core\Http\Routes;
 
 use KompanieApp\Core\Auth\Capability as Cap;
 use KompanieApp\Core\Domain\Input;
+use KompanieApp\Core\Domain\ServerLimits;
 use KompanieApp\Core\Domain\StatusService;
 use KompanieApp\Core\Http\ApiError;
 use KompanieApp\Core\Http\Request;
@@ -126,9 +127,9 @@ trait MaintenanceRoutes
                 $a->scheduleTasks();
                 return $a->updates()->status();
             }, null, $denySettings),
-            new Route('GET', '/admin/backup', Cap::ManageSettings, function () use ($a) {
+            new Route('GET', '/admin/backup', Cap::ManageSettings, function (Request $r) use ($a) {
                 $backup = $a->backup ?? throw new ApiError(404, 'not_available', I18n::t('Die Datensicherung gibt es in dieser Installation nicht.'));
-                $data = $backup->export();
+                $data = ($r->queryFlag('change_log') ? $backup->withChangeLog() : $backup)->export();
                 $a->settings->set(StatusService::BACKUP_SETTING, $a->time()->timestamp());
                 $name = 'sicherung-' . $a->time()->format($a->time()->timestamp(), 'Y-m-d') . '.json';
                 return Response::attachment($data, $name);
@@ -138,13 +139,24 @@ trait MaintenanceRoutes
                 if (!$backup->canImport()) {
                     throw new ApiError(404, 'not_available', I18n::t('Eine Sicherung lässt sich hier nicht wiederherstellen.'));
                 }
-                // Als Text (JSON wie bisher) oder als Base64 (verschlüsselte Sicherung, mit passphrase).
+                // In Stücken hochgeladen (/admin/backup/upload, so macht es die App), als Text (JSON) oder als Base64
+                // (verschlüsselte Sicherung, mit passphrase).
+                $upload = $r->input('upload');
                 $base64 = $r->input('backup_base64');
                 $data = is_string($base64) ? $base64 : $r->input('backup');
-                if (!Input::bool($r->input('confirm')) || !is_string($data)) {
+                if (!Input::bool($r->input('confirm')) || (!is_string($data) && !is_string($upload))) {
                     throw ApiError::invalid(I18n::t('Bitte die Sicherung auswählen und das Ersetzen aller Daten bestätigen.'));
                 }
-                if (is_string($base64)) {
+                if (is_string($upload)) {
+                    $path = $a->backupRestoreUploads()->file($upload);
+                    if (function_exists('set_time_limit')) {
+                        @set_time_limit(300);
+                    }
+                    ServerLimits::raiseMemoryForBackup((int) @filesize($path));
+                    // Bei einem Fehler hier (z. B. falsches Passwort) bleibt die Datei für den nächsten Versuch.
+                    $data = $a->backupEncryption()->readFile($path, $r->input('passphrase'));
+                    $a->backupRestoreUploads()->remove($upload);
+                } elseif (is_string($base64)) {
                     $data = $a->backupEncryption()->readUpload($base64, $r->input('passphrase'));
                 } elseif (BackupCrypto::isEncrypted($data)) {
                     // Als Text gelesen ist eine verschlüsselte Datei nicht mehr lesbar (Zeichensatz); die App sendet sie als Base64.
@@ -162,6 +174,19 @@ trait MaintenanceRoutes
                 // Daten sind aber Bereiche und ihre Verbindungen zurück: Der Hinweis „Einrichtung starten“ soll nicht bleiben.
                 $a->settings->set(self::SETUP_SETTING, true);
                 return ['restored' => true];
+            }, null, $denySettings),
+            // Sicherung zum Wiederherstellen in Stücken hochladen (der Webserver nimmt oft nur kleine Anfragen an), danach
+            // POST /admin/backup mit upload.
+            new Route('POST', '/admin/backup/upload', Cap::ManageSettings, function (Request $r) use ($a) {
+                if (!($a->backup?->canImport() ?? false)) {
+                    throw new ApiError(404, 'not_available', I18n::t('Eine Sicherung lässt sich hier nicht wiederherstellen.'));
+                }
+                return Response::created($a->backupRestoreUploads()->start($r->input('size')));
+            }, null, $denySettings),
+            new Route('POST', '/admin/backup/upload/chunk', Cap::ManageSettings, fn (Request $r) => $a->backupRestoreUploads()->chunk($r->input('upload'), $r->input('offset'), $r->input('data')), null, $denySettings),
+            new Route('POST', '/admin/backup/upload/cancel', Cap::ManageSettings, function (Request $r) use ($a) {
+                $a->backupRestoreUploads()->remove($r->input('upload'));
+                return ['cancelled' => true];
             }, null, $denySettings),
             // Passwort für Sicherungen (verschlüsselte Sicherungen, auch in Google Drive)
             new Route('GET', '/admin/backup/encryption', Cap::ManageSettings, fn () => $a->backupEncryption()->status(), null, $denySettings),
