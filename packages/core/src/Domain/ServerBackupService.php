@@ -219,6 +219,7 @@ final class ServerBackupService
         if (function_exists('set_time_limit')) {
             @set_time_limit(300);
         }
+        ServerLimits::raiseMemoryForBackup((int) @filesize($path));
         $json = @file_get_contents($path);
         if ($json === false) {
             throw ApiError::invalid(I18n::t('Die Sicherung ließ sich auf dem Server nicht lesen.'));

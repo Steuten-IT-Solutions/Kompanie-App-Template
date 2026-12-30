@@ -4,9 +4,9 @@
  *
  *   php scripts/package.php --config=pfad/kompanie.json --version=0.1.0.3 --out=dist/release [--kompanie=org/repo]
  *       [--kompanie-commit=sha] [--dist=ordner --brand=brand.json] [--updates-url=…] [--status-url=https://…]
- *       [--report-url=https://…] [--support="Text"] [--trust-signing-key]
+ *       [--report-url=https://…] [--support="Text"] [--offer=app|website|both] [--trust-signing-key]
  *       php scripts/package.php --code-hash     nur die Prüfsumme des Programmcodes ausgeben (für STABLE_CORE)
- *       php scripts/package.php --config-hash --kompanie=org/repo [--status-url=… --report-url=… --support=…]
+ *       php scripts/package.php --config-hash --kompanie=org/repo [--status-url=… --report-url=… --support=… --offer=…]
  *                                               nur die Prüfsumme der Paket-Konfiguration (update.json)
  *
  * Vorher: scripts/build-frontend.sh mit KOMPANIE_CONFIG/KOMPANIE_ASSETS derselben Kompanie
@@ -16,7 +16,8 @@
  *
  * Ergebnis in --out:
  *   kompanie-app-wordpress.zip   Plugin zum Hochladen in WordPress (Ordner kompanie-app/)
- *   kompanie-app-standalone.zip  eigenständige Version (Ordner kompanie-app/), lädt der Installer
+ *   kompanie-app-standalone.zip  eigenständige Version (Ordner kompanie-app/), lädt der Installer; darin das WordPress-Plugin
+ *                                „Kompanie-Verbindung“ (src/lib/verbindung/)
  *   release.json                 Version, Voraussetzungen, SHA-256 der Pakete; signiert
  *   install.php                  Installer der eigenständigen Version für diese Kompanie
  *
@@ -40,10 +41,11 @@ require $root . '/adapters/standalone/autoload.php';
 use KompanieApp\Core\Storage\Sql\Migrations as CoreMigrations;
 use KompanieApp\Core\Update\SignedEnvelope;
 use KompanieApp\Core\Update\TrustedKeys;
+use KompanieApp\Core\Update\UpdateList;
 use KompanieApp\Core\Update\Version;
 use KompanieApp\Standalone\Migrations as StandaloneMigrations;
 
-$opt = getopt('', ['config:', 'version:', 'out:', 'kompanie::', 'kompanie-commit::', 'dist::', 'brand::', 'require-signature', 'updates-url::', 'status-url::', 'report-url::', 'support::', 'trust-signing-key', 'code-hash', 'config-hash']);
+$opt = getopt('', ['config:', 'version:', 'out:', 'kompanie::', 'kompanie-commit::', 'dist::', 'brand::', 'require-signature', 'updates-url::', 'status-url::', 'report-url::', 'support::', 'offer::', 'trust-signing-key', 'code-hash', 'config-hash']);
 $config = (string) ($opt['config'] ?? '');
 $version = (string) ($opt['version'] ?? '');
 $out = rtrim((string) ($opt['out'] ?? ''), '/');
@@ -152,6 +154,8 @@ function kompanie_code_hash(string $root): string
     $parts = [
         'core' => $f('packages/core/src'),
         'wordpress' => $f('adapters/wordpress', ['#^app/#', '#^kompanie\.json$#']),
+        // Plugin „Kompanie-Verbindung“, steckt im eigenständigen Paket
+        'wordpress-verbindung' => $f('adapters/wordpress-verbindung'),
         'standalone' => $f('adapters/standalone', ['#^(app|data|media)/#', '#^(sw\.js|kompanie\.json|VERSION|data-dir\.php)$#']),
         'frontend' => $f('packages/frontend', ['#^(e2e|test-results|dist)/#', '#^playwright\.config\.ts$#']),
         'branding' => $f('packages/branding', ['#^test/#']),
@@ -230,6 +234,14 @@ $updateJson = [
 $reportUrl = kompanie_https((string) ($opt['report-url'] ?? ''), '--report-url', $fail);
 if ($reportUrl !== '') {
     $updateJson['reportUrl'] = $reportUrl;
+}
+// Gebuchtes Angebot (scripts/angebot.php), ebenso nur, wenn gesetzt. Es gilt ab der Einrichtung; danach zählt die Update-Liste.
+$offer = (string) ($opt['offer'] ?? '');
+if ($offer !== '') {
+    if (!in_array($offer, UpdateList::OFFERS, true)) {
+        $fail('--offer muss ' . implode(', ', UpdateList::OFFERS) . ' sein.');
+    }
+    $updateJson['offer'] = $offer;
 }
 $updateEntry = ['content' => json_encode($updateJson, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n"];
 // Prüfsumme der Paket-Konfiguration (Update-Adresse, Schlüssel, Status- und Fehlermeldungen, Hilfe): Ändert sich etwas
@@ -314,6 +326,33 @@ $sa['kompanie-app/sw.js'] = $dist . '/sw.js';
 $sa['kompanie-app/kompanie.json'] = $kompanieJson;
 $sa['kompanie-app/VERSION'] = ['content' => $version . "\n"];
 $sa['kompanie-app/update.json'] = $updateEntry;
+
+// WordPress-Plugin „Kompanie-Verbindung“ (ADR 0010) als fertiges ZIP, zum Herunterladen in der App und für die Updates des
+// Plugins. Unter src/ aus demselben Grund wie PHPMailer. Dazu signiert Version und Prüfsumme: Das Plugin prüft sie mit
+// den Schlüsseln in update-keys.json, bevor es ein Paket der App einspielt.
+$link = [];
+foreach (kompanie_files($root . '/adapters/wordpress-verbindung') as $rel => $src) {
+    $link["kompanie-verbindung/$rel"] = $src;
+}
+$linkMain = (string) preg_replace('/^( \* Version:\s+)\S+/m', '${1}' . $version, (string) file_get_contents($root . '/adapters/wordpress-verbindung/kompanie-verbindung.php'), 1, $n);
+if ($n !== 1) {
+    $fail('Version in kompanie-verbindung.php nicht gefunden.');
+}
+$link['kompanie-verbindung/kompanie-verbindung.php'] = ['content' => $linkMain];
+if ($signing !== null) {
+    $link['kompanie-verbindung/update-keys.json'] = ['content' => json_encode($trusted, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n"];
+}
+$linkZip = "$out/kompanie-verbindung.zip";
+kompanie_zip($linkZip, $link);
+$sa['kompanie-app/src/lib/verbindung/kompanie-verbindung.zip'] = ['content' => (string) file_get_contents($linkZip)];
+if ($signing !== null) {
+    $sa['kompanie-app/src/lib/verbindung/kompanie-verbindung.json'] = ['content' => SignedEnvelope::sign(
+        ['type' => 'kompanie-verbindung', 'version' => $version, 'sha256' => hash_file('sha256', $linkZip)],
+        $signing[0],
+        SignedEnvelope::keyId($signing[1]),
+    )];
+}
+unlink($linkZip); // Kein eigener Teil des Releases: Es gibt das Plugin nur passend zur App.
 
 $packages = ['wordpress' => $wp, 'standalone' => $sa];
 $files = [];

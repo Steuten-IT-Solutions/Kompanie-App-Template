@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace KompanieApp\Standalone;
 
 use KompanieApp\Core\App;
+use KompanieApp\Core\Auth\Capability;
 use KompanieApp\Core\Auth\Preview;
+use KompanieApp\Core\Auth\User;
 use KompanieApp\Core\Config\KompanieConfig;
 use KompanieApp\Core\Domain\SecondFactorService;
 use KompanieApp\Core\Domain\LoginProblemLog;
@@ -21,11 +23,15 @@ use KompanieApp\Core\I18n\I18n;
 use KompanieApp\Core\Infra\CurlHttpClient;
 use KompanieApp\Core\Infra\GdImageResizer;
 use KompanieApp\Core\Infra\LocalFileStorage;
+use KompanieApp\Core\Infra\ReadOnlyHttpClient;
 use KompanieApp\Core\Infra\RemoteNewsSource;
 use KompanieApp\Core\Infra\SystemClock;
+use KompanieApp\Core\Port\ExtendedHttpClient;
 use KompanieApp\Core\Port\HttpClient;
+use KompanieApp\Core\Port\StreamingHttpClient;
 use KompanieApp\Core\Storage\Sql\Migrator;
 use KompanieApp\Core\Storage\Sql\PdoConnection;
+use KompanieApp\Core\Update\StatusReporter;
 
 /**
  * Setzt die eigenständige Version zusammen und beantwortet HTTP-Anfragen.
@@ -53,6 +59,7 @@ use KompanieApp\Core\Storage\Sql\PdoConnection;
  *   /terminanhang/<termin>/<datei>  Anhang eines Google-Termins aus Drive (wer den internen Kalender sieht)
  *   /sicherung               Datensicherung herunterladen, nur Admins (index.php?r=/sicherung);
  *                            ?datei=<Name> eine Sicherung, die auf dem Server liegt
+ *   /wordpress/…             Verbindung mit WordPress: anmelden, zurueck, abmelden, nachricht (WordPressLogin), plugin
  *   /cron?key=…              Aufgaben         (index.php?r=/cron&key=…)
  *   /webseite.css?v=…        Stylesheet der Webseite (index.php?r=/webseite.css&v=…)
  *
@@ -82,6 +89,9 @@ final class Kernel
     private ?PseudoScheduler $scheduler = null;
     private ?SqlSettings $settings = null;
     private ?StandaloneEnvironment $env = null;
+    private ?WordPressLink $link = null;
+    private ?WordPressSync $sync = null;
+    private ?LinkedNews $linkedNews = null;
     private HttpContext $http;
 
     /**
@@ -221,6 +231,13 @@ final class Kernel
         $settings = $this->settings();
         $cache = new SqlCache($db);
         $httpClient = $this->httpClient ?? new CurlHttpClient('Kompanie-App/' . $this->version());
+        $package = $this->packageConfig();
+        if ($config->testCopy()) {
+            // Die Testkopie arbeitet mit den Zugangsdaten der echten App: nur lesen. Statusmeldungen gehen weiter hinaus (mit
+            // Zustimmung, als Testsystem gekennzeichnet), Fehlermeldungen nicht: Darin kann Text echter Mitglieder stehen.
+            $httpClient = $httpClient instanceof ExtendedHttpClient && $httpClient instanceof StreamingHttpClient ? new ReadOnlyHttpClient($httpClient, StatusReporter::safeUrl($package['statusUrl'] ?? '')) : throw new \LogicException('HTTP-Client');
+            unset($package['reportUrl']);
+        }
         $siteUrl = trim((string) $settings->get('site_url', ''));
         $this->env = new StandaloneEnvironment($config, $this->http, $this->version(), $siteUrl !== '' ? $siteUrl : null);
         $users = $this->users();
@@ -233,7 +250,9 @@ final class Kernel
             $config->secret(),
             $settings,
             fn (): SecondFactorService => $this->app()->secondFactor(),
+            $this->link = new WordPressLink($settings, $httpClient, $db, $config->testCopy()),
         );
+        $this->sync = new WordPressSync($db, fn (string $role): bool => $this->app()->roles()->exists($role));
         $data = $this->dataDir();
         $this->app = new App(
             db: $db,
@@ -243,18 +262,27 @@ final class Kernel
             files: new LocalFileStorage($this->root . '/media', $this->env->appUrl() . 'media', $data . '/files', self::tempDir($data)),
             images: new GdImageResizer(),
             scheduler: $this->scheduler(),
-            news: new RemoteNewsSource($settings, $httpClient, $cache),
+            news: new RemoteNewsSource(
+                $settings,
+                $httpClient,
+                $cache,
+                $this->linkedNews = new LinkedNews($this->link, $cache, fn (): ?string => $this->app()->contentTranslations()->current()),
+            ),
             clock: new SystemClock($config->timezone()),
             env: $this->env,
             authContext: $this->auth,
             authenticator: $this->auth,
-            users: $users,
+            users: new LinkedUsers($users, $this->link, $this->sync, fn (): ?User => $this->auth?->currentUser()),
             config: $this->kompanieConfig(),
             updateTarget: new StandaloneUpdateTarget($this->root, $data),
             backup: new StandaloneBackup($this),
             healthChecks: new StandaloneHealthChecks($config, $httpClient, $cache, $settings, $this),
-            packageConfig: $this->packageConfig(),
+            packageConfig: $package,
             websiteHost: new StandaloneWebsiteHost($this->root, $this->env, $httpClient),
+            platformVersions: new LinkedPlatformVersions($this->link, $cache),
+            testCopy: $config->testCopy(),
+            siteLink: new StandaloneSiteLink($this->link, $this->env, new PluginPackage($this->root), $config->testCopy()),
+            testSystem: new StandaloneTestSystem($data, $this->link),
         );
         $this->app->watchFatals();
         return $this->app;
@@ -318,6 +346,7 @@ final class Kernel
     {
         if (self::website()) {
             $this->handleWebsite();
+            $this->recordRequest('page');
             return;
         }
         $path = $this->requestPath();
@@ -354,9 +383,11 @@ final class Kernel
         } elseif ($path === '/zuruecksetzen') {
             $this->sendReset();
         } elseif (preg_match('#^/foto/(\d+)/(thumb|large|original)$#', $path, $m)) {
+            $this->useMediaTicket($path);
             $this->beginPreview();
             $this->sendPhoto((int) $m[1], $m[2]);
         } elseif (preg_match('#^/foto/(\d+)/(video|einreichung)$#', $path, $m)) {
+            $this->useMediaTicket($path);
             $this->beginPreview();
             $this->sendVideo((int) $m[1], $m[2] === 'einreichung');
         } elseif (preg_match('#^/dokument/(\d+)$#', $path, $m)) {
@@ -366,6 +397,7 @@ final class Kernel
             $this->beginPreview();
             $this->sendBadge((int) $m[1]);
         } elseif (preg_match('#^/mitgliedsfoto/(\d+)$#', $path, $m)) {
+            $this->useMediaTicket($path);
             $this->beginPreview();
             $this->sendMemberPhoto((int) $m[1]);
         } elseif (preg_match('#^/sponsorlogo/(\d+)$#', $path, $m)) {
@@ -382,7 +414,7 @@ final class Kernel
             $this->sendBody($app->richImages()->forDelivery($app->authContext->currentUser(), $m[1]));
         } elseif ($path === '/sicherung') {
             $app = $this->app();
-            $this->sendBody($app->backupDownload()->forDelivery($app->authContext->currentUser(), ($_GET['verschluesselt'] ?? '') === '1', is_string($_GET['datei'] ?? null) ? $_GET['datei'] : null));
+            $this->sendBody($app->backupDownload()->forDelivery($app->authContext->currentUser(), ($_GET['verschluesselt'] ?? '') === '1', is_string($_GET['datei'] ?? null) ? $_GET['datei'] : null, ($_GET['protokoll'] ?? '') === '1'));
         } elseif (preg_match('#^/anhang/([a-f0-9]{32})$#', $path, $m)) {
             $this->beginPreview();
             $app = $this->app();
@@ -396,6 +428,10 @@ final class Kernel
             $this->sendBody($this->app()->calendarFeed()->forDelivery($m[1]));
         } elseif ($path === '/google/callback') {
             $this->sendGoogleCallback();
+        } elseif (preg_match('#^/wordpress/(anmelden|zurueck|abmelden|nachricht)$#', $path, $m)) {
+            $this->sendWordPress($m[1]);
+        } elseif ($path === '/wordpress/plugin') {
+            $this->sendWordPressPlugin();
         } elseif ($path === '/cron') {
             $this->sendCron();
             return;
@@ -431,7 +467,7 @@ final class Kernel
 
     /**
      * Website (Issue #273), through the entry file in the folder above the program: the home page and the other pages as
-     * plain HTML for everyone, without session or cookies. While the area is off, visitors go to the App.
+     * plain HTML for everyone, without session or cookies. While the area is off, visitors go to the App (if they have one).
      */
     private function handleWebsite(): void
     {
@@ -441,17 +477,22 @@ final class Kernel
                 return;
             }
             $site = $this->app()->website();
-            if (!$site->enabled()) {
+            // Only the website booked: visitors have no App to go to, they see the note „Hier entsteht unsere Webseite“.
+            if (!$site->enabled() && !$this->app()->features()->websiteOnly()) {
                 header('Cache-Control: no-store');
                 header('Location: ' . $this->env->appUrl(), true, 302);
                 return;
             }
-            if (!in_array($this->http->method(), ['GET', 'HEAD'], true)) {
+            // POST only sends the contact form; it needs no session, so there is nothing for a CSRF token to protect.
+            $post = $this->http->method() === 'POST';
+            $res = $post || in_array($this->http->method(), ['GET', 'HEAD'], true)
+                ? $site->render($this->websiteSlug(), $_GET, $post ? $_POST : null, $this->http->clientIp())
+                : ['status' => 405];
+            if ($res['status'] === 405) {
                 header('Allow: GET, HEAD');
                 $this->sendPlain(405, I18n::t('Diese Adresse lässt sich nur aufrufen.'));
                 return;
             }
-            $res = $site->render($this->websiteSlug(), $_GET);
             http_response_code($res['status']);
             if ($res['location'] !== null) {
                 header('Cache-Control: no-cache');
@@ -466,7 +507,7 @@ final class Kernel
             // Always fresh (upcoming events, countdown), but without personal data: no-cache, not no-store.
             header('Cache-Control: no-cache');
             $this->securityHeaders();
-            header("Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
+            header("Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self' data:; media-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'");
             echo $res['html'];
         } catch (\Throwable $e) {
             error_log('Kompanie-App: Webseite: ' . $e::class . ': ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
@@ -603,7 +644,7 @@ final class Kernel
             'orientation' => 'any',
             'background_color' => '#ffffff',
             'theme_color' => $c->primaryColor(),
-            'icons' => ManifestIcons::entries($icons, $this->appDir() . '/icons'),
+            'icons' => ManifestIcons::entries($icons, $this->appDir() . '/icons', $app->testCopy),
             'share_target' => ShareTarget::entry($app->env->appUrl()),
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         if ($this->notModified(FileCache::contentEtag($body))) {
@@ -917,6 +958,10 @@ final class Kernel
         $html = (string) file_get_contents($file);
         // Relative Pfade aus dem Vite-Build (base: './') auf das App-Verzeichnis umbiegen.
         $base = htmlspecialchars($app->env->appUrl() . 'app/', ENT_QUOTES);
+        // Testsystem: auch das Symbol im Browser-Tab und auf dem iPhone mit Kennzeichnung (wie im Manifest)
+        if ($app->testCopy) {
+            $html = str_replace('./' . ManifestIcons::DIR, './' . ManifestIcons::DIR . ManifestIcons::TEST_DIR, $html);
+        }
         $html = str_replace(['"./', "'./"], ['"' . $base, "'" . $base], $html);
         $pos = stripos($html, '<head>');
         $html = $pos === false ? $head . $html : substr_replace($html, $head, $pos + 6, 0);
@@ -963,6 +1008,80 @@ final class Kernel
             return;
         }
         header('Location: ' . $app->googleConnect()->appReturnUrl(), true, 303);
+    }
+
+    public function wordPressLink(): WordPressLink
+    {
+        $this->app();
+        return $this->link ?? throw new \LogicException('App nicht zusammengesetzt.');
+    }
+
+    /** Das Plugin „Kompanie-Verbindung“ zum Herunterladen (Einstellungen → WordPress) */
+    private function sendWordPressPlugin(): void
+    {
+        $file = $this->app()->authContext->currentUser()?->can(Capability::ManageSettings) === true ? (new PluginPackage($this->root))->file() : null;
+        $this->sendBody($file === null ? ['status' => 404, 'headers' => ['Cache-Control' => 'no-store']] : ['status' => 200, 'path' => $file, 'headers' => [
+            'Content-Type' => 'application/zip',
+            'Content-Disposition' => 'attachment; filename="' . PluginPackage::FILE . '"',
+            'Cache-Control' => 'no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]]);
+    }
+
+    private function websiteContent(): WebsiteContent
+    {
+        return new WebsiteContent($this->app(), $this->config()->secret());
+    }
+
+    /**
+     * Bild oder Video der App auf der verbundenen Webseite: Wer es dort sieht, hat hier keine Sitzung; der Zugang steht in
+     * der Adresse und gilt nur für diese Datei. Eine eigene Sitzung geht vor.
+     */
+    private function useMediaTicket(string $path): void
+    {
+        $ticket = $_GET[WebsiteContent::TICKET] ?? null;
+        if ($ticket === null || !$this->wordPressLink()->active() || $this->app()->authContext->currentUser() !== null) {
+            return;
+        }
+        $id = $this->websiteContent()->ticketHolder($path, $ticket);
+        $user = $id !== null ? $this->users()->find($id) : null;
+        if ($user !== null) {
+            $this->auth()->actAs($user);
+        }
+    }
+
+    /** Verbindung mit WordPress (WordPressLogin) */
+    private function sendWordPress(string $step): void
+    {
+        $app = $this->app();
+        $link = $this->wordPressLink();
+        $login = new WordPressLogin($app, $link, $this->sync ?? throw new \LogicException('App nicht zusammengesetzt.'), $this->auth(), $this->sessions(), $this->users(), $this->http, $this->websiteContent(), $this->linkedNews ?? throw new \LogicException('App nicht zusammengesetzt.'), new LinkedApi($app, $this->auth(), $this->users(), $this->sync), new PluginPackage($this->root));
+        header('Cache-Control: no-store');
+        // Einmalcode und state nicht als Referrer weitergeben.
+        header('Referrer-Policy: no-referrer');
+        if ($step === 'nachricht') {
+            $res = $login->message((string) file_get_contents('php://input'), (string) $this->http->header(WordPressLink::SIGNATURE_HEADER));
+            http_response_code($res['status']);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode($res['body'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            return;
+        }
+        if ($this->http->method() !== 'GET') {
+            header('Allow: GET');
+            $this->sendPlain(405, I18n::t('Diese Adresse lässt sich nur aufrufen.'));
+            return;
+        }
+        try {
+            $target = match ($step) {
+                'anmelden' => $login->begin(),
+                'zurueck' => $login->finish($_GET),
+                default => $login->logout($_GET),
+            };
+        } catch (\DomainException $e) {
+            $this->sendPlain(502, $e->getMessage());
+            return;
+        }
+        header('Location: ' . $target, true, 303);
     }
 
     private function sendError(string $path, int $status, string $code, string $message): void
@@ -1031,6 +1150,7 @@ final class Kernel
      */
     private function afterResponse(): void
     {
+        $this->recordRequest(str_starts_with($this->requestPath(), '/api/') ? 'app-api' : 'app');
         try {
             if (!$this->scheduler()->anyDue()) {
                 return;
@@ -1043,6 +1163,32 @@ final class Kernel
             }
         } catch (\Throwable $e) {
             error_log('Kompanie-App: Aufgaben: ' . $e->getMessage());
+        }
+    }
+
+    /** Anfragen-Protokoll (RequestLogService), wenn ein Admin es eingeschaltet hat; vor den Hintergrundaufgaben, damit die Dauer stimmt */
+    private function recordRequest(string $kind): void
+    {
+        try {
+            $app = $this->app;
+            if ($app === null || !$app->requestLog()->active()) {
+                return;
+            }
+            $text = static fn (string $key): string => is_string($_SERVER[$key] ?? null) ? $_SERVER[$key] : '';
+            $start = is_numeric($_SERVER['REQUEST_TIME_FLOAT'] ?? null) ? (float) $_SERVER['REQUEST_TIME_FLOAT'] : microtime(true);
+            $app->requestLog()->record([
+                'at' => $start,
+                'kind' => $kind,
+                'method' => $this->http->method(),
+                'uri' => $text('REQUEST_URI'),
+                'ms' => (int) round((microtime(true) - $start) * 1000),
+                'status' => (int) http_response_code(),
+                'auth' => $app->authContext->currentUser() !== null,
+                'agent' => $text('HTTP_USER_AGENT'),
+                'ip' => $text('REMOTE_ADDR'),
+            ]);
+        } catch (\Throwable) {
+            // Das Protokoll darf keine Anfrage stören.
         }
     }
 

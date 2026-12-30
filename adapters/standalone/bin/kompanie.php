@@ -2,7 +2,7 @@
 /**
  * Kommandozeile der eigenständigen Version (für Hoster mit SSH oder Cronjob).
  *
- *   php bin/kompanie.php install --url=https://example.org/app/ [--rewrite]
+ *   php bin/kompanie.php install --url=https://example.org/app/ [--rewrite] [--test-copy]
  *                                [--mysql --db-host=… --db-name=… --db-user=… --db-pass=… --db-prefix=…]
  *   php bin/kompanie.php create-admin --name="Vorname Nachname" --login=name [--email=…] [--password=…]
  *   php bin/kompanie.php reset-password --login=name
@@ -10,6 +10,8 @@
  *   php bin/kompanie.php export [--out=datei.json] [--encrypt]   --encrypt: mit dem Passwort für Sicherungen verschlüsselt
  *   php bin/kompanie.php import datei.json [--passphrase-file=…]   verschlüsselte Sicherungen fragen nach dem Passwort
  *   php bin/kompanie.php status
+ *   php bin/kompanie.php wordpress-code        Code zum Verbinden mit dem WordPress-Plugin „Kompanie-Verbindung“
+ *   php bin/kompanie.php wordpress-disconnect  Verbindung mit WordPress lösen, die App meldet wieder selbst an
  *   php bin/kompanie.php update-check   Update-Liste prüfen und anzeigen
  *   php bin/kompanie.php update [--version=…] [--major] [--without-drive]   neueste (oder angegebene) Version einspielen
  *   php bin/kompanie.php rollback --version=… [--without-drive]   auf eine ältere Version zurück
@@ -71,7 +73,7 @@ try {
             $db = isset($opt['mysql'])
                 ? ['driver' => 'mysql', 'host' => $str('db-host', 'localhost'), 'port' => (int) $str('db-port', '3306'), 'name' => $str('db-name'), 'user' => $str('db-user'), 'password' => $str('db-pass'), 'prefix' => $str('db-prefix', 'kompanie_')]
                 : ['driver' => 'sqlite'];
-            Setup::install($kernel, $db, $url, isset($opt['rewrite']) ? 'rewrite' : 'query');
+            Setup::install($kernel, $db, $url, isset($opt['rewrite']) ? 'rewrite' : 'query', isset($opt['test-copy']));
             echo "Eingerichtet. Als Nächstes einen Admin anlegen:\n  php bin/kompanie.php create-admin --name=\"…\" --login=…\n";
             break;
 
@@ -83,6 +85,18 @@ try {
             if (!isset($opt['password'])) {
                 echo "  Startpasswort: {$r['password']}\n  (Bitte nach der ersten Anmeldung unter Konto ändern.)\n";
             }
+            break;
+
+        case 'wordpress-code':
+            $kernel->upgrade();
+            echo $kernel->app()->siteLink?->createCode()['code'], "\n";
+            fwrite(STDERR, "Diesen Code in WordPress unter Einstellungen → Kompanie-Verbindung einfügen. Er gilt 30 Minuten.\n");
+            break;
+
+        case 'wordpress-disconnect':
+            $kernel->upgrade();
+            $kernel->wordPressLink()->disconnect();
+            echo "Die Verbindung ist gelöst. Anmelden geht jetzt mit den Passwörtern der App (reset-password).\n";
             break;
 
         case 'reset-password':

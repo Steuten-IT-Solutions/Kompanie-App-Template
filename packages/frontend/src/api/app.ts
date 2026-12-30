@@ -148,6 +148,8 @@ export interface AppConfig {
   resetUrl?: string;
   auth: { mode: 'form' | 'redirect'; loginUrl: string | null; logoutUrl: string | null; devices?: boolean; secondFactor?: boolean };
   features: Record<Feature, boolean>;
+  /** Nur die Webseite gebucht: Die App ist bloß ihre Verwaltung (Features::websiteOnly im Kern); fehlt bei älteren Servern */
+  websiteOnly?: boolean;
   /** Handbuch auf der Webseite der Kompanie (GitHub Pages); null ohne Update-Adresse */
   handbookUrl?: string | null;
   /** Links auf Impressum und Datenschutzerklärung der Kompanie (Einstellungen → Impressum und Datenschutz); null ohne */
@@ -207,6 +209,8 @@ export interface AppConfig {
   backupUrl?: string | null;
   /** Wartungsmodus (Issue #42): an, Begründung (Klartext), seit (Unix-Zeit) */
   maintenance?: MaintenanceInfo;
+  /** Testsystem (Einstellungen → Testsystem): verschickt nichts, Hinweis auf jeder Seite */
+  testCopy?: boolean;
   /** Einrichtbare Navigation (Issue #277): null bzw. fehlt = Standardnavigation */
   navigation?: NavigationSetting | null;
   /** Eigene Leiste für Gäste (ohne Anmeldung oder Grundrolle Gast); null bzw. fehlt = dieselbe wie für Angemeldete */
@@ -292,16 +296,20 @@ export interface FeatureInfo {
   configured: boolean | null;
   /** Abschnitt der Einstellungen bzw. Schritt der Ersteinrichtung, z. B. „kalender“ */
   setup: string | null;
+  /** false = gehört nicht zum gebuchten Angebot, lässt sich nicht einschalten */
+  booked: boolean;
+  /** Kontakt zum Dazubuchen, nur wenn nicht gebucht */
+  contact: string | null;
 }
 
 /** Sponsor (Issue #279): Name (auch Alternativtext), Link (nur https, leer ohne), Logo. */
 /** Zustand der Einstiegsdatei der Webseite (Issue #273, eigenständige Version). */
 export type WebsiteEntryState = 'installed' | 'missing' | 'outdated' | 'occupied' | 'not_writable' | 'root';
 
-/** News oder Termine der App als Seite der Webseite, mit fester negativer id; visible: Gäste sehen den Bereich */
+/** News, Termine oder Galerie der App oder das Kontaktformular als Seite der Webseite, mit fester negativer id; visible: Besucher sehen sie */
 export interface WebsiteArea {
   id: number;
-  kind: 'news' | 'events';
+  kind: 'news' | 'events' | 'gallery' | 'contact';
   title: string;
   visible: boolean;
 }
@@ -333,6 +341,8 @@ export interface WebsiteInput {
   pages?: { id: number; slug: string; menu: boolean; index: boolean | null; slugs?: Record<string, string> }[];
   /** Kennung eines hochgeladenen Bildes (POST /rich-images); null: ohne */
   header_image?: string | null;
+  /** Wohin Nachrichten aus dem Kontaktformular gehen; leer: ohne Formular */
+  contact_email?: string;
 }
 
 /** Verwaltung → Webseite: Seiten, Menü, Impressum und Datenschutz, Einstiegsdatei (manage_website). */
@@ -347,6 +357,8 @@ export interface WebsiteSettings {
   areas: WebsiteArea[];
   /** Kopfbild der Startseite */
   header_image: { uid: string; url: string; width: number; height: number } | null;
+  /** Kontaktformular: Empfänger (leer: keiner); mail: Der Mailversand ist eingerichtet */
+  contact: { email: string; mail: boolean };
   pages_enabled: boolean;
   /** Seiten der Webseite in der Reihenfolge des Menüs */
   site_pages: WebsitePage[];

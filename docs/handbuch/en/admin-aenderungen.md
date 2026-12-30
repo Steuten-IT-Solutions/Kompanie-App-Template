@@ -51,7 +51,7 @@ Not recorded are logging in, votes in polls, notifications of guests without an 
 - Passwords, credentials and keys never go into the log; for photos, logos, badges and files only the fact that they were changed.
 - For pages, news and messages on the board the content is shown as plain text. Long values are shortened.
 - When an account is deleted, the entries about this person lose their values. What remains is, e.g., **Mitglied “Max Muster” deleted** with the name of whoever deleted it. What the person changed themselves stays with their name until the end of the period.
-- The entries stay on your server and are not included in the backup. In the information about a person (**My details**) the entries about them are listed with values and the entries they made without values.
+- The entries stay on your server and are not included in the backup, unless you take them along for a move. In the information about a person (**My details**) the entries about them are listed with values and the entries they made without values.
 - Other plugins that write directly to the database bypass the app; that is not in the log.
 - While you are viewing the app as another role, you can’t change anything, so no entry is created either.
 - {rolle.admin} accounts and everyone whose role has the permission **View changes** may see the log.

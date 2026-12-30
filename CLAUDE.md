@@ -16,6 +16,8 @@ Vor jeder Änderung `docs/adr/README.md` lesen und die dort genannten Entscheidu
 - KI-Zugang: Lesen von allem, was die Person sieht, nur in den beim Verbinden angehakten Bereichen; der Bereich eines
   Werkzeugs kommt von seiner Route (ADR 0008).
 - Konten löscht nur die Person selbst; die App löscht oder sperrt keines von allein, auch nicht bei Ehemaligen (ADR 0009).
+- App und WordPress sind getrennte Programme: Das Plugin `adapters/wordpress-verbindung/` enthält keinen Code der App,
+  beide reden nur mit signierten Nachrichten über HTTP (ADR 0010, `docs/verbindung-wordpress.md`).
 
 Schlägt eine dieser Prüfungen fehl, die Ursache beheben, nicht die Prüfung abschwächen. Soll eine Entscheidung nicht
 mehr gelten, ein neues ADR vorschlagen, das sie ablöst (ADR 0001).

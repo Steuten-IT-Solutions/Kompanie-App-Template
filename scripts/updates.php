@@ -8,13 +8,18 @@
  *   php scripts/updates.php --list=updates.json --checked-version --stable-core="$(cat STABLE_CORE)"
  *       gibt die Version aus, die „promote-checked“ freigeben würde (geprüfter Code, neuer als stable), sonst nichts
  *   php scripts/updates.php --list=updates.json --show
- *   php scripts/updates.php --list=updates.json --next-version=1.2.3      nächste freie Versionsnummer
+ *   php scripts/updates.php --list=updates.json --next-version=1.2.3 [--others=Ordner --core-code=<Prüfsumme>]
+ *       nächste freie Versionsnummer; mit den Update-Listen der anderen Kompanien (Ordner mit *.json aus
+ *       scripts/fetch-update-lists.sh) bekommt derselbe Programmcode bei allen dieselbe Nummer. Eine fehlende oder nicht
+ *       gültig signierte Liste zählt nicht mit (Warnung), das Veröffentlichen geht weiter
  *   php scripts/updates.php --list=updates.json --find=<Commit des Kompanie-Repos> --core-code=<Prüfsumme> --config-hash=<Prüfsumme>
  *       gibt „Version early|stable“ aus, wenn die neueste Version genau diesen Stand enthält, „Version withdrawn“,
  *       wenn sie denselben Code und Commit hat, aber zurückgezogen ist (sonst nichts)
  *
  *   php scripts/updates.php --list=updates.json [--add=…] --maintenance=JJJJ-MM-TT|unbefristet|keine
  *       setzt „Wartung bis“ in der Liste (keine = Angabe entfernen); die App zeigt es Admins an
+ *   php scripts/updates.php --list=updates.json [--add=…] --offer=app|website|both|keine
+ *       setzt das gebuchte Angebot in der Liste (keine = Angabe entfernen), siehe scripts/angebot.php
  *   php scripts/updates.php --list=updates.json [--add=…] --changelog=datei --changelog-version=1.2.3.4
  *       legt changelog.json (signiert) neben die Liste: das Changelog dieser Version aus scripts/changelog.php --app. Die App
  *       zeigt damit unter „Was ist neu“ auch Änderungen, die noch nicht installiert sind
@@ -37,7 +42,7 @@ use KompanieApp\Core\Update\UpdateList;
 use KompanieApp\Core\Update\UpdateService;
 use KompanieApp\Core\Update\Version;
 
-$opt = getopt('', ['list:', 'add:', 'base-url:', 'channel:', 'promote:', 'withdraw:', 'show', 'kompanie:', 'stable-core:', 'dry-run', 'next-version:', 'find:', 'core-code:', 'config-hash:', 'checked-version', 'maintenance:', 'changelog:', 'changelog-version:']);
+$opt = getopt('', ['list:', 'add:', 'base-url:', 'channel:', 'promote:', 'withdraw:', 'show', 'kompanie:', 'stable-core:', 'dry-run', 'next-version:', 'others:', 'find:', 'core-code:', 'config-hash:', 'checked-version', 'maintenance:', 'offer:', 'changelog:', 'changelog-version:']);
 $fail = static function (string $msg): never {
     fwrite(STDERR, "Fehler: $msg\n");
     exit(1);
@@ -77,7 +82,15 @@ try {
         exit(0);
     }
     if (isset($opt['next-version'])) {
-        echo $list->nextVersion((string) $opt['next-version']), "\n";
+        $others = [];
+        foreach (isset($opt['others']) ? (glob($opt['others'] . '/*.json') ?: []) : [] as $f) {
+            try {
+                $others[] = UpdateList::fromPayload(SignedEnvelope::open((string) file_get_contents($f), $trusted));
+            } catch (RuntimeException $e) {
+                fwrite(STDERR, '::warning::Update-Liste ' . basename($f) . " zählt für die Versionsnummer nicht mit: {$e->getMessage()}\n");
+            }
+        }
+        echo $list->nextVersion((string) $opt['next-version'], $others, (string) ($opt['core-code'] ?? '')), "\n";
         exit(0);
     }
     if (isset($opt['find'])) {
@@ -126,6 +139,11 @@ try {
         $m = (string) $opt['maintenance'];
         $list->setMaintenance($m === 'keine' ? null : $m);
         echo 'Wartung bis: ', $list->maintenance() ?? '–', "\n";
+    }
+    if (isset($opt['offer'])) {
+        $o = (string) $opt['offer'];
+        $list->setOffer($o === 'keine' ? null : $o);
+        echo 'Angebot: ', $list->offer() ?? '–', "\n";
     }
     if (isset($opt['promote'])) {
         $list->promote((string) $opt['promote']);

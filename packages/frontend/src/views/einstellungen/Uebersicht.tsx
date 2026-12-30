@@ -1,5 +1,5 @@
 import { t } from '../../i18n';
-import { can, newsTitle } from '../../api';
+import { can, config, newsTitle } from '../../api';
 import { Empty, Loading, RowOpen, useAsync } from '../../ui';
 import { navigate, useEntryState } from '../../router';
 import { menuSources, prefetchOnTap, sources, usePrefetchMenu } from '../../viewData';
@@ -44,10 +44,12 @@ export const PAGES = [
   { id: 'google', group: 'Verbindungen', title: t('Google-Zugang') },
   { id: 'galerie', group: 'Verbindungen', title: sec.gallery },
   { id: 'news', group: 'Verbindungen', title: newsTitle() },
+  { id: 'wordpress', group: 'Verbindungen', title: t('WordPress') },
   { id: 'kalender', group: 'Termine und Kalender', title: t('Kalender') },
   { id: 'zustand', group: 'Betrieb', title: t('Zustand und Updates') },
   { id: 'datensicherung', group: 'Betrieb', title: t('Datensicherung') },
   { id: 'wartung', group: 'Betrieb', title: t('Wartungsmodus') },
+  { id: 'testsystem', group: 'Betrieb', title: t('Testsystem') },
   { id: 'aenderungsprotokoll', group: 'Betrieb', title: t('Änderungsprotokoll') },
   { id: 'nutzung', group: 'Betrieb', title: t('Nutzung') },
   { id: 'neuerungen', group: 'Betrieb', title: t('Was ist neu') },
@@ -56,9 +58,12 @@ export const PAGES = [
 /** Frühere eigene Seiten, jetzt Abschnitt einer anderen (Links aus Handbuch, Hinweisen und Lesezeichen gehen weiter). */
 export const MOVED: Record<string, string> = { zugang: 'rollen', geburtstage: 'kalender' };
 
+/** Nur die Webseite gebucht: Diese Seiten betreffen die App und fehlen in der Übersicht. */
+const APP_ONLY: string[] = ['navigation', 'wordpress', 'kalender'];
+
 /**
  * Übersicht (Issue #348): Kacheln, nach Gruppen geordnet; Neuigkeiten nur, wenn der Server die Quelle einstellen lässt
- * (ältere WordPress-Server nicht), Nutzung nur mit dem Recht.
+ * (ältere WordPress-Server nicht), Nutzung nur mit dem Recht, WordPress und Testsystem nur in der eigenständigen Version.
  */
 export function Overview() {
   // Erst nach dem Laden zeigen (beim nächsten Öffnen sofort aus dem Speicher): Sonst rückt „Neuigkeiten“ nachträglich
@@ -66,7 +71,13 @@ export function Overview() {
   const { data, loading } = useAsync(sources.settings.load, sources.settings.deps, sources.settings.key);
   // Beim Zurückkommen von einer Seite steht die Suche noch da
   const [query, setQuery] = useEntryState('settings-query', '');
-  const pages = PAGES.filter((p) => (p.id !== 'news' || !!data?.news) && (p.id !== 'nutzung' || can('view_activity')));
+  const pages = PAGES.filter(
+    (p) =>
+      (p.id !== 'news' || !!data?.news) &&
+      (p.id !== 'nutzung' || can('view_activity')) &&
+      ((p.id !== 'wordpress' && p.id !== 'testsystem') || config?.variant === 'standalone') &&
+      !(config?.websiteOnly && APP_ONLY.includes(p.id)),
+  );
   usePrefetchMenu(
     'einstellungen',
     pages.map((p) => p.id),

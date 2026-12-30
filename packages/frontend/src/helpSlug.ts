@@ -112,6 +112,7 @@ export function helpSlug(path: string[], ctx: HelpContext): string | null {
           rollen: 'admin-rollen-und-mitglieder',
           zugang: 'admin-zugang',
           'ki-zugang': 'admin-ki-assistenten',
+          wordpress: 'admin-wordpress',
           aufbewahrung: 'admin-aufbewahrung',
           benachrichtigungen: 'admin-benachrichtigungen',
           geburtstage: 'admin-geburtstage',
@@ -125,6 +126,7 @@ export function helpSlug(path: string[], ctx: HelpContext): string | null {
           zustand: 'admin-zustand',
           datensicherung: 'admin-updates-und-sicherung',
           wartung: 'admin-wartungsmodus',
+          testsystem: 'admin-testsystem',
           neuerungen: 'admin-neuerungen',
         }[sub ?? ''] ?? 'admin-einstellungen'
       );

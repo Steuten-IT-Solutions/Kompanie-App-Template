@@ -20,6 +20,8 @@ use KompanieApp\Core\Telemetry\Code;
  * Mit $encrypted (Adresse mit ?verschluesselt=1) verschlüsselt mit dem Passwort für Sicherungen (BackupCrypto), beim
  * Schreiben Stück für Stück.
  *
+ * Mit $changeLog (Adresse mit ?protokoll=1) samt Änderungsprotokoll, für einen Umzug (BackupProvider::withChangeLog).
+ *
  * Mit $file (Adresse mit ?datei=<Name>) eine Sicherung, die schon auf dem Server liegt (ServerBackupService::files: die
  * wöchentlichen und die vor Updates), so wie sie dort liegt (unverschlüsselt).
  */
@@ -35,7 +37,7 @@ final class BackupDownload
      *
      * @return array{status: int, headers: array<string, string>, write?: \Closure(resource): void}
      */
-    public function forDelivery(?User $viewer, bool $encrypted = false, ?string $file = null): array
+    public function forDelivery(?User $viewer, bool $encrypted = false, ?string $file = null, bool $changeLog = false): array
     {
         $deny = static fn (int $status): array => ['status' => $status, 'headers' => ['Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff']];
         $backup = $this->app->backup;
@@ -55,6 +57,9 @@ final class BackupDownload
         // vorher nicht an).
         if ($encrypted && (!$this->app->backupEncryption()->configured() || !$this->app->backupEncryption()->verified())) {
             return $deny(409);
+        }
+        if ($changeLog) {
+            $backup = $backup->withChangeLog();
         }
         $now = $this->app->time()->timestamp();
         $name = 'sicherung-' . $this->app->time()->format($now, 'Y-m-d') . ($encrypted ? BackupCrypto::EXTENSION : '.json');

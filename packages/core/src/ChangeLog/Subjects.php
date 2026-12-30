@@ -62,9 +62,10 @@ final class Subjects
         'PUT /calendar/{key}/response', 'DELETE /calendar/{key}/response',
         // Nachricht am Brett gelesen (Issue #576): hält BoardService in board_reads fest, wie Abstimmen keine Änderung
         'POST /board/read',
-        // Teile eines Uploads; erfasst wird der Eintrag, der daraus entsteht (Video, Update, Bild in einem Text)
+        // Teile eines Uploads; erfasst wird der Eintrag, der daraus entsteht (Video, Update, Sicherung, Bild in einem Text)
         'POST /gallery/video-uploads', 'POST /gallery/video-uploads/chunk', 'POST /gallery/video-uploads/cancel', 'POST /attachments', 'POST /rich-images',
         'POST /admin/update/upload', 'POST /admin/update/upload/chunk', 'POST /admin/update/upload/check', 'POST /admin/update/upload/cancel',
+        'POST /admin/backup/upload', 'POST /admin/backup/upload/chunk', 'POST /admin/backup/upload/cancel',
         // Prüfen, Testen, Vorschau: ändert keine Daten
         'POST /mails/preview', 'POST /admin/mail/check', 'POST /admin/mail/test', 'POST /admin/calendar/test', 'POST /admin/news/test',
         'POST /admin/update/check', 'POST /admin/backup/encryption/verify',
@@ -117,7 +118,9 @@ final class Subjects
         '/admin/former/retention' => ['years' => 'Frist (Jahre)'],
         '/jubilees/settings' => ['levels' => 'Jubiläen (Jahre)'],
         '/passive-members/settings' => ['fee_cents' => 'Jahresbeitrag (Vorschlag, Cent)', 'methods' => 'Zahlungsarten', 'birthday_ages' => 'Geburtstage: Alter', 'birthday_days' => 'Geburtstage: Tage vorher'],
-        '/admin/website' => ['home_page_title' => 'Startseite der Webseite', 'entry.state' => 'Einstiegsdatei', 'addresses.short' => 'Kurze Adressen'],
+        '/admin/wordpress' => ['connected' => 'Verbunden', 'site' => 'Webseite'],
+        '/admin/test-system' => ['enabled' => 'Testsystem an'],
+        '/admin/website' => ['home_page_title' => 'Startseite der Webseite', 'entry.state' => 'Einstiegsdatei', 'addresses.short' => 'Kurze Adressen', 'contact.email' => 'E-Mail-Adresse des Kontaktformulars'],
     ];
 
     /** Felder, deren Wert der Schlüssel einer Rolle ist (in der Anzeige ihr Name) */
@@ -279,6 +282,9 @@ final class Subjects
             'PUT /admin/backup/encryption' => $this->event('Einstellungen', 'Verschlüsselung der Sicherung', 'update'),
             'DELETE /admin/backup/encryption' => $this->event('Einstellungen', 'Verschlüsselung der Sicherung', 'delete'),
             'PUT /admin/former/retention' => $this->settings('Aufbewahrungsfrist für Ehemalige', '/admin/former/retention'),
+            'POST /admin/wordpress/code' => $this->event('Einstellungen', 'Code zum Verbinden mit WordPress', 'create'),
+            'DELETE /admin/wordpress' => $this->settings('Verbindung mit WordPress', '/admin/wordpress'),
+            'PUT /admin/test-system' => $this->settings('Testsystem', '/admin/test-system'),
             'PUT /admin/ai-access' => $this->value('Einstellungen', 'Zugang für KI-Assistenten', fn (): bool => $this->app->accessTokens()->enabled()),
             'DELETE /admin/ai-access/{id}' => $this->event('Einstellungen', static fn (Request $r): string => 'Zugang für KI-Assistenten ' . $r->id() . ' widerrufen', 'delete'),
             'PATCH /passive-members/settings' => $this->settings('Einstellungen der Passiven', '/passive-members/settings'),
@@ -1025,8 +1031,9 @@ final class Subjects
             '/admin/backup/drive' => ['available', 'access', 'encrypted', 'email', 'folder_url', 'last_ok', 'last_try', 'error', 'last_upload', 'last_upload.', 'every_days', 'keep'],
             '/admin/backup/server' => ['available', 'can_restore', 'last_ok', 'last_try', 'error', 'every_days', 'keep', 'files'],
             '/admin/former/retention' => ['due', 'soon'],
-            // Startseite als Titel (home_page_title), Seiten, Impressum und Datenschutz lesbar in websiteFields()
-            '/admin/website' => ['home_page_id', 'home_page_missing', 'pages', 'areas', 'pages_enabled', 'site_pages', 'languages', 'header_image', 'header_image.', 'imprint_page_id', 'privacy_page_id', 'legal.', 'addresses.state', 'addresses.content', 'url', 'entry.file', 'entry.folder', 'entry.content', 'entry.message'],
+            '/admin/wordpress' => ['available', 'since', 'plugin'],
+            // Startseite als Titel (home_page_title), Seiten, Impressum und Datenschutz lesbar in websiteFields(); contact.mail: Zustand, ob E-Mail eingerichtet ist
+            '/admin/website' => ['home_page_id', 'home_page_missing', 'pages', 'areas', 'pages_enabled', 'site_pages', 'languages', 'header_image', 'header_image.', 'imprint_page_id', 'privacy_page_id', 'legal.', 'addresses.state', 'addresses.content', 'url', 'entry.file', 'entry.folder', 'entry.content', 'entry.message', 'contact.mail'],
         ];
     }
 

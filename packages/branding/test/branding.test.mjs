@@ -275,6 +275,22 @@ test('Logo-Verarbeitung: Vollfläche bleibt, durchsichtiger Rand fällt weg, EXI
   assert.equal((await sharp(join(dir, 'o', 'logo.png')).metadata()).width, 512);
 });
 
+test('Icons für ein Testsystem: gleiche Größen, roter Streifen „TEST“', async () => {
+  const dir = tmp({ name: 'Testsystem', colors: { primary: '#2e6b3f' } });
+  const out = join(dir, 'o');
+  await build({ config: join(dir, 'kompanie.json'), assets: join(dir, 'assets'), out, publicDir: out });
+  for (const file of ['icon-512.png', 'icon-192.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon-32.png']) {
+    const plain = await sharp(join(out, 'icons', file)).metadata();
+    const { data, info } = await sharp(join(out, 'icons/test', file))
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    assert.equal(info.width, plain.width, file);
+    // Am linken Rand auf Höhe der Streifenmitte: rot statt weiß (alle Streifen decken 70 % der Höhe ab)
+    const at = Math.floor(info.height * 0.7) * info.width * info.channels;
+    assert.deepEqual([...data.subarray(at, at + 3)], [0xc6, 0x28, 0x28], file);
+  }
+});
+
 test('Leere oder nur aus Leerzeichen bestehende Namen und Bezeichnungen werden abgelehnt', () => {
   assert.throws(() => loadConfig(join(tmp({ name: '   ', colors: { primary: '#123456' } }), 'kompanie.json')), /nicht gültig/);
   assert.throws(

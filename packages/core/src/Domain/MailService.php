@@ -8,6 +8,7 @@ use KompanieApp\Core\App;
 use KompanieApp\Core\Auth\User;
 use KompanieApp\Core\Http\ApiError;
 use KompanieApp\Core\I18n\I18n;
+use KompanieApp\Core\Mail\BlockedMailer;
 use KompanieApp\Core\Mail\Mail;
 use KompanieApp\Core\Mail\PhpMailerMailer;
 
@@ -67,6 +68,9 @@ final class MailService
     /** Meldung, wenn der Mailversand auf diesem Server nicht geht (PHPMailer fehlt); sonst null. */
     public function unavailable(): ?string
     {
+        if ($this->app->testCopy) {
+            return BlockedMailer::message();
+        }
         // Ein von außen gesetzter Mailer (Tests) ist immer verfügbar.
         return $this->app->hasCustomMailer() ? null : PhpMailerMailer::unavailable();
     }
@@ -284,6 +288,16 @@ final class MailService
             }
         }
         return $stats;
+    }
+
+    /**
+     * Alle wartenden Mails verwerfen (Schalter „Testsystem“): Sonst gingen beim Ausschalten auf einmal alte Mails hinaus.
+     */
+    public function discardPending(): void
+    {
+        foreach (['board_mails', 'mailing_recipients', 'notification_mails'] as $table) {
+            $this->app->db->execute('UPDATE {' . $table . '} SET status = ?, updated_at = ? WHERE status = ?', [BoardMailService::CANCELLED, $this->app->time()->nowUtc(), BoardMailService::PENDING]);
+        }
     }
 
     /** Wartende Mail fällig? Nach einem Fehler erst nach einer Pause (5, 10, 20, 40 Minuten). */

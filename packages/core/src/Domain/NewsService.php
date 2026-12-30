@@ -24,6 +24,7 @@ use KompanieApp\Core\Push\PushService;
  *   Seiten (Domain\Blocks\Blocks: Text mit Bildern in rich_images, Besitzer news; Countdown …; je Block für alle oder
  *   nur Mitglieder). body enthält den Text der Textblöcke für alle. Vorschaubild der Liste ist das Titelbild (cover,
  *   Issue #351, Bild in rich_images wie die des Textes), sonst das erste Bild im Text.
+ * - Ist die eigenständige App mit WordPress verbunden (RemoteNewsSource::linkedSite), kommt „site“ als Quelle dazu.
  * - Entweder oder, kein Mischen: Eine Quelle bestimmt, was in der Liste steht. Beim Wechsel bleiben die Beiträge der
  *   App erhalten (nur nicht sichtbar), die Einstellungen eines Feeds ebenso; zurückwechseln zeigt sie wieder.
  * - Lesen wie bisher mit view_news (auch ohne Anmeldung, wenn Gast das Recht hat). Schreiben, ändern und löschen mit
@@ -39,7 +40,7 @@ final class NewsService
 {
     public const SOURCE_SETTING = 'news_source';
     public const SOURCE_APP = 'app';
-    /** Beiträge der eigenen WordPress-Seite (nur im WordPress-Plugin). */
+    /** Beiträge der eigenen WordPress-Seite (WordPress-Plugin oder verbundene Webseite). */
     public const SOURCE_SITE = 'site';
     public const TITLE_MAX = 150;
     public const BODY_MAX = 200000;
@@ -63,7 +64,10 @@ final class NewsService
     /** @return list<string> mögliche Werte für news_source in dieser Installation */
     public function sources(): array
     {
-        return $this->remote() ? [...RemoteNewsSource::SOURCES, self::SOURCE_APP] : [self::SOURCE_SITE, self::SOURCE_APP];
+        if (!$this->app->news instanceof RemoteNewsSource) {
+            return [self::SOURCE_SITE, self::SOURCE_APP];
+        }
+        return [...RemoteNewsSource::SOURCES, ...($this->app->news->linkedSite() !== null ? [self::SOURCE_SITE] : []), self::SOURCE_APP];
     }
 
     public function inApp(): bool
@@ -94,13 +98,20 @@ final class NewsService
     /** Lassen sich die Beiträge der Quelle des Adapters in seinem Editor schreiben (WordPress, Quelle site)? */
     public function editsSite(): bool
     {
-        return !$this->inApp() && $this->app->news instanceof NewsEditor;
+        return !$this->inApp() && $this->editor() !== null;
+    }
+
+    /** Der Editor der Webseite: die Quelle des Adapters selbst oder die verbundene Webseite der eigenständigen App. */
+    private function editor(): ?NewsEditor
+    {
+        $news = $this->app->news;
+        return $news instanceof RemoteNewsSource ? $news->site() : ($news instanceof NewsEditor ? $news : null);
     }
 
     /** Gibt es mit der Quelle $type etwas zu pflegen (Standardrolle „News verwalten“)? */
     public function managedType(string $type): bool
     {
-        return $type === self::SOURCE_APP || ($type === self::SOURCE_SITE && $this->app->news instanceof NewsEditor);
+        return $type === self::SOURCE_APP || ($type === self::SOURCE_SITE && ($this->remote() || $this->app->news instanceof NewsEditor));
     }
 
     /** Darf $user die Beiträge der WordPress-Seite in deren Editor schreiben, ändern und löschen? */
@@ -113,7 +124,7 @@ final class NewsService
     /** Adresse zum Schreiben eines neuen Beitrags im Editor der Webseite; null, wenn $viewer das nicht darf. */
     public function editorUrl(?User $viewer): ?string
     {
-        return $this->canEditSite($viewer) && $this->app->news instanceof NewsEditor ? $this->app->news->newUrl() : null;
+        return $this->canEditSite($viewer) ? $this->editor()?->newUrl() : null;
     }
 
     /**
@@ -161,7 +172,7 @@ final class NewsService
      */
     private function remoteGerman(): bool
     {
-        return !$this->inApp() && $this->app->news instanceof RemoteNewsSource && $this->app->contentTranslations()->current() !== null;
+        return !$this->inApp() && $this->app->news instanceof RemoteNewsSource && $this->app->news->site() === null && $this->app->contentTranslations()->current() !== null;
     }
 
     /**
@@ -201,8 +212,8 @@ final class NewsService
         if ($this->canManage($viewer)) {
             $item += $this->appSource()->meta((int) $key);
         }
-        if ($this->canEditSite($viewer) && $this->app->news instanceof NewsEditor) {
-            $item['edit_url'] = $this->app->news->editUrl($key);
+        if ($this->canEditSite($viewer)) {
+            $item['edit_url'] = $this->editor()?->editUrl($key);
         }
         return $item;
     }

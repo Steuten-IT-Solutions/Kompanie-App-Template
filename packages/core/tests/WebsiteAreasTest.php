@@ -95,13 +95,15 @@ final class WebsiteAreasTest extends TestCase
         $this->assertSame([
             ['id' => -1, 'kind' => 'news', 'title' => 'Aktuelles', 'visible' => true],
             ['id' => -2, 'kind' => 'events', 'title' => 'Termine', 'visible' => true],
+            ['id' => -3, 'kind' => 'gallery', 'title' => 'Galerie', 'visible' => false],
+            ['id' => -4, 'kind' => 'contact', 'title' => 'Kontakt', 'visible' => false],
         ], $d['areas']);
         $d = $this->areas();
         $this->assertSame(['page', 'news', 'events'], array_column($d['site_pages'], 'kind'));
         $this->assertSame(['willkommen', 'aktuelles', 'termine'], array_column($d['site_pages'], 'slug'));
         $this->assertSame([true, true, true], array_column($d['site_pages'], 'public'));
         $this->assertSame(['Willkommen'], array_column($d['pages'], 'title'), 'Startseite und Impressum bleiben eigene Seiten');
-        foreach ([['home_page_id' => -1], ['imprint_page_id' => -2], ['privacy_page_id' => -1], ['pages' => [['id' => -3]]]] as $bad) {
+        foreach ([['home_page_id' => -1], ['imprint_page_id' => -2], ['privacy_page_id' => -1], ['pages' => [['id' => -3]]], ['pages' => [['id' => -9]]]] as $bad) {
             $this->assertSame(400, $this->call('PATCH', '/admin/website', $bad)->status, json_encode($bad) ?: '');
         }
 
@@ -223,7 +225,7 @@ final class WebsiteAreasTest extends TestCase
         $caps = $this->app->roles()->find(Roles::GUEST)['capabilities'] ?? [];
         $this->app->roles()->update(Roles::GUEST, ['capabilities' => array_values(array_diff($caps, ['view_news', 'view_events']))]);
         $d = $this->ok('GET', '/admin/website');
-        $this->assertSame([false, false], array_column($d['areas'], 'visible'));
+        $this->assertSame([false, false, false, false], array_column($d['areas'], 'visible'));
         $this->assertSame([true, false, false], array_column($d['site_pages'], 'public'), 'die Verwaltung sagt, was fehlt');
         foreach (['aktuelles', 'aktuelles/' . $id . '-fest', 'termine'] as $path) {
             $this->assertSame(404, $this->app->website()->render($path)['status'], $path);
@@ -342,5 +344,74 @@ final class WebsiteAreasTest extends TestCase
         $this->app->features()->update(['news' => false]);
         $this->assertNotContains('news', array_column($this->ok('GET', '/pages/' . $this->home, [], null)['blocks'], 'type'), 'Bereich aus: Block fällt weg');
         $this->assertSame([], $this->ok('GET', '/pages/' . $this->home)['blocks'][0]['news']);
+    }
+
+    /** Albums open on the website, with public pictures only; the list of all albums only if it was chosen. */
+    public function testAlbums(): void
+    {
+        $this->ok('PATCH', '/admin/settings', ['gallery_source' => 'server', 'gallery_store' => 'server']);
+        $img = imagecreatetruecolor(40, 30);
+        ob_start();
+        imagejpeg($img);
+        $file = ['name' => 'bild.jpg', 'data' => base64_encode((string) ob_get_clean())];
+        $add = fn (int $album, bool $intern = false) => $this->ok('POST', "/admin/gallery/albums/$album/photos", ['file' => $file, 'intern' => $intern]);
+        $id = (int) $this->ok('POST', '/admin/gallery/albums', ['title' => 'Schützenfest', 'year' => 2026])['id'];
+        $add($id);
+        $add($id);
+        $add($id, true);
+        $members = (int) $this->ok('POST', '/admin/gallery/albums', ['title' => 'Nur intern', 'year' => 2026])['id'];
+        $add($members, true);
+        $photos = $this->app->gallery()->album($id, true)['photos'] ?? [];
+        $public = array_values(array_column(array_filter($photos, static fn (array $p): bool => !$p['intern']), 'id'));
+        $intern = array_values(array_column(array_filter($photos, static fn (array $p): bool => $p['intern']), 'id'))[0];
+        $this->ok('PATCH', '/pages/' . $this->home, ['title' => 'Willkommen', 'audience' => 'public', 'blocks' => [
+            ['type' => 'album', 'album_id' => $id, 'count' => 2],
+            ['type' => 'button', 'label' => 'Bild', 'url' => "#/galerie/$id/bild/{$public[1]}"],
+            ['type' => 'button', 'label' => 'Intern', 'url' => '#/galerie/' . $members],
+            ['type' => 'button', 'label' => 'Alle', 'url' => '#/galerie'],
+        ]]);
+
+        // Die Galerie steht nicht auf der Webseite: einzelne Alben gehen trotzdem auf, die Liste gibt es nicht.
+        $this->ok('PATCH', '/admin/website', ['home_page_id' => $this->home]);
+        $path = "galerie/$id-schuetzenfest";
+        $html = $this->html('');
+        $this->assertStringContainsString('<a class="block-album-grid" href="' . self::SITE . $path . '"', $html);
+        $this->assertStringContainsString('href="' . self::SITE . $path . '&amp;bild=' . $public[1] . '"', $html);
+        $this->assertStringContainsString("href=\"https://example.org/app/#/galerie/$members\"", $html, 'nur für Mitglieder: weiter in die App');
+        $this->assertStringContainsString('href="https://example.org/app/#/galerie"', $html);
+        $this->assertSame(404, $this->app->website()->render('galerie')['status']);
+        $html = $this->html($path);
+        $this->assertSame(2, substr_count($html, 'loading="lazy"'), 'nur öffentliche Bilder');
+        $this->assertStringContainsString('noindex', $html, 'Bilder zeigen Personen');
+        $this->assertStringNotContainsString('Alle Alben', $html);
+        $this->assertSame(['status' => 301, 'location' => self::SITE . $path . '&bild=' . $public[0]], array_intersect_key($this->app->website()->render("galerie/$id-alt", ['bild' => (string) $public[0]]), ['status' => 1, 'location' => 1]));
+
+        // Einzelnes Bild mit Weiter und Zurück
+        $first = $this->html($path, ['bild' => (string) $public[0]]);
+        $this->assertStringContainsString('Bild 1 von 2', $first);
+        $this->assertStringContainsString('rel="next" href="' . self::SITE . $path . '&amp;bild=' . $public[1] . '"', $first);
+        $this->assertStringNotContainsString('rel="prev"', $first);
+        foreach ([(string) $intern, '99999', 'x', ['1']] as $bad) {
+            $this->assertSame(404, $this->app->website()->render($path, ['bild' => $bad])['status']);
+        }
+        $this->assertSame(404, $this->app->website()->render("galerie/$members-nur-intern")['status'], 'Album ohne öffentliche Bilder');
+
+        // Als Seite gewählt: Liste mit Titelbild und Anzahl, für Suchmaschinen erst mit dem Häkchen
+        $pages = [['id' => $this->home], ['id' => SiteAreas::GALLERY, 'menu' => true]];
+        $d = $this->ok('PATCH', '/admin/website', ['pages' => $pages]);
+        $this->assertSame([true, false], array_column($d['site_pages'], 'indexed'));
+        $list = $this->html('galerie');
+        $this->assertStringContainsString('<strong>Schützenfest</strong><span class="muted">2 Bilder</span>', $list);
+        $this->assertStringNotContainsString('Nur intern', $list);
+        $this->assertStringContainsString('noindex', $list);
+        $this->assertStringContainsString('Alle Alben', $this->html($path));
+        $this->assertStringContainsString('href="' . self::SITE . 'galerie"', $this->html(''));
+        $pages[1]['index'] = true;
+        $this->ok('PATCH', '/admin/website', ['pages' => $pages]);
+        $this->assertStringNotContainsString('noindex', $this->html($path));
+        $this->assertStringContainsString('noindex', $this->html($path, ['bild' => (string) $public[0]]), 'nur das Album');
+
+        $this->app->features()->update(['gallery' => false]);
+        $this->assertSame(404, $this->app->website()->render($path)['status'], 'Bereich aus');
     }
 }

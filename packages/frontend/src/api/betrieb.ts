@@ -203,7 +203,19 @@ export interface SoftwareVersions {
   } | null;
 }
 
-/** Anfragen-Protokoll (nur WordPress zeichnet auf): an für wenige Tage, danach von selbst aus. */
+/** Verbindung mit einer WordPress-Webseite über das Plugin „Kompanie-Verbindung“ */
+export interface SiteLink {
+  /** false: Testkopie */
+  available: boolean;
+  connected: boolean;
+  site: string | null;
+  /** Unix-Zeit */
+  since: number | null;
+  /** Adresse zum Herunterladen des Plugins */
+  plugin: string | null;
+}
+
+/** Anfragen-Protokoll: an für wenige Tage, danach von selbst aus. */
 export interface RequestLogState {
   on: boolean;
   /** läuft bis (Unix-Zeit), null wenn aus */

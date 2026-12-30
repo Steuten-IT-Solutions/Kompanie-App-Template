@@ -5,6 +5,7 @@
 //   <out>/fonts.ts                     Einbindung der gewählten Schrift
 //   <out>/logo.png                     Logo (höchstens 512 px)
 //   <public>/icons/*.png               App-Icons, Android-Icon mit Sicherheitsabstand, Apple-Icon, Favicon
+//   <public>/icons/test/*.png          dieselben mit dem Streifen „TEST“ für Testsysteme (Einstellungen → Testsystem)
 //
 // Aufruf: node brand.mjs [--config kompanie.json] [--assets ordner] --out ordner [--public ordner]
 // Standard für --config: $KOMPANIE_CONFIG, sonst das Beispiel im Repo. Standard für --assets: $KOMPANIE_ASSETS,
@@ -236,6 +237,50 @@ async function visibleCenter(png) {
   return { x: k.x, y: k.y, width: w, height: h };
 }
 
+/**
+ * Streifen „TEST“ für das App-Symbol eines Testsystems (Schalter in den Einstellungen), quer über die ganze Breite.
+ * Die Buchstaben sind Rechtecke statt Text: So hängt das Bild nicht davon ab, welche Schriften der Rechner hat.
+ *
+ * @param size Kantenlänge des Icons in Pixeln
+ * @param top, height Lage des Streifens, als Anteil der Kantenlänge
+ * @param width Breite des Worts, als Anteil der Kantenlänge
+ */
+export function testBandSvg(size, { top, height, width }) {
+  // Raster je Buchstabe: 5 breit, 7 hoch; [x, y, Breite, Höhe]
+  const letters = {
+    T: [
+      [0, 0, 5, 1.6],
+      [1.7, 0, 1.6, 7],
+    ],
+    E: [
+      [0, 0, 1.6, 7],
+      [0, 0, 5, 1.5],
+      [0, 2.75, 4.5, 1.5],
+      [0, 5.5, 5, 1.5],
+    ],
+    S: [
+      [0, 0, 5, 1.5],
+      [0, 0, 1.6, 4.25],
+      [0, 2.75, 5, 1.5],
+      [3.4, 2.75, 1.6, 4.25],
+      [0, 5.5, 5, 1.5],
+    ],
+  };
+  const word = ['T', 'E', 'S', 'T'];
+  const step = 6.2;
+  const cols = step * (word.length - 1) + 5;
+  const unit = (width * size) / cols;
+  const x0 = (size - width * size) / 2;
+  const y0 = (top + height / 2) * size - 3.5 * unit;
+  const rects = word.flatMap((l, i) =>
+    letters[l].map(
+      ([x, y, w, h]) =>
+        `<rect x="${x0 + (i * step + x) * unit}" y="${y0 + y * unit}" width="${w * unit}" height="${h * unit}" fill="#ffffff"/>`,
+    ),
+  );
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect x="0" y="${top * size}" width="${size}" height="${height * size}" fill="#c62828"/>${rects.join('')}</svg>`;
+}
+
 function findLogo(assetsDir) {
   for (const ext of ['svg', 'png', 'jpg', 'jpeg', 'webp']) {
     const f = join(assetsDir, `logo.${ext}`);
@@ -291,7 +336,7 @@ async function images(logoInput, outDir, publicDir, warnings) {
 
   // Mittig auf den kleinsten Kreis um das Sichtbare statt auf das umgebende Rechteck (siehe enclosingCircle).
   const center = await visibleCenter(logo);
-  const icon = async (size, inner, file) => {
+  const icon = async (size, inner, file, band) => {
     const scale = Math.min(inner / center.width, inner / center.height);
     const w = Math.max(1, Math.round(center.width * scale));
     const h = Math.max(1, Math.round(center.height * scale));
@@ -299,19 +344,24 @@ async function images(logoInput, outDir, publicDir, warnings) {
     const clamp = (v, max) => Math.min(Math.max(v, 0), max);
     const left = clamp(Math.round(size / 2 - center.x * scale), size - w);
     const top = clamp(Math.round(size / 2 - center.y * scale), size - h);
-    await sharp({ create: { width: size, height: size, channels: 4, background: '#ffffff' } })
-      .composite([{ input: content, left, top }])
-      .flatten({ background: '#ffffff' })
-      .png()
-      .toFile(join(publicDir, 'icons', file));
+    const write = (layers, target) =>
+      sharp({ create: { width: size, height: size, channels: 4, background: '#ffffff' } })
+        .composite(layers)
+        .flatten({ background: '#ffffff' })
+        .png()
+        .toFile(target);
+    const layer = { input: content, left, top };
+    await write([layer], join(publicDir, 'icons', file));
+    await write([layer, { input: Buffer.from(testBandSvg(size, band)), left: 0, top: 0 }], join(publicDir, 'icons/test', file));
   };
-  mkdirSync(join(publicDir, 'icons'), { recursive: true });
-  await icon(512, 448, 'icon-512.png');
-  await icon(192, 168, 'icon-192.png');
+  mkdirSync(join(publicDir, 'icons/test'), { recursive: true });
+  const band = { top: 0.64, height: 0.26, width: 0.68 };
+  await icon(512, 448, 'icon-512.png', band);
+  await icon(192, 168, 'icon-192.png', band);
   // Android schneidet Icons rund oder eckig zu: Inhalt nur im inneren Kreis (80 %).
-  await icon(512, 320, 'icon-maskable-512.png');
-  await icon(180, 156, 'apple-touch-icon.png');
-  await icon(32, 30, 'favicon-32.png');
+  await icon(512, 320, 'icon-maskable-512.png', { top: 0.58, height: 0.2, width: 0.5 });
+  await icon(180, 156, 'apple-touch-icon.png', band);
+  await icon(32, 30, 'favicon-32.png', { top: 0.5, height: 0.5, width: 0.94 });
 }
 
 export async function build({ config, assets, out, publicDir }) {

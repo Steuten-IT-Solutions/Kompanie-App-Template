@@ -14,6 +14,7 @@ One switch per section with its name and a sentence on what it is for: {bereich.
 Below a switch it also says, if necessary:
 - **Needs …**: the section can only be switched on when the one named is on. This concerns {bereich.polls}; they need the {bereich.board}. The **Website** needs {bereich.pages}.
 - **Not set up yet.** with **Set up now**: the section is on but not connected yet (for {bereich.calendar}, {bereich.gallery} and {bereich.news}; for {bereich.mail}, sending emails under **Email** is missing). **Set up now** opens the matching settings page.
+- **Not booked.**: the section is not part of what you have booked and cannot be switched on. Next to it you see whom to contact to add it. This can only concern the **Website**.
 
 ## Step by step
 ### Switch a section on
@@ -29,6 +30,7 @@ Below a switch it also says, if necessary:
 - {bereich.calendar}, {bereich.gallery}, {bereich.news} and {bereich.mail} only appear for the others once they are also set up ({bereich.mail}: sending emails under **Email**).
 - Sections with their own tasks bring a role when switched on, for example “Manage {bereich.points}”. If a role with this name already exists, the app doesn’t create a second one. If you switch the section off and nobody has the role, it disappears again. {bereich.calendar}, {bereich.birthdays} and {bereich.directory} don’t bring their own role, {bereich.news} only with the source **Write in the app** or, with WordPress, **Posts of this WordPress site** (“Manage {bereich.news}”, see [Set up {bereich.news}](seite:admin-neuigkeiten)). More under [Roles](seite:admin-rollen-und-mitglieder).
 - If you switch on a section with its own notifications (e.g. {bereich.board}, {bereich.polls}, {bereich.birthdays} or {bereich.news}), devices already registered for notifications get these notifications too. Anyone who switched a type off themselves doesn’t get it back.
+- If you have booked only the website, only the sections that can appear on it are listed here: {bereich.events}, {bereich.news}, {bereich.gallery}, {bereich.sponsors}, {bereich.pages} and the **Website**. You then find them as tiles under **Admin**.
 - With WordPress you can also switch the sections on and off on the app’s page in the WordPress back end.
 
 ## See also

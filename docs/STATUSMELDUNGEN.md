@@ -57,6 +57,7 @@ durch das ausbleibende Lebenszeichen auf.
   "updateCheckOk": true,
   "gallery": { "ok": false, "at": 1789990000 },
   "maintenance": false,
+  "test": false,
   "sent": 1790000300,
   "nonce": "a1b2c3d4e5f60718",
   "event": "UPDATE_FAILED",
@@ -98,6 +99,9 @@ durch das ausbleibende Lebenszeichen auf.
   nur bei Seitenaufrufen). `cron.last`: letzter Lauf einer Hintergrundaufgabe.
 - `update`, `updateCheckOk`, `gallery`, `sent`: wie in Format 1.
 - `maintenance`: ob der Wartungsmodus an ist (Issue #42), ohne Begründung. Das Cockpit zeigt die Installation dann als „in Wartung“, nicht als Fehler.
+- `test`: ob die App ein Testsystem ist (*Einstellungen → Testsystem* oder als Testkopie installiert). Das Cockpit zeigt die
+  Installation dann mit „Test“ an, die Warnungen bleiben dieselben. Ein Testsystem hat eine eigene Installations-ID, auch
+  mit einer Sicherung der echten App. Fehlt das Feld (ältere Versionen), gilt sie als echte App.
 - `usage` (Issue #175, nur bei `kind = heartbeat`, in jedem Lebenszeichen): Nutzungszahlen als Summen, ganze Zahlen ≥ 0,
   genau (vergröbert wird für die Anzeige im Cockpit, project-cockpit#20). Grundlage ist die Nutzungsauswertung der
   Installation (`Domain\ActivityService`), auch wenn dort die Erfassung je Person ausgeschaltet ist.

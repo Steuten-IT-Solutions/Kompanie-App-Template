@@ -82,6 +82,9 @@ final class Features
      */
     private const HOSTED = ['website'];
 
+    /** Bereiche des Angebots „nur Webseite“ (websiteOnly): was auf ihr stehen kann. Alle anderen gehören zur App. */
+    private const WEBSITE_AREAS = ['website', 'pages', 'news', 'events', 'gallery', 'sponsors'];
+
     /** @var array<string, bool>|null */
     private ?array $state = null;
 
@@ -123,6 +126,26 @@ final class Features
     public function available(string $feature): bool
     {
         return !in_array($feature, self::HOSTED, true) || $this->app->websiteHost !== null;
+    }
+
+    /**
+     * Gehört der Bereich zum gebuchten Angebot (UpdateService::offer)? Nur dann lässt er sich einschalten. Ein Bereich, der
+     * schon an ist, bleibt an: Die App schaltet nie von selbst etwas ab.
+     */
+    public function booked(string $feature): bool
+    {
+        return $this->websiteOnly()
+            ? in_array($feature, self::WEBSITE_AREAS, true)
+            : $feature !== 'website' || $this->app->updates()->offer() !== 'app';
+    }
+
+    /**
+     * Ist nur die Webseite gebucht? Dann ist die App bloß ihre Verwaltung: Die Webseite nennt sie nicht, und Einrichtung,
+     * Navigation und Verwaltung zeigen nur, was eine Webseite braucht. Ohne einen Ort für die Webseite nie.
+     */
+    public function websiteOnly(): bool
+    {
+        return $this->available('website') && $this->app->updates()->offer() === 'website';
     }
 
     /** Ein Satz, wofür der Bereich da ist (in der Sprache der Anfrage). */
@@ -174,13 +197,14 @@ final class Features
     /**
      * Liste für die Ersteinrichtung und die Einstellungen der Admins.
      *
-     * @return array<int, array{key: string, label: string, description: string, enabled: bool, requires: string[], configured: bool|null, setup: string|null}>
+     * @return array<int, array{key: string, label: string, description: string, enabled: bool, requires: string[], configured: bool|null, setup: string|null, booked: bool, contact: string|null}>
      */
     public function describe(): array
     {
         $out = [];
         foreach (self::DEFINITIONS as $key => $def) {
-            if (!$this->available($key)) {
+            // Nur Webseite gebucht: Bereiche der App gar nicht erst zeigen, außer einer ist noch an (zum Ausschalten).
+            if (!$this->available($key) || ($this->websiteOnly() && !$this->booked($key) && !$this->enabled($key))) {
                 continue;
             }
             $out[] = [
@@ -192,6 +216,9 @@ final class Features
                 // null: muss nicht eingerichtet werden
                 'configured' => $def['setup'] === null ? null : $this->configured($key),
                 'setup' => $def['setup'],
+                'booked' => $this->booked($key),
+                // Wo sich der Bereich dazubuchen lässt (Kontakt für Hilfe aus dem Paket)
+                'contact' => $this->booked($key) ? null : (trim((string) ($this->app->packageConfig['support'] ?? '')) ?: null),
             ];
         }
         return $out;
@@ -229,7 +256,13 @@ final class Features
             // Bereiche, die es hier nicht gibt (HOSTED), bleiben aus.
             $next[(string) $key] = $value && $this->available((string) $key);
         }
+        $before = $this->all();
         foreach ($next as $key => $on) {
+            if ($on && !$before[$key] && !$this->booked($key)) {
+                throw ApiError::invalid(I18n::t('„{feature}“ ist nicht gebucht und lässt sich deshalb nicht einschalten.', [
+                    'feature' => $this->app->config->sectionLabel($key, self::DEFINITIONS[$key]['label']),
+                ]));
+            }
             foreach (self::DEFINITIONS[$key]['requires'] as $required) {
                 if ($on && !$next[$required]) {
                     throw ApiError::invalid(I18n::t('„{feature}“ braucht „{required}“. Bitte beide einschalten.', [
@@ -239,7 +272,6 @@ final class Features
                 }
             }
         }
-        $before = $this->all();
         $this->save($next);
         // Standardrollen der Bereiche (Issue #28): beim Einschalten anlegen, beim Ausschalten entfernen,
         // wenn niemand sie hat.

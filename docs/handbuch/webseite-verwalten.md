@@ -16,6 +16,7 @@ Den Knopf gibt es, sobald unter **Einstellungen → Bereiche** der Bereich **Web
 - **Adresse**: ob die Einstiegsdatei schon da ist und unter welcher Adresse die Webseite erreichbar ist. Je nach Lage gibt es dazu den Knopf **Einstiegsdatei anlegen** oder **Webseite öffnen**.
 - **Startseite**: welche Seite Besucher zuerst sehen, und das **Kopfbild** darüber.
 - **Impressum und Datenschutz**: welche Seiten das sind, oder dass der Link aus den Einstellungen gilt. Fehlt etwas, steht es hier in Rot.
+- **Kontaktformular**: an welche E-Mail-Adresse Nachrichten von Besuchern gehen.
 - **Weitere Sprachen**: ob die Webseite auch auf Englisch online ist oder was dafür noch fehlt. Den Abschnitt gibt es nur, wenn unter **Einstellungen → Sprachen** eine weitere Sprache an ist.
 - **Seiten und Menü**: alle Seiten der Webseite in der Reihenfolge des Menüs, jede mit ihrer **Adresse** und den Häkchen **Im Menü** und **In Suchmaschinen**. Schilder zeigen, welche die Startseite, das Impressum und die Datenschutzerklärung ist.
 - Ganz unten **Speichern** für alles zusammen.
@@ -68,6 +69,25 @@ Besucher sehen dort nur, was auch Gäste in der App sehen. Interne Termine und B
 
 Für die Startseite gibt es in {bereich.pages} die Blöcke **Neueste Beiträge** und **Nächste Termine**.
 
+### Alben auf der Webseite zeigen
+Der Block **Album** in {bereich.pages} zeigt einige Bilder eines Albums. Tippen Besucher darauf, öffnet sich das Album auf der Webseite, mit allen öffentlichen Bildern und Videos. Interne Bilder sehen sie nie; ein Album nur mit internen Bildern gibt es dort nicht.
+
+Sollen Besucher alle Alben finden, wähle unter **Seite hinzufügen** **Galerie (Alben mit öffentlichen Bildern)**. Die Seite zeigt alle Alben mit öffentlichen Bildern, nach Jahren geordnet. Ohne eigene Eingabe heißt sie `/galerie`.
+
+Auf Bildern sind oft Personen zu sehen. Deshalb bitten die Galerie und ihre Alben Suchmaschinen von selbst, sie nicht aufzunehmen. Mit dem Häkchen **In Suchmaschinen** an der Galerie änderst du das. Nimm nur Bilder als öffentlich auf, die ihr veröffentlichen dürft.
+
+### Ein Kontaktformular anbieten
+Über das Kontaktformular schreiben Besucher euch direkt, ohne dass eure E-Mail-Adresse auf der Webseite steht. Es braucht den Mailversand: Ist er noch nicht eingerichtet, steht hier ein Hinweis auf **Einstellungen → E-Mail**.
+1. Trage unter **Kontaktformular** bei **Nachrichten gehen an** die Adresse ein, die ihr regelmäßig lest.
+2. Wähle unter **Seiten und Menü** bei **Seite hinzufügen** **Kontakt (Kontaktformular)**. Ohne eigene Eingabe heißt die Seite `/kontakt`.
+3. Tippe unten auf **Speichern**.
+4. Nennt das Kontaktformular in eurer Datenschutzerklärung: Name, E-Mail-Adresse und Nachricht gehen per E-Mail an euch. Gegen Missbrauch zählt die App außerdem die Nachrichten je Absender und Stunde. Dafür speichert sie kurz einen Wert, den sie aus der IP-Adresse berechnet, nicht die IP-Adresse selbst.
+5. Öffne die Seite und schicke euch selbst eine Nachricht. So siehst du, ob sie ankommt.
+
+Die Nachricht kommt als E-Mail vom Absender der App. Antwortest du darauf, geht die Antwort an den Besucher. Ob dessen Adresse stimmt, prüft die App nicht. Sie speichert die Nachricht auch nicht; sie steht nur in eurem Postfach.
+
+Gegen Spam nimmt das Formular nur Nachrichten mit höchstens zwei Links an, je Absender fünf in der Stunde und insgesamt 100 am Tag. Ganz verhindern lässt sich Spam damit nicht.
+
 ### Seiten aus Suchmaschinen heraushalten
 Mit dem Häkchen **In Suchmaschinen** erlaubst du Suchmaschinen wie Google, eine Seite aufzunehmen. Ohne Häkchen bittet die Seite sie, das nicht zu tun. Das wirkt erst, wenn die Suchmaschine die Seite wieder besucht, und nur, wenn sie sich daran hält; lesen kann die Seite weiter jeder. Seiten mit dem Block **Ansprechpartner** haben das Häkchen von selbst nicht, weil dort Personen stehen. Willst du eine solche Seite trotzdem in Suchmaschinen, setze es.
 
@@ -96,6 +116,7 @@ Gibt es im Ordner über der App schon eine Datei `.htaccess`, ändert die App si
 - Stellst du eine andere Seite der Webseite auf **Nur Mitglieder** oder ziehst du sie zurück, verschwindet sie von der Webseite und aus dem Menü. Hier steht sie weiter in der Liste, mit einem Hinweis. Eine gelöschte Seite fällt von selbst heraus.
 - Ein **Knopf mit Link** zu einer eigenen Seite, zum Beispiel `#/seiten/3`, führt auf der Webseite zur Adresse dieser Seite, wenn sie dort steht, sonst in die App.
 - Kommen die Beiträge in {bereich.news} von einer anderen Webseite oder aus einem Feed, zeigt **Aktuelles** nur die Liste ohne Bilder. Jeder Eintrag führt dann zum Original.
+- Entfernst du die Adresse für das Kontaktformular oder ist der Mailversand nicht mehr eingerichtet, fehlt die Seite auf der Webseite. Hier steht dann ein Hinweis.
 - Auf der englischen Webseite heißen die Listen **News** und **Events**. Was dort nicht übersetzt ist, erscheint auf Deutsch, auf der eigenen Seite mit einem Hinweis.
 - Ändert sich der Titel eines Beitrags oder Termins, leitet die alte Adresse zur neuen weiter. Die Seite eines vergangenen Termins bleibt erreichbar, mit einem Hinweis; in der Liste steht er nicht mehr.
 - Knöpfe zu `#/news` und `#/termine` führen auf der Webseite zu diesen Listen, wenn sie dort stehen, sonst in die App.
@@ -103,5 +124,6 @@ Gibt es im Ordner über der App schon eine Datei `.htaccess`, ändert die App si
 - Seiten mit dem Block **Ansprechpartner** zeigen Personen. Suchmaschinen sollen sie deshalb von selbst nicht aufnehmen, siehe oben.
 - Im Fuß jeder Seite stehen Impressum, Datenschutz und der Weg zur App.
 - Ist der Bereich **Webseite** aus, leitet die Adresse der Webseite zur App weiter.
+- Habt ihr nur die Webseite gebucht, ohne die App, fehlt der Weg zur App überall, auch im Hinweis vor dem Start. Knöpfe und Links, die sonst in die App führen, lässt die Webseite weg. Ihr pflegt sie weiter hier; die Adresse der Verwaltung kennt nur, wem ihr sie gebt.
 - Die **Statusseite** unter **Einstellungen** zeigt, ob die Webseite erreichbar ist, ob Impressum und Datenschutzerklärung da sind und ob sie eine Startseite hat. Einmal am Tag prüft die App dabei, ob die kurzen Adressen noch gehen.
 - Die Webseite gibt es nur in der eigenständigen Version. Unter WordPress pflegt ihr eure Seiten weiter in WordPress.

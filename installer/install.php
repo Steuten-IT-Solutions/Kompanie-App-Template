@@ -52,7 +52,7 @@ function ki_page($title, $body)
         . 'body{margin:0;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:#f4f5f3;color:#1b1d21}'
         . 'header{background:' . $color . ';color:#fff;padding:22px 16px}header h1{margin:0 auto;max-width:720px;font-size:1.4rem}'
         . 'main{max-width:720px;margin:0 auto;padding:20px 16px 40px}.card{background:#fff;border:1px solid #dcdfd9;border-radius:12px;padding:18px 20px;margin:0 0 16px}'
-        . 'h2{font-size:1.15rem;margin:0 0 10px}label{display:block;margin:12px 0 4px;font-weight:600}input,select{width:100%;box-sizing:border-box;padding:10px;border:1px solid #b9beb6;border-radius:8px;font:inherit}'
+        . 'h2{font-size:1.15rem;margin:0 0 10px}label{display:block;margin:12px 0 4px;font-weight:600}input,select{width:100%;box-sizing:border-box;padding:10px;border:1px solid #b9beb6;border-radius:8px;font:inherit}input[type=checkbox]{width:18px;height:18px;margin:0 8px 0 0;vertical-align:-3px}'
         . '.btn{display:inline-block;margin-top:16px;background:' . $color . ';color:#fff;border:0;border-radius:9px;padding:12px 20px;font:inherit;font-weight:700;cursor:pointer;text-decoration:none}'
         . '.ok{color:#1f6b3a}.bad{color:#a3301a;font-weight:600}.hint{color:#5d6168;font-size:.92rem}ul.checks{list-style:none;padding:0;margin:0}ul.checks li{padding:6px 0;border-bottom:1px solid #eceee9}'
         . '.error{background:#fbe9e4;border:1px solid #e9b7a8;color:#7a2412;border-radius:10px;padding:12px 14px;margin:0 0 16px}details{margin-top:12px}code{background:#eceee9;padding:1px 5px;border-radius:4px}'
@@ -147,8 +147,9 @@ function ki_http_get($url, $timeout)
  *                               derselben Hauptversion, nie ein Wechsel der Hauptversion. Leer = unbekannt
  *                               (Datei VERSION beschädigt): nur, wenn alle freigegebenen Versionen eine
  *                               einzige Hauptversion haben.
+ * @param bool $early Testkopie: die Vorabversion, wenn sie neuer ist als die stabile
  */
-function ki_stable_entry($installed = null)
+function ki_stable_entry($installed = null, $early = false)
 {
     global $KONFIG;
     if ($KONFIG['updatesUrl'] === '' || !$KONFIG['trustedKeys']) {
@@ -176,6 +177,10 @@ function ki_stable_entry($installed = null)
     $withdrawn = isset($list['withdrawn']) ? (array) $list['withdrawn'] : array();
     if ($stable !== null && in_array($stable, $withdrawn, true)) {
         $stable = null;
+    }
+    $preview = isset($list['channels']['early']) ? $list['channels']['early'] : null;
+    if ($early && $preview !== null && !in_array($preview, $withdrawn, true) && ($stable === null || version_compare($preview, $stable, '>'))) {
+        $stable = $preview;
     }
     if ($installed !== null) {
         $history = isset($list['stableHistory']) ? (array) $list['stableHistory'] : array();
@@ -365,6 +370,18 @@ function ki_db()
 }
 
 /**
+ * Passwort prüfen, auch gegen einen Hash aus WordPress ab 6.8 (Konto aus einer WordPress-Sicherung, das sich seitdem nicht
+ * angemeldet hat; wie Standalone\PasswordCheck, hier ohne den Programmcode).
+ */
+function ki_password_ok($password, $hash)
+{
+    if (strpos($hash, '$wp$') === 0) {
+        return password_verify(base64_encode(hash_hmac('sha384', trim($password), 'wp-sha384', true)), substr($hash, 3));
+    }
+    return password_verify($password, $hash);
+}
+
+/**
  * Prüft die Anmeldung eines Admins direkt in der Datenbank – ohne den Programmcode, der bei
  * einer Reparatur beschädigt sein kann.
  */
@@ -374,7 +391,7 @@ function ki_admin_ok($login, $password)
     $stmt = $pdo->prepare('SELECT id, name, password_hash, level FROM ' . $prefix . 'users WHERE LOWER(login) = LOWER(?) OR (email <> \'\' AND LOWER(email) = LOWER(?))');
     $stmt->execute(array($login, $login));
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-        if ($row['level'] === 'admin' && password_verify($password, $row['password_hash'])) {
+        if ($row['level'] === 'admin' && ki_password_ok($password, $row['password_hash'])) {
             return array('id' => (int) $row['id'], 'name' => (string) $row['name']);
         }
     }
@@ -451,14 +468,15 @@ function ki_foreign_files()
     return $found;
 }
 
+/** Wo WordPress liegt: 'hier' (in diesem Ordner), 'darueber' (im Ordner darüber) oder ''. */
 function ki_wordpress()
 {
-    foreach (array(KI_DIR, dirname(KI_DIR)) as $dir) {
+    foreach (array('hier' => KI_DIR, 'darueber' => dirname(KI_DIR)) as $where => $dir) {
         if (is_file($dir . '/wp-config.php') || is_file($dir . '/wp-load.php')) {
-            return true;
+            return $where;
         }
     }
-    return false;
+    return '';
 }
 
 function ki_csrf()
@@ -503,10 +521,16 @@ $checks = ki_checks();
 $csrf = ki_csrf();
 $err = '';
 
-if (ki_wordpress()) {
+// In einem eigenen Ordner neben WordPress nur nach ausdrücklicher Bestätigung; im Ordner von WordPress selbst nie.
+$wordpress = ki_wordpress();
+$besideWordpress = $wordpress === 'darueber' && ((isset($_GET['neben-wordpress']) && $_GET['neben-wordpress'] === '1') || ki_installed());
+if ($wordpress !== '' && !$besideWordpress) {
     ki_page('WordPress gefunden', '<div class="card"><h2>Hier läuft WordPress</h2><p>Für Webseiten mit WordPress gibt es die App als Plugin. Das ist einfacher und nutzt die Benutzer von WordPress.</p>'
         . '<ol><li>Auf der Download-Seite das Plugin herunterladen.</li><li>In WordPress unter <em>Plugins → Neues Plugin hinzufügen → Plugin hochladen</em> installieren und aktivieren.</li><li>Diese Datei <code>install.php</code> wieder löschen.</li></ol>'
-        . ($GLOBALS['KONFIG']['downloadPage'] !== '' ? '<a class="btn" href="' . ki_h($GLOBALS['KONFIG']['downloadPage']) . '">Zur Download-Seite</a>' : '') . '</div>');
+        . ($GLOBALS['KONFIG']['downloadPage'] !== '' ? '<a class="btn" href="' . ki_h($GLOBALS['KONFIG']['downloadPage']) . '">Zur Download-Seite</a>' : '') . '</div>'
+        . ($wordpress === 'darueber' ? '<div class="card"><h2>Eigenständige App neben WordPress</h2><p>In diesem Ordner lässt sich die App auch ohne Plugin installieren, z. B. als Testkopie für einen Umzug. Sie hat dann eigene Konten und eine eigene Datenbank; WordPress und das Plugin bleiben unverändert.</p>'
+            . '<p class="hint">Läuft das Plugin schon, darf dieser Ordner nicht so heißen wie die Adresse der App (meist „app“): Sonst ist sie im Plugin nicht mehr erreichbar.</p>'
+            . '<a class="btn" href="?neben-wordpress=1">Eigenständig installieren</a></div>' : ''));
 }
 
 // Bestehende Installation: nur Aktualisieren/Reparieren, nur für Admins.
@@ -593,8 +617,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ki_checks_ok($checks)) {
                 'user' => ki_post('db_user'), 'password' => isset($_POST['db_pass']) ? (string) $_POST['db_pass'] : '', 'prefix' => 'kompanie_');
         }
 
-        $entry = ki_stable_entry();
+        $testCopy = ki_post('test_copy') === '1';
+        $entry = ki_stable_entry(null, $testCopy);
         $work = ki_fetch_package($entry);
+        // Eine ältere Version kennt die Testkopie nicht und verschickte Mails wie die echte App.
+        if ($testCopy && !is_file($work . '/kompanie-app/core/Infra/ReadOnlyHttpClient.php')) {
+            throw new RuntimeException('Version ' . $entry['version'] . ' kennt noch keine Testkopie. Es wurde nichts eingerichtet.');
+        }
         ki_place($work);
         ki_remove($work);
         $work = null;
@@ -602,7 +631,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ki_checks_ok($checks)) {
         require KI_DIR . '/autoload.php';
         $http = new KompanieApp\Standalone\HttpContext(array(), $_SERVER, KompanieApp\Standalone\Kernel::basePath($_SERVER));
         $kernel = new KompanieApp\Standalone\Kernel(KI_DIR, $http);
-        KompanieApp\Standalone\Setup::install($kernel, $db, $base, 'query');
+        KompanieApp\Standalone\Setup::install($kernel, $db, $base, 'query', $testCopy);
 
         // Sind die Daten von außen erreichbar (Webserver ohne .htaccess)? Dann außerhalb ablegen oder abbrechen.
         $config = KompanieApp\Standalone\Config::load($kernel->dataDir());
@@ -680,4 +709,6 @@ ki_page('Installation', ($err !== '' ? '<div class="error">' . ki_h($err) . '</d
         . '<label for="db_name">Datenbank</label><input id="db_name" name="db_name" value="' . ki_h(ki_post('db_name')) . '">'
         . '<label for="db_user">Benutzer</label><input id="db_user" name="db_user" value="' . ki_h(ki_post('db_user')) . '">'
         . '<label for="db_pass">Passwort</label><input id="db_pass" name="db_pass" type="password"></details>'
+        . '<p><label><input type="checkbox" name="test_copy" value="1"' . (ki_post('test_copy') === '1' ? ' checked' : '') . '> Nur eine Testkopie</label></p>'
+        . '<p class="hint">Zum Ausprobieren mit einer Sicherung der echten App: Die Testkopie verschickt keine E-Mails und keine Benachrichtigungen und ändert nichts in Google Drive. Sie bekommt die neueste Version, auch wenn die noch nicht für alle freigegeben ist. Umstellen lässt sich das später in der App unter Einstellungen → Testsystem.</p>'
         . '<button class="btn" type="submit">App installieren</button></form>' : ''));

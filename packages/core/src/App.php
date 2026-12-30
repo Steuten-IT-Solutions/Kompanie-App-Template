@@ -16,6 +16,7 @@ use KompanieApp\Core\Domain\ChangeLogService;
 use KompanieApp\Core\Domain\AttendanceService;
 use KompanieApp\Core\Domain\BackupEncryptionService;
 use KompanieApp\Core\Domain\BackupReminderService;
+use KompanieApp\Core\Domain\BackupRestoreUpload;
 use KompanieApp\Core\Domain\BackupUploadService;
 use KompanieApp\Core\Domain\PersonalDataExport;
 use KompanieApp\Core\Domain\ReportService;
@@ -63,6 +64,7 @@ use KompanieApp\Core\Domain\ScoreService;
 use KompanieApp\Core\Domain\SettingsService;
 use KompanieApp\Core\Domain\ServerBackupService;
 use KompanieApp\Core\Domain\TileLayoutService;
+use KompanieApp\Core\Domain\TestSystemService;
 use KompanieApp\Core\Domain\TitleService;
 use KompanieApp\Core\Domain\StatusService;
 use KompanieApp\Core\Domain\SoftwareVersions;
@@ -89,6 +91,7 @@ use KompanieApp\Core\Domain\MailService;
 use KompanieApp\Core\Domain\RichImageService;
 use KompanieApp\Core\Domain\SignatureService;
 use KompanieApp\Core\I18n\I18n;
+use KompanieApp\Core\Mail\BlockedMailer;
 use KompanieApp\Core\Mail\PhpMailerMailer;
 use KompanieApp\Core\Domain\UserNames;
 use KompanieApp\Core\Http\Api;
@@ -217,6 +220,15 @@ final class App
         public readonly ?\KompanieApp\Core\Port\WebsiteHost $websiteHost = null,
         /** Versionen der Plattform (WordPress, Theme, Plugins) für Admins; null ohne Plattform (eigenständige Version). */
         public readonly ?PlatformVersions $platformVersions = null,
+        /**
+         * Testsystem (Testkopie): eine zweite Installation, oft mit den Daten der echten App. Sie verschickt
+         * weder Mails noch Push-Nachrichten und legt nichts in Google Drive ab. Der Adapter gibt dazu $http nur lesend.
+         */
+        public readonly bool $testCopy = false,
+        /** Verbindung mit einer WordPress-Webseite; null, wo es keine gibt (die App ist selbst ein Plugin). */
+        public readonly ?\KompanieApp\Core\Port\SiteLink $siteLink = null,
+        /** Schalter „Testsystem“ in den Einstellungen; null, wo es keinen gibt (WordPress-Plugin). */
+        public readonly ?\KompanieApp\Core\Port\TestSystem $testSystem = null,
     ) {
         // Vorschau „App als Rolle ansehen“ (Issue #63): Wer die Anfrage stellt und die Adressen geschützter Dateien gehen
         // über die Vorschau – so gilt sie überall gleich, ohne dass Dienste oder Adapter sie kennen müssen.
@@ -355,7 +367,7 @@ final class App
             GalleryService::TASK => $gallery,
             GalleryService::PROCESS_TASK => $gallery,
             // Einreichungen und hochgeladene Bilder nach Google Drive: stündlich als Rückfall, nach dem Hochladen vorgezogen.
-            GalleryDriveService::TASK => $gallery && $this->gallery()->driveConfigured(),
+            GalleryDriveService::TASK => !$this->testCopy && $gallery && $this->gallery()->driveConfigured(),
             // Termine der App liest der Kalender direkt aus der Datenbank: nichts zu erneuern.
             CalendarService::TASK => $this->features()->enabled('calendar') && $this->calendar()->isConfigured() && !$this->calendar()->inApp(),
             UpdateService::TASK => $this->updates()->configured(),
@@ -388,7 +400,7 @@ final class App
             // Empfänger den Eingang auf (erledigte Meldungen nach 30 Tagen).
             BugReportService::TASK => true,
             // Sicherung in Google Drive: täglich prüfen, wöchentlich hochladen.
-            BackupUploadService::TASK => $this->backupUpload()->active(),
+            BackupUploadService::TASK => !$this->testCopy && $this->backupUpload()->active(),
             // Sicherung auf dem eigenen Server: täglich prüfen, wöchentlich sichern.
             ServerBackupService::TASK => $this->serverBackup()->active(),
             // Hinweis an die Admins, wenn die Sicherung veraltet oder fehlgeschlagen ist: täglich prüfen.
@@ -494,6 +506,7 @@ final class App
                 $this->calendarFeed()->archive();
             } elseif ($task === UpdateService::TASK) {
                 $this->updateUploads()->prune();
+                $this->backupRestoreUploads()->prune();
                 $last = $this->updates()->status()['last'] ?? null;
                 try {
                     $this->updates()->runTask();
@@ -871,6 +884,9 @@ final class App
     /** Mailer mit den aktuellen Einstellungen (jedes Mal neu: Einstellungen können sich geändert haben). */
     public function mailer(): Mailer
     {
+        if ($this->testCopy) {
+            return new BlockedMailer();
+        }
         return $this->customMailer ?? new PhpMailerMailer($this->mail()->config());
     }
 
@@ -1119,6 +1135,12 @@ final class App
         return $this->service(MaintenanceService::class, fn () => new MaintenanceService($this));
     }
 
+    /** Schalter „Testsystem“ (Einstellungen → Testsystem) */
+    public function testSystemSwitch(): TestSystemService
+    {
+        return $this->service(TestSystemService::class, fn () => new TestSystemService($this));
+    }
+
     public function navigation(): NavigationService
     {
         return $this->service(NavigationService::class, fn () => new NavigationService($this->settings, $this->translations()));
@@ -1270,6 +1292,12 @@ final class App
     public function updateUploads(): UpdateUpload
     {
         return $this->service(UpdateUpload::class, fn () => new UpdateUpload($this->files, $this->time()));
+    }
+
+    /** Sicherung zum Wiederherstellen in Stücken hochladen */
+    public function backupRestoreUploads(): BackupRestoreUpload
+    {
+        return $this->service(BackupRestoreUpload::class, fn () => new BackupRestoreUpload($this->files, $this->time()));
     }
 
     /** Videos in Stücken hochladen (Issue #350) */

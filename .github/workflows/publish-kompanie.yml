@@ -197,6 +197,16 @@ jobs:
           php core/scripts/import-build.php --from="$IN/brand" --to="$OUT/brand" --types=json,css,png --max-mb=2
           if [ -d "$IN/screenshots" ]; then php core/scripts/import-build.php --from="$IN/screenshots" --to="$OUT/screenshots" --types=png --max-mb=5; fi
 
+      # Damit derselbe Programmcode bei allen Kompanien dieselbe Versionsnummer bekommt (UpdateList::nextVersion).
+      # Klappt das nicht, wird trotzdem veröffentlicht; dann zählt die Kompanie dieses Mal für sich.
+      - name: Update-Listen der anderen Kompanien
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WARTUNG: ${{ vars.KOMPANIE_WARTUNG }}
+          REPO: ${{ inputs.repo }}
+        run: core/scripts/fetch-update-lists.sh "$RUNNER_TEMP/other-lists"
+
       - name: Zugang zum Kompanie-Repo (GitHub App)
         id: app
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
@@ -217,9 +227,12 @@ jobs:
           DIST: ${{ runner.temp }}/checked/dist
           BRAND: ${{ runner.temp }}/checked/brand
           SCREENSHOTS: ${{ runner.temp }}/checked/screenshots
+          OTHER_LISTS: ${{ runner.temp }}/other-lists
           STATUS_URL: ${{ vars.KOMPANIE_STATUS_URL }}
           REPORT_URL: ${{ vars.KOMPANIE_REPORT_URL }}
           SUPPORT: ${{ vars.KOMPANIE_SUPPORT }}
           # „Wartung bis“ dieser Kompanie für die Update-Liste (scripts/wartung.php)
           WARTUNG: ${{ vars.KOMPANIE_WARTUNG }}
+          # Gebuchtes Angebot je Kompanie (scripts/angebot.php)
+          ANGEBOT: ${{ vars.KOMPANIE_ANGEBOT }}
         run: core/scripts/publish-release.sh

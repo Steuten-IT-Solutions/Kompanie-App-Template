@@ -186,7 +186,30 @@ installer "$T/i7.html" --data-urlencode "login=admin" --data-urlencode "password
 grep -q "nicht zu erkennen" "$T/i7.html" && [ ! -f "$T/www/VERSION" ] && ok "Version unbekannt und mehrere Hauptversionen: Reparaturmodus spielt nichts ein" || fail "Unbekannt: $(sed 's/<[^>]*>/ /g' "$T/i7.html" | tr -s ' ' | head -c 400)"
 cp "$T/version.bak" "$T/www/VERSION" && rm -f "$T/www/install.php"
 
-# 8. Installer einer anderen Kompanie nimmt diese Liste nicht an
+# 8. Neben WordPress: nur im eigenen Ordner und nach Bestätigung, dort auch als Testkopie (mit der Vorabversion)
+PREVIEW="${NEXT_MAJOR%.*}.2"
+php scripts/package.php --config=config/kompanie.example.json --version="$PREVIEW" --out="$SRV/rpreview" \
+  --kompanie=org/test --updates-url="$R/updates.json" --require-signature --trust-signing-key > /dev/null
+php scripts/updates.php --list="$SRV/updates.json" --add="$SRV/rpreview/release.json" --base-url="$R/rpreview/" --kompanie=org/test --channel=early > /dev/null
+mkdir -p "$T/www3/kopie" && touch "$T/www3/wp-load.php" && printf '<?php echo "WordPress";' > "$T/www3/index.php"
+cp "$SRV/r5/install.php" "$T/www3/kopie/install.php" && cp "$SRV/r5/install.php" "$T/www3/install.php"
+start $((PORT_R + 3)) "$T/www3"
+W="http://127.0.0.1:$((PORT_R + 3))/"
+curl -s "${W}install.php?neben-wordpress=1" > "$T/w1.html"
+grep -q "Hier läuft WordPress" "$T/w1.html" && ! grep -q 'name="login"' "$T/w1.html" && ok "Im Ordner von WordPress selbst installiert der Installer nie" || fail "Installer im Ordner von WordPress"
+curl -s "${W}kopie/install.php" > "$T/w2.html"
+grep -q "neben-wordpress=1" "$T/w2.html" && ! grep -q 'name="login"' "$T/w2.html" && ok "Neben WordPress fragt der Installer erst nach" || fail "Keine Rückfrage neben WordPress"
+rm -f "$T/jar3"
+token="$(curl -s -c "$T/jar3" "${W}kopie/install.php?neben-wordpress=1" | sed -n 's/.*name="csrf" value="\([^"]*\)".*/\1/p' | head -1)"
+curl -s -b "$T/jar3" --data-urlencode "csrf=$token" --data-urlencode "url=${W}kopie/" --data-urlencode "name=Test Kopie" --data-urlencode "login=admin" \
+  --data-urlencode "password=geheim-12345" --data-urlencode "password2=geheim-12345" --data-urlencode "test_copy=1" "${W}kopie/install.php?neben-wordpress=1" > "$T/w3.html"
+grep -q "Die App ist eingerichtet" "$T/w3.html" || fail "Neben WordPress: $(sed 's|.*<main>||; s|<[^>]*>| |g' "$T/w3.html" | tr -s ' ' | head -c 400)"
+curl -s "${W}kopie/index.php?r=/api/v1/config" | php -r 'exit((json_decode(stream_get_contents(STDIN), true)["testCopy"] ?? null) === true ? 0 : 1);' \
+  && ok "Testkopie neben WordPress eingerichtet" || fail "Keine Testkopie"
+[ "$(tr -d '[:space:]' < "$T/www3/kopie/VERSION")" = "$PREVIEW" ] && ok "Testkopie bekommt die Vorabversion" || fail "Testkopie: $(cat "$T/www3/kopie/VERSION") statt $PREVIEW"
+[ "$(curl -s "$W")" = WordPress ] && ok "Startseite von WordPress bleibt" || fail "Startseite von WordPress verändert"
+
+# 9. Installer einer anderen Kompanie nimmt diese Liste nicht an
 release 6 org/andere
 rm -rf "$T/www2" && mkdir "$T/www2" && cp "$SRV/r6/install.php" "$T/www2/install.php"
 start $((PORT_R + 2)) "$T/www2"

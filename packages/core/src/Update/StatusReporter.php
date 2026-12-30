@@ -15,7 +15,7 @@ use KompanieApp\Core\Telemetry\Code;
  * Variante, PHP-Version, Datenbank, Ampel je Bereich (nur Schlüssel und Stufe), Fehlercodes der
  * letzten 24 Stunden mit Anzahl und Ursache (Telemetry\Detail, z. B. „ics_http_404“), Art und letzter
  * Lauf der Hintergrundaufgaben, eingeschaltete Bereiche, Ergebnis des letzten Updates und
- * Galerie-Abgleichs, im Lebenszeichen Nutzungszahlen ohne Personenbezug (usage: Konten, aktive Konten, Personen je
+ * Galerie-Abgleichs, ob es ein Testsystem ist, im Lebenszeichen Nutzungszahlen ohne Personenbezug (usage: Konten, aktive Konten, Personen je
  * Bereich; Domain\ActivityService::usage). Keine Namen, keine Benutzer-IDs, keine Adressen, keine Fehlertexte (die
  * stehen nur im Fehlerprotokoll der Installation).
  *
@@ -103,6 +103,8 @@ final class StatusReporter
             'gallery' => $a->gallery()->isConfigured() ? ['ok' => ($gallery['error'] ?? '') === '', 'at' => (int) ($gallery['last_sync'] ?? 0)] : null,
             // Wartungsmodus (Issue #42): nur ob, nie die Begründung (Freitext gehört nicht in Statusmeldungen).
             'maintenance' => $a->maintenance()->active(),
+            // Testsystem (Einstellungen → Testsystem): Das Cockpit zeigt die Installation gekennzeichnet an.
+            'test' => $a->testCopy,
             'sent' => $a->time()->timestamp(),
             'nonce' => bin2hex(random_bytes(8)),
         ];

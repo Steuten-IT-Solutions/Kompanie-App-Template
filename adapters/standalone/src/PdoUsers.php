@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KompanieApp\Standalone;
 
+use KompanieApp\Core\Auth\Capability;
 use KompanieApp\Core\Auth\Roles;
 use KompanieApp\Core\Auth\User;
 use KompanieApp\Core\Domain\PersonName;
@@ -15,7 +16,7 @@ use KompanieApp\Core\Storage\Sql\Connection;
 final class PdoUsers implements UserDirectory
 {
     /**
-     * @param (\Closure(string, int): array<int, \KompanieApp\Core\Auth\Capability>)|null $capabilities Rechte je Grundrolle
+     * @param (\Closure(string, int): array<int, Capability>)|null $capabilities Rechte je Grundrolle
      *        und Benutzer-ID, mit den Zusatzrollen (Domain\RoleService::capabilitiesFor der App); ohne: die Vorlagen
      */
     public function __construct(
@@ -140,7 +141,7 @@ final class PdoUsers implements UserDirectory
     public function verifyPassword(int $id, string $password): bool
     {
         $hash = $this->db->scalar('SELECT password_hash FROM {users} WHERE id = ?', [$id]);
-        return is_string($hash) && password_verify($password, $hash);
+        return is_string($hash) && PasswordCheck::verify($password, $hash);
     }
 
     public function setPassword(int $id, string $password): void
@@ -250,13 +251,62 @@ final class PdoUsers implements UserDirectory
         $this->db->update('users', ['level' => $role, 'disabled_at' => null, 'updated_at' => gmdate('Y-m-d H:i:s')], ['id' => $id]);
     }
 
+    /** ID des Kontos auf der verbundenen Webseite (WordPressLink), sonst null. */
+    public function externalId(int $id): ?int
+    {
+        $v = $this->db->scalar('SELECT external_id FROM {users} WHERE id = ?', [$id]);
+        return $v === null || $v === false ? null : (int) $v;
+    }
+
+    public function endSessions(int $id): void
+    {
+        $this->sessions?->destroyAllFor($id);
+    }
+
     /** @param array<string, mixed> $row */
     public function toUser(array $row): User
     {
         $role = (string) $row['level'];
         $caps = $this->capabilities !== null ? ($this->capabilities)($role, (int) $row['id']) : Roles::templateCapabilities($role);
+        $caps = self::withExternalRights($caps, (string) ($row['external_rights'] ?? ''));
         [$first, $last] = self::names($row);
         return new User((int) $row['id'], (string) $row['name'], (string) $row['login'], $role, $caps, $first, $last);
+    }
+
+    /**
+     * Rechte, die die verbundene Webseite vergibt (z. B. ein Redakteur, der dort Benutzer anlegen darf), gelten zusätzlich.
+     * Konten anlegen und Rollen vergeben setzen Konten sehen voraus; wer Einstellungen verwaltet, sieht auch Nutzung und
+     * Änderungsprotokoll.
+     *
+     * @param array<int, Capability> $caps
+     * @return array<int, Capability>
+     */
+    private static function withExternalRights(array $caps, string $json): array
+    {
+        $rights = $json !== '' ? json_decode($json, true) : null;
+        if (!is_array($rights)) {
+            return $caps;
+        }
+        $add = [];
+        foreach ($rights as $right) {
+            $cap = is_string($right) ? Capability::tryFrom($right) : null;
+            if ($cap === null) {
+                continue;
+            }
+            $add[] = $cap;
+            array_push($add, ...match ($cap) {
+                Capability::CreateUsers => [Capability::ViewAccounts, Capability::ManageFormer],
+                Capability::PromoteUsers => [Capability::ViewAccounts],
+                Capability::ManageSettings => [Capability::ViewActivity, Capability::ViewChanges],
+                default => [],
+            });
+        }
+        foreach ($add as $cap) {
+            if (!in_array($cap, $caps, true)) {
+                $caps[] = $cap;
+            }
+        }
+        return $caps;
     }
 
     /**

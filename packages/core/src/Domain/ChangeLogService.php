@@ -24,7 +24,8 @@ use KompanieApp\Core\Storage\ChangeLogRepository;
  * - Abstimmungen in Umfragen und Push-Abos werden nicht protokolliert.
  * - Konto gelöscht: Einträge über die Person verlieren ihre Werte (forgetSubject), was sie selbst geändert hat, bleibt mit
  *   ihrem Namen bis zur Frist. Ehemalige nach der Aufbewahrungsfrist: nur die Werte persönlicher Angaben fallen weg.
- * - Nicht in Sicherungen (keine Kerntabelle von Storage\Backup).
+ * - Nicht in Sicherungen (keine Kerntabelle von Storage\Backup), außer auf Wunsch beim Herunterladen für einen Umzug
+ *   (Backup::MOVE_TABLES).
  */
 final class ChangeLogService
 {

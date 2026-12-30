@@ -42,6 +42,7 @@ packages/frontend/    React-PWA
 packages/branding/    Farben, Icons und Logo aus kompanie.json
 adapters/wordpress/   WordPress-Plugin
 adapters/standalone/  eigenständige Version
+adapters/wordpress-verbindung/  Plugin, das eine Webseite mit der eigenständigen Version verbindet (steckt in deren Paket)
 installer/            Web-Installer install.php
 scripts/              Prüf-, Build- und Veröffentlichungs-Skripte
 vorlage/              Inhalt eines Kompanie-Repos (Vorlage)

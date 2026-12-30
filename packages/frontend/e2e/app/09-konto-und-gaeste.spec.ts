@@ -285,6 +285,24 @@ test('Geteilter Link: Gast meldet sich an und landet auf der Seite; Teilen-Knopf
   expect(shared?.title).toContain('Meins');
 });
 
+test('Hinweis unten: derselbe Hinweis noch einmal bleibt wieder volle 3,5 Sekunden stehen', async ({ page, context }) => {
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => undefined }, configurable: true });
+  });
+  await page.goto('/app/#/termine');
+  const share = page.getByRole('button', { name: 'Link zu dieser Seite teilen' });
+  const toast = page.locator('.toast');
+  await share.click();
+  await expect(toast).toHaveText('Link kopiert');
+  await page.waitForTimeout(2500);
+  await share.click();
+  // Die Zeit des ersten Hinweises (3,5 s) ist um, die des zweiten nicht: Er darf nicht mit dem ersten verschwinden.
+  await page.waitForTimeout(1800);
+  expect(await toast.count()).toBe(1);
+  await expect(toast).toHaveCount(0);
+});
+
 test('Eigenes Konto löschen: mit Passwort und Rückfrage, danach abgemeldet und als ausgetreten eingetragen', async ({ page }) => {
   await login(page, 'admin', ADMIN_PASSWORD);
   const last = `Selbstweg${Date.now() % 1000000}`;

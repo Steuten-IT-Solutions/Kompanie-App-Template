@@ -898,6 +898,8 @@ final class Api
                 'secondFactor' => $user !== null && !$a->preview()->active() && $a->secondFactor()->available(),
             ],
             'features' => $features,
+            // Nur die Webseite gebucht (Features::websiteOnly): Die App ist dann bloß ihre Verwaltung
+            'websiteOnly' => $a->features()->websiteOnly(),
             // Fehlermeldungen (Issue #64): gehen zuerst an die Admins, darum immer möglich (Knopf „Fehler melden“);
             // openReports: offene Meldungen für alle mit view_reports (Zähler in der Verwaltung), sonst null
             'reports' => true,
@@ -959,6 +961,8 @@ final class Api
             'guestCapabilities' => array_map(static fn (Cap $c): string => $c->value, $a->roles()->guestCapabilities()),
             // Nur für Admins: Einrichtungsassistent beim ersten Öffnen anbieten.
             'maintenance' => self::maintenanceInfo($a->maintenance()->state()),
+            // Testkopie der echten App: Hinweis auf jeder Seite
+            'testCopy' => $a->testCopy,
             // Einrichtbare Navigation (Issue #277): null = Standardnavigation; nur Darstellung, die Rechte prüfen die Routen
             'navigation' => $a->navigation()->get(),
             // Eigene Leiste für Gäste (ohne Anmeldung oder mit Grundrolle Gast); null = dieselbe wie für Angemeldete

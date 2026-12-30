@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { flatOrder, setupOrder, SETUP, sortByIds, startOrder } from './navigation';
-import { can, config, type Feature } from './api';
+import { can, config, newsTitle, type Feature } from './api';
 import { boardSeesAll, canManagePolls } from './board';
 import brand from './generated/brand';
 import { goBack, navigate } from './router';
@@ -58,11 +58,17 @@ export function memberListAllowed(): boolean {
   );
 }
 
+/** Nur die Webseite gebucht: Diese Kacheln gehören zur App und fehlen. „Ehemalige“ bleibt: Dort steht, wer sein Konto löscht. */
+const APP_ONLY = ['jubilaeen', 'bericht'];
+
 type AdminTab = { id: string; label: string; on: boolean; route?: string; group?: string };
 
 /** Bereiche der Verwaltung (Knöpfe auf ihrer Startseite, die mit group unter „Einrichtungen“); Schwarzes Brett, Umfragen, Inventar und Einstellungen sind eigene Seiten (route), stehen aber hier mit. */
 export function adminTabs(): AdminTab[] {
   const points = canPoints();
+  const websiteOnly = !!config?.websiteOnly;
+  // Gäste dürfen News, Termine und Galerie sehen, haben aber keine Verwaltung.
+  const siteAreas = websiteOnly && !!config?.user;
   const tabs = (
     [
       { id: 'mitglieder', label: t('Mitglieder'), on: memberListAllowed() },
@@ -95,6 +101,10 @@ export function adminTabs(): AdminTab[] {
       { id: 'sponsoren', label: sec.sponsors, on: canSponsors(), group: SETUP },
       { id: 'seiten', label: sec.pages, on: canPages(), group: SETUP },
       { id: 'webseite', label: t('Webseite'), on: canWebsite(), group: SETUP },
+      // Nur die Webseite gebucht: Was in der App in der Navigation steht, wird hier gepflegt.
+      { id: 'news', label: newsTitle(), on: siteAreas && !!config?.features.news, route: 'news' },
+      { id: 'termine', label: sec.events, on: siteAreas && !!config?.features.events, route: 'termine' },
+      { id: 'galerie', label: sec.gallery, on: siteAreas && !!config?.features.gallery, route: 'galerie' },
       { id: 'anwesenheit', label: sec.attendance, on: seeAttendance() },
       { id: 'brett', label: sec.board, on: boardSeesAll(), route: 'brett' },
       { id: 'umfragen', label: sec.polls, on: canManagePolls(), route: 'umfragen/verwalten' },
@@ -105,7 +115,10 @@ export function adminTabs(): AdminTab[] {
       { id: 'mail', label: sec.mail, on: seeMail() },
       { id: 'einstellungen', label: t('Einstellungen'), on: can('manage_settings'), route: 'einstellungen' },
     ] as AdminTab[]
-  ).filter((t) => t.on);
+  )
+    .filter((t) => t.on && !(websiteOnly && APP_ONLY.includes(t.id)))
+    // Seiten, Webseite und Sponsoren sind dann die Hauptsache: gleich auf der Startseite statt unter „Einrichtungen“.
+    .map((t) => (websiteOnly ? { ...t, group: undefined } : t));
   // Reihenfolge aus Einstellungen → Navigation (Abschnitt „Verwaltung“); ohne sie die Folge oben.
   return sortByIds(tabs, flatOrder(config?.admin_order));
 }

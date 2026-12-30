@@ -18,7 +18,7 @@ final class Setup
     /**
      * @param array<string, mixed> $db ['driver' => 'sqlite'] oder ['driver' => 'mysql', 'host', 'port', 'name', 'user', 'password', 'prefix']
      */
-    public static function install(Kernel $kernel, array $db, string $baseUrl, string $urlMode = 'query'): void
+    public static function install(Kernel $kernel, array $db, string $baseUrl, string $urlMode = 'query', bool $testCopy = false): void
     {
         // Die Adresse wird fest eingetragen: Sie darf nie aus dem Host-Header einer Anfrage kommen.
         $baseUrl = self::normalizeUrl($baseUrl);
@@ -44,6 +44,9 @@ final class Setup
         $settings = Config::defaults($db);
         $settings['base_url'] = $baseUrl;
         $settings['url_mode'] = $urlMode === 'rewrite' ? 'rewrite' : 'query';
+        if ($testCopy) {
+            $settings['test_copy'] = true;
+        }
         // Erst die Verbindung prüfen, dann config.php schreiben: Ein Tippfehler im Passwort soll
         // keine halbe Installation hinterlassen.
         (new Config($data, $settings))->connect();

@@ -1,14 +1,17 @@
 ---
 titel: Settings
 ---
+
 Here you set up the app for your company: which sections there are, who may do what, the connections to Google and the status of the app. Only {rolle.admin} accounts see this page.
 
 ![The settings overview with tiles per group](bild:admin-einstellungen)
 
 ## How to open this page
+
 Tap **Admin** at the bottom and then **Settings**.
 
 ## What you see here
+
 Tiles, sorted into groups. Tap a tile to open its page. With **‹ Settings** at the top you get back to the overview from there.
 
 If you don’t know which page something is on, type it into **Search settings …** at the top, e.g. “SMTP” or “backup”. The app shows the matching pages and, below each, which setting matches.
@@ -34,13 +37,16 @@ If you don’t know which page something is on, type it into **Search settings �
   - **Status and updates**: traffic light per section, installed version, updates and error log. See [Status and updates](seite:admin-zustand).
   - **Backup**: download or restore a backup. See [Backup](seite:admin-updates-und-sicherung).
   - **Maintenance mode**: open the app temporarily only for {rolle.admin} accounts. See [Maintenance mode](seite:admin-wartungsmodus).
+  - **Test system**: a second app for trying things out sends nothing and gets a marked icon (standalone version only).
   - **Change log**: whether the app records changes and after how many days it deletes the entries. See [Changes](seite:admin-aenderungen).
   - **Usage**: who uses the app when and which sections. See [Usage](seite:admin-nutzung).
   - **What’s new**: changes from version to version. See [What’s new](seite:admin-neuerungen).
 
 ## Good to know
+
 - With WordPress the {bereich.news} come from the website’s posts at first; under **News** you can switch to **Write in the app**. With WordPress you also find some settings in the WordPress back end on the app’s page.
 - If something doesn’t work, [Common problems](seite:haeufige-probleme) often helps.
 
 ## See also
+
 - [Setup assistant](seite:admin-einrichtung)

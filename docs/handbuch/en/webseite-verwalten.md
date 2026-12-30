@@ -12,6 +12,7 @@ The button exists as soon as the **Website** section is switched on under **Sett
 - **Address**: whether the entry file is already there and at which address the website can be reached. Depending on the situation there is also the **Create entry file** or **Open website** button.
 - **Start page**: which page visitors see first, and the **Header image** above it.
 - **Legal notice and privacy**: which pages these are, or that the link from the settings applies. If something is missing, it says so here in red.
+- **Contact form**: which email address messages from visitors go to.
 - **Other languages**: whether the website is also online in English or what is still missing for that. This section only exists if another language is switched on under **Settings → Languages**.
 - **Pages and menu**: all pages of the website in the order of the menu, each with its **Address** and the **In the menu** and **In search engines** checkboxes. Labels show which one is the start page, the legal notice and the privacy policy.
 - At the very bottom **Save** for everything together.
@@ -64,6 +65,25 @@ Visitors only see what guests see in the app, too. Internal events and members-o
 
 For the start page, {bereich.pages} has the blocks **Latest posts** and **Upcoming events**.
 
+### Show albums on the website
+The **Album** block in {bereich.pages} shows a few photos from an album. When visitors tap it, the album opens on the website with all its public photos and videos. They never see internal photos; an album with only internal photos does not exist there.
+
+If visitors should find all albums, choose **Gallery (albums with public photos)** at **Add page**. The page shows all albums with public photos, sorted by year. Without an entry of your own, it is at `/galerie`.
+
+Photos often show people. The gallery and its albums therefore ask search engines not to list them. You change that with the **In search engines** checkbox at the gallery. Only make photos public that you are allowed to publish.
+
+### Offer a contact form
+With the contact form, visitors write to you directly, without your email address being shown on the website. It needs sending email: if that is not set up yet, there is a note here pointing to **Settings → Email**.
+1. Under **Contact form**, at **Messages go to**, enter the address that you read regularly.
+2. Under **Pages and menu**, at **Add page**, choose **Contact (contact form)**. Without an entry of your own, the page is at `/kontakt`.
+3. Tap **Save** at the bottom.
+4. Mention the contact form in your privacy policy: name, email address and message are sent to you by email. To prevent abuse, the app also counts the messages per sender and hour. For this it briefly stores a value that it calculates from the IP address, not the IP address itself.
+5. Open the page and send yourselves a message. That way you see whether it arrives.
+
+The message arrives as an email from the app’s sender address. If you reply to it, the reply goes to the visitor. The app does not check whether their address is correct. It does not store the message either; it is only in your mailbox.
+
+Against spam, the form only accepts messages with at most two links, five per sender and hour, and 100 per day in total. This cannot prevent spam completely.
+
 ### Keep pages out of search engines
 With **In search engines** ticked, you allow search engines such as Google to list a page. Without the tick, the page asks them not to. This only takes effect once the search engine visits the page again, and only if it respects the request; anyone can still read the page. Pages with the **Contacts** block don’t have the tick by default because they show people. If you want such a page in search engines anyway, tick it.
 
@@ -92,6 +112,7 @@ If there is already a file `.htaccess` in the folder above the app, the app neve
 - If you set another page of the website to **Members only** or withdraw it, it disappears from the website and the menu. It stays in the list here, with a note. A deleted page drops out by itself.
 - A **Button with link** to one of your own pages, for example `#/seiten/3`, leads to the address of that page on the website if it is there, otherwise to the app.
 - If the posts in {bereich.news} come from another website or a feed, the news page only shows the list without pictures. Each entry then leads to the original.
+- If you remove the address for the contact form, or sending email is no longer set up, the page is missing on the website. There is then a note here.
 - On the English website the lists are called **News** and **Events**. Whatever is not translated appears in German, on its own page with a note.
 - If the title of a post or event changes, the old address forwards to the new one. The page of a past event can still be opened, with a note; it is no longer in the list.
 - Buttons to `#/news` and `#/termine` lead to these lists on the website if they are there, otherwise to the app.
@@ -99,5 +120,6 @@ If there is already a file `.htaccess` in the folder above the app, the app neve
 - Pages with the **Contacts** block show people. By default, search engines are therefore asked not to index them, see above.
 - The footer of every page has the legal notice, the privacy policy and the way to the app.
 - If the **Website** section is off, the website’s address forwards to the app.
+- If you have booked only the website, without the app, the way to the app is missing everywhere, also in the note before the start. The website leaves out buttons and links that would otherwise lead to the app. You still maintain it here; only people you give it to know the address of the admin area.
 - The **Status and updates** page under **Settings** shows whether the website can be reached, whether the legal notice and privacy policy are there and whether it has a start page. Once a day the app also checks whether the short addresses still work.
 - The website only exists in the standalone version. With WordPress you keep maintaining your pages in WordPress.

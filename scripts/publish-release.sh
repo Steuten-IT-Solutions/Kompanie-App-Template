@@ -11,7 +11,9 @@
 #   SCREENSHOTS (Ordner mit PNGs, optional; Fotos des Handbuchs kommen aus DIST/handbuch/bilder), GH_TOKEN (Schreibrecht auf das Kompanie-Repo), KOMPANIE_SIGNING_KEY,
 #   optional STATUS_URL (Empfang der Statusmeldungen, https://…), REPORT_URL (Empfang der Fehlermeldungen, https://…)
 #   und SUPPORT (Kontakt für Hilfe), WARTUNG (Variable KOMPANIE_WARTUNG: „Wartung bis“ dieser Kompanie kommt in die
-#   Update-Liste, scripts/wartung.php).
+#   Update-Liste, scripts/wartung.php), ANGEBOT (Variable KOMPANIE_ANGEBOT: gebuchtes Angebot, scripts/angebot.php).
+#   OTHER_LISTS (Ordner mit den Update-Listen der anderen Kompanien aus scripts/fetch-update-lists.sh: gleicher
+#   Programmcode, gleiche Versionsnummer; ohne Angabe zählt die Kompanie für sich).
 #   Für Tests: GIT_REMOTE (statt GitHub), GH (Befehl statt gh), STABLE_CORE (statt der Datei), TRUST_SIGNING_KEY=1.
 #
 # Ablauf und Wiederholbarkeit: Das Release entsteht als Entwurf (unsichtbar) und wird erst veröffentlicht,
@@ -98,7 +100,9 @@ if [ -n "$PUBLISHED" ]; then
   exit 1
 fi
 CODE="$(php "$ROOT/scripts/package.php" --code-hash)"
-CONFIG_HASH="$(php "$ROOT/scripts/package.php" --config-hash --kompanie="$REPO" --status-url="${STATUS_URL:-}" --report-url="${REPORT_URL:-}" --support="${SUPPORT:-}" "${TRUST[@]}")"
+# Gebuchtes Angebot dieser Kompanie (Paket und Update-Liste); ohne Eintrag keine Angabe
+OFFER="$(php "$ROOT/scripts/angebot.php" --offer="$REPO")"   # eigene Zuweisung: Fehler im Aufbau brechen ab
+CONFIG_HASH="$(php "$ROOT/scripts/package.php" --config-hash --kompanie="$REPO" --status-url="${STATUS_URL:-}" --report-url="${REPORT_URL:-}" --support="${SUPPORT:-}" --offer="$OFFER" "${TRUST[@]}")"
 KNOWN="$(updates --find="$KOMPANIE_SHA" --core-code="$CODE" --config-hash="$CONFIG_HASH")"
 if [ -n "$KNOWN" ]; then
   read -r KNOWN_VERSION KNOWN_CHANNEL <<< "$KNOWN"
@@ -110,12 +114,12 @@ if [ -n "$KNOWN" ]; then
   echo "Dieser Stand ist schon als Version $KNOWN_VERSION veröffentlicht."
   exit 0
 fi
-VERSION="$(updates --next-version="$CORE")"
+VERSION="$(updates --next-version="$CORE" --core-code="$CODE" ${OTHER_LISTS:+--others="$OTHER_LISTS"})"
 BASE_URL="https://github.com/${REPO}/releases/download/v${VERSION}/"
 
 php "$ROOT/scripts/package.php" --config="$CONFIG" --dist="$DIST" --brand="$BRAND/brand.json" --version="$VERSION" \
   --out="$WORK/release" --kompanie="$REPO" --kompanie-commit="$KOMPANIE_SHA" --require-signature "${TRUST[@]}" \
-  --status-url="${STATUS_URL:-}" --report-url="${REPORT_URL:-}" --support="${SUPPORT:-}"
+  --status-url="${STATUS_URL:-}" --report-url="${REPORT_URL:-}" --support="${SUPPORT:-}" --offer="$OFFER"
 # Branding vor dem Anlegen des Releases prüfen (download-page.php lehnt fremdes theme.css ab).
 php "$ROOT/scripts/download-page.php" --out="$WORK/brand-check" --brand="$BRAND" > /dev/null
 FILES=("$WORK/release/kompanie-app-wordpress.zip" "$WORK/release/kompanie-app-standalone.zip" "$WORK/release/release.json" "$WORK/release/install.php")
@@ -142,7 +146,7 @@ php "$ROOT/scripts/changelog.php" --app="$WORK/changelog.json" > /dev/null
 # Update-Liste und Download-Seite; bei gleichzeitiger Änderung (Push abgelehnt) neu holen und wiederholen
 for attempt in 1 2 3 4 5; do
   [ "$attempt" -gt 1 ] && fetch_pages
-  ADDED="$(updates --add="$WORK/release/release.json" --base-url="$BASE_URL" --stable-core="$STABLE_CORE" --maintenance="${MAINTENANCE:-keine}" \
+  ADDED="$(updates --add="$WORK/release/release.json" --base-url="$BASE_URL" --stable-core="$STABLE_CORE" --maintenance="${MAINTENANCE:-keine}" --offer="${OFFER:-keine}" \
     --changelog="$WORK/changelog.json" --changelog-version="$VERSION")"
   echo "$ADDED"
   if grep -q "schon in der Liste" <<< "$ADDED"; then

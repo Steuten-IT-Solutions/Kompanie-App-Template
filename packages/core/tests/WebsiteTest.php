@@ -15,6 +15,7 @@ use KompanieApp\Core\Tests\Support\FixedClock;
 use KompanieApp\Core\Tests\Support\TestApp;
 use KompanieApp\Core\Website\BlockHtml;
 use KompanieApp\Core\Website\Slug;
+use KompanieApp\Core\Website\WebsiteRenderer;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -80,6 +81,35 @@ final class WebsiteTest extends TestCase
 
         $this->assertTrue($this->app->features()->enabled('website'));
         $this->assertContains('website', array_column($this->app->features()->describe(), 'key'));
+    }
+
+    /** Only the website booked: no way to the App anywhere, neither for the note nor for pages, buttons and lists. */
+    public function testWithoutApp(): void
+    {
+        $this->assertStringContainsString('Zur App', $this->app->website()->render()['html']);
+        $blocks = [
+            ['type' => 'button', 'label' => 'Zur Galerie', 'url' => '#/galerie'],
+            ['type' => 'button', 'label' => 'Extern', 'url' => 'https://example.net/'],
+            ['type' => 'events', 'title' => 'Termine', 'count' => 3],
+        ];
+        foreach (['both' => true, 'website' => false] as $offer => $links) {
+            $users = new FakeUsers();
+            $app = TestApp::create(TestApp::connection(), $users, ['name' => 'Testkompanie'], features: ['pages' => true, 'website' => true, 'events' => true], packageConfig: ['offer' => $offer], websiteHost: new FakeWebsiteHost());
+            $note = $app->website()->render()['html'];
+            $this->assertStringContainsString('Hier entsteht unsere Webseite', $note);
+            $page = (new WebsiteRenderer($app, new FakeWebsiteHost()))->page('Start', $blocks, true);
+            $this->assertStringContainsString('Extern', $page);
+            foreach ([$note, $page] as $html) {
+                $this->assertSame($links, str_contains($html, 'Zur App'), $offer);
+                $this->assertSame($links, str_contains($html, '>App</a>'), $offer);
+                $this->assertSame($links, preg_match('~<a [^>]*href="' . preg_quote($app->env->appUrl(), '~') . '[#"]~', $html) === 1, $offer);
+            }
+            $this->assertSame($links, str_contains($page, 'Zur Galerie'));
+            $this->assertSame($links, str_contains($page, 'Alle Termine'));
+
+            $app->features()->update(['website' => false]);
+            $this->assertStringContainsString('Hier entsteht unsere Webseite', $app->website()->render('ueber-uns')['html'], 'Bereich aus: nur der Hinweis');
+        }
     }
 
     public function testNeedsPagesAndRight(): void

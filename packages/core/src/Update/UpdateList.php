@@ -20,12 +20,15 @@ use KompanieApp\Core\I18n\I18n;
  * - blockedCores: Kern-Versionen mit zurückgezogenem Release; sie gehen nie mehr direkt nach stable
  * - maintenance (optional): letzter Tag des Wartungsabos (JJJJ-MM-TT, UTC) oder „unbefristet“; danach entstehen für
  *   die Kompanie keine neuen Versionen mehr (scripts/wartung.php), die App zeigt das Admins an
+ * - offer (optional): gebuchtes Angebot, app (nur die App), website (nur die Webseite) oder both; ohne Angabe ist alles
+ *   möglich (scripts/angebot.php)
  */
 final class UpdateList
 {
     public const FORMAT = 1;
     public const TYPE = 'updates';
     public const CHANNELS = ['early', 'stable'];
+    public const OFFERS = ['app', 'website', 'both'];
     private const MAX_VERSIONS = 60;
 
     /** @param array<string, mixed> $data */
@@ -103,6 +106,30 @@ final class UpdateList
             $this->data['maintenance'] = $until;
             $this->touch();
         }
+    }
+
+    /** Gebuchtes Angebot (OFFERS); null = keine Angabe. */
+    public function offer(): ?string
+    {
+        $o = $this->data['offer'] ?? null;
+        return in_array($o, self::OFFERS, true) ? $o : null;
+    }
+
+    /** Setzt das gebuchte Angebot; null entfernt die Angabe. */
+    public function setOffer(?string $offer): void
+    {
+        if ($offer !== null && !in_array($offer, self::OFFERS, true)) {
+            throw new \RuntimeException("Unbekanntes Angebot: $offer (" . implode(', ', self::OFFERS) . ').');
+        }
+        if (($this->data['offer'] ?? null) === $offer) {
+            return;
+        }
+        if ($offer === null) {
+            unset($this->data['offer']);
+        } else {
+            $this->data['offer'] = $offer;
+        }
+        $this->touch();
     }
 
     /** Ist die Wartung an diesem Tag (JJJJ-MM-TT, UTC) vorbei? Ohne Angabe nie. */
@@ -250,25 +277,54 @@ final class UpdateList
     /**
      * Nächste Versionsnummer für eine Kern-Version: Kern-Version plus fortlaufende Build-Nummer
      * (eins mehr als die höchste schon vergebene, auch zurückgezogene).
+     *
+     * Mit den Listen der anderen Kompanien ($others) bleiben die Nummern gleich: Hat eine andere denselben Programmcode
+     * ($coreCode) schon unter einer höheren Nummer als der letzten eigenen, gilt diese, sonst eins mehr als die höchste
+     * Nummer aller Kompanien. Fällt der Bau einer Kompanie einmal aus, fehlt ihr so nur eine Nummer; ab der nächsten
+     * Version zählen wieder alle gleich.
+     *
+     * @param list<self> $others
      */
-    public function nextVersion(string $coreVersion): string
+    public function nextVersion(string $coreVersion, array $others = [], string $coreCode = ''): string
     {
         if (!preg_match('/^\d{1,4}\.\d{1,4}\.\d{1,4}$/', $coreVersion)) {
             throw new \RuntimeException("Ungültige Kern-Version: $coreVersion");
         }
-        $build = 0;
-        foreach (array_merge(array_column($this->data['versions'], 'version'), $this->data['withdrawn']) as $v) {
-            if (is_string($v) && str_starts_with($v, $coreVersion . '.')) {
-                $build = max($build, (int) substr($v, strlen($coreVersion) + 1));
+        $own = $this->highestBuild($coreVersion);
+        $highest = $own;
+        $same = [];
+        foreach ($others as $other) {
+            $highest = max($highest, $other->highestBuild($coreVersion));
+            foreach ($other->data['versions'] as $e) {
+                $build = self::build((string) ($e['version'] ?? ''), $coreVersion);
+                if ($coreCode !== '' && ($e['coreCode'] ?? '') === $coreCode && $build > $own) {
+                    $same[] = $build;
+                }
             }
         }
-        $next = $coreVersion . '.' . ($build + 1);
+        $next = $coreVersion . '.' . ($same !== [] ? min($same) : $highest + 1);
         foreach ($this->data['versions'] as $e) {
             if (Version::compare($e['version'], $next) > 0) {
                 throw new \RuntimeException("Kern-Version $coreVersion ist älter als die schon veröffentlichte {$e['version']}.");
             }
         }
         return $next;
+    }
+
+    /** Höchste vergebene Build-Nummer einer Kern-Version, auch zurückgezogene; 0 = noch keine. */
+    private function highestBuild(string $coreVersion): int
+    {
+        $build = 0;
+        foreach (array_merge(array_column($this->data['versions'], 'version'), $this->data['withdrawn']) as $v) {
+            $build = max($build, self::build((string) $v, $coreVersion));
+        }
+        return $build;
+    }
+
+    /** Build-Nummer einer Version (27 bei 1.4.0.27), wenn sie zu dieser Kern-Version gehört, sonst 0. */
+    private static function build(string $version, string $coreVersion): int
+    {
+        return Version::valid($version) && str_starts_with($version, $coreVersion . '.') ? (int) substr($version, strlen($coreVersion) + 1) : 0;
     }
 
     /** Befördert eine Version nach stable (nach erfolgreichem Test der Demo-Installation). */

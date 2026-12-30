@@ -69,6 +69,12 @@ final class StandaloneEnvironment implements Environment
         return $this->route('google/callback');
     }
 
+    /** Verbindung mit WordPress (WordPressLogin): anmelden, zurueck, abmelden, nachricht */
+    public function wordPressUrl(string $step): string
+    {
+        return $this->route('wordpress/' . $step);
+    }
+
     public function siteUrl(): ?string
     {
         return $this->siteUrl;

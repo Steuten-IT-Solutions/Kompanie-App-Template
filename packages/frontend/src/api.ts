@@ -63,6 +63,7 @@ import type {
   FormerRetention,
   RequestLogState,
   RequestLogSummary,
+  SiteLink,
   UpdateStatus,
   UpdateUploadInfo,
 } from './api/betrieb';
@@ -1416,7 +1417,7 @@ export const api = {
     request<{ installed: string }>('POST', '/admin/update/rollback', { version, without_drive: withoutDrive }),
   updateOptions: (data: { auto?: boolean; channel?: 'stable' | 'early'; status_reports?: boolean }) =>
     request<UpdateStatus>('PATCH', '/admin/update', data),
-  backup: () => request<Record<string, unknown>>('GET', '/admin/backup'),
+  backup: (changeLog = false) => request<Record<string, unknown>>('GET', `/admin/backup${changeLog ? '?change_log=1' : ''}`),
   /** Auskunft nach Art. 15 DSGVO: alle eigenen Daten bzw. die einer Person (create_users), als JSON */
   myData: () => request<unknown>('GET', '/me/data'),
   memberData: (id: number) => request<unknown>('GET', `/members/${id}/data`),
@@ -1424,9 +1425,15 @@ export const api = {
   formerRetention: () => request<FormerRetention>('GET', '/admin/former/retention'),
   /** preview: nur zeigen, wen die Frist beim nächsten Lauf löscht, ohne zu speichern */
   setFormerRetention: (data: { years: number; preview?: boolean }) => request<FormerRetention>('PUT', '/admin/former/retention', data),
-  /** Inhalt aus filePayload() (backupFile.ts); verschlüsselte Sicherungen mit dem Passwort für Sicherungen */
-  restoreBackup: (payload: { backup: string } | { backup_base64: string }, passphrase?: string) =>
-    request<{ restored: boolean }>('POST', '/admin/backup', { ...payload, ...(passphrase ? { passphrase } : {}), confirm: true }),
+  // Sicherung zum Wiederherstellen in Stücken hochladen (chunkUpload.ts), dann mit restoreBackup einspielen
+  startBackupUpload: (size: number) =>
+    request<{ id: string; chunk_size: number; max_bytes: number }>('POST', '/admin/backup/upload', { size }),
+  backupUploadChunk: (upload: string, offset: number, data: string) =>
+    request<{ received: number }>('POST', '/admin/backup/upload/chunk', { upload, offset, data }),
+  cancelBackupUpload: (upload: string) => request<{ cancelled: boolean }>('POST', '/admin/backup/upload/cancel', { upload }),
+  /** upload: Kennung der hochgeladenen Datei; verschlüsselte Sicherungen mit dem Passwort für Sicherungen */
+  restoreBackup: (upload: string, passphrase?: string) =>
+    request<{ restored: boolean }>('POST', '/admin/backup', { upload, ...(passphrase ? { passphrase } : {}), confirm: true }),
   backupEncryption: () => request<BackupEncryptionStatus>('GET', '/admin/backup/encryption'),
   setBackupEncryption: (passphrase: string, passphrase_confirm: string) =>
     request<BackupEncryptionStatus>('PUT', '/admin/backup/encryption', { passphrase, passphrase_confirm }),
@@ -1513,6 +1520,13 @@ export const api = {
   adminAiAccess: () => request<AiAccess>('GET', '/admin/ai-access'),
   setAiAccess: (enabled: boolean) => request<{ enabled: boolean }>('PUT', '/admin/ai-access', { enabled }),
   revokeAiAccess: (id: number) => request<{ deleted: boolean }>('DELETE', `/admin/ai-access/${id}`),
+  /** Verbindung mit einer WordPress-Webseite (nur eigenständige Version, manage_settings) */
+  siteLink: () => request<SiteLink>('GET', '/admin/wordpress'),
+  createSiteLinkCode: () => request<{ code: string; expires: number }>('POST', '/admin/wordpress/code'),
+  disconnectSite: () => request<SiteLink>('DELETE', '/admin/wordpress'),
+  /** Schalter „Testsystem“ (nur eigenständige Version, manage_settings) */
+  testSystem: () => request<{ enabled: boolean }>('GET', '/admin/test-system'),
+  setTestSystem: (enabled: boolean) => request<{ enabled: boolean }>('PUT', '/admin/test-system', { enabled }),
   /** Anmeldung eines KI-Assistenten: Anfrage zeigen und zustimmen bzw. ablehnen; Antwort ist die Rücksprung-Adresse. */
   oauthRequest: (key: string) => request<OAuthRequest>('GET', `/oauth/requests/${encodeURIComponent(key)}`),
   decideOAuthRequest: (key: string, approve: boolean, scope?: 'read' | 'write', areas?: string[]) =>

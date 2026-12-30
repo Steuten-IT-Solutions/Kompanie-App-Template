@@ -33,6 +33,9 @@ final class WpBackup implements BackupProvider
     /** Frühere WP-Rollen der App: Beim Wiederherstellen vorhandener Konten ändern sich nur diese WP-Rollen. */
     private const APP_WP_ROLES = [Roles::ROLE_MEMBER, Roles::ROLE_ORGANIZER, Roles::ROLE_MANAGER];
 
+    /** Mit Änderungsprotokoll (withChangeLog()) */
+    private bool $changeLog = false;
+
     /** @param FileStorage|null $files geschützte Dateiablage (Dokumente, Abzeichen); ohne sie bleiben die Dateien außen vor */
     public function __construct(
         private readonly Connection $db,
@@ -42,16 +45,29 @@ final class WpBackup implements BackupProvider
     ) {
     }
 
+    public function withChangeLog(): static
+    {
+        $copy = clone $this;
+        $copy->changeLog = true;
+        return $copy;
+    }
+
+    /** @return list<string> */
+    private function tables(): array
+    {
+        return $this->changeLog ? [...Backup::CORE_TABLES, ...Backup::MOVE_TABLES] : Backup::CORE_TABLES;
+    }
+
     /** @return array<string, mixed> */
     public function export(): array
     {
-        $tables = (new Backup($this->db))->dump(Backup::CORE_TABLES);
+        $tables = (new Backup($this->db))->dump($this->tables());
         return [...$this->head(), 'tables' => $tables, 'files' => $this->files !== null ? Backup::dumpFiles($this->files, $tables) : [], ...$this->tail()];
     }
 
     public function exportTo($out): void
     {
-        (new Backup($this->db))->write($out, Backup::CORE_TABLES, $this->files, $this->head(), $this->tail());
+        (new Backup($this->db))->write($out, $this->tables(), $this->files, $this->head(), $this->tail());
     }
 
     /** @return array<string, mixed> Felder vor tables */
@@ -65,6 +81,9 @@ final class WpBackup implements BackupProvider
             'version' => $this->version,
             'kompanie' => $this->kompanie,
             'site' => self::site(),
+            // Für den Umzug in die eigenständige Version: woher die Beiträge kommen und zu welcher Adresse die Push-Abos gehören.
+            'siteUrl' => home_url('/'),
+            'appUrl' => (new WpEnvironment())->appUrl(),
             'schema' => ['core' => (int) get_option(WpSettings::PREFIX . Migrator::SETTING, 0)],
         ];
     }
@@ -73,7 +92,7 @@ final class WpBackup implements BackupProvider
     private function tail(): array
     {
         $settings = [];
-        foreach (self::settingNames() as $key) {
+        foreach (self::settingNames($this->changeLog) as $key) {
             $settings[$key] = get_option(WpSettings::PREFIX . $key);
         }
         return ['accounts' => self::accounts(), 'settings' => $settings];
@@ -101,7 +120,7 @@ final class WpBackup implements BackupProvider
         try {
             $this->db->transaction(function () use ($data, $plan): void {
                 self::restoreAccounts($plan);
-                (new Backup($this->db))->restore($data['tables'], Backup::CORE_TABLES);
+                (new Backup($this->db))->restore($data['tables'], [...Backup::CORE_TABLES, ...Backup::MOVE_TABLES]);
                 // Bilddateien sind nicht in der Sicherung: alle neu aufbereiten.
                 $this->db->execute('UPDATE {photos} SET status = ?', [GalleryRepository::PENDING]);
             });
@@ -117,8 +136,14 @@ final class WpBackup implements BackupProvider
         // Einstellungen erst nach der Transaktion: update_option schreibt auch in den Objekt-Cache,
         // der ein Zurückrollen der Transaktion nicht mitbekäme.
         $wp = new WpSettings();
+        if (isset($data['tables']['change_log'])) {
+            // Fehlen Schalter und Frist in der Sicherung, galt dort die Vorgabe: Die Werte von hier gehen nicht weiter.
+            foreach (Backup::MOVE_SETTINGS as $key) {
+                $wp->delete($key);
+            }
+        }
         foreach ($settings as $key => $value) {
-            if (is_string($key) && preg_match('/^[a-z0-9_]{1,100}$/', $key) && self::isData($key)) {
+            if (is_string($key) && preg_match('/^[a-z0-9_]{1,100}$/', $key) && self::isData($key, isset($data['tables']['change_log']))) {
                 $wp->set($key, $value);
             }
         }
@@ -340,7 +365,7 @@ final class WpBackup implements BackupProvider
     }
 
     /** @return string[] Namen der Einstellungen ohne Präfix */
-    private static function settingNames(): array
+    private static function settingNames(bool $changeLog): array
     {
         global $wpdb;
         $names = (array) $wpdb->get_col($wpdb->prepare(
@@ -348,13 +373,13 @@ final class WpBackup implements BackupProvider
             $wpdb->esc_like(WpSettings::PREFIX) . '%',
         ));
         $keys = array_map(static fn (string $n): string => substr($n, strlen(WpSettings::PREFIX)), $names);
-        return array_values(array_filter($keys, static fn (string $k): bool => self::isData($k)));
+        return array_values(array_filter($keys, static fn (string $k): bool => self::isData($k, $changeLog)));
     }
 
     /** Einstellung, die zu den Daten gehört (nicht zur Installation, kein Zähler von WpCache). */
-    private static function isData(string $key): bool
+    private static function isData(string $key, bool $changeLog): bool
     {
-        return !in_array($key, self::SKIP_SETTINGS, true) && !str_starts_with($key, WpCache::COUNTER);
+        return !in_array($key, Backup::skipSettings(self::SKIP_SETTINGS, $changeLog), true) && !str_starts_with($key, WpCache::COUNTER);
     }
 
     /** Website ohne Schema, damit ein Wechsel auf https die Sicherung nicht unbrauchbar macht. */

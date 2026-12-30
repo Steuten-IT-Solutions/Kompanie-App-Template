@@ -1299,6 +1299,14 @@ update_option(KompanieApp\WordPress\WpSettings::PREFIX . 'kp_test_opt', 'nachher
 $backup->import($streamed);
 $c->ok((int) $app->db->scalar('SELECT COUNT(*) FROM {events} WHERE title = ?', ['Aus der Sicherung']) === 1, 'Wiederherstellen bringt die Termine zurück');
 $c->ok(get_option(KompanieApp\WordPress\WpSettings::PREFIX . 'kp_test_opt') === 'vorher' && get_option(KompanieApp\WordPress\WpSettings::PREFIX . 'update_state') === ['serial' => 5], 'Einstellungen zurück, Update-Zustand bleibt');
+// Änderungsprotokoll nur auf Wunsch (Umzug in die eigenständige Version)
+$logId = $app->db->insert('change_log', ['at' => 1900000000, 'actor_id' => $admin, 'actor_name' => 'Admin', 'area' => 'app', 'type' => 'Test', 'item' => '1', 'label' => 'Für den Umzug', 'action' => 'update', 'subject_user_id' => null, 'personal' => 0, 'changes' => '[]', 'batch' => '', 'via' => '']);
+$moving = $backup->withChangeLog()->export();
+$c->ok(!isset($data['tables']['change_log']) && in_array('Für den Umzug', array_column($moving['tables']['change_log'] ?? [], 'label'), true), 'Änderungsprotokoll nur mit withChangeLog in der Sicherung');
+$app->db->execute('DELETE FROM {change_log} WHERE id = ?', [$logId]);
+$backup->import((string) json_encode($moving));
+$c->ok($app->db->scalar('SELECT label FROM {change_log} WHERE id = ?', [$logId]) === 'Für den Umzug', 'Wiederherstellen bringt das mitgenommene Änderungsprotokoll zurück');
+$app->db->execute('DELETE FROM {change_log} WHERE id = ?', [$logId]);
 $fremd = $data;
 $fremd['site'] = 'andere-website.example';
 try {
@@ -1330,6 +1338,14 @@ $row = array_values(array_filter($acc, static fn (array $a): bool => $a['id'] ==
 $c->ok(($row['login'] ?? '') === 'kpwp_verloren' && ($row['app_role'] ?? '') === 'member' && ($row['app_account'] ?? false) === true
     && ($row['first_name'] ?? '') === 'Vera' && wp_check_password('Geheim-123', (string) ($row['pass'] ?? '')), 'Sicherung enthält die Konten mit Passwort-Hash, Namen und Rolle in der App');
 $c->ok(in_array($admin, array_column($acc, 'id'), true), 'Sicherung enthält alle Benutzer der Website, auch Administratoren');
+// Umzug in die eigenständige Version: Sie übernimmt Konten, Rollen und Passwörter aus dieser Sicherung.
+foreach (['PasswordCheck', 'WordPressAccounts'] as $class) {
+    require_once dirname(__DIR__, 2) . '/adapters/standalone/src/' . $class . '.php';
+}
+$moved = array_column(KompanieApp\Standalone\WordPressAccounts::toUsers($backup->export()), null, 'id');
+$c->ok(($moved[$verloren]['level'] ?? '') === 'member' && ($moved[$verloren]['name'] ?? '') === 'Vera Loren' && ($moved[$admin]['level'] ?? '') === 'admin', 'Umzug: Konten mit ID, Namen und Rolle für die eigenständige Version');
+$c->ok(KompanieApp\Standalone\PasswordCheck::verify('Geheim-123', (string) ($moved[$verloren]['password_hash'] ?? '')) && !KompanieApp\Standalone\PasswordCheck::verify('Geheim-124', (string) ($moved[$verloren]['password_hash'] ?? '')), 'Umzug: Passwort-Hash dieser WordPress-Version gilt in der eigenständigen Version');
+$c->ok($data['siteUrl'] === home_url('/') && $data['appUrl'] === $app->env->appUrl(), 'Sicherung nennt Webseite und Adresse der App');
 $member2 = $d->createUser('kpwp_rolle', 'member');
 $withAccounts = $backup->export();
 wp_delete_user($verloren);

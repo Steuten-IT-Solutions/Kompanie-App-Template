@@ -98,8 +98,15 @@ Im Kern-Repo *Issues → New issue*:
 | | Beispiel | Woher |
 |---|---|---|
 | Kern | `1.4.0` | Datei [`VERSION`](../VERSION), Tag `v1.4.0` |
-| Kompanie | `1.4.0.27` | Kern-Version plus fortlaufende Nummer je Kompanie (aus deren Update-Liste) |
+| Kompanie | `1.4.0.27` | Kern-Version plus fortlaufende Nummer, für denselben Programmcode bei allen Kompanien gleich (aus den Update-Listen) |
 | geprüfter Kern | `1.4.0 3f2a…` | Datei [`STABLE_CORE`](../STABLE_CORE): Kern-Version und `coreCode` aus der `release.json` der auf der Demo geprüften Version |
+
+**Gleiche Nummern bei allen Kompanien:** Vor dem Veröffentlichen liest der Job die Update-Listen aller Kompanien mit
+laufender Wartung (`scripts/fetch-update-lists.sh`). Hat eine andere denselben Programmcode schon unter einer höheren
+Nummer, bekommt die Kompanie dieselbe, sonst eins mehr als die höchste Nummer aller. Schlägt der Bau einer Kompanie
+fehl oder ändert sich nur ihr Logo, fehlt danach bei einer Kompanie eine Nummer; ab der nächsten Kern-Änderung sind
+alle wieder gleich. Lücken in den Nummern sind also normal. Ist eine Liste nicht lesbar, wird mit Warnung ohne sie
+veröffentlicht.
 
 `coreCode` ist eine Prüfsumme über alle versionierten Dateien, die in die Pakete eingehen: Kern, Adapter,
 Installer, Oberfläche, Branding, Build- und Paket-Skripte, `package.json`/`package-lock.json` und `VERSION` (eine
@@ -147,6 +154,25 @@ kompanie-beispieldorf      unbefristet
   ohne Eintrag in der Variable steht nichts da.
 - Die Läufe nennen übersprungene Kompanien mit Grund in ihrem Protokoll. Weil das Kern-Repo öffentlich ist, sind diese
   Protokolle öffentlich lesbar.
+
+## Gebuchtes Angebot
+
+Was eine Kompanie gebucht hat, steht in der **Variable `KOMPANIE_ANGEBOT`** des Kern-Repos (am selben Ort und mit demselben
+Aufbau wie `KOMPANIE_WARTUNG`): Name des Kompanie-Repos, dann `app`, `webseite` oder `kombi`.
+
+```text
+kompanie-musterstadt       app
+kompanie-beispieldorf      kombi
+```
+
+- Beim Veröffentlichen kommt die Angabe ([`scripts/angebot.php`](../scripts/angebot.php)) in das Paket (`offer` in
+  `update.json`, gilt ab der Einrichtung) und in die signierte Update-Liste (Feld `offer`, gilt nach der ersten Prüfung).
+- **`app`:** Der Bereich _Webseite_ lässt sich nicht einschalten; in _Einstellungen → Bereiche_ steht „Nicht gebucht“ mit
+  dem Kontakt aus `KOMPANIE_SUPPORT`. Ist er schon an, bleibt er an.
+- **Ohne Eintrag** bleibt alles möglich. Ein Fehler im Aufbau bricht die Läufe ab.
+- **Ändern:** Die Prüfsumme der Paket-Konfiguration ändert sich, deshalb baut der nächste Abgleich eine neue Version (bei
+  laufender Wartung). Die App übernimmt die Angabe mit der nächsten Prüfung auf Updates, auch vor dem Einspielen.
+- Es ist ein Hinweis, kein Kopierschutz: Der Code steht unter der GPL.
 
 ## Branches: develop und main
 

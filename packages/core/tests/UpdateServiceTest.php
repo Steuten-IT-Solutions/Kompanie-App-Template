@@ -79,10 +79,11 @@ final class UpdateServiceTest extends TestCase
     /**
      * @param string[] $stable nacheinander freigegebene Versionen
      */
-    private function publish(array $versions, array $stable, array $withdrawn = [], array $extra = [], ?string $maintenance = null): void
+    private function publish(array $versions, array $stable, array $withdrawn = [], array $extra = [], ?string $maintenance = null, ?string $offer = null): void
     {
         $list = UpdateList::create('org/k', 'K');
         $list->setMaintenance($maintenance);
+        $list->setOffer($offer);
         foreach ($versions as $v) {
             $this->zips[$v] ??= 'ZIP-' . $v;
             $file = fn (string $n) => ['name' => $n, 'sha256' => hash('sha256', $this->zips[$v]), 'size' => strlen($this->zips[$v])];
@@ -167,6 +168,11 @@ final class UpdateServiceTest extends TestCase
 
             public function import(string $json): void
             {
+            }
+
+            public function withChangeLog(): static
+            {
+                return $this;
             }
 
             public function canImport(): bool
@@ -368,6 +374,21 @@ final class UpdateServiceTest extends TestCase
         $this->changelogJson = ''; // später nicht erreichbar: letzter Stand bleibt
         $s->check();
         $this->assertSame(['1.2.0'], array_column($s->newerChanges()['versionen'], 'version'));
+    }
+
+    public function testOfferFromTheSignedList(): void
+    {
+        $this->publish(['1.0.0.1'], ['1.0.0.1']);
+        $s = $this->service('1.0.0.1');
+        $this->assertNull($s->offer(), 'Vor der ersten Prüfung ohne Angabe im Paket');
+        $s->check();
+        $this->assertNull($s->offer(), 'Ohne Angabe in der Liste nichts');
+        foreach (['app', 'website', 'both'] as $offer) {
+            $this->publish(['1.0.0.1'], ['1.0.0.1'], [], [], null, $offer);
+            $s->check();
+            $this->assertSame($offer, $s->offer());
+        }
+        $this->assertThrows(fn () => UpdateList::create('org/k', 'K')->setOffer('alles'), 'Unbekanntes Angebot');
     }
 
     public function testMaintenanceFromTheSignedList(): void

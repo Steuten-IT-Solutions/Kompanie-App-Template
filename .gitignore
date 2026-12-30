@@ -17,3 +17,4 @@ adapters/standalone/data/
 adapters/standalone/media/
 adapters/standalone/kompanie.json
 adapters/standalone/data-dir.php
+adapters/standalone/src/lib/

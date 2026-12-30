@@ -67,7 +67,7 @@ jobs:
         run: tests/changelog/run-tests.sh
 
       - name: Wartungsabo (wer neue Versionen bekommt)
-        run: tests/wartung/run-tests.sh
+        run: tests/wartung/run-tests.sh && tests/angebot/run-tests.sh
 
       - name: Übersetzungen (Kataloge vollständig, Prüfskript)
         run: php scripts/check-i18n.php && tests/i18n/run-tests.sh
@@ -222,6 +222,15 @@ jobs:
 
       - name: WordPress-Tests (API-Szenario und Plugin)
         run: php .wp-test/wp-cli.phar --allow-root --path=.wp-test/wp eval-file tests/wordpress/run-tests.php
+
+      # Eigenständige App und WordPress auf zwei Ports, verbunden mit dem Plugin „Kompanie-Verbindung“ (ADR 0010)
+      - name: Verbindung der eigenständigen App mit WordPress
+        env:
+          KOMPANIE_WP_DB_HOST: 127.0.0.1
+          KOMPANIE_WP_DB_NAME: kompanie_wp
+          KOMPANIE_WP_DB_USER: kompanie
+          KOMPANIE_WP_DB_PASS: kompanie
+        run: tests/verbindung/run-tests.sh && tests/verbindung/vergleich.sh
 
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:

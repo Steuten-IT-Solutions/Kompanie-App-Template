@@ -130,6 +130,25 @@ final class UpdateTest extends TestCase
         $this->assertSame('1.0.0.2', $list2->nextVersion('1.0.0'));
         $this->assertSame('1.1.0.1', $list2->nextVersion('1.1.0'));
         $this->assertThrows(fn () => $list2->nextVersion('0.9.0'), 'älter als');
+
+        // Gleiche Nummern bei allen Kompanien: Der Bau von b (Code c2) ist bei a einmal ausgefallen.
+        $liste = function (array $codes) use ($base): UpdateList {
+            $l = UpdateList::create('org/k', 'K');
+            foreach ($codes as $n => $code) {
+                $l->addRelease(['kompanie' => 'org/k', 'coreCode' => $code] + $this->release("1.0.0.$n"), $base("$n"));
+            }
+            return $l;
+        };
+        $a = $liste([1 => 'c1']);
+        $b = $liste([1 => 'c1', 2 => 'c2']);
+        $this->assertSame('1.0.0.3', $a->nextVersion('1.0.0', [$b], 'c3'), 'neuer Code: eins mehr als die höchste Nummer aller');
+        $this->assertSame('1.0.0.3', $b->nextVersion('1.0.0', [$a], 'c3'), 'gleichzeitig gebaut: dieselbe Nummer');
+        $this->assertSame('1.0.0.3', $a->nextVersion('1.0.0', [$liste([1 => 'c1', 2 => 'c2', 3 => 'c3'])], 'c3'), 'andere Kompanie war schneller: ihre Nummer');
+        $this->assertSame('1.0.0.2', $a->nextVersion('1.0.0', [$b], 'c2'), 'ausgefallenen Bau nachgeholt: dieselbe Nummer');
+        $this->assertSame('1.0.0.3', $b->nextVersion('1.0.0', [$a], 'c2'), 'nur das eigene Aussehen geändert: neue Nummer');
+        $this->assertSame('1.1.0.1', $a->nextVersion('1.1.0', [$b], 'c9'), 'neue Kern-Version beginnt bei allen mit 1');
+        $b->withdraw('1.0.0.2');
+        $this->assertSame('1.0.0.3', $a->nextVersion('1.0.0', [$b], 'c3'), 'zurückgezogene Nummern zählen mit');
         $this->assertGreaterThanOrEqual(time() - 5, $list2->serial());
 
         // Kürzung: stable bleibt in der Liste, auch nach vielen early-Versionen

@@ -86,6 +86,14 @@ grep -qE 'PHPMailer/(PHPMailer|SMTP)\.php' <<< "$WP_LIST" && fail "Plugin bringt
 grep -q 'GNU LESSER GENERAL PUBLIC LICENSE' <<< "$(unzip -p "$T/r1/kompanie-app-standalone.zip" kompanie-app/src/lib/PHPMailer/LICENSE)" || fail "Lizenztext von PHPMailer fehlt"
 MAILER="$(cd "$APP" && php -r 'require "autoload.php"; echo (new ReflectionClass(PHPMailer\PHPMailer\PHPMailer::class))->getFileName();')"
 [ "$MAILER" = "$(cd "$APP" && pwd -P)/src/lib/PHPMailer/PHPMailer.php" ] && ok "Paket lädt PHPMailer aus src/lib/PHPMailer" || fail "PHPMailer geladen aus: $MAILER"
+# Plugin „Kompanie-Verbindung“ (ADR 0010): steckt mit signierten Angaben im eigenständigen Paket, enthält keinen Code der App
+VB="$APP/src/lib/verbindung"
+INFO="$(cd "$APP" && php -r 'require "autoload.php"; $z = new ZipArchive(); $z->open($argv[1]); $keys = json_decode((string) $z->getFromName("kompanie-verbindung/update-keys.json"), true);
+  $i = KompanieApp\Core\Update\SignedEnvelope::open((string) file_get_contents($argv[2]), $keys);
+  preg_match("/^ \* Version:\s+(\S+)/m", (string) $z->getFromName("kompanie-verbindung/kompanie-verbindung.php"), $m);
+  echo $i["type"], " ", $i["version"], " ", $m[1], " ", hash_file("sha256", $argv[1]) === $i["sha256"] ? "ok" : "falsch";' "$VB/kompanie-verbindung.zip" "$VB/kompanie-verbindung.json")"
+[ "$INFO" = "kompanie-verbindung $CORE.1 $CORE.1 ok" ] && ok "WordPress-Plugin „Kompanie-Verbindung“ im eigenständigen Paket, signiert" || fail "Kompanie-Verbindung: $INFO"
+grep -qE 'core/|App\.php' <<< "$(unzip -l "$VB/kompanie-verbindung.zip")" && fail "Kompanie-Verbindung enthält Code der App" || true
 for zip in standalone wordpress; do
   unzip -p "$T/r1/kompanie-app-$zip.zip" kompanie-app/app/assets/.htaccess | grep -q 'max-age=31536000, immutable' \
     && unzip -p "$T/r1/kompanie-app-$zip.zip" kompanie-app/app/.htaccess | grep -q 'AddOutputFilterByType DEFLATE' \
@@ -147,7 +155,7 @@ SHA1=1111111111111111111111111111111111111111
 SHA2=2222222222222222222222222222222222222222
 SHA3=3333333333333333333333333333333333333333
 pub() { env REPO=org/kompanie-test KOMPANIE_SHA="$1" CONFIG=config/kompanie.example.json DIST="$T/checked/dist" BRAND="$T/checked/brand" \
-  SCREENSHOTS="$T/checked/screenshots" STABLE_CORE="${2:-}" TRUST_SIGNING_KEY=1 GIT_REMOTE="file://$T/remote.git" GH="$T/gh" GH_TOKEN=x WARTUNG="${WARTUNG:-}" scripts/publish-release.sh; }
+  SCREENSHOTS="$T/checked/screenshots" STABLE_CORE="${2:-}" TRUST_SIGNING_KEY=1 GIT_REMOTE="file://$T/remote.git" GH="$T/gh" GH_TOKEN=x WARTUNG="${WARTUNG:-}" ANGEBOT="${ANGEBOT:-}" scripts/publish-release.sh; }
 pages() { rm -rf "$T/pages" && git clone --quiet --branch gh-pages "file://$T/remote.git" "$T/pages"; }
 list() { php scripts/updates.php --list="$T/pages/updates.json" --show; }
 
@@ -171,11 +179,15 @@ grep -q "schon als Version $CORE.1 veröffentlicht" <<< "$OUT2" && [ ! -d "$T/re
 # Abbruch nach dem Anlegen des Entwurfs (Liste nicht aktualisiert): Entwurf wird ersetzt, dann veröffentlicht
 mkdir -p "$T/releases/v$CORE.2" && echo alt > "$T/releases/v$CORE.2/release.json" && touch "$T/releases/v$CORE.2/DRAFT"
 ! grep -q '"maintenance"' <<< "$(list)" && ok "Ohne Variable KOMPANIE_WARTUNG keine Angabe zur Wartung" || fail "Wartung ohne Variable"
+! grep -q '"offer"' <<< "$(list)" && ok "Ohne Variable KOMPANIE_ANGEBOT keine Angabe zum Angebot" || fail "Angebot ohne Variable"
+export ANGEBOT='kompanie-test app'   # auch für die folgenden Läufe: gehört zur Paket-Konfiguration
 WARTUNG=$'andere 2026-01-01\nkompanie-test 2027-06-30' pub "$SHA2" > /dev/null
 pages
 grep -q kompanie-app-signed "$T/releases/v$CORE.2/release.json" && [ ! -f "$T/releases/v$CORE.2/DRAFT" ] && grep -q "\"$CORE.2\"" <<< "$(list)" \
   && ok "Entwurf eines abgebrochenen Laufs wird ersetzt und veröffentlicht" || fail "Abgebrochener Entwurf"
 grep -q '"maintenance": "2027-06-30"' <<< "$(list)" && ok "Veröffentlichen schreibt „Wartung bis“ der Kompanie in die Liste" || fail "Wartung beim Veröffentlichen: $(list | grep -i maint)"
+grep -q '"offer": "app"' <<< "$(list)" && grep -q '"offer": "app"' <<< "$(unzip -p "$T/releases/v$CORE.2/kompanie-app-standalone.zip" kompanie-app/update.json)" \
+  && ok "Veröffentlichen schreibt das Angebot in Liste und Paket" || fail "Angebot beim Veröffentlichen"
 
 # Abbruch nach dem Push, vor dem Veröffentlichen: der nächste Lauf macht den Entwurf öffentlich
 touch "$T/releases/v$CORE.2/DRAFT"
@@ -230,6 +242,18 @@ pub "$SHA3" > /dev/null
 # Revert des Kompanie-Repos auf einen früheren Stand: neuer Stand, neue Version (nicht „schon veröffentlicht“)
 pub "$SHA2" > /dev/null
 [ -d "$T/releases/v$CORE.4" ] && ok "Revert auf einen früheren Stand wird neu veröffentlicht" || fail "Revert nicht veröffentlicht"
+
+# Gleiche Nummern bei allen Kompanien: Liste einer anderen Kompanie, die zwei Nummern weiter ist
+mkdir -p "$T/others"
+next() { php scripts/updates.php --list="$T/pages/updates.json" --next-version="$CORE" --core-code="$1" --others="$T/others" 2> "$T/next.err"; }
+pages
+[ "$(next neu)" = "$CORE.5" ] && ok "Ohne andere Listen: nächste eigene Nummer" || fail "Nummer ohne andere Listen: $(next neu)"
+php scripts/package.php --config=config/kompanie.example.json --version="$CORE.6" --out="$T/r6" --kompanie=org/andere --require-signature --trust-signing-key > /dev/null
+php scripts/updates.php --list="$T/others/andere.json" --add="$T/r6/release.json" --base-url="$BASE/v$CORE.6/" > /dev/null
+[ "$(next neu)" = "$CORE.7" ] && [ "$(next "$(php scripts/package.php --code-hash)")" = "$CORE.6" ] \
+  && ok "Neuer Code: eins mehr als die höchste Nummer aller; gleicher Code: dieselbe Nummer" || fail "Nummer mit anderen Listen: $(next neu)"
+cp "$T/bad.json" "$T/others/andere.json"
+[ "$(next neu)" = "$CORE.5" ] && grep -q '::warning::.*andere.json' "$T/next.err" && ok "Manipulierte Liste einer anderen Kompanie zählt nicht mit (Warnung)" || fail "Manipulierte andere Liste: $(next neu)"
 
 # Manipuliertes theme.css (z. B. aus einem kompromittierten Build) kommt nicht in die Download-Seite
 cp -r "$T/checked/brand" "$T/brand-boese"

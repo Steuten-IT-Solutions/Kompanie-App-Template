@@ -76,7 +76,7 @@ final class StatusReportTest extends TestCase
         $this->assertCount(1, $sent);
         $hb = $sent[0];
         $allowed = ['format', 'installation', 'kompanie', 'version', 'variant', 'php', 'database', 'kind', 'checks', 'errors', 'details', 'cron',
-            'features', 'usage', 'update', 'updateCheckOk', 'gallery', 'maintenance', 'sent', 'nonce', 'key', '_signature'];
+            'features', 'usage', 'update', 'updateCheckOk', 'gallery', 'maintenance', 'test', 'sent', 'nonce', 'key', '_signature'];
         $this->assertSame([], array_diff(array_keys($hb), $allowed), 'nur Felder der Positivliste');
         $this->assertSame(3, $hb['format']);
         $this->assertSame('heartbeat', $hb['kind']);

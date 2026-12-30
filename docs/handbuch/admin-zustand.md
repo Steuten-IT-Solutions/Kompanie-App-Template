@@ -3,7 +3,7 @@ titel: Zustand und Updates
 reihenfolge: 130
 rechte: [manage_settings]
 ---
-Hier siehst du auf einen Blick, ob die App rund läuft, welche Version installiert ist und ob es Updates gibt. Außerdem findest du hier das Fehlerprotokoll, die Statusmeldungen an die Betreuer der App und (mit WordPress) das Anfragen-Protokoll.
+Hier siehst du auf einen Blick, ob die App rund läuft, welche Version installiert ist und ob es Updates gibt. Außerdem findest du hier das Fehlerprotokoll, die Statusmeldungen an die Betreuer der App und das Anfragen-Protokoll.
 
 ![Die Seite Zustand und Updates mit der Ampel](bild:admin-zustand)
 
@@ -42,7 +42,7 @@ Die Fehler der letzten 14 Tage (höchstens 50) mit Zeitpunkt, Art des Fehlers un
 ![Das Fehlerprotokoll mit zwei Einträgen](bild:admin-zustand-fehlerprotokoll)
 
 ### Anfragen-Protokoll
-Nur mit WordPress. Mit dem Schalter **Anfragen aufzeichnen (7 Tage)** schreibt die App eine Woche lang auf, welche Anfragen bei eurem Webspace ankommen, bei denen PHP läuft: von der App, von der Webseite, von WordPress selbst, von Crawlern und Cronjobs. Danach schaltet sie sich selbst aus. Die Übersicht darunter hat die Abschnitte **Nach Art**, **Je Tag**, **Je Stunde**, **Häufigste Adressen**, **Langsamste Adressen (ab 3 Aufrufen)**, **Wer fragt an (User-Agent)**, **Was braucht in den Läufen von wp-cron.php Zeit?** und **Woher kommen die Aufrufe von wp-cron.php?** (der Server selbst, ein Cronjob des Hosters oder ein fremder Dienst, mit gekürzter IP-Adresse). Unter **Was braucht in den Läufen von wp-cron.php Zeit?** steht jede Aufgabe, die WordPress im Hintergrund erledigt hat, mit ihrem technischen Namen, wie oft sie dran war, wie lange sie im Schnitt und höchstens gebraucht hat und welchen Anteil an der Zeit aller Cron-Läufe sie hat. Aufgaben der App heißen `kompanie_app_task:…` (z. B. `kompanie_app_task:gallery_sync` für den Abgleich der {bereich.gallery}), die übrigen kommen von WordPress selbst oder von anderen Plugins. **Rest: WordPress laden, Plan lesen** ist die Zeit eines Laufs außerhalb der Aufgaben. Mit **Aufzeichnung löschen** ist alles sofort weg.
+Mit dem Schalter **Anfragen aufzeichnen (7 Tage)** schreibt die App eine Woche lang auf, welche Anfragen bei eurem Webspace ankommen, bei denen PHP läuft: von der App, von der Webseite, von WordPress selbst, von Crawlern und Cronjobs. Die eigenständige App zeichnet auch die Anfragen einer verbundenen WordPress-Webseite auf, ohne WordPress nur ihre eigenen. Danach schaltet sie sich selbst aus. Die Übersicht darunter hat die Abschnitte **Nach Art**, **Je Tag**, **Je Stunde**, **Häufigste Adressen**, **Langsamste Adressen (ab 3 Aufrufen)**, **Wer fragt an (User-Agent)**, **Was braucht in den Läufen von wp-cron.php Zeit?** und **Woher kommen die Aufrufe von wp-cron.php?** (der Server selbst, ein Cronjob des Hosters oder ein fremder Dienst, mit gekürzter IP-Adresse). Unter **Was braucht in den Läufen von wp-cron.php Zeit?** steht jede Aufgabe, die WordPress im Hintergrund erledigt hat, mit ihrem technischen Namen, wie oft sie dran war, wie lange sie im Schnitt und höchstens gebraucht hat und welchen Anteil an der Zeit aller Cron-Läufe sie hat. Aufgaben der App heißen `kompanie_app_task:…` (z. B. `kompanie_app_task:gallery_sync` für den Abgleich der {bereich.gallery}), die übrigen kommen von WordPress selbst oder von anderen Plugins. **Rest: WordPress laden, Plan lesen** ist die Zeit eines Laufs außerhalb der Aufgaben. Mit **Aufzeichnung löschen** ist alles sofort weg.
 
 ## So gehst du vor
 ### Den aktuellen Stand holen

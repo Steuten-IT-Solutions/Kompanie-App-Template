@@ -54,6 +54,19 @@ final class ServerLimits
         return self::bytes(ini_get('memory_limit'));
     }
 
+    /**
+     * Mehr Arbeitsspeicher für diese Anfrage, wenn der Hoster es erlaubt (sonst bleibt die Grenze): Eine Sicherung
+     * liegt beim Wiederherstellen als Text, gelesen und mit ihren Dateien im Speicher.
+     */
+    public static function raiseMemoryForBackup(int $bytes): void
+    {
+        $limit = self::memoryLimit();
+        $need = 256 * 1024 * 1024 + 4 * $bytes;
+        if ($limit !== null && $limit < $need) {
+            @ini_set('memory_limit', (string) $need);
+        }
+    }
+
     /** Noch verfügbarer Arbeitsspeicher; null = unbegrenzt. */
     public static function memoryAvailable(): ?int
     {

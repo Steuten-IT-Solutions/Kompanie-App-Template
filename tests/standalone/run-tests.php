@@ -1101,6 +1101,28 @@ try {
     $kernel->db()->execute('DELETE FROM {push_subscriptions}');
     $kernel->db()->execute('DELETE FROM {settings} WHERE name = ?', [Backup::PUSH_SETTING]);
     $kernel->db()->execute('DELETE FROM {sessions}');
+    // Änderungsprotokoll: nur auf Wunsch in der Sicherung (Umzug), dann ersetzt es das vorhandene samt Schalter und Frist.
+    $log = new \KompanieApp\Core\Storage\ChangeLogRepository($kernel->db());
+    $logRow = static fn (string $label): array => ['at' => 1900000000, 'actor_id' => $anna, 'actor_name' => 'Anna', 'area' => 'app', 'type' => 'Test', 'item' => '1', 'label' => $label, 'action' => 'update', 'subject_user_id' => $max, 'personal' => true, 'changes' => [['f' => 'E-Mail', 'o' => 'alt', 'n' => 'neu', 'p' => 1]], 'batch' => 'b1', 'via' => 'KI'];
+    $log->clear();
+    $log->insert($logRow('Aus dem alten Protokoll'));
+    $kernel->app()->settings->set('change_log_days', 700);
+    $plain = $backup->export();
+    $c->ok(!isset($plain['tables']['change_log']) && !isset($plain['settings']['change_log_days']), 'Sicherung ohne Änderungsprotokoll und seine Frist');
+    $moving = $backup->withChangeLog()->export();
+    $c->ok(count($moving['tables']['change_log'] ?? []) === 1 && ($moving['settings']['change_log_days'] ?? null) === 700 && !isset($backup->export()['tables']['change_log']), 'Für den Umzug: Sicherung mit Änderungsprotokoll und Frist');
+    $wanted = $log->of('subject_user_id', $max);
+    $log->clear();
+    $log->insert($logRow('Neue Installation'));
+    $kernel->app()->settings->set('change_log_days', 30);
+    $kernel->app()->settings->set('change_log', 'off');
+    $backup->import((string) json_encode($plain));
+    $c->ok(array_column($log->of('subject_user_id', $max), 'label') === ['Neue Installation'] && $kernel->app()->settings->fresh('change_log_days') === 30, 'Wiederherstellen ohne Änderungsprotokoll lässt das vorhandene stehen');
+    $backup->import((string) json_encode($moving));
+    $c->ok($log->of('subject_user_id', $max) === $wanted && $kernel->app()->settings->fresh('change_log_days') === 700 && $kernel->app()->settings->fresh('change_log') !== 'off', 'Wiederherstellen mit Änderungsprotokoll: alle Einträge, Frist und Schalter der Sicherung');
+    $log->clear();
+    $kernel->db()->execute('DELETE FROM {settings} WHERE name = ?', ['change_log_days']);
+    $kernel->db()->execute('DELETE FROM {sessions}');
     $noAdmin = $export;
     $noAdmin['tables']['users'] = array_values(array_filter($export['tables']['users'], static fn ($u) => $u['level'] !== 'admin'));
     try {
@@ -1115,6 +1137,92 @@ try {
     } catch (RuntimeException) {
         $c->ok(true, 'Fremde Datei wird abgelehnt');
     }
+    // Umzug von WordPress: Sicherung des Plugins (accounts statt users). Die Hashes hat WordPress erzeugt.
+    $wpHash = '$wp' . password_hash(base64_encode(hash_hmac('sha384', 'Geheim-123', 'wp-sha384', true)), PASSWORD_BCRYPT, ['cost' => 4]);
+    $phpass = '$P$Bf.zwnpEKTMucubmnvhxjTG8lTdhxG.'; // von WordPress (phpass) für „test12345“
+    $wpAccount = static fn (int $id, string $login, string $pass, array $more = []): array => $more + ['id' => $id, 'login' => $login, 'pass' => $pass, 'email' => $login . '@example.org', 'nicename' => $login, 'url' => '', 'registered' => '2020-02-03 04:05:06', 'display_name' => ucfirst($login) . ' Muster', 'first_name' => ucfirst($login), 'last_name' => 'Muster', 'nickname' => $login, 'roles' => ['subscriber'], 'app_role' => null, 'app_account' => false];
+    $fromWp = ['variant' => 'wordpress', 'site' => 'andere.example'] + array_diff_key($export, ['appUrl' => 1]);
+    unset($fromWp['tables']['users']);
+    $fromWp['tables']['push_subscriptions'] = $foreign['tables']['push_subscriptions'];
+    $fromWp['settings']['names_split'] = '1';
+    unset($fromWp['settings']['news_source'], $fromWp['settings']['news_url']);
+    $fromWp['accounts'] = [
+        $wpAccount(501, 'wpchef', $wpHash, ['roles' => ['administrator']]),
+        $wpAccount(502, 'wpalt', $phpass, ['app_role' => 'member']),
+        $wpAccount(503, 'wpfrueher', md5('uralt'), ['roles' => ['kompanie_manager'], 'registered' => '0000-00-00 00:00:00']),
+        $wpAccount(504, 'wpgast', $wpHash, ['app_role' => 'admin']),
+    ];
+    $backup->import((string) json_encode($fromWp));
+    $level = static fn (int $id): string => (string) $kernel->db()->scalar('SELECT level FROM {users} WHERE id = ?', [$id]);
+    $c->ok($level(501) === 'admin' && $level(502) === 'member' && $level(503) === 'member' && $level(504) === 'guest', 'WordPress-Sicherung: Konten mit ihrer ID und Rolle; Admin nur, wer WordPress-Administrator ist');
+    $c->ok($kernel->users()->count() === 4, 'WordPress-Sicherung ersetzt die bisherigen Konten');
+    $c->ok($kernel->users()->verifyPassword(502, 'test12345') && !$kernel->users()->verifyPassword(502, 'test1234'), 'Passwort-Hash älterer WordPress-Versionen (phpass) gilt weiter');
+    $c->ok($kernel->users()->verifyPassword(503, 'uralt') && !$kernel->users()->verifyPassword(503, md5('uralt')), 'Sehr alter WordPress-Hash (MD5) gilt weiter');
+    $c->ok($login('wpchef', 'falsch')[0] === 400, 'WordPress-Sicherung: falsches Passwort abgelehnt');
+    $c->ok($login('wpchef', 'Geheim-123')[0] === 200, 'WordPress-Sicherung: Anmeldung mit dem bisherigen Passwort');
+    $newHash = (string) $kernel->db()->scalar('SELECT password_hash FROM {users} WHERE id = 501');
+    $c->ok(!str_starts_with($newHash, '$wp') && password_verify('Geheim-123', $newHash), 'Nach der ersten Anmeldung steht ein eigener Passwort-Hash');
+    $c->ok($kernel->app()->settings->fresh('news_source') === 'wordpress' && $kernel->app()->settings->fresh('news_url') === 'https://andere.example/', 'WordPress-Sicherung: Beiträge kommen weiter von der Webseite');
+    $c->ok($kernel->app()->settings->fresh('names_split') === null, 'Einstellungen nur für das Plugin kommen nicht mit');
+    $c->ok((int) $kernel->db()->scalar('SELECT COUNT(*) FROM {push_subscriptions}') === 0, 'WordPress-Sicherung ohne Adresse der App: Push-Abos einer anderen Seite nicht übernommen');
+    $rejected = static function (array $data) use ($backup): bool {
+        try {
+            $backup->import((string) json_encode($data));
+            return false;
+        } catch (RuntimeException) {
+            return true;
+        }
+    };
+    $c->ok($rejected(array_diff_key($fromWp, ['accounts' => 1])), 'WordPress-Sicherung ohne Konten wird abgelehnt');
+    $c->ok($rejected(['accounts' => [$fromWp['accounts'][1]]] + $fromWp), 'WordPress-Sicherung ohne Administrator wird abgelehnt');
+    $c->ok($rejected(['accounts' => [$fromWp['accounts'][0], $wpAccount(505, 'WPCHEF', $wpHash)]] + $fromWp), 'WordPress-Sicherung mit doppeltem Benutzernamen wird abgelehnt');
+    $c->ok($rejected(['variant' => 'anders'] + $export), 'Unbekannte Art von Sicherung wird abgelehnt');
+    $c->ok($kernel->users()->count() === 4, 'Abgelehnte Sicherungen ändern nichts');
+    $backup->import((string) json_encode($export));
+    $kernel->db()->execute('DELETE FROM {login_attempts}');
+    // Testkopie: Installation mit den Daten der echten App, die nichts nach außen schickt.
+    $app0Id = $kernel->app()->statusReporter()->installationId();
+    $copyDir = $data . '-kopie';
+    putenv("KOMPANIE_DATA_DIR=$copyDir");
+    try {
+        $copyHttp = new HttpContext([], ['HTTP_HOST' => 'kopie.example'], '/');
+        Setup::install(new Kernel($app, $copyHttp), ['driver' => 'sqlite'], 'https://kopie.example/', 'query', true);
+        $copy = new Kernel($app, $copyHttp, null, ['reportUrl' => 'https://meldungen.example/', 'statusUrl' => 'https://status.example/']);
+        $withMail = $export;
+        $withMail['settings'] = ['smtp_host' => 'smtp.example', 'mail_from' => 'info@example.org', 'backup_drive' => true] + $withMail['settings'];
+        $copy->app()->backup->import((string) json_encode($withMail));
+        $copy = new Kernel($app, $copyHttp, null, ['reportUrl' => 'https://meldungen.example/', 'statusUrl' => 'https://status.example/']);
+        $copyApp = $copy->app();
+        $c->ok($copyApp->testCopy && $copyApp->settings->get('smtp_host') === 'smtp.example', 'Testkopie bleibt nach dem Einspielen einer Sicherung eine Testkopie');
+        $c->ok(!$copyApp->mail()->configured() && !$copyApp->mailer()->check()['ok'], 'Testkopie verschickt keine E-Mails, obwohl der Mailserver eingetragen ist');
+        $c->ok(!$copyApp->push()->supported(), 'Testkopie verschickt keine Benachrichtigungen');
+        $c->ok($copyApp->http instanceof \KompanieApp\Core\Infra\ReadOnlyHttpClient && !isset($copyApp->packageConfig['reportUrl']), 'Testkopie ändert nichts über HTTP und leitet keine Fehlermeldungen weiter');
+        $copyApp->settings->set(\KompanieApp\Core\Update\StatusReporter::SETTING, false);
+        $c->ok(!$copyApp->statusReporter()->enabled(), 'Testkopie ohne Zustimmung: keine Statusmeldungen');
+        $copyApp->settings->set(\KompanieApp\Core\Update\StatusReporter::SETTING, true);
+        $c->ok($copyApp->statusReporter()->enabled() && $copyApp->statusReporter()->payload()['test'] === true, 'Testkopie mit Zustimmung: Statusmeldungen, als Testsystem gekennzeichnet');
+        $c->ok($copyApp->statusReporter()->installationId() !== $app0Id, 'Testkopie hat eine eigene Installations-ID');
+        // Schalter in den Einstellungen: steht in config.php und gilt ab der nächsten Anfrage
+        $page = static function (string $route) use ($app, $copyHttp): string {
+            $_GET = ['r' => $route];
+            ob_start();
+            (fn () => $route === '/' ? $this->sendApp() : $this->sendManifest())->call(new Kernel($app, new HttpContext($_GET, ['HTTP_HOST' => 'kopie.example', 'REQUEST_METHOD' => 'GET'], '/')));
+            return (string) ob_get_clean();
+        };
+        $c->ok(str_contains($page('/manifest'), 'app/icons/test/icon-192.png'), 'Testsystem: gekennzeichnetes App-Symbol im Manifest');
+        $c->ok(str_contains($page('/'), 'app/icons/test/apple-touch-icon.png'), 'Testsystem: gekennzeichnetes Symbol für iPhone und Browser-Tab');
+        $secret = $copy->config()->secret();
+        $copyApp->testSystem?->set(false);
+        $real = new Kernel($app, $copyHttp);
+        $c->ok(!$real->app()->testCopy && $real->app()->mail()->configured() && $real->config()->secret() === $secret, 'Schalter aus: Mails gehen wieder, übrige config.php unverändert');
+        $c->ok(!str_contains($page('/manifest') . $page('/'), 'icons/test/'), 'Schalter aus: Symbol ohne Kennzeichnung');
+        $real->app()->testSystem?->set(true);
+        $c->ok((new Kernel($app, $copyHttp))->app()->testCopy, 'Schalter wieder an');
+    } finally {
+        putenv("KOMPANIE_DATA_DIR=$data");
+        exec('rm -rf ' . escapeshellarg($copyDir));
+    }
+    $c->ok(($as(null, 'GET', 'config')[1]['testCopy'] ?? null) === false, '/config: keine Testkopie');
     // Über die API, wie in der App: herunterladen, Daten ändern, wiederherstellen
     $d->forgetSessions(); // der Import oben hat alle Sitzungen beendet
     $d->actAs($anna);
@@ -1161,6 +1269,42 @@ try {
     $c->ok($d->request('POST', '/admin/backup', ['backup_base64' => base64_encode($raw), 'confirm' => true, 'passphrase' => 'falsch'])[0] === 400, 'Falsches Passwort → 400');
     [$s, $r] = $d->request('POST', '/admin/backup', ['backup_base64' => base64_encode($raw), 'confirm' => true, 'passphrase' => $pass]);
     $c->ok($s === 200 && (int) $kernel->db()->scalar("SELECT COUNT(*) FROM {events} WHERE title = 'Sicherungstest'") === 1, 'Verschlüsselte Sicherung mit Passwort wiederhergestellt');
+    // In Stücken hochgeladen (so macht es die App; viele Webserver lehnen eine große Anfrage mit 413 ab)
+    $sendUp = static function (string $bytes) use ($d): string {
+        [, $up] = $d->request('POST', '/admin/backup/upload', ['size' => strlen($bytes)]);
+        $step = max(1, (int) ceil(strlen($bytes) / 3));
+        foreach (str_split($bytes, $step) as $i => $part) {
+            $d->request('POST', '/admin/backup/upload/chunk', ['upload' => $up['id'] ?? '', 'offset' => $i * $step, 'data' => base64_encode($part)]);
+        }
+        return (string) ($up['id'] ?? '');
+    };
+    $gone = static fn (): bool => (int) $kernel->db()->scalar("SELECT COUNT(*) FROM {events} WHERE title = 'Sicherungstest'") === 0;
+    $dropEvent = static fn () => $d->request('DELETE', '/events/' . (int) $kernel->db()->scalar("SELECT id FROM {events} WHERE title = 'Sicherungstest'"));
+    $upDir = $data . '/files/' . \KompanieApp\Core\Domain\BackupRestoreUpload::DIR;
+    $d->forgetSessions();
+    $d->actAs($anna);
+    $dropEvent();
+    $id = $sendUp($raw);
+    $c->ok(count(glob($upDir . '/*.backup') ?: []) === 1 && ($d->request('POST', '/admin/backup', ['upload' => $id, 'confirm' => true])[1]['code'] ?? '') === 'passphrase_required', 'In Stücken hochgeladen: ohne Passwort → passphrase_required');
+    $c->ok($d->request('POST', '/admin/backup', ['upload' => $id, 'confirm' => true, 'passphrase' => 'falsch'])[0] === 400 && $gone(), 'In Stücken: falsches Passwort → 400, Datei bleibt für den nächsten Versuch');
+    $c->ok($d->request('POST', '/admin/backup', ['upload' => $id, 'passphrase' => $pass])[0] === 400 && $gone(), 'In Stücken: ohne Bestätigung → 400');
+    $c->ok($d->request('POST', '/admin/backup', ['upload' => $id, 'confirm' => true, 'passphrase' => $pass])[0] === 200 && !$gone(), 'In Stücken: verschlüsselte Sicherung wiederhergestellt');
+    $c->ok((glob($upDir . '/*.{backup,json}', GLOB_BRACE) ?: []) === [], 'Hochgeladene Datei danach gelöscht');
+    foreach (['JSON' => (string) json_encode($dl), 'gepackt (.json.gz)' => (string) gzencode((string) json_encode($dl))] as $kind => $bytes) {
+        $d->forgetSessions();
+        $d->actAs($anna);
+        $dropEvent();
+        $wasGone = $gone();
+        $c->ok($d->request('POST', '/admin/backup', ['upload' => $sendUp($bytes), 'confirm' => true])[0] === 200 && $wasGone && !$gone(), "In Stücken: Sicherung als $kind wiederhergestellt");
+    }
+    $d->forgetSessions();
+    $d->actAs($anna);
+    $id = $sendUp('keine Sicherung');
+    $c->ok($d->request('POST', '/admin/backup', ['upload' => $id, 'confirm' => true])[0] === 400 && !$gone(), 'In Stücken: andere Datei abgelehnt');
+    $c->ok($d->request('POST', '/admin/backup/upload/cancel', ['upload' => $id])[0] === 200 && (glob($upDir . '/*.{backup,json}', GLOB_BRACE) ?: []) === [], 'Hochladen abgebrochen: Datei gelöscht');
+    $d->actAs($max);
+    $c->ok($d->request('POST', '/admin/backup/upload', ['size' => 10])[0] === 403, 'Mitglied darf keine Sicherung hochladen');
+    $d->actAs($anna);
     $c->ok(is_array($kernel->app()->settings->fresh(\KompanieApp\Core\Storage\BackupCrypto::SETTING)), 'Passwort für Sicherungen bleibt nach dem Wiederherstellen eingerichtet (gehört zur Installation)');
     // Kommandozeile: verschlüsselt exportieren (keine Reste daneben), nur mit dem Passwort importieren.
     $cli = static function (string ...$args) use ($app, $data): array {
@@ -1317,6 +1461,20 @@ try {
         $c->ok($s === 301 && str_ends_with($h['location'] ?? '', "aktuelles/$post-neues-zelt"), 'Alter Titel führt zur Adresse des Beitrags');
         [$s, $ics, $h] = $fetch("http://127.0.0.1:$sitePort/termine/$event-sommerfest?ics=1");
         $c->ok($s === 200 && str_starts_with($h['content-type'] ?? '', 'text/calendar') && str_contains($h['content-disposition'] ?? '', "$event-sommerfest.ics") && str_contains($ics, 'SUMMARY:Sommerfest'), 'Termin als Kalenderdatei');
+        // Kontaktformular: POST nur dort, ohne Cookie; der Versand selbst ist in ContactFormTest geprüft
+        $d->request('PATCH', '/admin/mail', ['from' => 'info@example.org', 'host' => 'smtp.example.org']);
+        $c->ok($d->request('PATCH', '/admin/website', ['contact_email' => 'info@example.org', 'pages' => [['id' => -4, 'menu' => true]]])[0] === 200, 'Kontaktformular auf der Webseite');
+        [$s, $html, $h] = $fetch("http://127.0.0.1:$sitePort/kontakt");
+        $c->ok($s === 200 && str_contains($html, '<form class="site-form" method="post">') && str_contains($h['content-security-policy'] ?? '', "form-action 'self'") && !isset($h['set-cookie']), 'Webseite unter /kontakt');
+        $send = static function (string $address) use ($sitePort): array {
+            $options = ['method' => 'POST', 'header' => 'Content-Type: application/x-www-form-urlencoded', 'content' => http_build_query(['name' => 'Erika', 'email' => 'erika@example.com', 'message' => 'Hallo', 'token' => 'x']), 'ignore_errors' => true];
+            $body = (string) file_get_contents("http://127.0.0.1:$sitePort/$address", false, stream_context_create(['http' => $options]));
+            return [(int) (explode(' ', $http_response_header[0] ?? '')[1] ?? 0), $body];
+        };
+        [$s, $html] = $send('kontakt');
+        $c->ok($s === 400 && str_contains($html, 'role="alert"') && str_contains($html, 'value="Erika"'), 'Formular ohne gültige Zeitmarke: Hinweis, Eingaben bleiben');
+        $c->ok($send('')[0] === 405, 'Startseite nimmt kein Formular an');
+        $d->request('PATCH', '/admin/website', ['contact_email' => '', 'pages' => [['id' => $about['id'] ?? 0, 'menu' => true]]]);
         $d->request('DELETE', "/news/$post");
         $d->request('DELETE', "/events/$event");
         $d->request('PATCH', '/admin/settings', ['news_source' => $sourceBefore]);

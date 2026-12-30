@@ -38,7 +38,7 @@ final class WebsiteRenderer
     }
 
     /**
-     * A page with content that is HTML already (news and events, SiteAreas).
+     * A page with content that is HTML already (news, events and albums, SiteAreas).
      *
      * @param string|null $untranslated in a further language: what is only there in the base language (ContentTranslations NONE, PARTLY)
      */
@@ -56,16 +56,16 @@ final class WebsiteRenderer
 
     public function blockHtml(): BlockHtml
     {
-        return new BlockHtml($this->app, $this->frame->pageUrls);
+        return new BlockHtml($this->app, $this->frame->pageUrls, $this->frame->albumsUrl);
     }
 
-    /** While there is no home page: a short note with the way to the App, not indexed. */
+    /** While there is no home page: a short note with the way to the App (if there is one for visitors), not indexed. */
     public function placeholder(): string
     {
         $name = $this->app->config->name();
         $body = '<h1 class="site-title">' . self::e($name) . '</h1>'
             . '<p>' . self::e(I18n::t('Hier entsteht unsere Webseite.')) . '</p>'
-            . '<p class="block-button"><a class="site-btn" href="' . self::e($this->app->env->appUrl()) . '">' . self::e(I18n::t('Zur App')) . '</a></p>';
+            . ($this->appLink() ? '<p class="block-button"><a class="site-btn" href="' . self::e($this->app->env->appUrl()) . '">' . self::e(I18n::t('Zur App')) . '</a></p>' : '');
         return $this->document('', $body, true);
     }
 
@@ -93,6 +93,12 @@ final class WebsiteRenderer
         return substr(sha1(self::stylesheet($app)), 0, 12);
     }
 
+    /** Does the website lead visitors to the App? Not if the association has only the website: then the App is just its administration. */
+    private function appLink(): bool
+    {
+        return !$this->app->features()->websiteOnly();
+    }
+
     private function document(string $title, string $body, bool $noindex): string
     {
         $name = $this->app->config->name();
@@ -102,7 +108,7 @@ final class WebsiteRenderer
         foreach ($this->frame->legal as $link) {
             $links .= '<a href="' . self::e($link['url']) . '">' . self::e($link['title']) . '</a>';
         }
-        $links .= '<a href="' . self::e($this->app->env->appUrl()) . '">App</a>';
+        $links .= $this->appLink() ? '<a href="' . self::e($this->app->env->appUrl()) . '">App</a>' : '';
         $menu = '';
         foreach ($this->frame->menu as $item) {
             $menu .= '<li><a href="' . self::e($item['url']) . '"' . ($item['current'] ? ' aria-current="page"' : '') . '>' . self::e($item['title']) . '</a></li>';
@@ -138,7 +144,7 @@ final class WebsiteRenderer
             . '</head><body>'
             . '<header class="site-header"><div class="site-wrap">'
             . '<a class="site-brand" href="' . self::e($this->frame->homeUrl) . '"><img src="' . self::e($this->host->iconUrl('icon-192.png')) . '" alt="" width="40" height="40"><span>' . self::e($name) . '</span></a>'
-            . '<span class="site-actions">' . $languages . '<a class="site-app" href="' . self::e($this->app->env->appUrl()) . '">' . self::e(I18n::t('Zur App')) . '</a></span>'
+            . '<span class="site-actions">' . $languages . ($this->appLink() ? '<a class="site-app" href="' . self::e($this->app->env->appUrl()) . '">' . self::e(I18n::t('Zur App')) . '</a>' : '') . '</span>'
             . '</div>'
             . ($menu !== '' ? '<nav class="site-menu" aria-label="' . self::e(I18n::t('Menü')) . '"><ul class="site-wrap">' . $menu . '</ul></nav>' : '')
             . '</header>'

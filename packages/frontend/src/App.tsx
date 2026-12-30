@@ -174,6 +174,9 @@ const ALIASES: Record<string, string[]> = {
   konto: ['meins', 'konto'],
 };
 
+/** Bereiche, die auf der Webseite stehen: Ist nur sie gebucht, sind sie Kacheln der Verwaltung statt Punkte der Navigation. */
+const WEBSITE_TARGETS: string[] = ['termine', 'news', 'galerie', 'sponsoren'];
+
 const features = config?.features;
 const sec = brand.labels.sections;
 
@@ -517,16 +520,24 @@ export default function App({ notice = null }: { notice?: string | null }) {
   // sehen darf. Das Brett zum Lesen (view_board); wer schreibt, hat es außerdem in der Verwaltung.
   // Gäste (ohne Anmeldung oder mit der Grundrolle Gast, auch in der Vorschau) haben ggf. eine eigene Leiste und Startseite.
   const guestView = isGuestView(user);
-  const navEntries = buildNav(navigationFor(config, guestView), {
+  // Nur die Webseite gebucht: Die App ist bloß ihre Verwaltung. Was auf der Webseite steht, wird dort gepflegt (adminTabs);
+  // ohne Anmeldung gibt es keine Bereiche, nur das Anmeldeformular.
+  const websiteOnly = !!config?.websiteOnly;
+  if (websiteOnly && !user) {
+    allowed.termine = allowed.news = allowed.galerie = allowed.sponsoren = allowed.seiten = false;
+  }
+  const navEntries = buildNav(websiteOnly ? null : navigationFor(config, guestView), {
     // Eigene Seiten (Issue #287): jede, die die Person lesen darf (/config), als eigener Punkt
     visible: (t: NavTarget) =>
-      t === 'brett'
-        ? shown('brett')
-        : t === 'listen'
-          ? allowed.listen && (config?.listsToFill?.lists ?? 0) > 0
-          : isPageTarget(t)
-            ? allowed.seiten && pageIds.has(Number(t.slice(7)))
-            : allowed[t],
+      websiteOnly && (isPageTarget(t) || WEBSITE_TARGETS.includes(t) || !user)
+        ? false
+        : t === 'brett'
+          ? shown('brett')
+          : t === 'listen'
+            ? allowed.listen && (config?.listsToFill?.lists ?? 0) > 0
+            : isPageTarget(t)
+              ? allowed.seiten && pageIds.has(Number(t.slice(7)))
+              : allowed[t],
     intern: can('view_intern'),
     label: (t: NavTarget) => targetLabels()[t] ?? t,
     pages: (config?.pages ?? []).map((p) => pageTarget(p.id)),
@@ -547,7 +558,9 @@ export default function App({ notice = null }: { notice?: string | null }) {
   // Startseite (Issue #362): eingestellt für Gäste bzw. Angemeldete, wenn sie in der Leiste der Person steht, sonst der
   // erste Punkt. Neue Installation ohne Bereiche: Der Admin landet direkt in der Einrichtung.
   const startKey = startOf(tabs, guestView ? config?.navigation_start?.guest : config?.navigation_start?.member);
-  const start: string = startKey ?? (config?.setupPending && allowed.einrichtung ? 'einrichtung' : 'installieren');
+  const start: string =
+    startKey ??
+    (config?.setupPending && allowed.einrichtung ? 'einrichtung' : websiteOnly && allowed.anmelden ? 'anmelden' : 'installieren');
   // Tab der Startseite (bei einem Bereich in einem Untermenü das Untermenü): Begrüßung und Hinweise stehen dort.
   const homeTab = tabs.find((t) => t.key === startKey || t.children?.includes(startKey as NavTarget))?.key;
   const valid = VIEWS.includes(requested) && allowed[requested];
@@ -558,7 +571,11 @@ export default function App({ notice = null }: { notice?: string | null }) {
   const menuKey = valid ? (tab === 'intern' ? 'intern' : `menue/${path[1]}`) : start;
   const openMenu = tab === 'intern' || tab === 'menue' ? navEntries.find((e) => e.key === menuKey) : undefined;
   // Schwarzes Brett, Umfragen, Inventar und Einstellungen gehören für alle, die sie pflegen, zur Verwaltung (Knopf dort, Tab unten).
-  const adminView = ['brett', 'umfragen', 'inventar', 'einstellungen'].includes(tab) && adminTabs().some((t) => t.id === tab) ? tab : null;
+  const adminView =
+    ['brett', 'umfragen', 'inventar', 'einstellungen', ...(websiteOnly ? WEBSITE_TARGETS : [])].includes(tab) &&
+    adminTabs().some((t) => t.id === tab)
+      ? tab
+      : null;
   // „‹ Verwaltung“ nur auf der Seite, zu der der Knopf führt; Unterseiten haben ihren eigenen Rückweg.
   // brett/<id> (Ziel einer Benachrichtigung) ist dieselbe Seite wie brett.
   const adminStart = !!adminView && adminTabs().find((t) => t.id === adminView)?.route === (tab === 'brett' ? 'brett' : path.join('/'));
@@ -584,10 +601,11 @@ export default function App({ notice = null }: { notice?: string | null }) {
   // Gäste: Hinweis „Zugang beantragen“ (Issue #314) auf der ersten Seite und bei Seiten, die eine Anmeldung brauchen
   const canRegister = !user && !!config?.registration;
 
-  const [toast, setToast] = useState<string | null>(notice);
+  // Als Objekt: Derselbe Text noch einmal ist ein neuer Hinweis und bekommt wieder die volle Zeit.
+  const [toast, setToast] = useState<{ text: string } | null>(notice ? { text: notice } : null);
   const [online, setOnline] = useState(navigator.onLine);
   const [stale, setStale] = useState(isStale);
-  const showToast = useCallback((msg: string) => setToast(msg), []);
+  const showToast = useCallback((msg: string) => setToast({ text: msg }), []);
   // Leiste unten auf den schon offenen Tab getippt: Die Ansicht fängt neu an (wie beim Wechsel dorthin).
   const [restart, setRestart] = useState(0);
   // Bereiche wurden ein- oder ausgeschaltet: Tabs und Ansichten neu bestimmen.
@@ -627,7 +645,8 @@ export default function App({ notice = null }: { notice?: string | null }) {
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 3500);
+    // Nur diesen Hinweis wegnehmen: Ein neuer kann schon gesetzt sein, wenn die Zeit des alten gerade abläuft.
+    const t = setTimeout(() => setToast((current) => (current === toast ? null : current)), 3500);
     return () => clearTimeout(t);
   }, [toast]);
 
@@ -765,6 +784,13 @@ export default function App({ notice = null }: { notice?: string | null }) {
         head
       )}
 
+      {config.testCopy && (
+        <div className="offline" role="note">
+          {t(
+            'Testsystem: Diese App verschickt keine E-Mails und Benachrichtigungen und ändert nichts in Google Drive. Eingaben hier landen nicht in der echten App.',
+          )}
+        </div>
+      )}
       {maintenance && (
         <ErrorBoundary>
           <Suspense fallback={null}>
@@ -782,11 +808,13 @@ export default function App({ notice = null }: { notice?: string | null }) {
           {t('Schlechte Verbindung – angezeigt werden die zuletzt geladenen Daten.')}
         </div>
       )}
-      {!['installieren', 'anmelden', 'registrieren', 'passwort', 'ki-zugang', 'einstellungen', 'einrichtung'].includes(tab) && (
-        <InstallBanner onToast={showToast} />
-      )}
+      {!websiteOnly &&
+        !['installieren', 'anmelden', 'registrieren', 'passwort', 'ki-zugang', 'einstellungen', 'einrichtung'].includes(tab) && (
+          <InstallBanner onToast={showToast} />
+        )}
       {/* Gleich nach der Anmeldung, auf jeder Seite (auch nach einem geteilten Link): Benachrichtigungen anbieten */}
       {user &&
+        !websiteOnly &&
         !config.setupPending &&
         !['anmelden', 'registrieren', 'passwort', 'ki-zugang', 'einrichtung', 'benachrichtigungen', 'installieren'].includes(tab) && (
           <PushHint onToast={showToast} />
@@ -799,9 +827,11 @@ export default function App({ notice = null }: { notice?: string | null }) {
               <div className="card setup-hint">
                 <p>
                   <strong>{t('Willkommen!')}</strong>{' '}
-                  {t(
-                    'Die App ist installiert. Jetzt noch auswählen, welche Bereiche eure Kompanie nutzt, und sie verbinden – dauert ein paar Minuten.',
-                  )}
+                  {websiteOnly
+                    ? t('Jetzt noch auswählen, was auf eurer Webseite stehen soll, dauert ein paar Minuten.')
+                    : t(
+                        'Die App ist installiert. Jetzt noch auswählen, welche Bereiche eure Kompanie nutzt, und sie verbinden – dauert ein paar Minuten.',
+                      )}
                 </p>
                 <button className="btn btn-block" onClick={() => navigate('einrichtung')}>
                   {t('Einrichtung starten')}
@@ -822,6 +852,7 @@ export default function App({ notice = null }: { notice?: string | null }) {
               </div>
             )}
             {!user && brand.guestWelcome && activeTab === homeTab && <p className="guest-welcome card">{brand.guestWelcome}</p>}
+            {adminStart && <AdminBack />}
             {/* Rückweg ins Untermenü über dem Inhalt, wie „‹ Verwaltung“ (vor allen Bereichen, die darin stehen können) */}
             {parentMenu && menuStart && <MenuBack to={parentMenu.key} label={parentMenu.label} />}
             {canRegister && !loginFirst && activeTab === homeTab && !path[1] && (
@@ -894,7 +925,6 @@ export default function App({ notice = null }: { notice?: string | null }) {
               />
             )}
             {tab === 'verwaltung' && <Verwaltung path={path.slice(1)} onToast={showToast} />}
-            {adminStart && <AdminBack />}
             {tab === 'brett' && <Brett focus={focusId(path[1])} onToast={showToast} />}
             {tab === 'umfragen' && <Umfragen path={path.slice(1)} onToast={showToast} />}
             {tab === 'inventar' && <Inventar path={path.slice(1)} onToast={showToast} />}
@@ -913,7 +943,7 @@ export default function App({ notice = null }: { notice?: string | null }) {
 
       {toast && (
         <div className="toast" role="status" aria-live="polite">
-          {toast}
+          {toast.text}
         </div>
       )}
 
