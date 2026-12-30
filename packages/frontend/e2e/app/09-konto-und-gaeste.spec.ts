@@ -152,7 +152,8 @@ test('Mitglied wählt die Darstellung hell oder dunkel unabhängig vom Gerät', 
   expect(await bg()).toBe(light);
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  expect(await bg()).toBe(light);
+  // Wartend statt mit bg(): War die Seite im Speicher des Service Workers veraltet, lädt die App sich hier noch einmal neu.
+  await expect(page.locator('body')).toHaveCSS('background-color', light);
   // Nach dem Neuladen ist der Bereich wieder eingeklappt.
   await kontoBereich(page, 'Darstellung');
   await expect(page.getByRole('navigation', { name: 'Darstellung' }).getByRole('button', { name: 'Hell' })).toHaveAttribute(

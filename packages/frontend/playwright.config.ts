@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { testDateien } from './e2e/teile';
 
 // E2E-Tests gegen eine laufende Test-Instanz (scripts/setup-test-wp.sh).
 // Erwartet die Testbenutzer verwalter, mitglied1, mitglied2 (Passwort test1234) und admin/admin.
@@ -9,9 +10,10 @@ export default defineConfig({
     ? 'handbuch-bilder.spec.ts'
     : process.env.KOMPANIE_SCREENSHOTS
       ? 'screenshots.spec.ts'
-      : 'app/*.spec.ts',
+      : testDateien(process.env.KOMPANIE_E2E_TEIL),
   // Die Dateien in e2e/app/ laufen in der Reihenfolge ihrer Nummern, und spätere bauen auf Daten der früheren auf (z. B.
-  // Einrichtung, angelegte Konten). Nach dem ersten Fehler wären die übrigen Ergebnisse deshalb wertlos.
+  // Einrichtung, angelegte Konten; was zusammengehört, steht in e2e/teile.ts). Nach dem ersten Fehler wären die übrigen
+  // Ergebnisse deshalb wertlos.
   maxFailures: process.env.KOMPANIE_HANDBUCH_BILDER || process.env.KOMPANIE_SCREENSHOTS ? 0 : 1,
   globalSetup: './e2e/global-setup.ts',
   workers: 1,

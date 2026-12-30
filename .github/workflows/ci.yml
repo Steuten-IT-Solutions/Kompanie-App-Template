@@ -130,10 +130,12 @@ jobs:
         if: matrix.php == '8.3'
         run: vendor/bin/phpstan analyse --memory-limit=2G --no-progress
 
+      # ParaTest verteilt die Testdateien auf 4 Prozesse (so viele Kerne hat der Runner). Jeder Test hat eine eigene Datenbank
+      # im Speicher bzw. eigene Tabellen in MariaDB.
       - name: Kern-Tests (SQLite und MariaDB)
         env:
           KOMPANIE_TEST_MYSQL: 127.0.0.1;kompanie_test;kompanie;kompanie
-        run: vendor/bin/phpunit
+        run: vendor/bin/paratest --processes=4
 
   frontend:
     runs-on: ubuntu-latest
@@ -186,11 +188,11 @@ jobs:
       - name: TypeScript der E2E-Tests und ESLint
         run: npx tsc --noEmit -p packages/frontend/e2e && npm run lint
 
-  wordpress:
+  wordpress-tests:
     runs-on: ubuntu-latest
-    # Dauert sonst etwa 8 bis 18 Minuten. Ohne Grenze liefe ein hängender Schritt (z. B. ein E2E-Test, der auf den Testserver wartet)
+    # Dauert sonst etwa 3 Minuten. Ohne Grenze liefe ein hängender Schritt (z. B. ein E2E-Test, der auf den Testserver wartet)
     # bis zu 6 Stunden.
-    timeout-minutes: 40
+    timeout-minutes: 15
     services:
       mariadb:
         image: mariadb:10.11
@@ -232,6 +234,47 @@ jobs:
           KOMPANIE_WP_DB_PASS: kompanie
         run: tests/verbindung/run-tests.sh && tests/verbindung/vergleich.sh
 
+  # E2E-Tests in vier Teilen gleichzeitig, jeder mit eigenem WordPress; welche Dateien ein Teil hat, steht in
+  # packages/frontend/e2e/teile.ts.
+  wordpress-e2e:
+    runs-on: ubuntu-latest
+    # Dauert sonst etwa 6 Minuten. Ohne Grenze liefe ein hängender Schritt (z. B. ein E2E-Test, der auf den Testserver wartet)
+    # bis zu 6 Stunden.
+    timeout-minutes: 20
+    strategy:
+      # Nach einem Fehler die anderen Teile zu Ende laufen lassen: So zeigt ein Lauf alle Fehler.
+      fail-fast: false
+      matrix:
+        teil: [1, 2, 3, 4]
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: kompanie_wp
+          MARIADB_USER: kompanie
+          MARIADB_PASSWORD: kompanie
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.2'
+          extensions: pdo_sqlite, pdo_mysql, mysqli, gd, sodium, zip, mbstring
+          tools: composer
+
+      - name: Test-WordPress mit MariaDB
+        env:
+          KOMPANIE_WP_DB_HOST: 127.0.0.1
+          KOMPANIE_WP_DB_NAME: kompanie_wp
+          KOMPANIE_WP_DB_USER: kompanie
+          KOMPANIE_WP_DB_PASS: kompanie
+        run: scripts/setup-test-wp.sh .wp-test
+
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
@@ -246,6 +289,7 @@ jobs:
 
       - name: E2E-Tests (Playwright)
         env:
+          KOMPANIE_E2E_TEIL: ${{ matrix.teil }}
           KOMPANIE_WP_CLI: php .wp-test/wp-cli.phar --allow-root --path=.wp-test/wp
           KOMPANIE_SCREENSHOT_DIR: ${{ github.workspace }}/screenshots
         run: |
@@ -258,7 +302,7 @@ jobs:
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         if: always()
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.teil }}
           path: screenshots
           if-no-files-found: ignore
 
@@ -266,15 +310,31 @@ jobs:
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         if: failure()
         with:
-          name: e2e-test-results-wordpress
+          name: e2e-test-results-wordpress-${{ matrix.teil }}
           path: packages/frontend/test-results
           if-no-files-found: ignore
 
-  standalone:
+  # Sammel-Job: grün nur, wenn alle Teile grün sind. Seinen Namen verlangen die Regeln für main und „merge wenn grün“,
+  # deshalb nicht umbenennen. always(), weil GitHub einen übersprungenen Job als bestanden wertet.
+  wordpress:
+    needs: [wordpress-tests, wordpress-e2e]
+    if: always()
     runs-on: ubuntu-latest
-    # Dauert sonst etwa 10 Minuten. Ohne Grenze liefe ein hängender Schritt (z. B. ein E2E-Test, der auf den Testserver wartet)
+    timeout-minutes: 5
+    steps:
+      - name: Alle Teile grün
+        env:
+          TESTS: ${{ needs.wordpress-tests.result }}
+          E2E: ${{ needs.wordpress-e2e.result }}
+        run: |
+          echo "Tests: $TESTS, E2E-Tests: $E2E"
+          [ "$TESTS" = success ] && [ "$E2E" = success ]
+
+  standalone-tests:
+    runs-on: ubuntu-latest
+    # Dauert sonst etwa 6 Minuten. Ohne Grenze liefe ein hängender Schritt (z. B. ein E2E-Test, der auf den Testserver wartet)
     # bis zu 6 Stunden.
-    timeout-minutes: 40
+    timeout-minutes: 20
     services:
       mariadb:
         image: mariadb:10.11
@@ -315,16 +375,14 @@ jobs:
       - name: HTTP-Tests mit MariaDB
         run: php tests/standalone/run-tests.php --mysql='127.0.0.1;kompanie_test;kompanie;kompanie'
 
-      - name: E2E-Tests (Playwright, Installation im Unterordner /app/)
-        run: |
-          npx playwright install --with-deps chromium
-          scripts/e2e-standalone.sh --reporter=line
-
       - name: Release-Ablauf (Pakete, Signatur, Update-Liste, Download-Seite, Paket starten)
         run: tests/release/run-tests.sh
 
       - name: Installer und Updates (install.php, Update, Zurückrollen, Zurückziehen, Reparatur)
         run: tests/update/run-tests.sh
+
+      - name: Browser für die Bildschirmfotos
+        run: npx playwright install --with-deps chromium
 
       - name: Bildschirmfotos
         run: scripts/screenshots.sh screenshots-standalone
@@ -347,9 +405,67 @@ jobs:
           path: screenshots-standalone
           if-no-files-found: ignore
 
+  # E2E-Tests in vier Teilen gleichzeitig, siehe wordpress-e2e.
+  standalone-e2e:
+    runs-on: ubuntu-latest
+    # Dauert sonst etwa 5 Minuten. Ohne Grenze liefe ein hängender Schritt (z. B. ein E2E-Test, der auf den Testserver wartet)
+    # bis zu 6 Stunden.
+    timeout-minutes: 20
+    strategy:
+      # Nach einem Fehler die anderen Teile zu Ende laufen lassen: So zeigt ein Lauf alle Fehler.
+      fail-fast: false
+      matrix:
+        teil: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      # Niedrigste unterstützte PHP-Version, wie auf älteren Webspaces.
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.1'
+          extensions: pdo_sqlite, pdo_mysql, gd, sodium, zip, mbstring, curl, openssl, simplexml
+          tools: composer
+
+      # PHPMailer (Issue #172): kommt mit composer install aus composer.lock und ins Paket der eigenständigen Version.
+      - name: PHP-Abhängigkeiten (PHPMailer)
+        run: composer install --no-dev --no-interaction --no-progress
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Frontend bauen und in die eigenständige Version legen
+        run: scripts/build-frontend.sh
+
+      - name: E2E-Tests (Playwright, Installation im Unterordner /app/)
+        env:
+          KOMPANIE_E2E_TEIL: ${{ matrix.teil }}
+        run: |
+          npx playwright install --with-deps chromium
+          scripts/e2e-standalone.sh --reporter=line
+
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         if: failure()
         with:
-          name: e2e-test-results-standalone
+          name: e2e-test-results-standalone-${{ matrix.teil }}
           path: packages/frontend/test-results
           if-no-files-found: ignore
+
+  # Sammel-Job: grün nur, wenn alle Teile grün sind. Seinen Namen verlangen die Regeln für main und „merge wenn grün“,
+  # deshalb nicht umbenennen. always(), weil GitHub einen übersprungenen Job als bestanden wertet.
+  standalone:
+    needs: [standalone-tests, standalone-e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Alle Teile grün
+        env:
+          TESTS: ${{ needs.standalone-tests.result }}
+          E2E: ${{ needs.standalone-e2e.result }}
+        run: |
+          echo "Tests: $TESTS, E2E-Tests: $E2E"
+          [ "$TESTS" = success ] && [ "$E2E" = success ]
