@@ -601,10 +601,11 @@ export default function App({ notice = null }: { notice?: string | null }) {
   // Gäste: Hinweis „Zugang beantragen“ (Issue #314) auf der ersten Seite und bei Seiten, die eine Anmeldung brauchen
   const canRegister = !user && !!config?.registration;
 
-  const [toast, setToast] = useState<string | null>(notice);
+  // Als Objekt: Derselbe Text noch einmal ist ein neuer Hinweis und bekommt wieder die volle Zeit.
+  const [toast, setToast] = useState<{ text: string } | null>(notice ? { text: notice } : null);
   const [online, setOnline] = useState(navigator.onLine);
   const [stale, setStale] = useState(isStale);
-  const showToast = useCallback((msg: string) => setToast(msg), []);
+  const showToast = useCallback((msg: string) => setToast({ text: msg }), []);
   // Leiste unten auf den schon offenen Tab getippt: Die Ansicht fängt neu an (wie beim Wechsel dorthin).
   const [restart, setRestart] = useState(0);
   // Bereiche wurden ein- oder ausgeschaltet: Tabs und Ansichten neu bestimmen.
@@ -644,7 +645,8 @@ export default function App({ notice = null }: { notice?: string | null }) {
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 3500);
+    // Nur diesen Hinweis wegnehmen: Ein neuer kann schon gesetzt sein, wenn die Zeit des alten gerade abläuft.
+    const t = setTimeout(() => setToast((current) => (current === toast ? null : current)), 3500);
     return () => clearTimeout(t);
   }, [toast]);
 
@@ -941,7 +943,7 @@ export default function App({ notice = null }: { notice?: string | null }) {
 
       {toast && (
         <div className="toast" role="status" aria-live="polite">
-          {toast}
+          {toast.text}
         </div>
       )}
 
