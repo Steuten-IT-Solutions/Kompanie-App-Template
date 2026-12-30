@@ -9522,7 +9522,7 @@ paths:
       summary: Testsystem ein- oder ausschalten
       description: |
         Ein Testsystem verschickt keine E-Mails und Benachrichtigungen, ändert nichts in Google Drive und hat ein
-        gekennzeichnetes App-Symbol (`testCopy` in `/config`). Der Schalter steht in `config.php`: Eine eingespielte Sicherung
+        gekennzeichnetes App-Symbol (`testCopy` in `/config`). Statusmeldungen gehen weiter (mit `test: true`), Fehlermeldungen nicht. Der Schalter steht in `config.php`: Eine eingespielte Sicherung
         ändert ihn nicht, und eine Sicherung enthält ihn nicht. Jeder Wechsel verwirft wartende E-Mails und Benachrichtigungen.
         Solange die App mit WordPress verbunden ist, lässt er sich nicht einschalten (400).
       x-capability: manage_settings

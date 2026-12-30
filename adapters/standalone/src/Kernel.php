@@ -31,6 +31,7 @@ use KompanieApp\Core\Port\HttpClient;
 use KompanieApp\Core\Port\StreamingHttpClient;
 use KompanieApp\Core\Storage\Sql\Migrator;
 use KompanieApp\Core\Storage\Sql\PdoConnection;
+use KompanieApp\Core\Update\StatusReporter;
 
 /**
  * Setzt die eigenständige Version zusammen und beantwortet HTTP-Anfragen.
@@ -232,9 +233,10 @@ final class Kernel
         $httpClient = $this->httpClient ?? new CurlHttpClient('Kompanie-App/' . $this->version());
         $package = $this->packageConfig();
         if ($config->testCopy()) {
-            // Die Testkopie arbeitet mit den Zugangsdaten der echten App: nur lesen, keine Meldungen an die Betreuer.
-            $httpClient = $httpClient instanceof ExtendedHttpClient && $httpClient instanceof StreamingHttpClient ? new ReadOnlyHttpClient($httpClient) : throw new \LogicException('HTTP-Client');
-            unset($package['statusUrl'], $package['reportUrl']);
+            // Die Testkopie arbeitet mit den Zugangsdaten der echten App: nur lesen. Statusmeldungen gehen weiter hinaus (mit
+            // Zustimmung, als Testsystem gekennzeichnet), Fehlermeldungen nicht: Darin kann Text echter Mitglieder stehen.
+            $httpClient = $httpClient instanceof ExtendedHttpClient && $httpClient instanceof StreamingHttpClient ? new ReadOnlyHttpClient($httpClient, StatusReporter::safeUrl($package['statusUrl'] ?? '')) : throw new \LogicException('HTTP-Client');
+            unset($package['reportUrl']);
         }
         $siteUrl = trim((string) $settings->get('site_url', ''));
         $this->env = new StandaloneEnvironment($config, $this->http, $this->version(), $siteUrl !== '' ? $siteUrl : null);

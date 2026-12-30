@@ -95,6 +95,7 @@
     "updateCheckOk": true,
     "gallery": null,
     "maintenance": false,
+    "test": false,
     "sent": 1796126400,
     "nonce": "0123456789abcdef"
 }

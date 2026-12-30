@@ -17,7 +17,7 @@ final class TestCopyTest extends TestCase
     /** @var list<string> Anfragen, die wirklich hinausgingen */
     private array $sent = [];
 
-    private function client(): ReadOnlyHttpClient
+    private function client(string $statusUrl = ''): ReadOnlyHttpClient
     {
         $note = function (string $request): void {
             $this->sent[] = $request;
@@ -47,7 +47,7 @@ final class TestCopyTest extends TestCase
             {
                 return true;
             }
-        });
+        }, $statusUrl);
     }
 
     public function testReadsAndRefreshesTheGoogleToken(): void
@@ -56,6 +56,20 @@ final class TestCopyTest extends TestCase
         $http->request('GET', 'https://www.googleapis.com/drive/v3/files');
         $http->request('POST', 'https://oauth2.googleapis.com/token', [], 'grant_type=refresh_token');
         $this->assertCount(2, $this->sent);
+    }
+
+    public function testSendsStatusReportsToTheirAddressOnly(): void
+    {
+        $http = $this->client('https://status.example/');
+        $http->request('POST', 'https://status.example/', [], '{}');
+        foreach (['https://status.example/reports', 'https://status.example', ''] as $url) {
+            try {
+                $http->request('POST', $url);
+                $this->fail("$url ging hinaus");
+            } catch (\RuntimeException) {
+            }
+        }
+        $this->assertSame(['POST https://status.example/'], $this->sent);
     }
 
     public function testBlocksEveryChange(): void
