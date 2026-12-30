@@ -62,9 +62,10 @@ final class Subjects
         'PUT /calendar/{key}/response', 'DELETE /calendar/{key}/response',
         // Nachricht am Brett gelesen (Issue #576): hält BoardService in board_reads fest, wie Abstimmen keine Änderung
         'POST /board/read',
-        // Teile eines Uploads; erfasst wird der Eintrag, der daraus entsteht (Video, Update, Bild in einem Text)
+        // Teile eines Uploads; erfasst wird der Eintrag, der daraus entsteht (Video, Update, Sicherung, Bild in einem Text)
         'POST /gallery/video-uploads', 'POST /gallery/video-uploads/chunk', 'POST /gallery/video-uploads/cancel', 'POST /attachments', 'POST /rich-images',
         'POST /admin/update/upload', 'POST /admin/update/upload/chunk', 'POST /admin/update/upload/check', 'POST /admin/update/upload/cancel',
+        'POST /admin/backup/upload', 'POST /admin/backup/upload/chunk', 'POST /admin/backup/upload/cancel',
         // Prüfen, Testen, Vorschau: ändert keine Daten
         'POST /mails/preview', 'POST /admin/mail/check', 'POST /admin/mail/test', 'POST /admin/calendar/test', 'POST /admin/news/test',
         'POST /admin/update/check', 'POST /admin/backup/encryption/verify',

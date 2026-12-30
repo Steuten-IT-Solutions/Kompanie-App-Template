@@ -16,6 +16,7 @@ use KompanieApp\Core\Domain\ChangeLogService;
 use KompanieApp\Core\Domain\AttendanceService;
 use KompanieApp\Core\Domain\BackupEncryptionService;
 use KompanieApp\Core\Domain\BackupReminderService;
+use KompanieApp\Core\Domain\BackupRestoreUpload;
 use KompanieApp\Core\Domain\BackupUploadService;
 use KompanieApp\Core\Domain\PersonalDataExport;
 use KompanieApp\Core\Domain\ReportService;
@@ -505,6 +506,7 @@ final class App
                 $this->calendarFeed()->archive();
             } elseif ($task === UpdateService::TASK) {
                 $this->updateUploads()->prune();
+                $this->backupRestoreUploads()->prune();
                 $last = $this->updates()->status()['last'] ?? null;
                 try {
                     $this->updates()->runTask();
@@ -1290,6 +1292,12 @@ final class App
     public function updateUploads(): UpdateUpload
     {
         return $this->service(UpdateUpload::class, fn () => new UpdateUpload($this->files, $this->time()));
+    }
+
+    /** Sicherung zum Wiederherstellen in Stücken hochladen */
+    public function backupRestoreUploads(): BackupRestoreUpload
+    {
+        return $this->service(BackupRestoreUpload::class, fn () => new BackupRestoreUpload($this->files, $this->time()));
     }
 
     /** Videos in Stücken hochladen (Issue #350) */

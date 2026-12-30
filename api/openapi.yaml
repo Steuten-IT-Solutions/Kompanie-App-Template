@@ -10738,6 +10738,9 @@ paths:
         Anmeldedaten. Passt eine ID nicht zum Benutzernamen, wird nichts geändert (400).
         Verschlüsselte Sicherungen (beginnen mit `KOMPANIE-BACKUP-ENC`) als `backup_base64` mit `passphrase`;
         ohne Passwort 400 `passphrase_required`, mit falschem 400.
+        Große Dateien erst in Stücken hochladen (`/admin/backup/upload`) und hier nur `upload` nennen: Viele Webserver
+        lehnen eine so große Anfrage ab (413). Nach einem falschen Passwort bleibt die hochgeladene Datei für den
+        nächsten Versuch, sonst ist sie danach gelöscht.
       x-capability: manage_settings
       requestBody:
         required: true
@@ -10747,6 +10750,7 @@ paths:
               type: object
               required: [confirm]
               properties:
+                upload: { type: string, description: Kennung der in Stücken hochgeladenen Datei }
                 backup: { type: string, description: Inhalt der Sicherungsdatei (JSON) }
                 backup_base64: { type: string, description: Inhalt der Sicherungsdatei als Base64 (verschlüsselte Sicherung) }
                 passphrase: { type: string, description: Passwort für Sicherungen (nur für verschlüsselte) }
@@ -10765,6 +10769,95 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
+
+  /admin/backup/upload:
+    post:
+      tags: [Wartung]
+      summary: Sicherung zum Wiederherstellen hochladen (Sitzung anlegen)
+      description: |
+        Danach die Datei in Stücken an `/admin/backup/upload/chunk` schicken und mit `POST /admin/backup` (`upload`)
+        wiederherstellen. Liegengebliebene Dateien löscht die App nach einem Tag.
+      x-capability: manage_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [size]
+              properties:
+                size: { type: integer, description: Größe der Datei in Bytes }
+      responses:
+        '201':
+          description: Sitzung angelegt
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string }
+                  chunk_size: { type: integer, description: Größe eines Stücks (Rohdaten) }
+                  max_bytes: { type: integer }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /admin/backup/upload/chunk:
+    post:
+      tags: [Wartung]
+      summary: Ein Stück der Sicherung anhängen
+      x-capability: manage_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [upload, offset, data]
+              properties:
+                upload: { type: string }
+                offset: { type: integer }
+                data: { type: string, description: Stück als Base64 }
+      responses:
+        '200':
+          description: Angekommen
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  received: { type: integer }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /admin/backup/upload/cancel:
+    post:
+      tags: [Wartung]
+      summary: Hochladen abbrechen (Sitzung und Datei löschen)
+      x-capability: manage_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [upload]
+              properties:
+                upload: { type: string }
+      responses:
+        '200':
+          description: Gelöscht
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cancelled: { type: boolean }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
 
   /admin/backup/encryption:
     get:

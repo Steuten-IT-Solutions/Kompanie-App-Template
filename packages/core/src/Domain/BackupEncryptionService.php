@@ -182,10 +182,7 @@ final class BackupEncryptionService
             }
             return self::unpack($plain); // unverschlüsselte Sicherung (auch gepackt, .json.gz)
         }
-        if (!is_string($passphrase) || $passphrase === '') {
-            throw new ApiError(400, 'passphrase_required', I18n::t('Die Sicherung ist verschlüsselt. Bitte das Passwort für Sicherungen eingeben.'));
-        }
-        $this->throttle(self::RESTORE);
+        $passphrase = self::requirePassphrase($passphrase);
         // Der verschlüsselte Inhalt darf in eine temporäre Datei, der Klartext entsteht nur im Arbeitsspeicher.
         $in = fopen('php://temp', 'w+b');
         if ($in === false) {
@@ -204,6 +201,58 @@ final class BackupEncryptionService
                 }
             }
             rewind($in);
+            return $this->decryptUpload($in, $passphrase);
+        } catch (\RuntimeException $e) {
+            throw $e instanceof ApiError ? $e : ApiError::invalid($e->getMessage());
+        } finally {
+            fclose($in);
+        }
+    }
+
+    /**
+     * Wie readUpload(), für eine in Stücken hochgeladene Datei (BackupRestoreUpload).
+     *
+     * @throws ApiError
+     */
+    public function readFile(string $path, mixed $passphrase): string
+    {
+        $in = @fopen($path, 'rb');
+        if ($in === false) {
+            throw ApiError::invalid(I18n::t('Die Datei ließ sich nicht lesen.'));
+        }
+        try {
+            $encrypted = BackupCrypto::isEncrypted((string) fread($in, strlen(BackupCrypto::MAGIC)));
+            rewind($in);
+            if ($encrypted) {
+                return $this->decryptUpload($in, self::requirePassphrase($passphrase));
+            }
+            $plain = stream_get_contents($in);
+        } finally {
+            fclose($in);
+        }
+        if ($plain === false) {
+            throw ApiError::invalid(I18n::t('Die Datei ließ sich nicht lesen.'));
+        }
+        // Ein Editor kann eine Kennung für UTF-8 davorsetzen; json_decode lehnt sie ab.
+        return self::unpack(str_starts_with($plain, "\xEF\xBB\xBF") ? substr($plain, 3) : $plain);
+    }
+
+    private static function requirePassphrase(mixed $passphrase): string
+    {
+        if (!is_string($passphrase) || $passphrase === '') {
+            throw new ApiError(400, 'passphrase_required', I18n::t('Die Sicherung ist verschlüsselt. Bitte das Passwort für Sicherungen eingeben.'));
+        }
+        return $passphrase;
+    }
+
+    /**
+     * @param resource $in verschlüsselte Sicherung, am Anfang
+     * @throws ApiError
+     */
+    private function decryptUpload($in, #[\SensitiveParameter] string $passphrase): string
+    {
+        $this->throttle(self::RESTORE);
+        try {
             $plain = BackupCrypto::decrypt($in, $passphrase);
             $this->restoredWith($passphrase);
             return self::unpack($plain); // in Google Drive gepackt, dann verschlüsselt
@@ -213,8 +262,6 @@ final class BackupEncryptionService
                 $this->failed(self::RESTORE);
             }
             throw $e instanceof ApiError ? $e : ApiError::invalid($e->getMessage());
-        } finally {
-            fclose($in);
         }
     }
 

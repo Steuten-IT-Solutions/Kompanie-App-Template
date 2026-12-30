@@ -65,7 +65,7 @@ Mit dem Symbol zum Herunterladen speicherst du eine Sicherung vom Server auf dei
 
 1. Tippe auf **Sicherung wiederherstellen …**.
 2. Wähle die Sicherungsdatei. Liegt sie in Google Drive, lädst du sie vorher von dort herunter.
-3. Bestätige die Rückfrage. Ist die Sicherung verschlüsselt, gib das Passwort für Sicherungen ein, das beim Erstellen der Sicherung galt, und tippe auf **Wiederherstellen**.
+3. Bestätige die Rückfrage. Ist die Sicherung verschlüsselt, gib das Passwort für Sicherungen ein, das beim Erstellen der Sicherung galt, und tippe auf **Wiederherstellen**. Die App lädt die Datei in kleinen Stücken hoch und zeigt den Fortschritt; lass die Seite so lange offen.
 4. Die Sicherung ersetzt **alle** Daten der App; danach lädt die App neu. In einer frisch installierten App gilt die Einrichtung damit als erledigt: Bereiche und Verbindungen kommen aus der Sicherung, der Hinweis **Einrichtung starten** verschwindet.
 
 ## Gut zu wissen

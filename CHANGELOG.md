@@ -52,6 +52,9 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 - **Einrichtungsassistent zeigt nur noch den aktuellen Schritt**: Der Abschnitt „Google-Zugang“ blieb bei der ersten
   Einrichtung auch in allen späteren Schritten stehen.
+- **Große Sicherungen lassen sich wieder einspielen**: _Sicherung wiederherstellen_ unter
+  [Einstellungen → Datensicherung](app:einstellungen/datensicherung) brach auf manchem Webspace mit „Fehler 413“ ab, weil die
+  Datei zu groß für eine Anfrage war. Die App lädt sie jetzt in kleinen Stücken hoch und zeigt den Fortschritt.
 
 ### Sicherheit
 

@@ -63,7 +63,7 @@ With the download icon you save a backup from the server on your device, with th
 
 1. Tap **Restore backup …**.
 2. Choose the backup file. If it is in Google Drive, download it from there first.
-3. Confirm the question. If the backup is encrypted, enter the backup password that applied when the backup was made and tap **Restore**.
+3. Confirm the question. If the backup is encrypted, enter the backup password that applied when the backup was made and tap **Restore**. The app uploads the file in small pieces and shows the progress; keep the page open until then.
 4. The backup replaces **all** the app’s data; the app then reloads. In a freshly installed app, setup then counts as done: sections and connections come from the backup, the **Start setup** note disappears.
 
 ## Good to know
