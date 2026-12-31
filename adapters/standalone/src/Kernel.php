@@ -1146,7 +1146,7 @@ final class Kernel
         return $set ?? (parse_url($base !== '' ? $base : $this->http->baseUrl(), PHP_URL_PATH) ?: '/') === '/';
     }
 
-    private function appDir(): string
+    public function appDir(): string
     {
         return $this->root . '/app';
     }
