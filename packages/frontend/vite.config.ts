@@ -28,6 +28,19 @@ function brandHtml(): Plugin {
   };
 }
 
+// Schriften nur als woff2 mitliefern: @fontsource nennt daneben das ältere woff, das kein unterstützter Browser braucht.
+// Beim Veröffentlichen sind deshalb auch nur woff2-Dateien erlaubt (scripts/import-build.php).
+function woff2Only(): Plugin {
+  return {
+    name: 'kompanie-woff2-only',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!/@fontsource\/.+\.css$/.test(id)) return null;
+      return { code: code.replace(/,\s*url\([^)]+\.woff\)\s*format\('woff'\)/g, ''), map: null };
+    },
+  };
+}
+
 // Liste der Programmdateien und eine Build-Kennung in den Service Worker einsetzen (Vorab-Speicher).
 // public/sw.js wird unverändert nach dist/ kopiert; danach ersetzt dieser Schritt die Platzhalter.
 // Dazu die Icons, die die App-Seite und die Benachrichtigungen nutzen (feste Namen: ihr Inhalt geht in die Kennung ein).
@@ -52,7 +65,7 @@ function precacheList(): Plugin {
       // Wählbare Schriften (Einstellungen → Aussehen) außer der aus dem Paket: Der Service Worker speichert sie beim Abruf.
       const { font } = JSON.parse(readFileSync(new URL('./src/generated/brand.json', import.meta.url), 'utf8'));
       const otherFont = (f: string) => {
-        const family = /^assets\/(oswald|roboto-slab|source-sans-3)-.+\.woff2?$/.exec(f)?.[1];
+        const family = /^assets\/(oswald|roboto-slab|source-sans-3)-.+\.woff2$/.exec(f)?.[1];
         return family !== undefined && family !== String(font).toLowerCase().replace(/ /g, '-');
       };
       files = Object.keys(bundle)
@@ -166,6 +179,7 @@ export default defineConfig({
   base: './',
   plugins: [
     react(),
+    woff2Only(),
     brandHtml(),
     pdfjsDecoders(),
     precacheList(),
