@@ -72,6 +72,7 @@ php tests/standalone/run-tests.php         # eigenständige Version (HTTP)
 scripts/e2e-standalone.sh                  # E2E (Playwright), eigenständige Version; KOMPANIE_E2E_TEIL=1 bis 4: nur ein Teil
 tests/release/run-tests.sh                 # Pakete, Signatur, Update-Liste, Veröffentlichen
 tests/update/run-tests.sh                  # install.php, Update, Zurückrollen, Zurückziehen, Reparatur
+tests/cockpit/run-tests.sh                 # gemeinsames Paket mit Update-Schlüssel (Attrappe des Cockpits)
 tests/handbuch/run-tests.sh                # Handbuch: Aufbau, Platzhalter, Ausgabe für App und Webseite
 tests/changelog/run-tests.sh               # Changelog: Aufbau, Prüfung zum Release, Ausgabe für die App
 ```

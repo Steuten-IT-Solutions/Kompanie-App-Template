@@ -56,7 +56,7 @@ final class UpdateService
     private const MAX_BACKUPS = 5;
 
     /**
-     * @param array{kompanie?: string, updatesUrl?: string, trustedKeys?: array<string, string>} $config aus update.json des Pakets
+     * @param array{kompanie?: string, updatesUrl?: string, trustedKeys?: array<string, string>, updateKey?: bool} $config aus update.json des Pakets
      */
     public function __construct(
         private readonly Settings $settings,
@@ -70,6 +70,8 @@ final class UpdateService
         /** Fehlercodes für die Statusmeldungen (Issue #20), nur mit Zustimmung */
         private readonly ?Telemetry $telemetry = null,
         private readonly ?OffsiteBackup $offsite = null,
+        /** Nur beim gemeinsamen Paket: Versionen gibt es mit dem Schlüssel der Kompanie beim Cockpit (ADR 0013) */
+        private readonly ?UpdateKey $key = null,
     ) {
     }
 
@@ -85,6 +87,10 @@ final class UpdateService
      */
     public function offer(): ?string
     {
+        if ($this->key !== null) {
+            $offer = $this->key->offer();
+            return in_array($offer, UpdateList::OFFERS, true) ? $offer : null;
+        }
         $state = $this->settings->get(self::STATE, []);
         $list = is_array($state) ? ($state['list'] ?? null) : null;
         $offer = is_array($list) && $this->configured() ? ($list['offer'] ?? null) : ($this->config['offer'] ?? null);
@@ -131,15 +137,28 @@ final class UpdateService
         // Schritt, an dem es scheitert: Ursache für die Statusmeldungen
         $step = 'network';
         try {
-            $res = $this->http->request('GET', $this->updatesUrl(), ['Accept' => 'application/json', 'Cache-Control' => 'no-cache'], null, 20);
-            if ($res['status'] !== 200) {
-                $step = 'http_' . $res['status'];
-                throw new \RuntimeException(I18n::t('Die Update-Liste ist nicht erreichbar (HTTP {status}).', ['status' => $res['status']]));
+            $answer = $this->key?->check();
+            if ($answer !== null) {
+                StatusReporter::storeContract($this->settings, $answer['maintenance'], $this->time->timestamp());
+                $json = $answer['list'] ?? throw new \RuntimeException(I18n::t('Auf dem Update-Server liegt noch keine Version.'));
+            } else {
+                $res = $this->http->request('GET', $this->updatesUrl(), ['Accept' => 'application/json', 'Cache-Control' => 'no-cache'], null, 20);
+                if ($res['status'] !== 200) {
+                    $step = 'http_' . $res['status'];
+                    throw new \RuntimeException(I18n::t('Die Update-Liste ist nicht erreichbar (HTTP {status}).', ['status' => $res['status']]));
+                }
+                $json = $res['body'];
             }
             $step = 'signature';
-            $payload = SignedEnvelope::open($res['body'], $this->trustedKeys());
+            $payload = SignedEnvelope::open($json, $this->trustedKeys());
+            // Beim gemeinsamen Paket steckt das Changelog in der Liste; gespeichert wird es getrennt.
+            $changelog = $payload['changelog'] ?? null;
+            unset($payload['changelog']);
             $step = 'invalid_list';
             $list = UpdateList::fromPayload($payload);
+            if ($answer !== null) {
+                $list = $list->only($answer['allowed']);
+            }
             $kompanie = (string) ($this->config['kompanie'] ?? '');
             if ($kompanie !== '' && $list->kompanie() !== $kompanie) {
                 $step = 'other_kompanie';
@@ -157,15 +176,45 @@ final class UpdateService
             $state['error'] = $e->getMessage();
             $state['list'] = $this->settings->get(self::STATE, [])['list'] ?? null;
             $this->settings->set(self::STATE, $state);
-            if ($step === 'network') {
+            if ($e instanceof UpdateKeyRefused) {
+                $step = $e->reason;
+            } elseif ($step === 'network') {
                 $step = Detail::of($step, Detail::fromMessage($e->getMessage()));
             }
             $this->telemetry?->record(Code::UpdateCheck, $step, $e->getMessage());
             throw ApiError::upstream($e->getMessage());
         }
         $this->settings->set(self::STATE, $state);
-        $this->loadChangelog($list);
+        if ($answer === null) {
+            $this->loadChangelog($list);
+        } elseif (is_array($changelog)) {
+            $this->takeChangelog($changelog, $list);
+        }
         return $list;
+    }
+
+    /**
+     * Update-Schlüssel eintragen und gleich nach Versionen sehen. Angenommen ist er auch, wenn es noch keine Version gibt
+     * oder das Prüfen danach scheitert (der Fehler steht dann im Stand).
+     *
+     * @throws ApiError 400, wenn das Cockpit ihn ablehnt
+     */
+    public function setKey(string $key): void
+    {
+        if ($this->key === null) {
+            throw ApiError::invalid(I18n::t('Diese App braucht keinen Update-Schlüssel.'));
+        }
+        try {
+            $this->key->set($key);
+        } catch (UpdateKeyRefused $e) {
+            throw ApiError::invalid($e->getMessage());
+        } catch (\RuntimeException $e) {
+            throw ApiError::upstream($e->getMessage());
+        }
+        try {
+            $this->configured() && $this->check();
+        } catch (ApiError) {
+        }
     }
 
     /**
@@ -189,6 +238,12 @@ final class UpdateService
         } catch (\RuntimeException) {
             return;
         }
+        $this->takeChangelog($payload, $list);
+    }
+
+    /** @param array<string, mixed> $payload signiertes Changelog (scripts/updates.php --changelog) */
+    private function takeChangelog(array $payload, UpdateList $list): void
+    {
         $version = $payload['version'] ?? null;
         if (($payload['type'] ?? null) !== self::CHANGELOG_TYPE || ($payload['kompanie'] ?? null) !== $list->kompanie()
             || !is_string($version) || !Version::valid($version) || !is_array($payload['versionen'] ?? null)) {
@@ -240,6 +295,8 @@ final class UpdateService
         $state = (array) $this->settings->get(self::STATE, []);
         $out = [
             'configured' => $this->configured(),
+            // Update-Schlüssel; null: Dieses Paket braucht keinen.
+            'key' => $this->key?->status(),
             'current' => $this->currentVersion,
             'channel' => $this->channel(),
             'auto' => $this->auto(),
@@ -367,7 +424,8 @@ final class UpdateService
     /** Tägliche Aufgabe: Liste prüfen, bei Bedarf automatisch aktualisieren oder zurückrollen. */
     public function runTask(): void
     {
-        if (!$this->configured()) {
+        // Ohne Schlüssel gibt es nichts zu prüfen; die Einstellungen weisen darauf hin.
+        if (!$this->configured() || $this->key?->get() === '') {
             return;
         }
         $list = $this->check();
@@ -520,6 +578,7 @@ final class UpdateService
         }
         // Klassen, die nach dem Austausch der Dateien noch gebraucht werden, vorher laden.
         class_exists(ApiError::class);
+        class_exists(UpdateKey::class);
         class_exists(Version::class);
         class_exists(Code::class);
         class_exists(Detail::class);
@@ -655,9 +714,13 @@ final class UpdateService
     private function download(array $file): string
     {
         try {
-            $res = $this->http->request('GET', (string) $file['url'], ['Accept' => 'application/octet-stream'], null, 120);
+            $res = $this->http->request('GET', (string) $file['url'], ['Accept' => 'application/octet-stream'] + ($this->key?->headers((string) $file['url']) ?? []), null, 120, $this->key === null);
         } catch (\RuntimeException $e) {
             throw new \RuntimeException(I18n::t('Das Paket ließ sich nicht laden: {error}', ['error' => $e->getMessage()]));
+        }
+        $reason = $this->key !== null ? UpdateKey::reason($res['status'], $res['body']) : '';
+        if ($reason !== '') {
+            throw new \RuntimeException(UpdateKey::message($reason));
         }
         if ($res['status'] !== 200) {
             throw new \RuntimeException(I18n::t('Das Paket ließ sich nicht laden (HTTP {status}).', ['status' => $res['status']]));

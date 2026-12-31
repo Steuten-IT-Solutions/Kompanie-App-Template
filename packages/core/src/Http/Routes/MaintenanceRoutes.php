@@ -127,6 +127,11 @@ trait MaintenanceRoutes
                 $a->scheduleTasks();
                 return $a->updates()->status();
             }, null, $denySettings),
+            // Update-Schlüssel der Kompanie (nur gemeinsames Paket, ADR 0013)
+            new Route('PUT', '/admin/update/key', Cap::ManageSettings, function (Request $r) use ($a) {
+                $a->updates()->setKey(is_string($r->input('key')) ? $r->input('key') : '');
+                return $a->updates()->status();
+            }, null, $denySettings),
             new Route('GET', '/admin/backup', Cap::ManageSettings, function (Request $r) use ($a) {
                 $backup = $a->backup ?? throw new ApiError(404, 'not_available', I18n::t('Die Datensicherung gibt es in dieser Installation nicht.'));
                 $data = ($r->queryFlag('change_log') ? $backup->withChangeLog() : $backup)->export();

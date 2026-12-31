@@ -12,21 +12,26 @@ use KompanieApp\Core\Port\StreamingHttpClient;
  * HTTP für eine Testkopie (App::$testCopy): Lesen geht, Ändern nicht. Eine Testkopie arbeitet mit den Zugangsdaten der
  * echten App; ohne diese Sperre änderte sie z. B. deren Ordner in Google Drive oder widerriefe deren Google-Zugang.
  *
- * Erlaubt sind GET und HEAD, dazu POST an zwei Adressen: über die eine stellt Google einen Zugriffsschlüssel zum Lesen aus,
- * an die andere ($statusUrl) gehen die Statusmeldungen, mit eigener Kennung und als Testsystem gekennzeichnet.
+ * Erlaubt sind GET und HEAD, dazu POST an wenige Adressen: über die eine stellt Google einen Zugriffsschlüssel zum Lesen aus,
+ * an die anderen ($postUrls) gehen Statusmeldungen und die Frage nach Updates, mit eigener Kennung und als Testsystem
+ * gekennzeichnet.
  */
 final class ReadOnlyHttpClient implements ExtendedHttpClient, StreamingHttpClient
 {
     private const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 
-    public function __construct(private readonly ExtendedHttpClient&StreamingHttpClient $http, private readonly string $statusUrl = '')
+    /** @var list<string> */
+    private readonly array $postUrls;
+
+    public function __construct(private readonly ExtendedHttpClient&StreamingHttpClient $http, string ...$postUrls)
     {
+        $this->postUrls = array_values(array_filter($postUrls));
     }
 
     private function allows(string $method, string $url): bool
     {
         $method = strtoupper($method);
-        return $method === 'GET' || $method === 'HEAD' || ($method === 'POST' && ($url === self::TOKEN_URL || ($this->statusUrl !== '' && $url === $this->statusUrl)));
+        return $method === 'GET' || $method === 'HEAD' || ($method === 'POST' && ($url === self::TOKEN_URL || in_array($url, $this->postUrls, true)));
     }
 
     public function request(string $method, string $url, array $headers = [], ?string $body = null, int $timeoutSeconds = 15, bool $followRedirects = true): array

@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       repo:
-        description: Kompanie-Repo (Steuten-IT-Solutions/Name); leer = alle Kompanien (nur mit promote-checked)
+        description: Kompanie-Repo (Steuten-IT-Solutions/Name) oder „gemeinsam“ (gemeinsames Paket); leer = alle (nur mit promote-checked)
         type: string
         required: false
       action:
@@ -30,6 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       repos: ${{ steps.ziele.outputs.repos }}
+      gemeinsam: ${{ steps.ziele.outputs.gemeinsam }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -55,6 +56,11 @@ jobs:
           elif [ -n "$VERSION" ]; then
             echo "::error::promote-checked bestimmt die Version selbst; das Feld Version bitte leer lassen."; exit 1
           fi
+          if [ -z "$REPO" ] || [ "$REPO" = gemeinsam ]; then echo "gemeinsam=true" >> "$GITHUB_OUTPUT"; fi
+          if [ "$REPO" = gemeinsam ]; then
+            echo "repos=[]" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [ -n "$REPO" ]; then
             [[ "$REPO" =~ ^Steuten-IT-Solutions/[A-Za-z0-9._-]+$ ]] || { echo "::error::Ungültiges Kompanie-Repo: $REPO"; exit 1; }
             REPOS="$REPO"
@@ -70,6 +76,7 @@ jobs:
 
   control:
     needs: ziele
+    if: needs.ziele.outputs.repos != '[]'
     runs-on: ubuntu-latest
     environment: veroeffentlichen
     strategy:
@@ -117,3 +124,32 @@ jobs:
           ACTION: ${{ inputs.action }}
           VERSION: ${{ inputs.version }}
         run: core/scripts/control-release.sh
+
+  # Gemeinsames Paket (ADR 0013): Liste im Branch „gemeinsam“ und im Cockpit
+  gemeinsam:
+    needs: ziele
+    if: needs.ziele.outputs.gemeinsam == 'true'
+    runs-on: ubuntu-latest
+    environment: veroeffentlichen
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.2'
+          extensions: sodium, mbstring, curl
+          tools: none
+
+      - name: Update-Liste ändern und ans Cockpit schicken
+        env:
+          KOMPANIE_SIGNING_KEY: ${{ secrets.KOMPANIE_SIGNING_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          STATUS_URL: ${{ vars.KOMPANIE_STATUS_URL }}
+          ACTION: ${{ inputs.action }}
+          VERSION: ${{ inputs.version }}
+        run: scripts/control-shared.sh

@@ -5955,5 +5955,20 @@
   "So heißen diese Bereiche überall in der App, auch in Benachrichtigungen und Mails. Leer heißt: wie der Standard im Feld.": "These are the names of these sections everywhere in the app, including notifications and emails. Empty means: the standard name shown in the field.",
   "{name} (Einzahl)": "{name} (singular)",
   "Bereiche umbenennen Name Strafen Punkte Dienstgrad Titel": "rename sections name fines points rank titles",
-  "{points} und {penalties}": "{points} and {penalties}"
+  "{points} und {penalties}": "{points} and {penalties}",
+  "Den Schlüssel bekommt ihr von den Betreuern der App. Ohne ihn läuft die App weiter, bekommt aber keine neuen Versionen.": "You get the key from the app’s maintainers. Without it the app keeps running but gets no new versions.",
+  "Der Update-Schlüssel gilt für eine echte App und ein Testsystem und wird schon von einer anderen App benutzt. Bitte bei den Betreuern der App melden.": "The update key is valid for one live app and one test system and is already used by another app. Please contact the app’s maintainers.",
+  "Der Update-Schlüssel ist gesperrt. Bitte bei den Betreuern der App melden.": "The update key is blocked. Please contact the app’s maintainers.",
+  "Der Update-Schlüssel wurde nicht angenommen. Bitte bei den Betreuern der App melden.": "The update key was not accepted. Please contact the app’s maintainers.",
+  "Diese App braucht keinen Update-Schlüssel.": "This app does not need an update key.",
+  "Diese Version ist erst nach dem Ende des Wartungsvertrags erschienen und deshalb nicht enthalten.": "This version was released after the maintenance contract ended and is therefore not included.",
+  "Diesen Update-Schlüssel gibt es nicht. Bitte die Eingabe prüfen oder bei den Betreuern der App nachfragen.": "This update key does not exist. Please check what you entered or ask the app’s maintainers.",
+  "Auf dem Update-Server liegt noch keine Version.": "There is no version on the update server yet.",
+  "Es ist noch kein Update-Schlüssel eingetragen.": "No update key has been entered yet.",
+  "Es ist noch kein Update-Schlüssel eingetragen. Ohne ihn bekommt die App keine neuen Versionen: Einstellungen → Zustand und Updates.": "No update key has been entered yet. Without it the app gets no new versions: Settings → Status and updates.",
+  "Update-Schlüssel": "Update key",
+  "Update-Schlüssel gespeichert.": "Update key saved.",
+  "Update-Schlüssel: endet auf {hint}": "Update key: ends in {hint}",
+  "Update-Schlüssel: endet auf {hint}, für {name}": "Update key: ends in {hint}, for {name}",
+  "Zum Update-Schlüssel gehört kein Wartungsvertrag. Bitte bei den Betreuern der App melden.": "There is no maintenance contract for this update key. Please contact the app’s maintainers."
 }

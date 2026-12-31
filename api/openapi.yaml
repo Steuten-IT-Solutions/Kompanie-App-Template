@@ -10856,6 +10856,31 @@ paths:
         '502': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
 
+  /admin/update/key:
+    put:
+      tags: [Wartung]
+      summary: Update-Schlüssel der Kompanie eintragen (nur gemeinsames Paket)
+      description: Gespeichert wird er erst, wenn der Update-Server ihn annimmt; danach sucht die App gleich nach Updates.
+      x-capability: manage_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key]
+              properties:
+                key: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpdateStatus' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
   /admin/update:
     get:
       tags: [Wartung]
@@ -13888,6 +13913,14 @@ components:
       type: object
       properties:
         configured: { type: boolean, description: Paket mit Update-Adresse und der Adapter kann einspielen }
+        key:
+          type: [object, 'null']
+          description: 'Update-Schlüssel der Kompanie (nur gemeinsames Paket, ADR 0013); null = dieses Paket braucht keinen'
+          properties:
+            set: { type: boolean }
+            hint: { type: string, description: 'Letzte Zeichen des Schlüssels, nie der ganze' }
+            name: { type: string, description: 'Kompanie, zu der er gehört' }
+            error: { type: string, description: 'Warum er zuletzt abgelehnt wurde (z. B. unknown_key, blocked), sonst leer' }
         current: { type: string }
         channel: { type: string, enum: [early, stable] }
         auto: { type: boolean }

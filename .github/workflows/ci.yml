@@ -381,6 +381,9 @@ jobs:
       - name: Installer und Updates (install.php, Update, Zurückrollen, Zurückziehen, Reparatur)
         run: tests/update/run-tests.sh
 
+      - name: Gemeinsames Paket mit Update-Schlüssel (Attrappe des Cockpits)
+        run: tests/cockpit/run-tests.sh
+
       - name: Browser für die Bildschirmfotos
         run: npx playwright install --with-deps chromium
 

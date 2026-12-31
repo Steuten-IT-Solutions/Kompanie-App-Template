@@ -6,6 +6,7 @@ namespace KompanieApp\Core\Domain;
 
 use KompanieApp\Core\App;
 use KompanieApp\Core\I18n\I18n;
+use KompanieApp\Core\Update\UpdateKey;
 
 /**
  * Statusseite für Admins: eine Ampel je Bereich in Alltagssprache, mit dem, was zu tun ist.
@@ -59,6 +60,12 @@ final class StatusService
         }
         $s = $u->status();
         $last = is_array($s['last']) ? $s['last'] : null;
+        if ($s['key'] !== null && !$s['key']['set']) {
+            return $this->item('updates', I18n::t('Updates'), 'warn', I18n::t('Es ist noch kein Update-Schlüssel eingetragen. Ohne ihn bekommt die App keine neuen Versionen: Einstellungen → Zustand und Updates.'));
+        }
+        if ($s['key'] !== null && $s['key']['error'] !== '') {
+            return $this->item('updates', I18n::t('Updates'), 'error', UpdateKey::message($s['key']['error']));
+        }
         if ($s['withdrawn'] && $s['fallback'] === null) {
             return $this->item('updates', I18n::t('Updates'), 'error', I18n::t('Version {version} wurde zurückgezogen, aber es gibt noch keine geprüfte Version, auf die die Installation wechseln kann. Bitte bei den Betreuern der App melden.', ['version' => (string) $s['current']]));
         }

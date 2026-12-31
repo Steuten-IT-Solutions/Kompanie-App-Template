@@ -133,6 +133,7 @@ use KompanieApp\Core\Telemetry\Code;
 use KompanieApp\Core\Telemetry\Detail;
 use KompanieApp\Core\Telemetry\Telemetry;
 use KompanieApp\Core\Update\StatusReporter;
+use KompanieApp\Core\Update\UpdateKey;
 use KompanieApp\Core\Update\UpdateService;
 use KompanieApp\Core\Update\UpdateUpload;
 
@@ -1194,6 +1195,7 @@ final class App
             $this->packageConfig,
             $this->telemetry(),
             $this->backupUpload(),
+            UpdateKey::needed($this->packageConfig) ? new UpdateKey($this->settings, $this->http, $this->packageConfig, $this->env->version(), $this->testCopy, fn (): string => $this->statusReporter()->installationId()) : null,
         ));
     }
 
