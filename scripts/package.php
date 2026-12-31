@@ -392,6 +392,7 @@ $installerConfig = var_export([
     'primary' => (string) ($kompanie['colors']['primary'] ?? '#2e6b3f'),
     'downloadPage' => $downloadPage,
     'support' => (string) ($opt['support'] ?? ''),
+    'neutral' => ($kompanie['neutral'] ?? false) === true,
 ], true);
 $installer = (string) preg_replace('#/\*KOMPANIE_INSTALLER_CONFIG\*/.*/\*KOMPANIE_INSTALLER_CONFIG_ENDE\*/#s', addcslashes($installerConfig, '\\$'), $installer, 1, $n);
 if ($n !== 1) {

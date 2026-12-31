@@ -391,6 +391,10 @@ jobs:
       - name: Bilder für das Handbuch
         run: scripts/handbuch-bilder.sh handbuch-bilder
 
+      # Zuletzt: legt den neutralen Build in die Adapter
+      - name: Gemeinsames Paket (ADR 0012) bauen, einrichten und die Ersteinrichtung im Browser durchgehen
+        run: scripts/e2e-neutral.sh --reporter=line
+
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         if: always()
         with:

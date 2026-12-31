@@ -568,7 +568,7 @@ function AppearanceForm(props: {
 }
 
 /** Kleines Bild der App mit den gewählten Farben: dieselben Variablen und Klassen wie in der App selbst. */
-function Preview(props: { label: string; colors: Record<string, string>; font: string; name: string; logo: string }) {
+export function Preview(props: { label: string; colors: Record<string, string>; font: string; name: string; logo: string }) {
   const box = useRef<HTMLDivElement>(null);
   // Nur Ansicht: weder mit der Tastatur erreichbar noch für den Bildschirmleser
   useEffect(() => box.current?.setAttribute('inert', ''), []);

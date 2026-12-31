@@ -1,4 +1,4 @@
-import { t } from '../../i18n';
+import { t, tc } from '../../i18n';
 import { can, config, newsTitle } from '../../api';
 import { Empty, Loading, RowOpen, useAsync } from '../../ui';
 import { navigate, useEntryState } from '../../router';
@@ -33,7 +33,7 @@ const GROUP_TITLES: Record<(typeof GROUPS)[number], string> = {
 
 export const PAGES = [
   { id: 'bereiche', group: 'App', title: t('Bereiche') },
-  { id: 'aussehen', group: 'App', title: t('Aussehen') },
+  { id: 'aussehen', group: 'App', title: tc('Einstellungen', 'Aussehen') },
   { id: 'navigation', group: 'App', title: t('Navigation') },
   { id: 'rechtliches', group: 'App', title: t('Impressum und Datenschutz') },
   { id: 'sprachen', group: 'App', title: t('Sprachen') },

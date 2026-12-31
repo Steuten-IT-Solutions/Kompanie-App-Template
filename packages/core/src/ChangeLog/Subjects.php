@@ -331,6 +331,7 @@ final class Subjects
             'POST /admin/backup/server/restore' => $this->event('Einstellungen', static fn (Request $r): string => 'Sicherung ' . (is_string($r->input('id')) ? $r->input('id') . ' ' : '') . 'vom Server wiederhergestellt', 'event'),
             'POST /admin/backup/server/create' => $this->event('Einstellungen', 'Sicherung auf dem Server erstellt', 'event'),
             'POST /admin/backup/drive/upload' => $this->event('Einstellungen', 'Sicherung in Google Drive hochgeladen', 'event'),
+            'PUT /admin/setup/language' => $this->event('Einstellungen', static fn (Request $r): string => 'Basissprache festgelegt: ' . ($r->input('language') === 'en' ? 'Englisch' : 'Deutsch'), 'event'),
             'POST /admin/setup/done' => $this->event('Einstellungen', 'Ersteinrichtung abgeschlossen', 'event'),
         ];
         // Anlegen, Ändern und Löschen in den Bereichen

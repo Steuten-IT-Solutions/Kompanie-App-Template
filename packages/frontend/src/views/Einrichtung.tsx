@@ -8,12 +8,14 @@ import { GoogleAccess } from './einstellungen/Google';
 import { Legal, News } from './einstellungen/Inhalte';
 import { Calendar } from './einstellungen/Kalender';
 import { MemberImport } from './MitgliederImport';
+import { clearSetupStep, SetupAppearance, SetupLanguage, storedSetupStep } from './SetupBranding';
 import { t } from '../i18n';
 
-type Step = 'bereiche' | 'kalender' | 'galerie' | 'news' | 'rechtliches' | 'mitglieder' | 'fertig';
+type Step = 'sprache' | 'aussehen' | 'bereiche' | 'kalender' | 'galerie' | 'news' | 'rechtliches' | 'mitglieder' | 'fertig';
 
 /**
- * Einrichtungsassistent beim ersten Öffnen durch einen Admin. Erster Schritt: die Bereiche wählen
+ * Einrichtungsassistent beim ersten Öffnen durch einen Admin. Beim gemeinsamen Paket (config.setupBranding) kommen Sprache,
+ * Name, Logo und Farben zuerst (SetupBranding.tsx). Dann die Bereiche wählen
  * (neue Installationen haben keine; der Schritt lässt sich nicht überspringen). Danach Kalender,
  * Galerie und Neuigkeiten, aber nur für die gewählten Bereiche, Impressum und Datenschutz und Mitglieder (diese Schritte
  * lassen sich überspringen), am Ende Statusmeldungen (nur mit Zustimmung). Alles lässt sich später unter
@@ -24,7 +26,7 @@ export default function Einrichtung({ onToast }: { onToast: (msg: string) => voi
   const status = useAsync(() => api.status(), [], 'admin/status');
   const features = useAsync(() => api.features(), [], 'features');
   const [chosen, setChosen] = useState<Record<Feature, boolean> | null>(null);
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(config?.setupBranding ? storedSetupStep : 0);
   // Statusmeldungen sind vorausgewählt; der Admin kann den Haken vor dem Abschluss entfernen.
   const [reports, setReports] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -47,7 +49,7 @@ export default function Einrichtung({ onToast }: { onToast: (msg: string) => voi
   // Der Zustand wird nur für die Statusmeldungen gebraucht; fehlt er, geht es ohne diese Frage weiter.
   const reportsAvailable = !!status.data?.statusReports.available;
   // Folgeschritte nach der Auswahl (nicht nach „eingerichtet“: genau das passiert in diesen Schritten).
-  const steps: Step[] = ['bereiche'];
+  const steps: Step[] = [...(config?.setupBranding ? (['sprache', 'aussehen'] as const) : []), 'bereiche'];
   if (value.calendar) steps.push('kalender');
   if (value.gallery) steps.push('galerie');
   if (value.news && s.news) steps.push('news');
@@ -65,7 +67,8 @@ export default function Einrichtung({ onToast }: { onToast: (msg: string) => voi
       setChosen(null);
       applyFeatures(saved);
       await refreshRoles();
-      setIndex(1);
+      clearSetupStep();
+      next();
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -79,7 +82,7 @@ export default function Einrichtung({ onToast }: { onToast: (msg: string) => voi
     try {
       if (reports) await api.updateOptions({ status_reports: true });
       await api.setupDone();
-      if (config) config.setupPending = false;
+      if (config) config.setupPending = config.setupBranding = false;
       // Kalender, Galerie und News sind jetzt ggf. eingerichtet: Tabs der App neu bestimmen.
       applyFeatures(await api.features());
       onToast(t('Einrichtung abgeschlossen'));
@@ -96,9 +99,11 @@ export default function Einrichtung({ onToast }: { onToast: (msg: string) => voi
       <p className="setup-steps small" ref={stepRef} tabIndex={-1} aria-live="polite">
         {t('Schritt {step} von {count}', { step: steps.indexOf(step) + 1, count: steps.length })}
       </p>
+      {step === 'sprache' && <SetupLanguage />}
+      {step === 'aussehen' && <SetupAppearance onBack={() => setIndex(index - 1)} />}
       {step === 'bereiche' && (
         <section className="card settings-section">
-          <h3>{t('Willkommen!')}</h3>
+          <h3>{config?.setupBranding ? t('Bereiche') : t('Willkommen!')}</h3>
           <p>
             {websiteOnly
               ? t('Hier pflegt ihr eure Webseite. Wähle zuerst, was auf ihr stehen soll. Danach richten wir die gewählten Bereiche ein.')
@@ -180,7 +185,7 @@ export default function Einrichtung({ onToast }: { onToast: (msg: string) => voi
           </button>
         </section>
       )}
-      {step !== 'bereiche' && step !== 'fertig' && (
+      {!['sprache', 'aussehen', 'bereiche', 'fertig'].includes(step) && (
         <div className="button-row">
           <button type="button" className="btn btn-secondary" onClick={() => setIndex(index - 1)}>
             {t('Zurück')}

@@ -7,6 +7,7 @@ import { execSync } from 'node:child_process';
 // Eigenständige Version (KOMPANIE_VARIANT=standalone): Testinstallation frisch anlegen,
 // mit KOMPANIE_DATA_DIR und KOMPANIE_BASE_URL wie beim Testserver (tests/standalone/e2e-router.php).
 export default function globalSetup(): void {
+  if (process.env.KOMPANIE_E2E_NEUTRAL) return; // scripts/e2e-neutral.sh hat das Paket schon eingerichtet
   const root = new URL('../../..', import.meta.url).pathname;
   if (process.env.KOMPANIE_VARIANT === 'standalone') {
     const appUrl = (process.env.KOMPANIE_BASE_URL ?? 'http://localhost:8888').replace(/\/$/, '') + '/app/';

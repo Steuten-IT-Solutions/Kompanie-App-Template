@@ -641,7 +641,7 @@ final class Kernel
             'name' => $c->name(),
             'short_name' => $c->shortName(),
             'description' => $c->description(),
-            'lang' => 'de',
+            'lang' => I18n::base(),
             'start_url' => $app->env->appUrl(),
             'scope' => $app->env->appUrl(),
             'display' => 'standalone',
@@ -960,6 +960,8 @@ final class Kernel
             $config,
         );
         $html = (string) file_get_contents($file);
+        // Basissprache der Kompanie; die Sprache der Person setzt die App beim Start (i18n.ts)
+        $html = str_replace('<html lang="de">', '<html lang="' . I18n::base() . '">', $html);
         // Relative Pfade aus dem Vite-Build (base: './') auf das App-Verzeichnis umbiegen.
         $base = htmlspecialchars($app->env->appUrl() . 'app/', ENT_QUOTES);
         // Testsystem: auch das Symbol im Browser-Tab und auf dem iPhone mit Kennzeichnung (wie im Manifest)

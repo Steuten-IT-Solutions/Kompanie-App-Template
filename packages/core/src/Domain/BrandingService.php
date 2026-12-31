@@ -370,7 +370,7 @@ final class BrandingService
             'name' => $this->app->config->package()->name(),
             'short_name' => $package->shortName(),
             'description' => $package->description(),
-            'greeting' => $text('greeting', 'Hallo, {name}'),
+            'greeting' => $text('greeting', (string) I18n::in(I18n::base(), static fn (): string => I18n::t('Hallo, {name}'))),
             'guest_welcome' => $text('guestWelcome', ''),
             'primary' => strtolower($package->primaryColor()),
             'accent' => $color('accent'),

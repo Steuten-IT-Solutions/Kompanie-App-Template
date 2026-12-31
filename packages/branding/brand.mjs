@@ -18,10 +18,12 @@ import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
 import sharp from 'sharp';
 import { FONT_STACK } from './fonts.mjs';
+import { initialsSvg } from './initials.mjs';
 import { iconPlacement, ICONS, testBandSvg, visibleCenter } from './icon-geometry.mjs';
 import { deriveTheme, themeCss } from './theme.mjs';
 
 export { enclosingCircle, testBandSvg } from './icon-geometry.mjs';
+export { initialsSvg } from './initials.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '../..');
@@ -159,16 +161,6 @@ export function loadConfig(file) {
     // Weitere Sprachen (Plan „Mehrsprachigkeit“): Bezeichnungen und Texte je Sprache, übernimmt brand.ts beim Laden
     translations: data.translations ?? {},
   };
-}
-
-/** Initialen als Ersatz-Logo, z. B. „Musterkompanie Beispielstadt“ → „MB“. */
-export function initialsSvg(name, background, foreground) {
-  const words = name.split(/\s+/).filter((w) => /\p{L}/u.test(w));
-  const initials = (words.length > 1 ? words[0][0] + words[1][0] : (words[0] ?? 'K').slice(0, 2)).toUpperCase();
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-<circle cx="256" cy="256" r="240" fill="${background}"/>
-<text x="256" y="256" dy="0.35em" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="210" font-weight="700" fill="${foreground}">${initials.replace(/[<&>]/g, '')}</text>
-</svg>`;
 }
 
 /** Mittelpunkt des Sichtbaren in einem Bild (PNG mit Alphakanal), siehe visibleCenter in icon-geometry.mjs. */

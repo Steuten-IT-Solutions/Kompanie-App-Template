@@ -268,6 +268,14 @@ trait MaintenanceRoutes
                 return ['restored' => true];
             }, null, $denySettings),
             new Route('POST', '/admin/backup/server/delete', Cap::ManageSettings, fn (Request $r) => $a->serverBackup()->delete($r->input('id')), null, $denySettings),
+            // Erster Schritt der Einrichtung beim neutralen Paket (ADR 0012); nach dem Abschluss ist die Basissprache fest
+            new Route('PUT', '/admin/setup/language', Cap::ManageSettings, function (Request $r) use ($a) {
+                if (!$a->setupBranding()) {
+                    throw ApiError::invalid(I18n::t('Die Sprache lässt sich nur während der Einrichtung festlegen.'));
+                }
+                $a->languages()->chooseBase($r->input('language'), $a->config);
+                return ['language' => I18n::base()];
+            }, null, $denySettings),
             new Route('POST', '/admin/setup/done', Cap::ManageSettings, function () use ($a) {
                 $a->settings->set(self::SETUP_SETTING, true);
                 return ['done' => true];

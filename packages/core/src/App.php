@@ -236,7 +236,11 @@ final class App
     ) {
         // Vorschau „App als Rolle ansehen“ (Issue #63): Wer die Anfrage stellt und die Adressen geschützter Dateien gehen
         // über die Vorschau – so gilt sie überall gleich, ohne dass Dienste oder Adapter sie kennen müssen.
-        // Basissprache der Kompanie: Sprache der Inhalte und Vorgabe, bis die Anfrage ihre Sprache setzt (Http\Api)
+        // Basissprache der Kompanie: Sprache der Inhalte und Vorgabe, bis die Anfrage ihre Sprache setzt (Http\Api). Beim
+        // neutralen Paket steht sie in der Installation (Ersteinrichtung, ADR 0012), sonst in kompanie.json.
+        if ($ownBranding && $config->neutral()) {
+            $config->overrideLanguage($settings->get(LanguageService::BASE_SETTING));
+        }
         I18n::setBase($config->language());
         // Zugang für KI-Assistenten: Trägt die Anfrage ein Token, stellt sie die Person des Zugangs (AccessTokenService).
         $this->tokenContext = new AccessTokenContext($authContext, fn (): AccessTokenService => $this->accessTokens());
@@ -281,6 +285,12 @@ final class App
     public function preview(): Preview
     {
         return $this->preview;
+    }
+
+    /** Läuft die Ersteinrichtung eines neutralen Pakets noch? Dann fragt sie auch Sprache, Name, Logo und Farben ab (ADR 0012). */
+    public function setupBranding(): bool
+    {
+        return $this->ownBranding && $this->config->neutral() && !(bool) $this->settings->get(\KompanieApp\Core\Http\Api::SETUP_SETTING, false);
     }
 
     public function migrator(): Migrator
