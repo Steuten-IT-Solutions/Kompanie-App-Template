@@ -52,6 +52,9 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 - **Update sofort vollständig wirksam**: In der eigenständigen Version konnte nach einem Update bei manchen Hostern noch
   eine Zeit lang ein Teil des alten Programms weiterlaufen, obwohl die App schon die neue Version anzeigte. So fehlten z. B.
   Name, Farben und Logo in einer Sicherung, die direkt nach dem Update entstand.
+- **Grund einer gescheiterten Update-Suche gleich sichtbar**: Klappt „Nach Updates suchen“ unter
+  [Einstellungen → Zustand und Updates](app:einstellungen/zustand) nicht, steht der Grund jetzt direkt über dem Knopf statt
+  ganz unten.
 - **Testsystem: Update ohne Rückfrage zu Google Drive**: Hatte ein [Testsystem](app:einstellungen/testsystem) aus der
   Sicherung der echten App die Sicherungen in Google Drive übernommen, meldete es bei jedem Update, dass die Sicherung in
   Google Drive nicht geklappt hat. Jetzt lässt es diesen Schritt aus; die Sicherung auf dem Server entsteht weiterhin.

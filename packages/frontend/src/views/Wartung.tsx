@@ -288,6 +288,17 @@ function Updates({ status, onChanged, onToast }: { status: AdminStatus; onChange
     }
   }
 
+  /** Scheitert die Suche, steht der Grund im Stand („Letzte Prüfung“, über dem Knopf) statt unten in der Karte. */
+  async function check() {
+    try {
+      setU(await api.checkUpdates());
+    } catch (err) {
+      const now = await api.updateStatus().catch(() => null);
+      if (!now?.error || now.key?.set === false) throw err;
+      setU(now);
+    }
+  }
+
   /**
    * Fragt den Stand ab, solange auf dem Server ein Update läuft, und zeigt den Fortschritt. Danach: eingespielt → App neu
    * laden; gescheitert → der Stand zeigt „Letztes Update … hat nicht geklappt“.
@@ -521,7 +532,11 @@ function Updates({ status, onChanged, onToast }: { status: AdminStatus; onChange
             </div>
           )}
           {progress !== undefined && <UpdateProgressBar progress={progress} />}
-          {u.error && u.key?.set !== false && <p className="form-error small">{t('Letzte Prüfung: {error}', { error: u.error })}</p>}
+          {u.error && u.key?.set !== false && (
+            <p className="form-error small" role="alert">
+              {t('Letzte Prüfung: {error}', { error: u.error })}
+            </p>
+          )}
           {u.last && !u.last.ok && u.last.to !== u.held?.version && (
             <p className="form-error small">
               {t('Letztes Update auf {version} hat nicht geklappt: {error}', { version: u.last.to, error: u.last.error })}
@@ -545,6 +560,7 @@ function Updates({ status, onChanged, onToast }: { status: AdminStatus; onChange
               </button>
             </>
           ) : (
+            !u.error &&
             !u.withdrawn &&
             !u.maintenanceEnded &&
             !(u.key && (!u.key.set || u.key.error)) && <p className="small">{t('✓ Die App ist auf dem neuesten Stand.')}</p>
@@ -570,12 +586,7 @@ function Updates({ status, onChanged, onToast }: { status: AdminStatus; onChange
             </div>
           )}
           <div className="button-row">
-            <button
-              type="button"
-              className="btn btn-secondary"
-              disabled={!!busy}
-              onClick={() => run('check', async () => setU(await api.checkUpdates()))}
-            >
+            <button type="button" className="btn btn-secondary" disabled={!!busy} onClick={() => run('check', check)}>
               {busy === 'check' ? t('Prüft …') : t('Nach Updates suchen')}
             </button>
             <button type="button" className="btn btn-secondary" disabled={!!busy} onClick={onChanged}>
