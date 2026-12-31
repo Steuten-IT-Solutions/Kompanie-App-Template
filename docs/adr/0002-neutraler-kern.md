@@ -14,7 +14,8 @@ seit Beginn des Projekts und ist hier nur festgehalten.
 - Im Kern (App, Kern-Code, Adapter, Installer, API, Beispielkonfiguration, Handbuch, Changelog) stehen keine Namen,
   Motive, Farben oder Begriffe einer bestimmten Kompanie.
 - Branding (Name, Logo, Farben, Begrüßung, Bezeichnungen) kommt nur aus dem Repo der jeweiligen Kompanie
-  (`kompanie.json`, `assets/`).
+  (`kompanie.json`, `assets/`). Seit [ADR 0011](0011-aussehen-in-der-installation.md) gehen die Angaben vor, die der Admin
+  in der App einträgt.
 - Welche Bereiche eine App hat, wählt der Admin in der App; das steht nicht in `kompanie.json`.
 
 ## Folgen

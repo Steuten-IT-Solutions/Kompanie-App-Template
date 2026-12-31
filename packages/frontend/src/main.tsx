@@ -27,7 +27,7 @@ import { afterLoad } from './afterLoad';
 import { onServiceWorkerMessage } from './earlyMessages';
 import { backgroundUploadFinished } from './uploadQueue';
 import { checkLoginOnStart } from './loginCheck';
-// Gewählte Schrift aus kompanie.json, lokal gebündelt (kein Abruf bei Google).
+// Schriften für Überschriften, lokal gebündelt (kein Abruf bei Google).
 import './generated/fonts';
 import './generated/theme.css';
 import './styles.css';

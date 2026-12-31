@@ -4,7 +4,7 @@ import { locale, t } from './i18n';
 import type { Fassungen } from './views/Hilfe';
 import { LanguageButton } from './language';
 import brand from './generated/brand';
-import logoUrl from './generated/logo-small.webp';
+import { logoSmallUrl as logoUrl } from './logo';
 import { detectPlatform, isStandalone, promptInstall, useCanPrompt } from './install';
 import BoardBanner from './BoardBanner';
 import { caps } from './sharpS';

@@ -22,6 +22,7 @@ use KompanieApp\Core\Domain\PersonalDataExport;
 use KompanieApp\Core\Domain\ReportService;
 use KompanieApp\Core\Domain\BirthdayService;
 use KompanieApp\Core\Domain\BoardMailService;
+use KompanieApp\Core\Domain\BrandingService;
 use KompanieApp\Core\Domain\NotificationMailService;
 use KompanieApp\Core\Domain\BoardService;
 use KompanieApp\Core\Domain\BugReportService;
@@ -229,6 +230,8 @@ final class App
         public readonly ?\KompanieApp\Core\Port\SiteLink $siteLink = null,
         /** Schalter „Testsystem“ in den Einstellungen; null, wo es keinen gibt (WordPress-Plugin). */
         public readonly ?\KompanieApp\Core\Port\TestSystem $testSystem = null,
+        /** Name, Farben und Logo in der App einstellbar (Einstellungen → Aussehen); nur in der eigenständigen Version. */
+        public readonly bool $ownBranding = false,
     ) {
         // Vorschau „App als Rolle ansehen“ (Issue #63): Wer die Anfrage stellt und die Adressen geschützter Dateien gehen
         // über die Vorschau – so gilt sie überall gleich, ohne dass Dienste oder Adapter sie kennen müssen.
@@ -246,6 +249,10 @@ final class App
             $this->features()->enabled('offices'),
             I18n::locale(),
         ));
+        // Eigener Name und eigene Farben (Einstellungen → Aussehen) ebenso
+        if ($ownBranding) {
+            $config->overrideBranding(fn (): array => $this->branding()->own());
+        }
     }
 
     /**
@@ -1139,6 +1146,12 @@ final class App
     public function testSystemSwitch(): TestSystemService
     {
         return $this->service(TestSystemService::class, fn () => new TestSystemService($this));
+    }
+
+    /** Name, Texte, Farben und Logo der Installation (Einstellungen → Aussehen) */
+    public function branding(): BrandingService
+    {
+        return $this->service(BrandingService::class, fn () => new BrandingService($this));
     }
 
     public function navigation(): NavigationService

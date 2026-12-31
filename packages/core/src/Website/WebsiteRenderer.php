@@ -139,11 +139,11 @@ final class WebsiteRenderer
             . $alternates
             . '<meta name="theme-color" content="' . self::e($this->app->config->primaryColor()) . '">'
             . '<link rel="stylesheet" href="' . self::e($this->host->stylesheetUrl(self::stylesheetVersion($this->app))) . '">'
-            . '<link rel="icon" href="' . self::e($this->host->iconUrl('favicon-32.png')) . '" sizes="32x32">'
-            . '<link rel="apple-touch-icon" href="' . self::e($this->host->iconUrl('apple-touch-icon.png')) . '">'
+            . '<link rel="icon" href="' . self::e($this->iconUrl('favicon-32')) . '" sizes="32x32">'
+            . '<link rel="apple-touch-icon" href="' . self::e($this->iconUrl('apple-touch-icon')) . '">'
             . '</head><body>'
             . '<header class="site-header"><div class="site-wrap">'
-            . '<a class="site-brand" href="' . self::e($this->frame->homeUrl) . '"><img src="' . self::e($this->host->iconUrl('icon-192.png')) . '" alt="" width="40" height="40"><span>' . self::e($name) . '</span></a>'
+            . '<a class="site-brand" href="' . self::e($this->frame->homeUrl) . '"><img src="' . self::e($this->iconUrl('icon-192')) . '" alt="" width="40" height="40"><span>' . self::e($name) . '</span></a>'
             . '<span class="site-actions">' . $languages . ($this->appLink() ? '<a class="site-app" href="' . self::e($this->app->env->appUrl()) . '">' . self::e(I18n::t('Zur App')) . '</a>' : '') . '</span>'
             . '</div>'
             . ($menu !== '' ? '<nav class="site-menu" aria-label="' . self::e(I18n::t('Menü')) . '"><ul class="site-wrap">' . $menu . '</ul></nav>' : '')
@@ -159,5 +159,11 @@ final class WebsiteRenderer
     public static function e(string $s): string
     {
         return htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+
+    /** Symbol aus dem eigenen Logo (Einstellungen → Aussehen), sonst das aus dem Paket */
+    private function iconUrl(string $name): string
+    {
+        return $this->app->branding()->imageUrl($name) ?? $this->host->iconUrl($name . '.png');
     }
 }

@@ -961,6 +961,8 @@ final class Api
             'guestCapabilities' => array_map(static fn (Cap $c): string => $c->value, $a->roles()->guestCapabilities()),
             // Nur für Admins: Einrichtungsassistent beim ersten Öffnen anbieten.
             'maintenance' => self::maintenanceInfo($a->maintenance()->state()),
+            // Eigener Name, Texte und Logo (Einstellungen → Aussehen), gehen vor denen aus dem Paket; null = keine
+            'branding' => $a->branding()->forConfig(),
             // Testkopie der echten App: Hinweis auf jeder Seite
             'testCopy' => $a->testCopy,
             // Einrichtbare Navigation (Issue #277): null = Standardnavigation; nur Darstellung, die Rechte prüfen die Routen

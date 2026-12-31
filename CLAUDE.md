@@ -6,7 +6,8 @@ Hinweise für KI-Assistenten, die in diesem Repo arbeiten. Aufbau und Abläufe s
 
 Vor jeder Änderung `docs/adr/README.md` lesen und die dort genannten Entscheidungen einhalten. Kurz:
 
-- Der Kern bleibt neutral, Branding kommt aus dem Kompanie-Repo (ADR 0002).
+- Der Kern bleibt neutral, Branding kommt aus dem Kompanie-Repo (ADR 0002). Was der Admin unter Einstellungen → Aussehen
+  einträgt, geht vor (ADR 0011): Name, Farben und Logo nur über `KompanieConfig`/`BrandingService` bzw. `generated/brand` und `logo.ts`.
 - `packages/core/` ruft kein WordPress auf; Umgebungsabhängiges über `packages/core/src/Port/` (ADR 0003).
 - Migrationen innerhalb einer Hauptversion nur additiv (ADR 0004).
 - Persönliche Angaben anderer nur mit `view_personal`/`manage_personal`, geprüft im Server (ADR 0005).

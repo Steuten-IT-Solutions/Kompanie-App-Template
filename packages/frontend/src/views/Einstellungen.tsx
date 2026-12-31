@@ -16,6 +16,7 @@ import { goBack, redirect } from '../router';
 import { sources } from '../viewData';
 import { ChangeLogSection } from './einstellungen/Aenderungsprotokoll';
 import { FormerRetentionSection } from './einstellungen/Aufbewahrung';
+import { AppearanceSection } from './einstellungen/Aussehen';
 import { Bereiche } from './einstellungen/Bereiche';
 import { Gallery } from './einstellungen/Galerie';
 import { BirthdaySettingsSection } from './einstellungen/Geburtstage';
@@ -54,6 +55,7 @@ export default function Einstellungen({ path, onToast }: { path: string[]; onToa
       {/* Seiten mit eigenen Namen: Hinweis auf die Übersetzungen unter Einstellungen → Sprachen */}
       {(page.id === 'navigation' || page.id === 'rollen') && <TranslationsHint />}
       {page.id === 'bereiche' && <Bereiche onToast={onToast} />}
+      {page.id === 'aussehen' && <AppearanceSection onToast={onToast} />}
       {page.id === 'navigation' && <NavigationEinstellen onToast={onToast} />}
       {page.id === 'rollen' && (
         <>

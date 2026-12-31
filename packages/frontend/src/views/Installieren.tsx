@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { config } from '../api';
 import brand from '../generated/brand';
-import logoUrl from '../generated/logo.png';
+import { logoUrl } from '../logo';
 import {
   CHROME_PLAY_URL,
   chromeUrl,

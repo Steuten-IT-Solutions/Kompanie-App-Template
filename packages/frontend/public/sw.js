@@ -577,6 +577,8 @@ function imageKey(url) {
   if (!url.searchParams.get('v')) return null;
   const photo = match(/^mitgliedsfoto\/(\d+)\/?$/);
   if (photo) return 'mitgliedsfoto:' + photo[1] + ':' + (url.searchParams.get('s') || '');
+  const brand = match(/^marke\/([a-z0-9-]+)\/?$/);
+  if (brand) return 'marke:' + brand[1];
   const logo = match(/^(sponsorlogo|kompanielogo)\/(\d+)\/?$/);
   return logo ? logo[1] + ':' + logo[2] : null;
 }
@@ -1192,7 +1194,18 @@ self.addEventListener('backgroundfetchclick', (event) => {
   );
 });
 
-/* Benachrichtigungen (Web Push, Issue #19). Der Server schickt verschlüsselt {title, body, route, tag, image?};
+/** Bild einer Benachrichtigung: nur Adressen der eigenen Seite, sonst null. */
+function ownImage(address) {
+  if (typeof address !== 'string' || address === '') return null;
+  try {
+    const url = new URL(address, self.registration.scope);
+    return url.origin === self.location.origin ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/* Benachrichtigungen (Web Push, Issue #19). Der Server schickt verschlüsselt {title, body, route, tag, image?, icon?};
  * route ist ein Ziel in der App (z. B. „meins/punkte“), image optional ein Bild (Abzeichen bei Beförderungen, Issue #17). */
 self.addEventListener('push', (event) => {
   let msg = {};
@@ -1207,17 +1220,14 @@ self.addEventListener('push', (event) => {
     data: { route: typeof msg.route === 'string' ? msg.route : '' },
   };
   if (ASSETS !== '') options.icon = ASSETS + 'icons/icon-192.png';
-  // Mit Bild (Abzeichen): als großes Bild und als Symbol; nur Adressen der eigenen Seite.
-  if (typeof msg.image === 'string' && msg.image !== '') {
-    try {
-      const image = new URL(msg.image, self.registration.scope);
-      if (image.origin === self.location.origin) {
-        options.image = image.href;
-        options.icon = image.href;
-      }
-    } catch {
-      // ungültige Adresse: ohne Bild wie bisher
-    }
+  // Eigenes Logo der Installation (Einstellungen → Aussehen)
+  const icon = ownImage(msg.icon);
+  if (icon) options.icon = icon;
+  // Mit Bild (Abzeichen): als großes Bild und als Symbol
+  const image = ownImage(msg.image);
+  if (image) {
+    options.image = image;
+    options.icon = image;
   }
   // Gleiche Kennung: Die neue Nachricht ersetzt die alte (z. B. die tägliche Erinnerung).
   if (typeof msg.tag === 'string' && msg.tag !== '') {

@@ -9506,6 +9506,98 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
+  /admin/branding:
+    get:
+      tags: [Einstellungen]
+      summary: Aussehen der Installation (nur eigenständige Version)
+      description: Name, Texte, Farben, Schrift und Logo. Unter WordPress → 404.
+      x-capability: manage_settings
+      responses:
+        '200': { $ref: '#/components/responses/Branding' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [Einstellungen]
+      summary: Name, Texte, Farben und Schrift speichern
+      description: |
+        Geht vor den Angaben aus dem Paket. Fehlende Felder bleiben unverändert, null oder leer setzt zurück auf `defaults`.
+        Farben, mit denen Text nicht lesbar wäre, werden abgelehnt (400).
+      x-capability: manage_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: [string, 'null'], maxLength: 80 }
+                short_name: { type: [string, 'null'], maxLength: 30 }
+                description: { type: [string, 'null'], maxLength: 200 }
+                greeting: { type: [string, 'null'], maxLength: 100, description: 'Muss {name} enthalten' }
+                guest_welcome: { type: [string, 'null'], maxLength: 300 }
+                primary: { type: [string, 'null'], pattern: '^#[0-9a-fA-F]{6}$' }
+                accent: { type: [string, 'null'], pattern: '^#[0-9a-fA-F]{6}$' }
+                background: { type: [string, 'null'], pattern: '^#[0-9a-fA-F]{6}$' }
+                font: { type: [string, 'null'], description: 'Eine aus `fonts`' }
+                translations:
+                  type: object
+                  description: 'Je weiterer Sprache greeting und guest_welcome; nur genannte Sprachen ändern sich'
+                  additionalProperties: { type: object, additionalProperties: { type: string } }
+      responses:
+        '200': { $ref: '#/components/responses/Branding' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /admin/branding/logo:
+    put:
+      tags: [Einstellungen]
+      summary: Eigenes Logo mit allen App-Symbolen speichern
+      description: |
+        Die App erzeugt alle Bilder im Browser aus einer Datei; es müssen immer alle zusammen kommen. PNG, höchstens 2 MB je Bild,
+        Symbole genau in ihrer Größe. Ausgeliefert unter `<App>/marke/<Name>?v=<Fassung>`, für alle erreichbar.
+      x-capability: manage_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [images]
+              properties:
+                images:
+                  type: object
+                  description: 'PNG als Base64 (auch als data:-Adresse) je Name; test-… mit dem Streifen „TEST“'
+                  required:
+                    - logo
+                    - logo-small
+                    - icon-512
+                    - icon-192
+                    - icon-maskable-512
+                    - apple-touch-icon
+                    - favicon-32
+                    - test-icon-512
+                    - test-icon-192
+                    - test-icon-maskable-512
+                    - test-apple-touch-icon
+                    - test-favicon-32
+                  additionalProperties: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Branding' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Einstellungen]
+      summary: Eigenes Logo entfernen (danach gilt das aus dem Paket)
+      x-capability: manage_settings
+      responses:
+        '200': { $ref: '#/components/responses/Branding' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
   /admin/test-system:
     get:
       tags: [Einstellungen]
@@ -11360,6 +11452,32 @@ components:
                     created: { type: integer, description: Unix-Zeit }
                     size: { type: integer, description: Bytes }
                     version: { type: [string, 'null'], description: Version vor dem Update (nur update) }
+    Branding:
+      description: Aussehen der Installation
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [values, defaults, translations, fonts, logo]
+            properties:
+              values:
+                type: object
+                description: 'Eingetragene Werte (Felder wie beim Speichern); null = es gilt defaults'
+                additionalProperties: { type: [string, 'null'] }
+              defaults:
+                type: object
+                description: 'Was sonst gilt; accent und background null = aus der Hauptfarbe berechnet'
+                additionalProperties: { type: [string, 'null'] }
+              translations: { type: object, additionalProperties: { type: object, additionalProperties: { type: string } } }
+              fonts: { type: array, items: { type: string } }
+              logo:
+                type: object
+                required: [own, version, url, icon_url]
+                properties:
+                  own: { type: boolean }
+                  version: { type: [string, 'null'] }
+                  url: { type: [string, 'null'] }
+                  icon_url: { type: [string, 'null'] }
     TestSystem:
       description: Stand des Schalters
       content:
@@ -13781,6 +13899,19 @@ components:
             type: boolean,
             description: 'Nur die Webseite gebucht (Angebot `website` in der Update-Liste): Die App ist dann bloß ihre Verwaltung; Navigation, Einrichtung und Verwaltung zeigen nur, was eine Webseite braucht',
           }
+        branding:
+          type: [object, 'null']
+          description: 'Eigener Name, Texte und Logo der Installation (Einstellungen → Aussehen); gehen vor denen aus dem Paket, null = keine'
+          properties:
+            name: { type: string }
+            short_name: { type: string }
+            description: { type: string }
+            greeting: { type: [string, 'null'], description: 'null = aus dem Paket' }
+            guest_welcome: { type: [string, 'null'], description: 'null = aus dem Paket' }
+            translations: { type: object, additionalProperties: { type: object, additionalProperties: { type: string } } }
+            theme_color: { type: string }
+            logo: { type: [string, 'null'], description: 'null = aus dem Paket' }
+            logo_small: { type: [string, 'null'], description: 'null = aus dem Paket' }
         testCopy:
           {
             type: boolean,

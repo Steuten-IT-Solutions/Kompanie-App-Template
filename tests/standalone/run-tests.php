@@ -527,6 +527,28 @@ try {
     $c->ok($anon[0] === 200 && ($anon[2]['content-type'] ?? '') === 'image/svg+xml' && str_starts_with((string) ($anon[2]['cache-control'] ?? ''), 'public'), 'Logo ohne Anmeldung: öffentlich');
     $c->ok(!str_contains((string) file_get_contents($logoUrl), 'script'), 'Ausgeliefert wird das bereinigte SVG');
     $c->ok($d->send('GET', $base . 'index.php?r=/kompanielogo/999999', [], null)[0] === 404, 'Unbekanntes Logo → 404');
+    // Aussehen (Einstellungen → Aussehen): eigener Name, eigene Farben und eigenes Logo in Seite, Manifest und Auslieferung
+    $brandPng = static function (int $w, int $h): string {
+        $img = imagecreatetruecolor($w, $h);
+        ob_start();
+        imagepng($img);
+        return base64_encode((string) ob_get_clean());
+    };
+    $brandImages = array_map(static fn (int|array $size): string => is_array($size) ? $brandPng(...$size) : $brandPng($size, $size), \KompanieApp\Core\Domain\BrandingService::IMAGES);
+    $packageName = json_decode((string) file_get_contents($base . 'index.php?r=/manifest.webmanifest'), true)['name'] ?? '';
+    [$s] = $d->request('PUT', '/admin/branding', ['name' => 'Kpsa & Co', 'primary' => '#aa2244']);
+    [$s2] = $d->request('PUT', '/admin/branding/logo', ['images' => $brandImages]);
+    $c->ok($s === 200 && $s2 === 200, 'Aussehen gespeichert');
+    $manifest = json_decode((string) file_get_contents($base . 'index.php?r=/manifest.webmanifest'), true);
+    $c->ok(($manifest['name'] ?? '') === 'Kpsa & Co' && ($manifest['theme_color'] ?? '') === '#aa2244', 'Manifest mit eigenem Namen und eigener Farbe');
+    $icon = $d->send('GET', (string) ($manifest['icons'][0]['src'] ?? ''), [], null);
+    $c->ok($icon[0] === 200 && ($icon[2]['content-type'] ?? '') === 'image/png' && str_contains((string) ($icon[2]['cache-control'] ?? ''), 'immutable'), 'Eigenes App-Symbol ohne Anmeldung');
+    $page = (string) file_get_contents($base);
+    $c->ok(str_contains($page, '<title>Kpsa &amp; Co</title>') && str_contains($page, '--primary:#aa2244;') && str_contains($page, '--brand-logo:url('), 'App-Seite mit eigenem Namen, eigener Farbe und eigenem Logo');
+    $c->ok($d->send('GET', $base . 'index.php?r=/marke/geheim', [], null)[0] === 404, 'Unbekanntes Bild → 404');
+    $d->request('DELETE', '/admin/branding/logo');
+    $d->request('PUT', '/admin/branding', ['name' => null, 'primary' => null]);
+    $c->ok((json_decode((string) file_get_contents($base . 'index.php?r=/manifest.webmanifest'), true)['name'] ?? '') === $packageName, 'Zurückgesetzt: wieder der Name aus dem Paket');
     // Bilder der Beschreibung (Issue #281): öffentlich wie die Liste
     $gd = imagecreatetruecolor(3, 2);
     ob_start();

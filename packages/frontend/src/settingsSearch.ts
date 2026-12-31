@@ -7,6 +7,11 @@ import { t } from './i18n';
 export type SettingsEntry = { page: string; label: string; words?: string };
 
 export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
+  { page: 'aussehen', label: t('Name der Kompanie'), words: t('Kurzname Titel Vereinsname') },
+  { page: 'aussehen', label: t('Logo'), words: t('App-Symbol Icon Emblem Bild') },
+  { page: 'aussehen', label: t('Farben'), words: t('Hauptfarbe Akzentfarbe Hintergrund Design') },
+  { page: 'aussehen', label: t('Schrift für Überschriften'), words: t('Schriftart Font') },
+  { page: 'aussehen', label: t('Begrüßung'), words: t('Willkommenstext Gäste') },
   { page: 'navigation', label: t('Unten in der Leiste'), words: t('Menü Reiter Tabs Reihenfolge Symbol') },
   { page: 'navigation', label: t('Startseite') },
   { page: 'navigation', label: t('Darstellung') },

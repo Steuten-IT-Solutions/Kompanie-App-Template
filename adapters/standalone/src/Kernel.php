@@ -54,6 +54,7 @@ use KompanieApp\Core\Update\StatusReporter;
  *   /mitgliedsfoto/<id>?v=…&s=… Foto eines Mitglieds (index.php?r=/mitgliedsfoto/…&v=…&s=…)
  *   /sponsorlogo/<id>?v=…    Logo eines Sponsors (index.php?r=/sponsorlogo/…&v=…)
  *   /kompanielogo/<id>?v=…   Logo einer Kompanie (index.php?r=/kompanielogo/…&v=…)
+ *   /marke/<name>?v=…        Eigenes Logo und App-Symbole der Installation (index.php?r=/marke/…&v=…)
  *   /bild/<kennung>          Bild in formatiertem Inhalt (index.php?r=/bild/…)
  *   /anhang/<kennung>        Dateianhang (index.php?r=/anhang/…), immer als Download
  *   /terminanhang/<termin>/<datei>  Anhang eines Google-Termins aus Drive (wer den internen Kalender sieht)
@@ -283,6 +284,7 @@ final class Kernel
             testCopy: $config->testCopy(),
             siteLink: new StandaloneSiteLink($this->link, $this->env, new PluginPackage($this->root), $config->testCopy()),
             testSystem: new StandaloneTestSystem($data, $this->link),
+            ownBranding: true,
         );
         $this->app->watchFatals();
         return $this->app;
@@ -408,6 +410,8 @@ final class Kernel
             $this->beginPreview();
             $app = $this->app();
             $this->sendBody($app->companies()->logoForDelivery($app->authContext->currentUser(), (int) $m[1], is_string($_GET['v'] ?? null) ? $_GET['v'] : null));
+        } elseif (preg_match('#^/marke/([a-z0-9-]{1,40})$#', $path, $m)) {
+            $this->sendBody($this->app()->branding()->imageForDelivery($m[1], $_GET['v'] ?? null));
         } elseif (preg_match('#^/bild/([a-f0-9]{32})$#', $path, $m)) {
             $this->beginPreview();
             $app = $this->app();
@@ -644,7 +648,7 @@ final class Kernel
             'orientation' => 'any',
             'background_color' => '#ffffff',
             'theme_color' => $c->primaryColor(),
-            'icons' => ManifestIcons::entries($icons, $this->appDir() . '/icons', $app->testCopy),
+            'icons' => $app->branding()->manifestIcons() ?? ManifestIcons::entries($icons, $this->appDir() . '/icons', $app->testCopy),
             'share_target' => ShareTarget::entry($app->env->appUrl()),
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         if ($this->notModified(FileCache::contentEtag($body))) {
@@ -963,6 +967,8 @@ final class Kernel
             $html = str_replace('./' . ManifestIcons::DIR, './' . ManifestIcons::DIR . ManifestIcons::TEST_DIR, $html);
         }
         $html = str_replace(['"./', "'./"], ['"' . $base, "'" . $base], $html);
+        // Eigener Name, eigene Farben und eigenes Logo (Einstellungen → Aussehen)
+        $html = $app->branding()->applyToPage($html);
         $pos = stripos($html, '<head>');
         $html = $pos === false ? $head . $html : substr_replace($html, $head, $pos + 6, 0);
 

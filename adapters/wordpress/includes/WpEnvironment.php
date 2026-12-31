@@ -92,6 +92,12 @@ final class WpEnvironment implements Environment
         return $url . (str_contains($url, '?') ? '&' : '?') . 'v=' . rawurlencode($version);
     }
 
+    public function brandImageUrl(string $name, string $version): string
+    {
+        $url = $this->appUrl('marke/' . $name);
+        return $url . (str_contains($url, '?') ? '&' : '?') . 'v=' . rawurlencode($version);
+    }
+
     public function memberPhotoUrl(int $userId, string $version, int $size): string
     {
         $url = $this->appUrl('mitgliedsfoto/' . $userId);

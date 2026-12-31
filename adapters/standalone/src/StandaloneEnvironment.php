@@ -109,6 +109,12 @@ final class StandaloneEnvironment implements Environment
         return $url . (str_contains($url, '?') ? '&' : '?') . 'v=' . rawurlencode($version);
     }
 
+    public function brandImageUrl(string $name, string $version): string
+    {
+        $url = $this->route('marke/' . $name);
+        return $url . (str_contains($url, '?') ? '&' : '?') . 'v=' . rawurlencode($version);
+    }
+
     public function memberPhotoUrl(int $userId, string $version, int $size): string
     {
         $url = $this->route('mitgliedsfoto/' . $userId);

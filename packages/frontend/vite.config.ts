@@ -49,8 +49,14 @@ function precacheList(): Plugin {
         const out = bundle[f];
         return out.type === 'chunk' && out.moduleIds.some((id) => /\.ttf\?inline$/.test(id));
       };
+      // Wählbare Schriften (Einstellungen → Aussehen) außer der aus dem Paket: Der Service Worker speichert sie beim Abruf.
+      const { font } = JSON.parse(readFileSync(new URL('./src/generated/brand.json', import.meta.url), 'utf8'));
+      const otherFont = (f: string) => {
+        const family = /^assets\/(oswald|roboto-slab|source-sans-3)-.+\.woff2?$/.exec(f)?.[1];
+        return family !== undefined && family !== String(font).toLowerCase().replace(/ /g, '-');
+      };
       files = Object.keys(bundle)
-        .filter((f) => f.startsWith('assets/') && !f.startsWith(`assets/${PDFJS_DIR}`) && !onDemand(f))
+        .filter((f) => f.startsWith('assets/') && !f.startsWith(`assets/${PDFJS_DIR}`) && !onDemand(f) && !otherFont(f))
         .sort();
     },
     closeBundle() {

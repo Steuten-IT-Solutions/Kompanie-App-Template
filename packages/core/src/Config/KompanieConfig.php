@@ -18,6 +18,9 @@ final class KompanieConfig
     /** @var (\Closure(): array<string, string>)|null eigene Bereichsnamen der Installation (Einstellungen → Navigation) */
     private ?\Closure $sectionOverrides = null;
 
+    /** @var (\Closure(): array<string, mixed>)|null eigene Angaben der Installation (Einstellungen → Aussehen) */
+    private ?\Closure $brandingOverrides = null;
+
     /** @param array<string, mixed> $data */
     public function __construct(private readonly array $data)
     {
@@ -32,6 +35,23 @@ final class KompanieConfig
     public function overrideSections(\Closure $overrides): void
     {
         $this->sectionOverrides = $overrides;
+    }
+
+    /**
+     * Eigene Angaben der Installation zu Name, Beschreibung und Farben (Einstellungen → Aussehen, ADR 0011): gehen vor
+     * kompanie.json. Wie bei overrideSections erst bei Bedarf gelesen.
+     *
+     * @param \Closure(): array<string, mixed> $overrides Felder von Domain\BrandingService::own()
+     */
+    public function overrideBranding(\Closure $overrides): void
+    {
+        $this->brandingOverrides = $overrides;
+    }
+
+    /** Nur die Angaben aus dem Paket, ohne die der Installation; $name ersetzt darin den Namen. */
+    public function package(?string $name = null): self
+    {
+        return new self($name === null ? $this->data : ['name' => $name] + $this->data);
     }
 
     public static function fromFile(string $file): self
@@ -52,17 +72,17 @@ final class KompanieConfig
 
     public function name(): string
     {
-        return $this->string('name', 'Kompanie-App');
+        return $this->own('name') ?? $this->string('name', 'Kompanie-App');
     }
 
     public function shortName(): string
     {
-        return $this->string('shortName', $this->name());
+        return $this->own('short_name') ?? $this->string('shortName', $this->name());
     }
 
     public function description(): string
     {
-        return $this->string('description', $this->language() === 'en' ? 'The app of ' . $this->name() : 'Die App der ' . $this->name());
+        return $this->own('description') ?? $this->string('description', $this->language() === 'en' ? 'The app of ' . $this->name() : 'Die App der ' . $this->name());
     }
 
     /**
@@ -192,13 +212,13 @@ final class KompanieConfig
 
     public function primaryColor(): string
     {
-        $c = $this->data['colors']['primary'] ?? '';
+        $c = $this->own('primary') ?? $this->data['colors']['primary'] ?? '';
         return is_string($c) && preg_match('/^#[0-9a-fA-F]{6}$/', $c) ? $c : '#2f5d8a';
     }
 
     public function accentColor(): string
     {
-        $c = $this->data['colors']['accent'] ?? '';
+        $c = $this->own('accent') ?? $this->data['colors']['accent'] ?? '';
         return is_string($c) && preg_match('/^#[0-9a-fA-F]{6}$/', $c) ? $c : $this->primaryColor();
     }
 
@@ -206,6 +226,12 @@ final class KompanieConfig
     public function toArray(): array
     {
         return $this->data;
+    }
+
+    private function own(string $key): ?string
+    {
+        $value = $this->brandingOverrides !== null ? (($this->brandingOverrides)()[$key] ?? null) : null;
+        return is_string($value) && $value !== '' ? $value : null;
     }
 
     private function string(string $key, string $default): string

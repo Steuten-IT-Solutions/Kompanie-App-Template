@@ -86,6 +86,12 @@ interface Environment
      */
     public function companyLogoUrl(int $id, string $version): string;
 
+    /**
+     * Adresse eines Bildes aus dem eigenen Logo der Installation (Domain\BrandingService): <App>/marke/<Name>?v=<Fassung>.
+     * Für alle erreichbar, auch ohne Anmeldung.
+     */
+    public function brandImageUrl(string $name, string $version): string;
+
     /** Adresse zum Herunterladen der Datensicherung (nur Admins, Domain\BackupDownload): <App>/sicherung. */
     public function backupUrl(): string;
 

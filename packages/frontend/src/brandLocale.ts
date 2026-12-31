@@ -77,6 +77,54 @@ export function ownSections(
   return (lang !== baseLocale() ? pick(cfg?.section_labels_i18n?.[lang]) : undefined) ?? pick(cfg?.section_labels) ?? {};
 }
 
+/** Eigene Angaben der Installation (Einstellungen → Aussehen, /config branding); null = wie im Paket. */
+export interface OwnBranding {
+  name: string;
+  short_name: string;
+  description: string;
+  greeting: string | null;
+  guest_welcome: string | null;
+  /** Begrüßung und Willkommenstext je weiterer Sprache (leer kann als [] kommen) */
+  translations?: Record<string, { greeting?: string; guest_welcome?: string }> | unknown[];
+  theme_color: string;
+  /** Adressen des eigenen Logos; null = das aus dem Paket */
+  logo: string | null;
+  logo_small: string | null;
+}
+
+/**
+ * Legt die eigenen Angaben der Installation über die aus dem Paket. Eine Übersetzung aus dem Paket gehört zum Text aus dem
+ * Paket: Ist der Text ein eigener, gilt sie nicht mehr, nur noch die in der App eingetragene.
+ */
+export function ownBranding(
+  brand: LocalizableBrand & { name: string; shortName: string; themeColor: string },
+  cfg: { branding?: OwnBranding | null } | undefined,
+): void {
+  const own = cfg?.branding;
+  if (!own) return;
+  const changed = {
+    description: own.description !== brand.description,
+    greeting: own.greeting !== null,
+    guestWelcome: own.guest_welcome !== null,
+  };
+  brand.name = own.name;
+  brand.shortName = own.short_name;
+  brand.themeColor = own.theme_color;
+  brand.description = own.description;
+  if (own.greeting !== null) brand.greeting = own.greeting;
+  if (own.guest_welcome !== null) brand.guestWelcome = own.guest_welcome;
+  const added = own.translations && !Array.isArray(own.translations) ? own.translations : {};
+  const translations: Partial<Record<Locale, Translation>> = {};
+  for (const lang of new Set([...Object.keys(brand.translations ?? {}), ...Object.keys(added)]) as Set<Locale>) {
+    const tr = { ...brand.translations?.[lang] };
+    for (const key of ['description', 'greeting', 'guestWelcome'] as const) if (changed[key]) delete tr[key];
+    if (added[lang]?.greeting) tr.greeting = added[lang].greeting;
+    if (added[lang]?.guest_welcome) tr.guestWelcome = added[lang].guest_welcome;
+    translations[lang] = tr;
+  }
+  brand.translations = translations;
+}
+
 /** Ein Name: Eintrag in translations, sonst die übersetzte Vorgabe, sonst der eigene Name, wie er ist. */
 function pick(own: string | undefined, current: string, preset: [string, string] | undefined): string {
   if (own) return own;

@@ -20,6 +20,7 @@ Weißt du nicht, auf welcher Seite etwas steht, gib es oben unter **Einstellunge
 
 - **App**
   - **Bereiche**: welche Bereiche die App für alle hat. Siehe [Bereiche](seite:admin-bereiche).
+  - **Aussehen**: Name, Begrüßung, Farben, Schrift und Logo eurer App (nur in der eigenständigen Version).
   - **Navigation**: welche Bereiche unten in der Leiste stehen und welche in Untermenüs, und die Reihenfolge der Knöpfe der Verwaltung. Siehe [Navigation](seite:admin-navigation).
   - **Impressum und Datenschutz**: Links auf Impressum und Datenschutzerklärung, für alle sichtbar. Siehe [Impressum und Datenschutz](seite:admin-rechtliches).
   - **Sprachen**: ob die App außer Deutsch auch Englisch anbietet. Siehe [Sprachen](seite:admin-sprachen).
