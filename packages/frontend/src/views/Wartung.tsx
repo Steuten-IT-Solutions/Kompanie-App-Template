@@ -60,10 +60,11 @@ function StatusCard({ status }: { status: AdminStatus }) {
         {status.items.map((i) => (
           <li key={i.key} className={`status-item status-${i.level}`}>
             <span className="status-dot" role="img" aria-label={LEVEL_TEXT[i.level]} />
-            <span>
+            <span className="status-text">
               <strong>{i.label}</strong>
-              {/* Erklärungen stehen im Handbuch (Issue #343); in der App nur, was bei einem Problem zu tun ist */}
-              {(i.level === 'warn' || i.level === 'error') && (
+              {/* Erklärungen stehen im Handbuch (Issue #343); in der App nur, was bei einem Problem zu tun ist.
+                  Ausnahme Hintergrundaufgaben: Der Text nennt die Adresse für den Cronjob und ob er läuft. */}
+              {(i.level === 'warn' || i.level === 'error' || i.key === 'cron') && (
                 <>
                   <br />
                   <span className="small">
