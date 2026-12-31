@@ -1106,6 +1106,19 @@ try {
     @unlink($badge);
     $c->ok((int) $kernel->db()->scalar('SELECT COUNT(*) FROM {sessions}') === 0, 'Nach dem Import müssen sich alle neu anmelden');
     $c->ok($kernel->users()->verifyPassword($anna, 'anna-passwort'), 'Passwörter bleiben erhalten');
+    // Eigenes Logo: bleibt, wenn die Sicherung kein eigenes Aussehen kennt; sonst gilt das aus der Sicherung.
+    $brandImage = static fn (): ?string => $kernel->db()->scalar("SELECT data FROM {brand_images} WHERE name = 'logo'") ?: null;
+    $kernel->db()->insert('brand_images', ['name' => 'logo', 'data' => 'hier', 'updated_at' => '2031-01-01 00:00:00']);
+    $c->ok(!isset($export['settings']['branding']), 'Sicherung ohne eigenes Aussehen');
+    $backup->import((string) json_encode($export));
+    $c->ok($brandImage() === 'hier', 'Sicherung ohne eigenes Aussehen: eingestelltes Logo bleibt');
+    $branded = $export;
+    $branded['settings']['branding'] = ['name' => 'Aus der Sicherung'];
+    $branded['tables']['brand_images'] = [['name' => 'logo', 'data' => 'dort', 'updated_at' => '2031-01-01 00:00:00']];
+    $backup->import((string) json_encode($branded));
+    $c->ok($brandImage() === 'dort' && ($kernel->app()->settings->fresh('branding')['name'] ?? '') === 'Aus der Sicherung', 'Sicherung mit eigenem Aussehen ersetzt das eingestellte');
+    $kernel->app()->settings->delete('branding');
+    $kernel->db()->execute('DELETE FROM {brand_images}');
     // Push-Abos gehören zur App unter einer Adresse: Eine Sicherung einer anderen Adresse (Produktiv-App in eine
     // Test-Installation) bringt weder Abos noch Schlüssel mit und entfernt die bisherigen Abos.
     $c->ok(($export['appUrl'] ?? '') === $kernel->app()->env->appUrl(), 'Sicherung nennt die Adresse der App');
