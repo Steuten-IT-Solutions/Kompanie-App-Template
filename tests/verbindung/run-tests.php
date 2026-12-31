@@ -250,8 +250,7 @@ $c->ok($install() === 'ok|9.9.9', 'Richtig signiertes Paket eingespielt');
 $c->ok($wp('echo KompanieVerbindung\Link::call("ping", [])["version"] ?? "";') !== '' && $offered() === '-', 'Das neue Plugin ist verbunden und aktuell');
 
 $c->section('Zustand der App, Anfragen-Protokoll, KI-Assistenten');
-// OAuth braucht Adressen ohne ?r=…; diese Prüfungen rufen die API trotzdem über index.php auf. Schon hier,
-// weil PHP geänderte Dateien (Opcache) erst nach zwei Sekunden bemerkt.
+// OAuth braucht Adressen ohne ?r=…; diese Prüfungen rufen die API trotzdem über index.php auf.
 $config = Config::load($kernel->dataDir());
 Config::write($kernel->dataDir(), ['url_mode' => 'rewrite'] + $config->toArray());
 $versions = $anna->api('GET', '/admin/status')[1]['versions']['wordpress'] ?? [];

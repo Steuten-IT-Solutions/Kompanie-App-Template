@@ -38,8 +38,10 @@ wp core install --url="$WP_URL" --title="Musterkompanie" --admin_user=admin --ad
 wp option update home "$WP_URL" --quiet
 wp option update siteurl "$WP_URL" --quiet
 
+# Ohne Wartezeit des Opcache: Er bemerkt geänderte Dateien (config.php, eingespieltes Plugin) sonst erst nach zwei bis drei
+# Sekunden, und auf einem schnellen Rechner sind die Tests früher dort.
 serve() { # serve <port> <docroot> <router>
-  PHP_CLI_SERVER_WORKERS=4 php -S "localhost:$1" -t "$2" "$3" > "$T/server-$1.log" 2>&1 &
+  PHP_CLI_SERVER_WORKERS=4 php -d opcache.revalidate_freq=0 -S "localhost:$1" -t "$2" "$3" > "$T/server-$1.log" 2>&1 &
   SERVERS+=($!)
   for _ in $(seq 1 60); do
     curl -s -o /dev/null "http://localhost:$1/" && kill -0 "${SERVERS[-1]}" 2>/dev/null && return
