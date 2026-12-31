@@ -14,6 +14,11 @@
   gap: 10px;
   align-items: flex-start;
 }
+/* Die Cron-Adresse hat keine Leerzeichen und muss am Handy trotzdem umbrechen */
+.status-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .status-dot {
   flex: none;
   width: 12px;
