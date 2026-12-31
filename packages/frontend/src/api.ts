@@ -66,6 +66,7 @@ import type {
   SiteLink,
   Branding,
   BrandingInput,
+  BrandingPresets,
   UpdateStatus,
   UpdateUploadInfo,
 } from './api/betrieb';
@@ -1534,6 +1535,12 @@ export const api = {
   saveBranding: (input: BrandingInput) => request<Branding>('PUT', '/admin/branding', input),
   setBrandLogo: (images: Record<string, string>) => request<Branding>('PUT', '/admin/branding/logo', { images }),
   removeBrandLogo: () => request<Branding>('DELETE', '/admin/branding/logo'),
+  brandingPresets: () => request<BrandingPresets>('GET', '/admin/branding/presets'),
+  createBrandingPreset: (name: string) => request<BrandingPresets>('POST', '/admin/branding/presets', { name }),
+  renameBrandingPreset: (id: number, name: string) => request<BrandingPresets>('PATCH', `/admin/branding/presets/${id}`, { name }),
+  overwriteBrandingPreset: (id: number) => request<BrandingPresets>('PUT', `/admin/branding/presets/${id}`),
+  deleteBrandingPreset: (id: number) => request<BrandingPresets>('DELETE', `/admin/branding/presets/${id}`),
+  applyBrandingPreset: (id: number) => request<Branding>('POST', `/admin/branding/presets/${id}/apply`),
   /** Anmeldung eines KI-Assistenten: Anfrage zeigen und zustimmen bzw. ablehnen; Antwort ist die Rücksprung-Adresse. */
   oauthRequest: (key: string) => request<OAuthRequest>('GET', `/oauth/requests/${encodeURIComponent(key)}`),
   decideOAuthRequest: (key: string, approve: boolean, scope?: 'read' | 'write', areas?: string[]) =>

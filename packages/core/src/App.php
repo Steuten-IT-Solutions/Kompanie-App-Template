@@ -22,6 +22,7 @@ use KompanieApp\Core\Domain\PersonalDataExport;
 use KompanieApp\Core\Domain\ReportService;
 use KompanieApp\Core\Domain\BirthdayService;
 use KompanieApp\Core\Domain\BoardMailService;
+use KompanieApp\Core\Domain\BrandingPresetService;
 use KompanieApp\Core\Domain\BrandingService;
 use KompanieApp\Core\Domain\NotificationMailService;
 use KompanieApp\Core\Domain\BoardService;
@@ -1152,6 +1153,12 @@ final class App
     public function branding(): BrandingService
     {
         return $this->service(BrandingService::class, fn () => new BrandingService($this));
+    }
+
+    /** Gespeicherte Varianten des Aussehens */
+    public function brandingPresets(): BrandingPresetService
+    {
+        return $this->service(BrandingPresetService::class, fn () => new BrandingPresetService($this));
     }
 
     public function navigation(): NavigationService

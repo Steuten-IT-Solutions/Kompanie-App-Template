@@ -17,6 +17,10 @@ Freigabe durch uns.
   stehen in der Datenbank der Installation und gehören zur Sicherung.
 - Angaben der Installation gehen vor denen aus dem Paket (`kompanie.json`). Was nicht eingetragen ist, gilt weiter wie im
   Paket. Ein Update ändert eigene Angaben nie.
+- Die dunkle Darstellung berechnet die App aus den hellen Farben. Der Admin kann sie stattdessen selbst festlegen, dann immer
+  alle fünf Grundfarben (Haupt-, Akzent-, Hintergrundfarbe, Karten, Schrift).
+- Das ganze Aussehen lässt sich als Variante speichern und wieder auswählen. Eine Variante hält nur eigene Angaben fest; was
+  darin fehlt, kommt auch später aus dem Paket.
 - Das gilt nur für die eigenständige Version. Im bisherigen WordPress-Plugin bleibt es bei `kompanie.json`.
 - Der Kern bleibt neutral: ADR 0002 gilt weiter, bis auf den Satz, dass Branding nur aus dem Repo der Kompanie kommt.
 - Farben, mit denen Text nicht lesbar wäre, lehnt der Server ab, wie der Build.

@@ -2964,6 +2964,41 @@ WHERE title IS NULL",
 )',
                 ],
             ],
+            // Gespeicherte Varianten des Aussehens (Domain\BrandingPresetService): data ist die Einstellung „branding“ als
+            // JSON, die Bilder dazu wie in brand_images.
+            99 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {brand_presets} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  name varchar(60) NOT NULL,
+  data text NOT NULL,
+  created_at datetime NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY  (id)
+) {options}',
+                    'CREATE TABLE IF NOT EXISTS {brand_preset_images} (
+  preset_id bigint(20) unsigned NOT NULL,
+  name varchar(40) NOT NULL,
+  data mediumtext NOT NULL,
+  PRIMARY KEY  (preset_id,name)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {brand_presets} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  data TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+)',
+                    'CREATE TABLE IF NOT EXISTS {brand_preset_images} (
+  preset_id INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  data TEXT NOT NULL,
+  PRIMARY KEY (preset_id, name)
+)',
+                ],
+            ],
         ];
     }
 

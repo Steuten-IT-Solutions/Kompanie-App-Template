@@ -26,6 +26,8 @@ final class BrandingService
     /** Freie Texte: Feld => Höchstlänge (wie config/kompanie.schema.json) */
     private const TEXTS = ['name' => 80, 'short_name' => 30, 'description' => 200, 'greeting' => 100, 'guest_welcome' => 300];
     private const COLORS = ['primary', 'accent', 'background'];
+    /** Eigene Farben für die dunkle Darstellung: alle oder keine (dann berechnet) */
+    private const DARK_COLORS = ['primary', 'accent', 'background', 'card', 'text'];
     /** Texte, die es je weiterer Sprache gibt */
     private const TRANSLATED = ['greeting', 'guest_welcome'];
 
@@ -48,7 +50,7 @@ final class BrandingService
     /**
      * Eigene Angaben der Installation, ohne die nicht gesetzten. Nur in der eigenständigen Version.
      *
-     * @return array{name?: string, short_name?: string, description?: string, greeting?: string, guest_welcome?: string, primary?: string, accent?: string, background?: string, font?: string, images?: string, translations?: array<string, array<string, string>>}
+     * @return array{name?: string, short_name?: string, description?: string, greeting?: string, guest_welcome?: string, primary?: string, accent?: string, background?: string, font?: string, dark?: array{primary: string, accent: string, background: string, card: string, text: string}, images?: string, translations?: array<string, array<string, string>>}
      */
     public function own(): array
     {
@@ -56,10 +58,17 @@ final class BrandingService
             return [];
         }
         $stored = $this->app->settings->get(self::SETTING);
-        if (!is_array($stored)) {
-            return [];
-        }
-        // Auch aus einer Sicherung nur, was gültig ist: Die Werte stehen in der App-Seite.
+        return is_array($stored) ? self::valid($stored) : [];
+    }
+
+    /**
+     * Auch aus einer Sicherung oder einer gespeicherten Variante nur, was gültig ist: Die Werte stehen in der App-Seite.
+     *
+     * @param array<array-key, mixed> $stored
+     * @return array{name?: string, short_name?: string, description?: string, greeting?: string, guest_welcome?: string, primary?: string, accent?: string, background?: string, font?: string, dark?: array{primary: string, accent: string, background: string, card: string, text: string}, images?: string, translations?: array<string, array<string, string>>}
+     */
+    public static function valid(array $stored): array
+    {
         $out = [];
         foreach (array_keys(self::TEXTS) as $key) {
             if (is_string($stored[$key] ?? null) && $stored[$key] !== '') {
@@ -73,6 +82,10 @@ final class BrandingService
         }
         if (is_string($stored['font'] ?? null) && isset(Theme::FONTS[$stored['font']])) {
             $out['font'] = $stored['font'];
+        }
+        $dark = self::dark($stored['dark'] ?? null);
+        if ($dark !== null) {
+            $out['dark'] = $dark;
         }
         if (is_string($stored['images'] ?? null) && preg_match('/^[0-9a-f]{16}$/D', $stored['images']) === 1) {
             $out['images'] = $stored['images'];
@@ -106,6 +119,7 @@ final class BrandingService
         return [
             'values' => $values,
             'defaults' => $defaults,
+            'dark' => $own['dark'] ?? null,
             'translations' => self::jsonObject($own['translations'] ?? []),
             'fonts' => array_keys(Theme::FONTS),
             'logo' => ['own' => isset($own['images']), 'version' => $own['images'] ?? null, 'url' => $this->imageUrl('logo'), 'icon_url' => $this->imageUrl('icon-192')],
@@ -114,7 +128,7 @@ final class BrandingService
 
     /**
      * Speichert Name, Texte, Farben und Schrift. Was leer (null) oder wie im Paket ist, zählt als nicht gesetzt; Felder, die
-     * fehlen, bleiben unverändert.
+     * fehlen, bleiben unverändert. dark: eigene Farben für die dunkle Darstellung, immer alle; null = berechnet.
      *
      * @param array<string, mixed> $body
      * @return array<string, mixed>
@@ -154,6 +168,13 @@ final class BrandingService
             if ($font !== $defaults['font']) {
                 $next['font'] = $font;
             }
+        }
+        $dark = array_key_exists('dark', $body) ? self::dark($body['dark']) : ($before['dark'] ?? null);
+        if ($dark === null && ($body['dark'] ?? null) !== null) {
+            throw ApiError::invalid(I18n::t('Bitte eine Farbe in der Form #1a2b3c angeben.'));
+        }
+        if ($dark !== null) {
+            $next['dark'] = $dark;
         }
         $translations = $this->translations($body, $before['translations'] ?? []);
         if ($translations !== []) {
@@ -202,6 +223,23 @@ final class BrandingService
         $this->store($own);
         $this->repository()->replace([], $this->app->time()->nowUtc());
         return $this->describe();
+    }
+
+    /**
+     * Alle eigenen Angaben auf einmal ersetzen (gespeicherte Variante, BrandingPresetService). Die Bilder dazu legt der
+     * Aufrufer ab.
+     *
+     * @param array<string, mixed> $own aus valid()
+     */
+    public function replaceOwn(array $own): void
+    {
+        $this->requireAvailable();
+        // Die Farben im Paket können sich seit dem Speichern der Variante geändert haben
+        $errors = Theme::derive($this->colors($own))['errors'];
+        if ($errors !== []) {
+            throw ApiError::invalid(implode(' ', $errors));
+        }
+        $this->store($own);
     }
 
     /** Adresse eines Bildes; null, solange das Logo aus dem Paket gilt. */
@@ -294,7 +332,7 @@ final class BrandingService
     /** @param array<string, mixed> $own */
     private function css(array $own): string
     {
-        $css = array_intersect_key($own, array_flip(self::COLORS)) !== [] ? Theme::css(Theme::derive($this->colors($own))) : '';
+        $css = array_intersect_key($own, array_flip([...self::COLORS, 'dark'])) !== [] ? Theme::css(Theme::derive($this->colors($own))) : '';
         $vars = isset($own['font']) ? '--font-head:' . Theme::FONTS[$own['font']] . ';' : '';
         if (isset($own['images'])) {
             // Adresse der eigenen Seite; Zeichen, die die Angabe beenden könnten, kommen darin nur kodiert vor
@@ -307,13 +345,13 @@ final class BrandingService
      * Farben, die gelten: eigene vor denen aus dem Paket.
      *
      * @param array<string, mixed>|null $own
-     * @return array{primary: string, accent: ?string, background: ?string}
+     * @return array{primary: string, accent: ?string, background: ?string, dark: array{primary: string, accent: string, background: string, card: string, text: string}|null}
      */
     private function colors(?array $own = null): array
     {
         $own ??= $this->own();
         $defaults = $this->defaults();
-        return ['primary' => $own['primary'] ?? $defaults['primary'], 'accent' => $own['accent'] ?? $defaults['accent'], 'background' => $own['background'] ?? $defaults['background']];
+        return ['primary' => $own['primary'] ?? $defaults['primary'], 'accent' => $own['accent'] ?? $defaults['accent'], 'background' => $own['background'] ?? $defaults['background'], 'dark' => self::dark($own['dark'] ?? null)];
     }
 
     /**
@@ -339,6 +377,20 @@ final class BrandingService
             'background' => $color('background'),
             'font' => isset(Theme::FONTS[$text('font', '')]) ? $data['font'] : 'System',
         ];
+    }
+
+    /** @return array{primary: string, accent: string, background: string, card: string, text: string}|null null, wenn eine Farbe fehlt oder ungültig ist */
+    private static function dark(mixed $colors): ?array
+    {
+        $out = [];
+        foreach (self::DARK_COLORS as $key) {
+            $value = is_array($colors) ? $colors[$key] ?? null : null;
+            if (!Theme::isColor($value)) {
+                return null;
+            }
+            $out[$key] = strtolower($value);
+        }
+        return $out;
     }
 
     private function clean(mixed $value, string $key, int $max): string
@@ -397,7 +449,7 @@ final class BrandingService
         }
     }
 
-    private function requireAvailable(): void
+    public function requireAvailable(): void
     {
         if (!$this->app->ownBranding) {
             throw ApiError::notFound(I18n::t('Das Aussehen lässt sich nur in der eigenständigen Version einstellen.'));

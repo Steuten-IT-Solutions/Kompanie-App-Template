@@ -32,7 +32,9 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 - **Name, Farben und Logo selbst ändern**: In der eigenständigen Version legst du unter
   [Einstellungen → Aussehen](app:einstellungen/aussehen) fest, wie eure App heißt und aussieht: Name, Begrüßung, Willkommenstext,
   Farben, Schrift für Überschriften und Logo. Eine Vorschau zeigt das Ergebnis hell und dunkel, die App-Symbole entstehen aus dem
-  Logo von selbst. Solange du nichts einträgst, bleibt alles wie bisher.
+  Logo von selbst. Die Farben der dunklen Darstellung berechnet die App, oder du legst sie selbst fest. Das ganze Aussehen lässt
+  sich als Variante speichern und später wieder auswählen, z. B. für ein Jubiläum. Solange du nichts einträgst, bleibt alles wie
+  bisher.
 
 ### Behoben
 

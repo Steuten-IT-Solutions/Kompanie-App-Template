@@ -289,9 +289,8 @@ final class Subjects
             'POST /admin/wordpress/code' => $this->event('Einstellungen', 'Code zum Verbinden mit WordPress', 'create'),
             'DELETE /admin/wordpress' => $this->settings('Verbindung mit WordPress', '/admin/wordpress'),
             'PUT /admin/test-system' => $this->settings('Testsystem', '/admin/test-system'),
-            'PUT /admin/branding' => $this->settings('Aussehen', '/admin/branding', [], static fn (array $data): array => [
-                'Texte in weiteren Sprachen' => is_array($data['translations'] ?? null) ? json_encode($data['translations'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null,
-            ]),
+            'PUT /admin/branding' => $this->settings('Aussehen', '/admin/branding', [], self::brandingFields(...)),
+            'POST /admin/branding/presets/{id}/apply' => $this->settings('Aussehen', '/admin/branding', [], self::brandingFields(...)),
             'PUT /admin/branding/logo' => $this->settings('Logo der App', '/admin/branding'),
             'DELETE /admin/branding/logo' => $this->settings('Logo der App', '/admin/branding'),
             'PUT /admin/ai-access' => $this->value('Einstellungen', 'Zugang für KI-Assistenten', fn (): bool => $this->app->accessTokens()->enabled()),
@@ -434,6 +433,9 @@ final class Subjects
             return mb_strlen($text) > 60 ? mb_substr($text, 0, 60) . ' …' : $text;
         }, ['status' => 'Status', 'reason' => 'Begründung'], subject: 'user_id');
 
+        // Prüfsumme der Angaben: Das Protokoll sagt, dass sich die Variante geändert hat, der Inhalt steht im Eintrag „Aussehen“
+        $brandPresets = $this->spec('Variante des Aussehens', 'brand_presets', 'name', ['name' => 'Bezeichnung', 'data' => ['Inhalt', 'secret']]);
+
         $map = [];
         // Einträge mit Anlegen (POST), Ändern (PATCH bzw. PUT) und Löschen; null = die Route gibt es nicht
         foreach ([
@@ -464,6 +466,7 @@ final class Subjects
             [$photos, 'POST /admin/gallery/albums/{id}/photos', 'PATCH /gallery/photos/{id}', 'DELETE /admin/gallery/photos/{id}'],
             [$albums, 'POST /admin/gallery/albums', 'PATCH /admin/gallery/albums/{id}', 'DELETE /admin/gallery/albums/{id}'],
             [$mailings, 'POST /mails', null, null],
+            [$brandPresets, 'POST /admin/branding/presets', 'PATCH /admin/branding/presets/{id}', 'DELETE /admin/branding/presets/{id}'],
         ] as [$spec, $create, $update, $delete]) {
             $map[$create] = $this->table($spec, static fn (): array => [], true);
             foreach ([$update, $delete] as $key) {
@@ -475,6 +478,7 @@ final class Subjects
         // Weitere Änderungen an einem Eintrag (Adresse mit seiner ID)
         foreach ([
             'POST /ranks/{id}/badge' => $ranks, 'DELETE /ranks/{id}/badge' => $ranks,
+            'PUT /admin/branding/presets/{id}' => $brandPresets,
             'POST /sponsors/{id}/logo' => $sponsors, 'DELETE /sponsors/{id}/logo' => $sponsors,
             'POST /companies/{id}/logo' => $companies, 'DELETE /companies/{id}/logo' => $companies, 'PUT /companies/{id}/members' => $companies,
             'POST /documents/{id}/file' => $documents,
@@ -1018,6 +1022,25 @@ final class Subjects
     }
 
     /**
+     * Aussehen: Texte in weiteren Sprachen als ein Feld, Farben der dunklen Darstellung nur, wenn sie selbst gewählt sind.
+     *
+     * @param array<string, mixed> $data Antwort von GET /admin/branding
+     * @return array<string, string|null>
+     */
+    private static function brandingFields(array $data): array
+    {
+        $dark = is_array($data['dark'] ?? null) ? $data['dark'] : [];
+        return [
+            'Texte in weiteren Sprachen' => is_array($data['translations'] ?? null) ? (string) json_encode($data['translations'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null,
+            'Dunkle Darstellung: Hauptfarbe' => $dark['primary'] ?? null,
+            'Dunkle Darstellung: Akzentfarbe' => $dark['accent'] ?? null,
+            'Dunkle Darstellung: Hintergrundfarbe' => $dark['background'] ?? null,
+            'Dunkle Darstellung: Karten' => $dark['card'] ?? null,
+            'Dunkle Darstellung: Schrift' => $dark['text'] ?? null,
+        ];
+    }
+
+    /**
      * Schlüssel der GET-Routen der Einstellungen, die nicht ins Protokoll kommen (Zustand, Zähler, Hinweise, feste Listen
      * oder als Geheimnis erfasst). Ein Test prüft, dass jeder andere Schlüssel einen Anzeigenamen hat.
      *
@@ -1027,7 +1050,7 @@ final class Subjects
     {
         return [
             // Vorgaben aus dem Paket und Auswahl; Übersetzungen stehen als ein Feld im Eintrag, Adressen folgen aus der Fassung
-            '/admin/branding' => ['defaults.', 'fonts', 'translations', 'translations.', 'logo.url', 'logo.icon_url'],
+            '/admin/branding' => ['defaults.', 'dark', 'dark.', 'fonts', 'translations', 'translations.', 'logo.url', 'logo.icon_url'],
             '/admin/settings' => [
                 'google.redirect_uri', 'google.client_secret_set', 'google.last_result', 'google.calendar_access', 'google.write_access',
                 'calendar.connection_needs_calendar_access', 'calendar.ics_url_set', 'calendar.google_api_key_set', 'gallery.configured',

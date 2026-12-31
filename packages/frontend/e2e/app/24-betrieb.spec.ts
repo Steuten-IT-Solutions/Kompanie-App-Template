@@ -321,3 +321,68 @@ test('Aussehen: eigener Name, eigene Farben und eigenes Logo gelten sofort, dana
   await expect(page).toHaveTitle(/Musterkompanie Beispielstadt$/);
   expect(await page.evaluate(() => (window as { KOMPANIE_CONFIG?: { branding?: unknown } }).KOMPANIE_CONFIG?.branding)).toBeNull();
 });
+
+test('Aussehen: eigene dunkle Farben, Varianten speichern und wieder auswählen', async ({ page }) => {
+  test.skip(!STANDALONE, 'nur in der eigenständigen Version');
+  await login(page, 'admin', ADMIN_PASSWORD);
+  await page.goto('/app/#/einstellungen/aussehen');
+  const form = page.locator('#einstellungen-aussehen');
+  const presets = page.locator('#einstellungen-varianten');
+  const variable = (name: string) => page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);
+
+  // Das mitgelieferte Aussehen als erste Variante
+  await presets.getByRole('button', { name: 'Jetziges Aussehen speichern' }).click();
+  await askOk(page, 'Alltag');
+  await expect(presets.locator('.brand-preset')).toContainText('Ausgewählt');
+
+  // Dunkle Farben: beginnen mit den berechneten, unlesbare lehnt die Seite ab
+  await form.getByLabel('Farben selbst festlegen').check();
+  await expect(presets.getByRole('button', { name: 'Jetziges Aussehen speichern' })).toBeDisabled();
+  await form.getByLabel('Hintergrundfarbe (dunkel)', { exact: true }).fill('#ffffff');
+  await expect(form.getByRole('alert')).toContainText('Text nicht lesbar');
+  await expect(form.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+  await form.getByLabel('Hintergrundfarbe (dunkel)', { exact: true }).fill('#101418');
+  await form.getByLabel('Hauptfarbe (dunkel)', { exact: true }).fill('#403060');
+  await form.locator('#einstellungen-dunkel').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await shot(page, '33-aussehen-dunkle-farben');
+  await form.getByLabel('Name der Kompanie').fill('Verein im Festjahr');
+  await Promise.all([page.waitForEvent('load'), form.getByRole('button', { name: 'Speichern' }).click()]);
+  await expect(page).toHaveTitle(/Verein im Festjahr$/);
+  const light = await variable('--primary');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  expect(await variable('--primary')).toBe('#403060');
+  expect(await variable('--bg')).toBe('#101418');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#403060');
+  await presets.scrollIntoViewIfNeeded();
+  await shot(page, '33-aussehen-dunkel');
+  await page.emulateMedia({ colorScheme: 'light' });
+  expect(await variable('--primary')).toBe(light);
+
+  // Als zweite Variante speichern, zur ersten wechseln und zurück
+  await presets.getByRole('button', { name: 'Jetziges Aussehen speichern' }).click();
+  await askOk(page, 'Festjahr');
+  const row = (name: string) => presets.locator('.brand-preset').filter({ hasText: name });
+  await expect(row('Festjahr')).toContainText('Ausgewählt');
+  await expect(row('Alltag')).not.toContainText('Ausgewählt');
+  await presets.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await shot(page, '33-aussehen-varianten');
+  await row('Alltag').getByRole('button', { name: '„Alltag“ auswählen' }).click();
+  await Promise.all([page.waitForEvent('load'), askOk(page)]);
+  await expect(page).toHaveTitle(/Musterkompanie Beispielstadt$/);
+  await expect(form.getByLabel('Farben selbst festlegen')).not.toBeChecked();
+  await row('Festjahr').getByRole('button', { name: '„Festjahr“ auswählen' }).click();
+  await Promise.all([page.waitForEvent('load'), askOk(page)]);
+  await expect(page).toHaveTitle(/Verein im Festjahr$/);
+  await expect(form.getByLabel('Hauptfarbe (dunkel)', { exact: true })).toHaveValue('#403060');
+
+  // Aufräumen: mitgeliefertes Aussehen, keine Varianten
+  await row('Alltag').getByRole('button', { name: '„Alltag“ auswählen' }).click();
+  await Promise.all([page.waitForEvent('load'), askOk(page)]);
+  for (const name of ['Festjahr', 'Alltag']) {
+    await row(name)
+      .getByRole('button', { name: `„${name}“ löschen` })
+      .click();
+    await askOk(page);
+    await expect(row(name)).toHaveCount(0);
+  }
+});

@@ -27,6 +27,11 @@ const cases = [
   { primary: '#2e6b3f', background: '#c8c8c8' },
   { primary: '#355c7d', accent: '#f8b195', background: '#e8e0d0' },
   { primary: '#2e6b3f', background: '#222222' },
+  // Eigene Farben für die dunkle Darstellung
+  { primary: '#2e6b3f', dark: { primary: '#1F4D2E', accent: '#e0b050', background: '#0d1210', card: '#18211c', text: '#f0f0ea' } },
+  { primary: '#2e6b3f', dark: { primary: '#ffe600', accent: '#000080', background: '#000000', card: '#6b6b6b', text: '#ffffff' } },
+  { primary: '#2e6b3f', dark: { primary: '#888888', accent: '#888888', background: '#ffffff', card: '#101010', text: '#222222' } },
+  { primary: '#2e6b3f', dark: { primary: '#101010', accent: '#ff0000', background: '#101010', card: '#1c1c1c', text: '#444444' } },
 ];
 export const fixtures = cases.map((colors) => {
   const { light, dark, errors } = deriveTheme(colors);
