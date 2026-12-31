@@ -33,6 +33,7 @@ const GROUP_TITLES: Record<(typeof GROUPS)[number], string> = {
 
 export const PAGES = [
   { id: 'bereiche', group: 'App', title: t('Bereiche') },
+  { id: 'aussehen', group: 'App', title: t('Aussehen') },
   { id: 'navigation', group: 'App', title: t('Navigation') },
   { id: 'rechtliches', group: 'App', title: t('Impressum und Datenschutz') },
   { id: 'sprachen', group: 'App', title: t('Sprachen') },
@@ -61,9 +62,12 @@ export const MOVED: Record<string, string> = { zugang: 'rollen', geburtstage: 'k
 /** Nur die Webseite gebucht: Diese Seiten betreffen die App und fehlen in der Übersicht. */
 const APP_ONLY: string[] = ['navigation', 'wordpress', 'kalender'];
 
+/** Nur in der eigenständigen Version: Als WordPress-Plugin kann die App das nicht. */
+const STANDALONE_ONLY: string[] = ['aussehen', 'wordpress', 'testsystem'];
+
 /**
  * Übersicht (Issue #348): Kacheln, nach Gruppen geordnet; Neuigkeiten nur, wenn der Server die Quelle einstellen lässt
- * (ältere WordPress-Server nicht), Nutzung nur mit dem Recht, WordPress und Testsystem nur in der eigenständigen Version.
+ * (ältere WordPress-Server nicht), Nutzung nur mit dem Recht, STANDALONE_ONLY nur in der eigenständigen Version.
  */
 export function Overview() {
   // Erst nach dem Laden zeigen (beim nächsten Öffnen sofort aus dem Speicher): Sonst rückt „Neuigkeiten“ nachträglich
@@ -75,7 +79,7 @@ export function Overview() {
     (p) =>
       (p.id !== 'news' || !!data?.news) &&
       (p.id !== 'nutzung' || can('view_activity')) &&
-      ((p.id !== 'wordpress' && p.id !== 'testsystem') || config?.variant === 'standalone') &&
+      (!STANDALONE_ONLY.includes(p.id) || config?.variant === 'standalone') &&
       !(config?.websiteOnly && APP_ONLY.includes(p.id)),
   );
   usePrefetchMenu(

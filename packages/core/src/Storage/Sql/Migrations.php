@@ -2946,6 +2946,24 @@ WHERE title IS NULL",
 )',
                 ],
             ],
+            // Eigenes Logo der Installation und die App-Symbole daraus (Domain\BrandingService), PNG als Base64.
+            98 => [
+                'mysql' => [
+                    'CREATE TABLE IF NOT EXISTS {brand_images} (
+  name varchar(40) NOT NULL,
+  data mediumtext NOT NULL,
+  updated_at datetime NOT NULL,
+  PRIMARY KEY  (name)
+) {options}',
+                ],
+                'sqlite' => [
+                    'CREATE TABLE IF NOT EXISTS {brand_images} (
+  name TEXT PRIMARY KEY,
+  data TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+)',
+                ],
+            ],
         ];
     }
 

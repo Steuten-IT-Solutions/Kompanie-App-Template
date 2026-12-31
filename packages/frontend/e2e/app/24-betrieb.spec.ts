@@ -245,3 +245,79 @@ test('Testsystem: Schalter mit Rückfrage, Hinweis auf jeder Seite und gekennzei
   await expect(note).toHaveCount(0);
   await expect(toggle).not.toBeChecked();
 });
+
+test('Aussehen: eigener Name, eigene Farben und eigenes Logo gelten sofort, danach wieder wie im Paket', async ({ page }) => {
+  test.skip(!STANDALONE, 'nur in der eigenständigen Version');
+  await login(page, 'admin', ADMIN_PASSWORD);
+  await page.goto('/app/#/einstellungen/aussehen');
+  const form = page.locator('#einstellungen-aussehen');
+
+  // Name, Begrüßung und Farbe: nach dem Speichern lädt die App neu
+  await form.getByLabel('Name der Kompanie').fill('Verein Neuland');
+  await form
+    .getByLabel(/^Begrüßung/)
+    .first()
+    .fill('Servus');
+  await form.getByLabel('Hauptfarbe').fill('#7a1f5c');
+  await form.getByLabel('Schrift für Überschriften').selectOption('Oswald');
+  await expect(form.locator('.brand-preview-head').first()).toContainText('Verein Neuland');
+  await expect(form.locator('.brand-preview-head').first()).toHaveCSS('border-bottom-width', '3px');
+  await form.getByRole('button', { name: 'Speichern' }).click();
+  await expect(form.getByRole('alert')).toContainText('In der Begrüßung muss {name} stehen');
+  await form
+    .getByLabel(/^Begrüßung/)
+    .first()
+    .fill('Servus, {name}');
+  await Promise.all([page.waitForEvent('load'), form.getByRole('button', { name: 'Speichern' }).click()]);
+  await expect(page.locator('.topbar-sub')).toContainText('Servus, ');
+  await expect(page).toHaveTitle(/Verein Neuland$/);
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#7a1f5c');
+  const primary = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--primary').trim());
+  expect(await primary()).toBe('#7a1f5c');
+  await expect(page.locator('.topbar-title')).toHaveCSS('font-family', /Oswald/);
+
+  // Logo als SVG ohne feste Größe: Vorschau der Symbole, danach in Kopfzeile, Tab und Manifest
+  const logo = page.locator('#einstellungen-logo');
+  await logo.locator('input[type=file]').setInputFiles({
+    name: 'logo.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 40"><path d="M0 0H30V25A15 15 0 0 1 0 25Z" fill="#7a1f5c"/></svg>',
+    ),
+  });
+  await expect(logo.getByText('App-Symbol', { exact: true })).toBeVisible();
+  await logo.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await shot(page, '33-aussehen');
+  await Promise.all([page.waitForEvent('load'), logo.getByRole('button', { name: 'Logo übernehmen' }).click()]);
+  await expect(page.locator('.topbar .logo')).toHaveAttribute('src', /marke\/logo-small/);
+  await expect.poll(() => page.locator('.topbar .logo').evaluate((img: HTMLImageElement) => img.naturalHeight)).toBe(144);
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', /marke\/favicon-32/);
+  const icon = await page.evaluate(async () => {
+    const manifest = await (await fetch(document.querySelector<HTMLLinkElement>('link[rel="manifest"]')!.href)).json();
+    const img = new Image();
+    img.src = manifest.icons[0].src;
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = img.naturalWidth;
+    const ctx = canvas.getContext('2d')!;
+    ctx.drawImage(img, 0, 0);
+    const at = (x: number, y: number) => [...ctx.getImageData(x, y, 1, 1).data];
+    return { name: manifest.name, size: img.naturalWidth, corner: at(2, 2), middle: at(96, 96) };
+  });
+  expect(icon).toEqual({ name: 'Verein Neuland', size: 192, corner: [255, 255, 255, 255], middle: [122, 31, 92, 255] });
+
+  // Zurück: Logo entfernen, Felder leeren
+  await logo.getByRole('button', { name: 'Eigenes Logo entfernen' }).click();
+  await Promise.all([page.waitForEvent('load'), askOk(page)]);
+  await expect(page.locator('.topbar .logo')).not.toHaveAttribute('src', /marke/);
+  await form.getByLabel('Name der Kompanie').fill('');
+  await form
+    .getByLabel(/^Begrüßung/)
+    .first()
+    .fill('');
+  await form.getByRole('button', { name: 'Hauptfarbe zurücksetzen' }).click();
+  await form.getByLabel('Schrift für Überschriften').selectOption({ label: 'Schrift des Geräts' });
+  await Promise.all([page.waitForEvent('load'), form.getByRole('button', { name: 'Speichern' }).click()]);
+  await expect(page).toHaveTitle(/Musterkompanie Beispielstadt$/);
+  expect(await page.evaluate(() => (window as { KOMPANIE_CONFIG?: { branding?: unknown } }).KOMPANIE_CONFIG?.branding)).toBeNull();
+});

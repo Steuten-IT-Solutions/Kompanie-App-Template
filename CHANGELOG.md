@@ -27,6 +27,13 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- **Name, Farben und Logo selbst ändern**: In der eigenständigen Version legst du unter
+  [Einstellungen → Aussehen](app:einstellungen/aussehen) fest, wie eure App heißt und aussieht: Name, Begrüßung, Willkommenstext,
+  Farben, Schrift für Überschriften und Logo. Eine Vorschau zeigt das Ergebnis hell und dunkel, die App-Symbole entstehen aus dem
+  Logo von selbst. Solange du nichts einträgst, bleibt alles wie bisher.
+
 ### Behoben
 
 - **Adresse für den Cronjob immer sichtbar**: In der eigenständigen Version steht unter

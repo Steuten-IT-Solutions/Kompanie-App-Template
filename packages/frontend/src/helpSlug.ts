@@ -106,6 +106,7 @@ export function helpSlug(path: string[], ctx: HelpContext): string | null {
       return (
         {
           bereiche: 'admin-bereiche',
+          aussehen: 'admin-aussehen',
           navigation: 'admin-navigation',
           rechtliches: 'admin-rechtliches',
           sprachen: 'admin-sprachen',

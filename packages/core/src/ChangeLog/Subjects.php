@@ -120,6 +120,10 @@ final class Subjects
         '/passive-members/settings' => ['fee_cents' => 'Jahresbeitrag (Vorschlag, Cent)', 'methods' => 'Zahlungsarten', 'birthday_ages' => 'Geburtstage: Alter', 'birthday_days' => 'Geburtstage: Tage vorher'],
         '/admin/wordpress' => ['connected' => 'Verbunden', 'site' => 'Webseite'],
         '/admin/test-system' => ['enabled' => 'Testsystem an'],
+        '/admin/branding' => [
+            'values.name' => 'Name', 'values.short_name' => 'Kurzname', 'values.description' => 'Beschreibung', 'values.greeting' => 'Begrüßung', 'values.guest_welcome' => 'Willkommenstext für Gäste',
+            'values.primary' => 'Hauptfarbe', 'values.accent' => 'Akzentfarbe', 'values.background' => 'Hintergrundfarbe', 'values.font' => 'Schrift für Überschriften', 'logo.own' => 'Eigenes Logo', 'logo.version' => 'Fassung des Logos',
+        ],
         '/admin/website' => ['home_page_title' => 'Startseite der Webseite', 'entry.state' => 'Einstiegsdatei', 'addresses.short' => 'Kurze Adressen', 'contact.email' => 'E-Mail-Adresse des Kontaktformulars'],
     ];
 
@@ -285,6 +289,11 @@ final class Subjects
             'POST /admin/wordpress/code' => $this->event('Einstellungen', 'Code zum Verbinden mit WordPress', 'create'),
             'DELETE /admin/wordpress' => $this->settings('Verbindung mit WordPress', '/admin/wordpress'),
             'PUT /admin/test-system' => $this->settings('Testsystem', '/admin/test-system'),
+            'PUT /admin/branding' => $this->settings('Aussehen', '/admin/branding', [], static fn (array $data): array => [
+                'Texte in weiteren Sprachen' => is_array($data['translations'] ?? null) ? json_encode($data['translations'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null,
+            ]),
+            'PUT /admin/branding/logo' => $this->settings('Logo der App', '/admin/branding'),
+            'DELETE /admin/branding/logo' => $this->settings('Logo der App', '/admin/branding'),
             'PUT /admin/ai-access' => $this->value('Einstellungen', 'Zugang für KI-Assistenten', fn (): bool => $this->app->accessTokens()->enabled()),
             'DELETE /admin/ai-access/{id}' => $this->event('Einstellungen', static fn (Request $r): string => 'Zugang für KI-Assistenten ' . $r->id() . ' widerrufen', 'delete'),
             'PATCH /passive-members/settings' => $this->settings('Einstellungen der Passiven', '/passive-members/settings'),
@@ -1017,6 +1026,8 @@ final class Subjects
     public static function settingsIgnored(): array
     {
         return [
+            // Vorgaben aus dem Paket und Auswahl; Übersetzungen stehen als ein Feld im Eintrag, Adressen folgen aus der Fassung
+            '/admin/branding' => ['defaults.', 'fonts', 'translations', 'translations.', 'logo.url', 'logo.icon_url'],
             '/admin/settings' => [
                 'google.redirect_uri', 'google.client_secret_set', 'google.last_result', 'google.calendar_access', 'google.write_access',
                 'calendar.connection_needs_calendar_access', 'calendar.ics_url_set', 'calendar.google_api_key_set', 'gallery.configured',

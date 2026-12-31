@@ -64,6 +64,8 @@ import type {
   RequestLogState,
   RequestLogSummary,
   SiteLink,
+  Branding,
+  BrandingInput,
   UpdateStatus,
   UpdateUploadInfo,
 } from './api/betrieb';
@@ -1527,6 +1529,11 @@ export const api = {
   /** Schalter „Testsystem“ (nur eigenständige Version, manage_settings) */
   testSystem: () => request<{ enabled: boolean }>('GET', '/admin/test-system'),
   setTestSystem: (enabled: boolean) => request<{ enabled: boolean }>('PUT', '/admin/test-system', { enabled }),
+  /** Name, Texte, Farben, Schrift und Logo (Einstellungen → Aussehen, nur eigenständige Version, manage_settings) */
+  branding: () => request<Branding>('GET', '/admin/branding'),
+  saveBranding: (input: BrandingInput) => request<Branding>('PUT', '/admin/branding', input),
+  setBrandLogo: (images: Record<string, string>) => request<Branding>('PUT', '/admin/branding/logo', { images }),
+  removeBrandLogo: () => request<Branding>('DELETE', '/admin/branding/logo'),
   /** Anmeldung eines KI-Assistenten: Anfrage zeigen und zustimmen bzw. ablehnen; Antwort ist die Rücksprung-Adresse. */
   oauthRequest: (key: string) => request<OAuthRequest>('GET', `/oauth/requests/${encodeURIComponent(key)}`),
   decideOAuthRequest: (key: string, approve: boolean, scope?: 'read' | 'write', areas?: string[]) =>

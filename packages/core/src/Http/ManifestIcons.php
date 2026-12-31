@@ -22,6 +22,22 @@ final class ManifestIcons
         ['icon-maskable-512.png', '512x512', 'maskable'],
     ];
 
+    /**
+     * Symbole aus dem eigenen Logo der Installation (Domain\BrandingService); die Fassung steht schon in der Adresse.
+     *
+     * @param \Closure(string): string $url Name des Bildes ohne Endung => Adresse
+     * @return list<array<string, string>>
+     */
+    public static function own(\Closure $url, bool $test = false): array
+    {
+        $out = [];
+        foreach (self::ICONS as [$file, $sizes, $purpose]) {
+            $out[] = ['src' => $url(($test ? 'test-' : '') . basename($file, '.png')), 'sizes' => $sizes, 'type' => 'image/png']
+                + ($purpose !== null ? ['purpose' => $purpose] : []);
+        }
+        return $out;
+    }
+
     /** @return list<array<string, string>> */
     public static function entries(string $baseUrl, string $dir, bool $test = false): array
     {

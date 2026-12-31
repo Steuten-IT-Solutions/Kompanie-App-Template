@@ -1040,6 +1040,11 @@ final class PushService
     private function json(array $message): string
     {
         $message['url'] = $this->app->env->appUrl() . '#/' . ltrim($message['route'], '#/');
+        // Eigenes Logo der Installation: der Service Worker kennt sonst nur das Symbol aus dem Paket
+        $icon = $this->app->branding()->imageUrl(($this->app->testCopy ? 'test-' : '') . 'icon-192');
+        if ($icon !== null) {
+            $message['icon'] = $icon;
+        }
         return (string) json_encode($message, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     }
 
