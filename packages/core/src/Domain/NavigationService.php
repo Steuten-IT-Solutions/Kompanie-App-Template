@@ -26,7 +26,8 @@ use KompanieApp\Core\Port\Settings;
  *
  * Dazu (Issue #362), je in einer eigenen Einstellung, damit sie auch in der Standardnavigation gelten:
  * - eigene Namen und Symbole je Bereich, eigene Seite und „Intern“ (NAMES): Der Name gilt überall, wo die App den Bereich
- *   nennt (sectionOverrides → KompanieConfig::sectionLabel), bei eigenen Seiten nur im Tab (ihr Titel bleibt);
+ *   nennt (sectionOverrides → KompanieConfig::sectionLabel), bei eigenen Seiten nur im Tab (ihr Titel bleibt). Ebenso
+ *   für Bezeichnungen, die in keiner Leiste stehen, z. B. Punkte oder Dienstgrad (OTHER_NAMES);
  * - die Startseite beim Öffnen der App, getrennt für Gäste und Angemeldete (START): ein Punkt der Navigation;
  * - ob die Tab-Leiste unter den Symbolen Namen zeigt (LABELS).
  *
@@ -60,6 +61,16 @@ final class NavigationService
     private const SECTIONS = [
         'termine' => 'events', 'news' => 'news', 'galerie' => 'gallery', 'kompanien' => 'companies', 'sponsoren' => 'sponsors',
         'dokumente' => 'documents', 'brett' => 'board', 'dienstgrade' => 'ranks', 'punktekatalog' => 'catalog', 'intern' => 'intern',
+        'listen' => 'lists',
+    ];
+
+    /**
+     * Weitere Bezeichnungen, die in keiner Leiste stehen, sich aber ebenso umbenennen lassen (nur Name, kein Symbol):
+     * Kennung => Abschnitt; „rank“ ist ein einzelner Dienstgrad (KompanieConfig::rankLabel).
+     */
+    public const OTHER_NAMES = [
+        'punkte' => 'points', 'strafen' => 'penalties', 'dienstgrad' => 'rank', 'titel' => 'titles', 'aemter' => 'offices', 'anwesenheit' => 'attendance',
+        'umfragen' => 'polls', 'geburtstage' => 'birthdays', 'inventar' => 'inventory', 'emails' => 'mail', 'seiten' => 'pages',
     ];
 
     /** Untermenü „Intern“ der Standardnavigation: umbenennbar wie ein Bereich. */
@@ -258,7 +269,10 @@ final class NavigationService
             if ($label === null) {
                 continue;
             }
-            if ($key === 'mitglieder') {
+            if (isset(self::OTHER_NAMES[$key])) {
+                // Ohne Mitgliederliste heißt „mitglieder“ wie die Ämter; der Name aus der Leiste geht dann vor
+                $out[self::OTHER_NAMES[$key]] ??= $label;
+            } elseif ($key === 'mitglieder') {
                 $out[$directory || !$offices ? 'directory' : 'offices'] = $label;
             } elseif (isset(self::SECTIONS[$key])) {
                 $out[self::SECTIONS[$key]] = $label;
@@ -317,10 +331,10 @@ final class NavigationService
         return $out;
     }
 
-    /** Kann einen eigenen Namen bekommen: ein Bereich, eine eigene Seite oder „Intern“ der Standardnavigation. */
+    /** Kann einen eigenen Namen bekommen: ein Bereich, eine eigene Seite, „Intern“ oder eine der weiteren Bezeichnungen. */
     private static function isNamed(string $key): bool
     {
-        return self::isTarget($key) || $key === self::INTERN;
+        return self::isTarget($key) || $key === self::INTERN || isset(self::OTHER_NAMES[$key]);
     }
 
     /** Möglicher Wert einer Startseite (ob er in der Navigation steht, prüft set bzw. beim Öffnen die App). */
@@ -458,7 +472,7 @@ final class NavigationService
                 $one['label'] = $label;
             }
             $icon = $entry['icon'] ?? null;
-            if ($icon !== null && $icon !== '') {
+            if ($icon !== null && $icon !== '' && !isset(self::OTHER_NAMES[$key])) {
                 if (!is_string($icon) || !in_array($icon, self::ICONS, true)) {
                     throw ApiError::invalid(I18n::t('Unbekanntes Symbol.'));
                 }

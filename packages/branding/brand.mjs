@@ -56,7 +56,7 @@ const FONTS = {
  */
 const BRAND_TS = `// Automatisch erzeugt aus kompanie.json – nicht von Hand ändern.
 import brand from './brand.json';
-import { localizeBrand, ownBranding, ownSections } from '../brandLocale';
+import { applyOwnSections, localizeBrand, ownBranding, ownSections } from '../brandLocale';
 
 const installed = (globalThis as { KOMPANIE_CONFIG?: Parameters<typeof ownSections>[0] & Parameters<typeof ownBranding>[1] }).KOMPANIE_CONFIG;
 
@@ -68,11 +68,10 @@ localizeBrand(brand);
 
 /** Namen aus kompanie.json bzw. der Standard, ohne die eigenen der Installation (Einstellungen → Navigation zeigt sie an). */
 export const defaultSections: Readonly<typeof brand.labels.sections> = { ...brand.labels.sections };
+export const defaultRank: string = brand.labels.rank;
 
 // Eigene Namen der Installation, in einer weiteren Sprache die für sie eingetragenen
-const own = ownSections(installed);
-const sections = brand.labels.sections as Record<string, string>;
-for (const [key, label] of Object.entries(own)) if (key in sections && typeof label === 'string' && label !== '') sections[key] = label;
+applyOwnSections(brand.labels, ownSections(installed));
 
 export default brand;
 export type Brand = typeof brand;

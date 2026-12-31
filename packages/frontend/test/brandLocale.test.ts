@@ -1,7 +1,7 @@
 // Bezeichnungen der Kompanie in der Sprache der App (src/brandLocale.ts): Vorgaben übersetzt, eigene Namen bleiben.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { localizeBrand, type LocalizableBrand } from '../src/brandLocale.ts';
+import { applyOwnSections, localizeBrand, type LocalizableBrand } from '../src/brandLocale.ts';
 import { setCatalog, setLocale, type Catalog } from '../src/i18n.ts';
 import en from '../../core/src/I18n/en.json' with { type: 'json' };
 
@@ -97,4 +97,15 @@ test('Basissprache Englisch: eigene Namen sind englisch, translations.de überse
   assert.equal(b.labels.roles.guest, 'Guest');
   assert.equal(b.greeting, 'Hello, {name}');
   setLocale('de', doc);
+});
+
+test('Eigene Namen der Installation: auch der Dienstgrad, der Katalog folgt den Punkten', () => {
+  const { labels } = brand();
+  applyOwnSections(labels, { points: 'Taler', rank: 'Rang', events: '', unbekannt: 'x' });
+  assert.deepEqual(
+    [labels.sections.points, labels.sections.catalog, labels.rank, labels.sections.events, 'unbekannt' in labels.sections],
+    ['Taler', 'Talerkatalog', 'Rang', 'Termine', false],
+  );
+  applyOwnSections(labels, { points: 'Taler', catalog: 'Preisliste' });
+  assert.equal(labels.sections.catalog, 'Preisliste');
 });

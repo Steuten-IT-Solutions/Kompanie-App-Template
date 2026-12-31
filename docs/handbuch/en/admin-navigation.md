@@ -13,6 +13,7 @@ Tap **Admin** at the bottom, then **Settings** and **Navigation**.
 - For each section and each custom page: **Rename** with your own name and an icon.
 - A **submenu** has a name, an icon and its sections.
 - In the standard navigation: **Submenu of the standard navigation** with **Rename** for **Internal**.
+- **Other names**: your own names for sections that are in no bar, e.g. {bereich.points} or {bereich.penalties}, and for a single {begriff.rank}.
 - **Start page**: what appears when the app opens, separately **For guests** and **Signed in**.
 - **Appearance**: **Show names under the icons**.
 - **Admin**: the buttons of the **Admin start page** and under **Setup** in their order, the same for everyone. Only buttons of sections you use are listed. **You don’t see this yourself** means: you lack the permission for it, but others see the button.
@@ -74,6 +75,14 @@ If your app has English switched on besides German, you enter the English names 
 
 This way you can also rename **Internal** of the standard navigation without creating your own navigation: as long as you don’t change the order in the bar at the bottom, the standard navigation stays.
 
+### Change other names
+Some sections are never in the bar at the bottom but still have a name, e.g. points, fines, titles, attendance or polls. There is also the word for a single rank, which you can change, e.g. to **Grade**.
+
+1. Enter your own name under **Other names** (at most 24 characters). An empty field means: the standard name shown in the field.
+2. Tap **Save navigation**. The app then reloads once.
+
+Only sections that are switched on are listed here. The points catalogue is named after the points by itself as long as you don’t give it a name of its own. Fixed sentences such as **There is currently no poll running** don’t change. You change the names of the roles under [Roles](seite:admin-rollen-und-mitglieder).
+
 ### Choose the start page
 1. Under **Start page**, choose one item each for **For guests** and **Signed in**. You can choose what is in the respective bar, including submenus; for signed-in users also **My area**.
 2. Tap **Save navigation**.
@@ -84,4 +93,4 @@ Anyone who may not see the chosen start page lands on the first item in the bar 
 Under **Appearance**, switch off **Show names under the icons** and tap **Save navigation**. Only the icons are then shown at the bottom, which helps with many items. The names are still shown at the top of every page.
 
 ### Back to the standard navigation
-Tap **Restore standard navigation** and confirm the question. This resets the navigation: order and submenus (including those in **Internal** and the bar for guests), custom names and icons, the start pages and the names under the icons. The order of the admin area stays; for that there is **Default order for Admin**. In the standard navigation, {bereich.events}, {bereich.news} and {bereich.gallery} are at the bottom, followed by {bereich.companies}, {bereich.sponsors} and each custom page, as far as they are on. Anyone with the **Internal** permission sees at most five items at the bottom; what doesn’t fit is at the front under **Internal**. Anyone with the **Internal** permission finds {bereich.directory}, {bereich.documents}, {bereich.board}, {bereich.ranks} and {bereich.catalog} under **Internal**; everyone else sees {bereich.directory} and {bereich.documents} as separate items. With your own navigation, the **Internal** permission no longer plays a role for the bar; if guests should find the sections differently, give them a separate bar.
+Tap **Restore standard navigation** and confirm the question. This resets the navigation: order and submenus (including those in **Internal** and the bar for guests), custom names and icons of the items, the start pages and the names under the icons. **Other names** and the order of the admin area stay; for the order there is **Default order for Admin**. In the standard navigation, {bereich.events}, {bereich.news} and {bereich.gallery} are at the bottom, followed by {bereich.companies}, {bereich.sponsors} and each custom page, as far as they are on. Anyone with the **Internal** permission sees at most five items at the bottom; what doesn’t fit is at the front under **Internal**. Anyone with the **Internal** permission finds {bereich.directory}, {bereich.documents}, {bereich.board}, {bereich.ranks} and {bereich.catalog} under **Internal**; everyone else sees {bereich.directory} and {bereich.documents} as separate items. With your own navigation, the **Internal** permission no longer plays a role for the bar; if guests should find the sections differently, give them a separate bar.

@@ -39,6 +39,36 @@ final class NavigationTest extends TestCase
         return $this->call('PUT', '/admin/navigation', ['navigation' => $navigation]);
     }
 
+    public function testOtherNamesApplyEverywhere(): void
+    {
+        $res = $this->call('PUT', '/admin/navigation', ['navigation' => null, 'names' => [
+            'punkte' => ['label' => ' Taler ', 'icon' => 'stern'], 'strafen' => ['label' => 'Kasse'], 'dienstgrad' => ['label' => 'Rang'], 'listen' => ['label' => 'Tabellen'],
+        ]]);
+        $this->assertSame(200, $res->status);
+        $this->assertSame(['label' => 'Taler'], $res->data['names']['punkte'], 'nur ein Name, kein Symbol');
+        $config = $this->app->config;
+        $this->assertSame(['Taler', 'Talerkatalog', 'Kasse', 'Tabellen', 'Rang', 'Dienstgrade'], [
+            $config->sectionLabel('points'), $config->sectionLabel('catalog'), $config->sectionLabel('penalties'), $config->sectionLabel('lists'),
+            $config->rankLabel(), $config->sectionLabel('ranks'),
+        ]);
+        $this->assertSame('Dienstgrad', $config->configuredRankLabel());
+        $this->assertEquals(['points' => 'Taler', 'penalties' => 'Kasse', 'rank' => 'Rang', 'lists' => 'Tabellen'], $this->call('GET', '/config')->data['section_labels']);
+
+        $this->assertSame(400, $this->call('PUT', '/admin/navigation', ['navigation' => null, 'names' => ['kasse' => ['label' => 'x']]])->status);
+        $this->assertSame(400, $this->call('PUT', '/admin/navigation', ['navigation' => ['items' => ['punkte'], 'hidden' => []]])->status, 'kein Punkt der Leiste');
+    }
+
+    public function testNameInTheBarWinsForOffices(): void
+    {
+        $names = ['mitglieder' => ['label' => 'Vorstand'], 'aemter' => ['label' => 'Posten']];
+        $this->assertSame(200, $this->call('PUT', '/admin/navigation', ['navigation' => null, 'names' => $names])->status);
+        $nav = $this->app->navigation();
+        $this->assertEquals(['directory' => 'Vorstand', 'offices' => 'Posten'], $nav->sectionOverrides(true, true));
+        $this->assertEquals(['offices' => 'Vorstand'], $nav->sectionOverrides(false, true));
+        $this->call('PUT', '/admin/navigation', ['navigation' => null, 'names' => array_reverse($names)]);
+        $this->assertEquals(['offices' => 'Vorstand'], $nav->sectionOverrides(false, true));
+    }
+
     public function testDefaultIsNull(): void
     {
         $this->assertNull($this->call('GET', '/config')->data['navigation'], 'ohne Einstellung die Standardnavigation');

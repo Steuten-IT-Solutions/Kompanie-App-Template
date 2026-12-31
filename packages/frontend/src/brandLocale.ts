@@ -77,6 +77,19 @@ export function ownSections(
   return (lang !== baseLocale() ? pick(cfg?.section_labels_i18n?.[lang]) : undefined) ?? pick(cfg?.section_labels) ?? {};
 }
 
+/** Legt die eigenen Namen (ownSections) über die Bezeichnungen; „rank“ ist der einzelne Dienstgrad. */
+export function applyOwnSections(labels: { sections: Record<string, string>; rank: string }, own: Record<string, string>): void {
+  const { rank, ...sections } = own;
+  for (const [key, label] of Object.entries(sections)) {
+    if (key in labels.sections && typeof label === 'string' && label !== '') labels.sections[key] = label;
+  }
+  // Der Katalog heißt nach den Punkten, solange er keinen eigenen Namen hat (wie KompanieConfig::sectionLabel)
+  if (own.points && !own.catalog && 'catalog' in labels.sections) {
+    labels.sections.catalog = t('{points}katalog', { points: own.points });
+  }
+  if (typeof rank === 'string' && rank !== '') labels.rank = rank;
+}
+
 /** Eigene Angaben der Installation (Einstellungen → Aussehen, /config branding); null = wie im Paket. */
 export interface OwnBranding {
   name: string;

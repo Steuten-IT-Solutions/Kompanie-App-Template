@@ -192,6 +192,41 @@ test('Navigation (Issue #362): Galerie umbenennen mit eigenem Symbol, Startseite
   }
 });
 
+test('Weitere Bezeichnungen: „Kasse“ heißt „Strafgeld“, Dienstgrad „Rang“, auch nach dem Zurücksetzen der Navigation', async ({ page }) => {
+  await login(page, 'admin', ADMIN_PASSWORD);
+  try {
+    await page.goto('/app/#/einstellungen/navigation');
+    const card = page.locator('#einstellungen-navigation');
+    await card.getByLabel('Kasse', { exact: true }).fill('Strafgeld');
+    await card.getByLabel('Dienstgrad (Einzahl)', { exact: true }).fill('Rang');
+    await card.getByLabel('Punkte', { exact: true }).fill('Taler');
+    await expect(card.getByLabel('Platz von Talerkatalog')).toBeVisible();
+    await shot(page, '42-weitere-bezeichnungen');
+    const reloaded = page.waitForEvent('load');
+    await card.getByRole('button', { name: 'Navigation speichern' }).click();
+    await reloaded;
+    await expect(card.getByLabel('Kasse', { exact: true })).toHaveValue('Strafgeld');
+
+    // Die Navigation zurücksetzen lässt die Bezeichnungen stehen.
+    await card.getByLabel('Namen unter den Symbolen zeigen').uncheck();
+    await card.getByRole('button', { name: 'Navigation speichern' }).click();
+    await card.getByRole('button', { name: 'Standardnavigation wiederherstellen' }).click();
+    await askOk(page);
+    await expect(page.locator('.tabbar.tabbar-icons')).toHaveCount(0);
+    await expect(card.getByLabel('Kasse', { exact: true })).toHaveValue('Strafgeld');
+    await adminMenu(page, 'Strafgeld +');
+
+    // Der Punktekatalog heißt nach den Punkten, das Mitglied sieht seinen „Rang“.
+    await login(page, 'mitglied1');
+    await internMenu(page, 'Talerkatalog');
+    await page.goto('/app/#/meins');
+    await expect(page.getByText('Rang', { exact: true }).first()).toBeVisible();
+  } finally {
+    await login(page, 'admin', ADMIN_PASSWORD).catch(() => undefined);
+    await resetNavigation(page).catch(() => undefined);
+  }
+});
+
 test('Intern: Knöpfe für Mitglieder, Dokumente, Brett, Dienstgrade und Punktekatalog, „‹ Intern“ führt zurück; ohne Anmeldung Mitglieder als eigener Tab', async ({
   page,
 }) => {

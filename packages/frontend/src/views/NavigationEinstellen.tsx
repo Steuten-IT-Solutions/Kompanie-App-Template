@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { defaultSections } from '../generated/brand';
+import { defaultRank, defaultSections } from '../generated/brand';
 import { adminTabs, adminTileCatalog } from '../adminNav';
 import { t } from '../i18n';
 import { api, applyNavigation, config, levelLabel, type Capability, type Feature, type NavigationAdmin, type PageSummary } from '../api';
@@ -71,8 +71,26 @@ const CROWDED = 8;
 /** Seiten, die in der App stehen können (ohne die nur für die Webseite); auch noch nicht veröffentlichte. */
 const pagesInApp = () => api.pages().then((list) => list.filter((p) => p.in_app !== false || !config?.features.website));
 
+/**
+ * Bezeichnungen, die in keiner Leiste stehen (NavigationService::OTHER_NAMES): Kennung → Standardname und Bereich, der dafür
+ * an sein muss. Was in der Leiste stehen kann, benennt man dort um.
+ */
+const OTHER_NAMES: readonly { id: string; standard: string; feature: Feature }[] = [
+  { id: 'punkte', standard: defaultSections.points, feature: 'points' },
+  { id: 'strafen', standard: defaultSections.penalties, feature: 'penalties' },
+  { id: 'dienstgrad', standard: defaultRank, feature: 'ranks' },
+  { id: 'titel', standard: defaultSections.titles, feature: 'titles' },
+  { id: 'aemter', standard: defaultSections.offices, feature: 'offices' },
+  { id: 'anwesenheit', standard: defaultSections.attendance, feature: 'attendance' },
+  { id: 'umfragen', standard: defaultSections.polls, feature: 'polls' },
+  { id: 'geburtstage', standard: defaultSections.birthdays, feature: 'birthdays' },
+  { id: 'inventar', standard: defaultSections.inventory, feature: 'inventory' },
+  { id: 'emails', standard: defaultSections.mail, feature: 'mail' },
+  { id: 'seiten', standard: defaultSections.pages, feature: 'pages' },
+];
+
 /** Standardname eines Bereichs (kompanie.json bzw. Standard), ohne eigenen Namen der Installation. */
-function defaultLabel(target: string, pages: PageSummary[]): string {
+function defaultLabel(target: string, pages: PageSummary[], names: NavNames): string {
   const sec = defaultSections;
   const f = config?.features;
   const fixed: Record<string, string> = {
@@ -85,7 +103,8 @@ function defaultLabel(target: string, pages: PageSummary[]): string {
     dokumente: sec.documents,
     brett: sec.board,
     dienstgrade: sec.ranks,
-    punktekatalog: sec.catalog,
+    // Heißt nach den Punkten, auch nach einem eigenen Namen dafür
+    punktekatalog: names.punkte?.label?.trim() ? t('{points}katalog', { points: names.punkte.label.trim() }) : sec.catalog,
     listen: sec.lists,
     arbeitsdienste: t('Arbeitsdienste'),
     intern: sec.intern,
@@ -158,7 +177,7 @@ function Editor({
   const [names, setNames] = useState<NavNames>(savedNames);
   const [start, setStart] = useState<NavStart>(savedStart);
   const [showLabels, setShowLabels] = useState(data.show_labels);
-  const internLabel = savedNames.intern?.label || defaultLabel('intern', pages);
+  const internLabel = savedNames.intern?.label || defaultLabel('intern', pages, savedNames);
   const savedInternOrder = data.intern_order ?? [];
   const [initial] = useState<NavigationSetting>(() => draftOf(data.navigation, isOn, pageTargets, internLabel, savedInternOrder));
   // Reihenfolge der Verwaltung (für alle gleich), je Gruppe; die Kacheln bleiben in ihrer Gruppe.
@@ -172,6 +191,8 @@ function Editor({
   const [guestDraft, setGuestDraft] = useState<NavigationSetting>(() =>
     savedGuest !== null ? draftOf(savedGuest) : guestDraftOf(initial),
   );
+  // Ohne Mitgliederliste heißen die Ämter wie ihr Punkt in der Leiste
+  const others = OTHER_NAMES.filter((o) => featureOn(o.feature) && (o.id !== 'aemter' || featureOn('directory')));
   const editingGuest = who === 'guest';
   // Sehen Gäste den Punkt (Bereich an, Recht der Rolle Gast, bei eigenen Seiten deren Zielgruppe)?
   const audience = new Map<string, string>(pages.map((p) => [pageTarget(p.id), p.published === false ? 'draft' : p.audience]));
@@ -191,7 +212,7 @@ function Editor({
   const internOrder = custom ? null : internOrderOf(initial, draft);
   const keepDefault = internOrder !== null;
   const labels: Labels = Object.fromEntries(
-    [...NAV_TARGETS, ...pageTargets, 'intern'].map((t) => [t, names[t]?.label?.trim() || defaultLabel(t, pages)]),
+    [...NAV_TARGETS, ...pageTargets, 'intern'].map((t) => [t, names[t]?.label?.trim() || defaultLabel(t, pages, names)]),
   );
   const guestProblem = guestOwn ? draftError(guestDraft, data.label_max) : null;
   const problem =
@@ -235,7 +256,7 @@ function Editor({
     const standardIntern = typeof std === 'object' ? std.items : [];
     const ownIntern = keepDefault && internOrder.join() !== standardIntern.join() ? internOrder : null;
     const body = reset
-      ? { navigation: null, guest_navigation: null, names: {}, start: {}, show_labels: true, intern_order: null }
+      ? { navigation: null, guest_navigation: null, names: otherNames(savedNames), start: {}, show_labels: true, intern_order: null }
       : {
           navigation: keepDefault ? null : draft,
           guest_navigation: guestOwn ? guestDraft : null,
@@ -263,7 +284,7 @@ function Editor({
   /** Startseite: Auswahl aus dem, was in der Leiste steht (für Angemeldete auch „Meins“). */
   const startLabel = (target: string): string => {
     if (target === 'meins') return t('Meins');
-    if (target === 'intern') return labels.intern ?? defaultLabel('intern', pages);
+    if (target === 'intern') return labels.intern ?? defaultLabel('intern', pages, names);
     return labels[target] ?? target;
   };
   const startSelect = (who: 'guest' | 'member', title: string) => {
@@ -347,7 +368,7 @@ function Editor({
 
   /** Eigener Name und eigenes Symbol (Issue #362); Platzhalter ist der Standardname bzw. der Titel der Seite. */
   const renameFields = (key: string, fallbackIcon: string) => {
-    const standard = defaultLabel(key, pages);
+    const standard = defaultLabel(key, pages, names);
     return (
       <details className="nav-rename">
         <summary>{names[key]?.label?.trim() ? t('Umbenennen (Standard: {name})', { name: standard }) : t('Umbenennen')}</summary>
@@ -562,7 +583,7 @@ function Editor({
           <ul className="card-list">
             <li className="card row">
               <div className="row-main">
-                <span className="row-title">{labels.intern ?? defaultLabel('intern', pages)}</span>
+                <span className="row-title">{labels.intern ?? defaultLabel('intern', pages, names)}</span>
                 <div className="row-sub">
                   {t(
                     'Sammelt in der Standardnavigation die internen Bereiche. Ihre Reihenfolge änderst du oben im Untermenü am Griff; die Standardnavigation bleibt dabei erhalten.',
@@ -572,6 +593,28 @@ function Editor({
               </div>
             </li>
           </ul>
+        </>
+      )}
+
+      {others.length > 0 && (
+        <>
+          <h4>{t('Weitere Bezeichnungen')}</h4>
+          <p className="small muted">
+            {t('So heißen diese Bereiche überall in der App, auch in Benachrichtigungen und Mails. Leer heißt: wie der Standard im Feld.')}
+          </p>
+          {others.map((o) => (
+            <label key={o.id} className="field">
+              <span>{o.id === 'dienstgrad' ? t('{name} (Einzahl)', { name: o.standard }) : o.standard}</span>
+              <input
+                type="text"
+                value={names[o.id]?.label ?? ''}
+                placeholder={o.standard}
+                maxLength={data.label_max}
+                disabled={busy}
+                onChange={(e) => rename(o.id, { label: e.target.value })}
+              />
+            </label>
+          ))}
         </>
       )}
 
@@ -653,7 +696,7 @@ function Editor({
       </button>
       {(custom ||
         savedGuest !== null ||
-        Object.keys(savedNames).length > 0 ||
+        Object.keys(savedNames).length > Object.keys(otherNames(savedNames)).length ||
         Object.keys(savedStart).length > 0 ||
         !data.show_labels ||
         savedInternOrder.length > 0) && (
@@ -665,7 +708,7 @@ function Editor({
             if (
               await confirmAsk(
                 t(
-                  'Alles in der Navigation wird zurückgesetzt: Reihenfolge und Untermenüs (auch die Leiste für Gäste), eigene Namen und Symbole, Startseiten und die Namen unter den Symbolen. Danach gilt wieder die Standardnavigation.',
+                  'Alles in der Navigation wird zurückgesetzt: Reihenfolge und Untermenüs (auch die Leiste für Gäste), Namen und Symbole ihrer Punkte, Startseiten und die Namen unter den Symbolen. Weitere Bezeichnungen bleiben. Danach gilt wieder die Standardnavigation.',
                 ),
               )
             )
@@ -680,6 +723,11 @@ function Editor({
 }
 
 type Item = string | NavMenuSetting;
+
+/** Nur die Namen aus „Weitere Bezeichnungen“: Sie bleiben, wenn die Navigation zurückgesetzt wird. */
+function otherNames(names: NavNames): NavNames {
+  return Object.fromEntries(OTHER_NAMES.flatMap(({ id }) => (names[id] ? [[id, names[id]]] : [])));
+}
 
 /** Prüfung der eigenen Namen vor dem Speichern (wie der Server); null = in Ordnung. */
 function namesError(names: NavNames, labelMax: number): string | null {
