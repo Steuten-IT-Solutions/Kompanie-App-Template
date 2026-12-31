@@ -345,3 +345,49 @@ fieldset.rights-tree legend {
   color: var(--on-primary);
   font-family: var(--font-head);
 }
+
+/* Aussehen: gespeicherte Varianten */
+.brand-presets {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.brand-preset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.brand-preset .row-main {
+  flex: 1 1 140px;
+}
+.brand-preset .badge {
+  margin-left: 0;
+}
+.brand-preset-icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  object-fit: contain;
+}
+.brand-preset-colors {
+  display: flex;
+  gap: 5px;
+  margin-top: 5px;
+}
+.brand-preset-colors span {
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+}
+.brand-preset-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}

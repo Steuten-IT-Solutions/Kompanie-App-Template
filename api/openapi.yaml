@@ -9540,6 +9540,11 @@ paths:
                 accent: { type: [string, 'null'], pattern: '^#[0-9a-fA-F]{6}$' }
                 background: { type: [string, 'null'], pattern: '^#[0-9a-fA-F]{6}$' }
                 font: { type: [string, 'null'], description: 'Eine aus `fonts`' }
+                dark:
+                  description: 'Eigene Farben für die dunkle Darstellung, immer alle fünf; null = aus den hellen berechnet'
+                  oneOf:
+                    - { $ref: '#/components/schemas/BrandingDark' }
+                    - { type: 'null' }
                 translations:
                   type: object
                   description: 'Je weiterer Sprache greeting und guest_welcome; nur genannte Sprachen ändern sich'
@@ -9595,6 +9600,95 @@ paths:
       x-capability: manage_settings
       responses:
         '200': { $ref: '#/components/responses/Branding' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /admin/branding/presets:
+    get:
+      tags: [Einstellungen]
+      summary: Gespeicherte Varianten des Aussehens
+      description: Unter WordPress → 404.
+      x-capability: manage_settings
+      responses:
+        '200': { $ref: '#/components/responses/BrandingPresets' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Einstellungen]
+      summary: Jetziges Aussehen als Variante speichern
+      description: Name, Texte, Farben, Schrift und Logo. Höchstens 20 Varianten, jeder Name nur einmal.
+      x-capability: manage_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 60 }
+      responses:
+        '201': { $ref: '#/components/responses/BrandingPresets' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /admin/branding/presets/{id}:
+    patch:
+      tags: [Einstellungen]
+      summary: Variante umbenennen
+      x-capability: manage_settings
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 60 }
+      responses:
+        '200': { $ref: '#/components/responses/BrandingPresets' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [Einstellungen]
+      summary: Variante mit dem jetzigen Aussehen überschreiben
+      x-capability: manage_settings
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { $ref: '#/components/responses/BrandingPresets' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Einstellungen]
+      summary: Variante löschen (das jetzige Aussehen bleibt)
+      x-capability: manage_settings
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { $ref: '#/components/responses/BrandingPresets' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /admin/branding/presets/{id}/apply:
+    post:
+      tags: [Einstellungen]
+      summary: Variante auswählen
+      description: Ersetzt alle eigenen Angaben und das Logo.
+      x-capability: manage_settings
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { $ref: '#/components/responses/Branding' }
+        '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
@@ -11458,7 +11552,7 @@ components:
         application/json:
           schema:
             type: object
-            required: [values, defaults, translations, fonts, logo]
+            required: [values, defaults, dark, translations, fonts, logo]
             properties:
               values:
                 type: object
@@ -11468,6 +11562,10 @@ components:
                 type: object
                 description: 'Was sonst gilt; accent und background null = aus der Hauptfarbe berechnet'
                 additionalProperties: { type: [string, 'null'] }
+              dark:
+                oneOf:
+                  - { $ref: '#/components/schemas/BrandingDark' }
+                  - { type: 'null' }
               translations: { type: object, additionalProperties: { type: object, additionalProperties: { type: string } } }
               fonts: { type: array, items: { type: string } }
               logo:
@@ -11478,6 +11576,34 @@ components:
                   version: { type: [string, 'null'] }
                   url: { type: [string, 'null'] }
                   icon_url: { type: [string, 'null'] }
+    BrandingPresets:
+      description: Gespeicherte Varianten nach Namen
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [presets, max]
+            properties:
+              max: { type: integer, description: Höchstzahl }
+              presets:
+                type: array
+                items:
+                  type: object
+                  required: [id, name, active, title, primary, accent, background, dark, icon, updated_at]
+                  properties:
+                    id: { type: integer }
+                    name: { type: string }
+                    active: { type: boolean, description: Entspricht genau dem jetzigen Aussehen }
+                    title: { type: [string, 'null'], description: Eigener Name der Kompanie in der Variante }
+                    primary: { type: [string, 'null'] }
+                    accent: { type: [string, 'null'] }
+                    background: { type: [string, 'null'] }
+                    dark:
+                      oneOf:
+                        - { $ref: '#/components/schemas/BrandingDark' }
+                        - { type: 'null' }
+                    icon: { type: [string, 'null'], description: 'App-Symbol als data:-Adresse; null = Logo aus dem Paket' }
+                    updated_at: { type: string }
     TestSystem:
       description: Stand des Schalters
       content:
@@ -11672,6 +11798,15 @@ components:
               deleted: { type: boolean }
 
   schemas:
+    BrandingDark:
+      type: object
+      required: [primary, accent, background, card, text]
+      properties:
+        primary: { type: string, pattern: '^#[0-9a-fA-F]{6}$' }
+        accent: { type: string, pattern: '^#[0-9a-fA-F]{6}$' }
+        background: { type: string, pattern: '^#[0-9a-fA-F]{6}$' }
+        card: { type: string, pattern: '^#[0-9a-fA-F]{6}$' }
+        text: { type: string, pattern: '^#[0-9a-fA-F]{6}$' }
     OAuthTokenRequest:
       type: object
       required: [grant_type]

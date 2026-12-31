@@ -32,12 +32,32 @@ With **Remove your own logo**, the logo that came with the app applies again.
 3. The **Preview** shows the result in light and dark mode. The app works out all other shades itself.
 4. Tap **Save**. With **Reset** next to a colour, the one that came with the app applies again.
 
+### Your own colours for dark mode
+
+Normally, the app works out the dark colours from the light ones. If you want to choose them yourself:
+
+1. Under **Dark mode**, turn on **Choose the colours yourself**. It starts with the calculated colours.
+2. Choose **Main colour**, **Accent colour**, **Background colour**, **Cards** and **Text colour**. The **Preview** below shows the result.
+3. Tap **Save**.
+
+If you turn the switch off again and save, the app works out the dark colours itself again.
+
+### Save versions and select them again
+
+You can store the whole appearance under a name, e.g. one version for an anniversary and one for everyday use.
+
+1. At the top, under **Saved versions**, tap **Save current appearance** and enter a name. Save any changes further down first.
+2. To use a version again, tap **Select** next to it and confirm. It applies to everyone right away.
+3. With the icons next to it, you overwrite a version with the current appearance, rename it or delete it.
+
+When you select a version, it replaces name, texts, colours, font and logo. If the current appearance isn’t saved yet, the app tells you first. You can have up to 20 versions.
+
 ## Good to know
 
 - **Readability:** the app rejects colours that would make text unreadable. If a colour is only unsuitable for text, the app uses a suitable shade for it.
-- **Where it applies:** in the app, in emails, notifications and PDFs, and on your website if you run it with the app.
+- **Where it applies:** in the app, in emails, notifications and PDFs, and on your website if you run it with the app. The colours for dark mode only apply in the app.
 - **App icon on the phone:** if the app is already installed, Android only picks up the icon and name after a while. On an iPhone, remove the app from the home screen and add it again (see [Install the app](seite:app-installieren)).
-- **Updates and backups:** an update doesn’t change your settings. They are part of the [backup](seite:admin-updates-und-sicherung).
+- **Updates and backups:** an update doesn’t change your settings. Together with all versions, they are part of the [backup](seite:admin-updates-und-sicherung).
 - **Names of the areas** are changed under [Navigation](seite:admin-navigation).
 
 ## See also

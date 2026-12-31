@@ -224,6 +224,13 @@ trait MaintenanceRoutes
             new Route('PUT', '/admin/branding', Cap::ManageSettings, fn (Request $r) => $a->branding()->save($r->body), null, $denySettings),
             new Route('PUT', '/admin/branding/logo', Cap::ManageSettings, fn (Request $r) => $a->branding()->saveImages($r->input('images')), null, $denySettings),
             new Route('DELETE', '/admin/branding/logo', Cap::ManageSettings, fn () => $a->branding()->removeImages(), null, $denySettings),
+            // Gespeicherte Varianten des Aussehens (Domain\BrandingPresetService)
+            new Route('GET', '/admin/branding/presets', Cap::ManageSettings, fn () => $a->brandingPresets()->list(), null, $denySettings),
+            new Route('POST', '/admin/branding/presets', Cap::ManageSettings, fn (Request $r) => Response::created($a->brandingPresets()->create($r->input('name'))), null, $denySettings),
+            new Route('PATCH', '/admin/branding/presets/{id}', Cap::ManageSettings, fn (Request $r) => $a->brandingPresets()->rename($r->id(), $r->input('name')), null, $denySettings),
+            new Route('PUT', '/admin/branding/presets/{id}', Cap::ManageSettings, fn (Request $r) => $a->brandingPresets()->overwrite($r->id()), null, $denySettings),
+            new Route('DELETE', '/admin/branding/presets/{id}', Cap::ManageSettings, fn (Request $r) => $a->brandingPresets()->delete($r->id()), null, $denySettings),
+            new Route('POST', '/admin/branding/presets/{id}/apply', Cap::ManageSettings, fn (Request $r) => $a->brandingPresets()->apply($r->id()), null, $denySettings),
             new Route('GET', '/admin/former/retention', Cap::ManageSettings, fn () => $a->formerMembers()->retentionStatus(), null, $denySettings),
             new Route('PUT', '/admin/former/retention', Cap::ManageSettings, fn (Request $r) => $a->formerMembers()->setRetention($r->body, Input::bool($r->input('preview'))), null, $denySettings),
             new Route('GET', '/admin/backup/drive', Cap::ManageSettings, fn () => $a->backupUpload()->status(), null, $denySettings),

@@ -26,7 +26,9 @@ final class Theme
     private const TEXT_MIN = 4.5;
 
     /**
-     * @param array{primary: string, accent?: ?string, background?: ?string} $colors jeweils #rrggbb
+     * dark: eigene Farben für die dunkle Darstellung, immer alle fünf; ohne sie berechnet.
+     *
+     * @param array{primary: string, accent?: ?string, background?: ?string, dark?: array{primary: string, accent: string, background: string, card: string, text: string}|null} $colors jeweils #rrggbb
      * @return array{light: array<string, string>, dark: array<string, string>, errors: list<string>}
      */
     public static function derive(array $colors): array
@@ -48,33 +50,15 @@ final class Theme
             $errors[] = I18n::t('Die Hintergrundfarbe ist zu dunkel: Text darauf wäre nicht lesbar. Bitte einen hellen Hintergrund wählen.');
         }
 
-        $onPrimary = self::readableOn($primary);
-        $onAccent = self::readableOn($accent);
-        $surfaceMin = min(self::TEXT_MIN, self::contrast($onPrimary, $primary));
-        $primaryDeep = self::ensureBackground(self::shiftLightness($primary, -0.1), $onPrimary, $surfaceMin);
-        $primaryInk = self::mix(self::shiftLightness($primary, -0.22), '#000000', 0.1);
-        $barBottom = self::ensureBackground($primaryInk, $onPrimary, self::TEXT_MIN);
-        $barTop = self::ensureBackground($primaryDeep, $onPrimary, self::TEXT_MIN);
-        $accentLight = self::shiftLightness($accent, 0.15);
+        $base = self::surfaces($primary, $accent);
         $warn = '#9c4a14';
         $ink2 = self::mix($ink, $bg, 0.22);
         $hintBg = self::mix($card, $accent, 0.16);
 
         $light = [
-            'primary' => $primary,
-            'primary-deep' => $primaryDeep,
-            'primary-ink' => $primaryInk,
-            'on-primary-soft' => self::softOn($onPrimary, [$primary, $primaryDeep], self::TEXT_MIN, 0.18),
-            'accent-on-primary' => self::ensureContrast($accentLight, $primary, self::TEXT_MIN) ?? $onPrimary,
-            'bar-top' => $barTop,
-            'bar-bottom' => $barBottom,
-            'on-bar-muted' => self::softOn($onPrimary, [$barTop, $barBottom], self::TEXT_MIN),
+            ...$base,
             'primary-text' => $primaryText ?? $primary,
-            'on-primary' => $onPrimary,
-            'accent' => $accent,
-            'accent-light' => $accentLight,
             'accent-dark' => self::ensureContrast(self::ensureContrast(self::shiftLightness($accent, -0.2), $card, self::TEXT_MIN) ?? $ink, $bg, self::TEXT_MIN) ?? $ink,
-            'on-accent' => $onAccent,
             'bg' => $bg,
             'card' => $card,
             'ink' => $ink,
@@ -89,7 +73,7 @@ final class Theme
             'on-warn' => '#ffffff',
             'danger-surface' => '#b3261e',
             'on-danger' => '#ffffff',
-            'hint-strong' => self::ensureContrast($primaryInk, $hintBg, self::TEXT_MIN) ?? $ink,
+            'hint-strong' => self::ensureContrast($base['primary-ink'], $hintBg, self::TEXT_MIN) ?? $ink,
             'hint-text' => self::ensureContrast($ink2, $hintBg, self::TEXT_MIN) ?? $ink,
         ];
         $light['accent-text'] = $light['primary-text'];
@@ -116,12 +100,84 @@ final class Theme
             'hint-text' => self::mix($darkInk, $darkBg, 0.2),
         ];
 
-        foreach ([[I18n::t('Schrift auf Hauptfarbe'), $onPrimary, $primary], [I18n::t('Schrift auf Akzentfarbe'), $onAccent, $accent]] as [$what, $a, $b]) {
+        if (isset($colors['dark'])) {
+            $own = array_map(strtolower(...), $colors['dark']);
+            $dark = self::manualDark($own);
+            if (min(self::contrast('#ffffff', $own['background']), self::contrast('#ffffff', $own['card'])) < self::TEXT_MIN) {
+                $errors[] = I18n::t('Hintergrund und Karten der dunklen Darstellung sind zu hell. Bitte dunklere Farben wählen.');
+            } elseif (min(self::contrast($own['text'], $own['background']), self::contrast($own['text'], $own['card'])) < self::TEXT_MIN) {
+                $errors[] = I18n::t('Die Schrift der dunklen Darstellung ist zu dunkel. Bitte eine hellere Farbe wählen.');
+            }
+        }
+
+        foreach ([[I18n::t('Schrift auf Hauptfarbe'), $base['on-primary'], $primary], [I18n::t('Schrift auf Akzentfarbe'), $base['on-accent'], $accent]] as [$what, $a, $b]) {
             if (self::contrast($a, $b) < 3) {
                 $errors[] = I18n::t('{what}: Der Kontrast ist zu gering.', ['what' => $what]);
             }
         }
         return ['light' => $light, 'dark' => $dark, 'errors' => $errors];
+    }
+
+    /**
+     * Flächen in der Haupt- und Akzentfarbe (Kopfzeile, Knöpfe, Kennzahlen, Leiste) samt Schrift darauf.
+     *
+     * @return array<string, string>
+     */
+    private static function surfaces(string $primary, string $accent): array
+    {
+        $onPrimary = self::readableOn($primary);
+        $primaryDeep = self::ensureBackground(self::shiftLightness($primary, -0.1), $onPrimary, min(self::TEXT_MIN, self::contrast($onPrimary, $primary)));
+        $primaryInk = self::mix(self::shiftLightness($primary, -0.22), '#000000', 0.1);
+        $barTop = self::ensureBackground($primaryDeep, $onPrimary, self::TEXT_MIN);
+        $barBottom = self::ensureBackground($primaryInk, $onPrimary, self::TEXT_MIN);
+        $accentLight = self::shiftLightness($accent, 0.15);
+        return [
+            'primary' => $primary,
+            'primary-deep' => $primaryDeep,
+            'primary-ink' => $primaryInk,
+            'on-primary' => $onPrimary,
+            'on-primary-soft' => self::softOn($onPrimary, [$primary, $primaryDeep], self::TEXT_MIN, 0.18),
+            'accent-on-primary' => self::ensureContrast($accentLight, $primary, self::TEXT_MIN) ?? $onPrimary,
+            'bar-top' => $barTop,
+            'bar-bottom' => $barBottom,
+            'on-bar-muted' => self::softOn($onPrimary, [$barTop, $barBottom], self::TEXT_MIN),
+            'accent' => $accent,
+            'accent-light' => $accentLight,
+            'on-accent' => self::readableOn($accent),
+        ];
+    }
+
+    /**
+     * Dunkle Darstellung aus selbst gewählten Farben: Linien, gedämpfte Schrift und Warnfarben folgen daraus und bleiben auf
+     * Karten und Hintergrund lesbar.
+     *
+     * @param array{primary: string, accent: string, background: string, card: string, text: string} $own
+     * @return array<string, string>
+     */
+    private static function manualDark(array $own): array
+    {
+        ['primary' => $primary, 'accent' => $accent, 'background' => $bg, 'card' => $card, 'text' => $ink] = $own;
+        $onBoth = static fn (string $color): string => self::ensureContrast(self::ensureContrast($color, $card, self::TEXT_MIN) ?? $ink, $bg, self::TEXT_MIN) ?? $ink;
+        $accentText = $onBoth(self::shiftLightness($accent, 0.1));
+        $hintBg = self::mix($card, $accent, 0.16);
+        return [
+            ...self::surfaces($primary, $accent),
+            'primary-text' => $onBoth(self::shiftLightness($primary, 0.25)),
+            'accent-text' => $accentText,
+            'bg' => $bg,
+            'card' => $card,
+            'ink' => $ink,
+            'ink-2' => $onBoth(self::mix($ink, $bg, 0.2)),
+            'muted' => $onBoth(self::mix($ink, $bg, 0.4)),
+            'line' => self::mix($card, $ink, 0.1),
+            'line-strong' => self::mix($card, $ink, 0.2),
+            'good' => $onBoth('#6fd08f'),
+            'danger' => $onBoth('#f08a73'),
+            'warn' => $onBoth('#f0a868'),
+            'accent-dark' => $accentText,
+            'hint-strong' => self::ensureContrast($accentText, $hintBg, self::TEXT_MIN) ?? $ink,
+            'hint-text' => self::ensureContrast(self::mix($ink, $bg, 0.2), $hintBg, self::TEXT_MIN) ?? $ink,
+        ];
     }
 
     /**

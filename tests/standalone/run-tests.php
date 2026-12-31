@@ -546,6 +546,15 @@ try {
     $page = (string) file_get_contents($base);
     $c->ok(str_contains($page, '<title>Kpsa &amp; Co</title>') && str_contains($page, '--primary:#aa2244;') && str_contains($page, '--brand-logo:url('), 'App-Seite mit eigenem Namen, eigener Farbe und eigenem Logo');
     $c->ok($d->send('GET', $base . 'index.php?r=/marke/geheim', [], null)[0] === 404, 'Unbekanntes Bild → 404');
+    // Gespeicherte Variante: kopiert Angaben und Bilder in der Datenbank hin und zurück (SQLite und MariaDB)
+    [$s, $presets] = $d->request('POST', '/admin/branding/presets', ['name' => 'Kpsa Variante']);
+    $presetId = (int) ($presets['presets'][0]['id'] ?? 0);
+    $d->request('DELETE', '/admin/branding/logo');
+    $d->request('PUT', '/admin/branding', ['name' => null, 'primary' => null]);
+    [$s2] = $d->request('POST', "/admin/branding/presets/$presetId/apply");
+    $c->ok($s === 201 && $s2 === 200 && $d->send('GET', (string) ($manifest['icons'][0]['src'] ?? ''), [], null)[0] === 200, 'Variante gespeichert und wieder ausgewählt, Symbol unter derselben Adresse');
+    $c->ok(str_contains((string) file_get_contents($base), '<title>Kpsa &amp; Co</title>'), 'App-Seite wieder mit dem Namen aus der Variante');
+    $d->request('DELETE', "/admin/branding/presets/$presetId");
     $d->request('DELETE', '/admin/branding/logo');
     $d->request('PUT', '/admin/branding', ['name' => null, 'primary' => null]);
     $c->ok((json_decode((string) file_get_contents($base . 'index.php?r=/manifest.webmanifest'), true)['name'] ?? '') === $packageName, 'Zurückgesetzt: wieder der Name aus dem Paket');

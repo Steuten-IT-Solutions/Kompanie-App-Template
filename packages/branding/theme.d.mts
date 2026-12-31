@@ -4,5 +4,17 @@ export interface Theme {
   warnings: string[];
   errors: string[];
 }
-export function deriveTheme(colors: { primary: string; accent?: string | null; background?: string | null }): Theme;
+export interface DarkColors {
+  primary: string;
+  accent: string;
+  background: string;
+  card: string;
+  text: string;
+}
+export function deriveTheme(colors: {
+  primary: string;
+  accent?: string | null;
+  background?: string | null;
+  dark?: DarkColors | null;
+}): Theme;
 export function themeCss(theme: Theme): string;

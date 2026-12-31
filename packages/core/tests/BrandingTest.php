@@ -187,17 +187,117 @@ final class BrandingTest extends TestCase
         $this->assertSame('Musterverein', $app->config->name());
     }
 
+    public function testOwnColorsForDarkMode(): void
+    {
+        $app = $this->app();
+        $this->assertNull($this->call($app, 'GET')->data['dark']);
+        $dark = ['primary' => '#1F4D2E', 'accent' => '#e0b050', 'background' => '#0d1210', 'card' => '#18211c', 'text' => '#f0f0ea'];
+        $res = $this->call($app, 'PUT', body: ['dark' => $dark]);
+        $this->assertSame(200, $res->status, (string) json_encode($res->data));
+        $this->assertSame(['primary' => '#1f4d2e'] + $dark, $res->data['dark']);
+        $html = $app->branding()->applyToPage(self::PAGE);
+        $this->assertStringContainsString("html:root:where([data-theme='dark']){--primary:#1f4d2e;", $html);
+        $this->assertStringContainsString('--bg:#0d1210;--card:#18211c;--ink:#f0f0ea;', $html);
+        $this->assertStringContainsString('html:root{--primary:#2e6b3f;', $html, 'hell bleibt wie im Paket');
+
+        // Andere Felder speichern lässt sie stehen; null stellt wieder auf automatisch
+        $this->assertNotNull($this->call($app, 'PUT', body: ['name' => 'Neu'])->data['dark']);
+        foreach ([['primary' => '#000000'], ['text' => 'red'] + $dark, ['background' => '#ffffff'] + $dark, ['text' => '#333333'] + $dark, 'x'] as $bad) {
+            $this->assertSame(400, $this->call($app, 'PUT', body: ['dark' => $bad])->status, (string) json_encode($bad));
+        }
+        $this->assertNull($this->call($app, 'PUT', body: ['dark' => null])->data['dark']);
+        $this->assertStringNotContainsString('#0d1210', $app->branding()->applyToPage(self::PAGE));
+    }
+
+    public function testPresetsRestoreNameColorsAndLogo(): void
+    {
+        $app = $this->app();
+        $presets = '/admin/branding/presets';
+        $this->assertSame([], $this->call($app, 'GET', $presets)->data['presets']);
+        // Ohne eigene Angaben: Die Variante steht für das mitgelieferte Aussehen
+        $res = $this->call($app, 'POST', $presets, ['name' => ' Wie  geliefert ']);
+        $this->assertSame(201, $res->status, (string) json_encode($res->data));
+        $this->assertSame('Wie geliefert', $res->data['presets'][0]['name']);
+        $this->assertTrue($res->data['presets'][0]['active']);
+        $this->assertNull($res->data['presets'][0]['icon']);
+        $plain = $res->data['presets'][0]['id'];
+
+        $dark = ['primary' => '#1f4d2e', 'accent' => '#e0b050', 'background' => '#0d1210', 'card' => '#18211c', 'text' => '#f0f0ea'];
+        $this->call($app, 'PUT', body: ['name' => 'Fest', 'primary' => '#aa2244', 'dark' => $dark, 'translations' => ['en' => ['greeting' => 'Hi, {name}']]]);
+        $version = $this->call($app, 'PUT', '/admin/branding/logo', ['images' => self::images()])->data['logo']['version'];
+        $before = $this->call($app, 'GET')->data;
+        $list = $this->call($app, 'POST', $presets, ['name' => 'Jubiläum'])->data['presets'];
+        $this->assertSame([[false, 'Wie geliefert'], [true, 'Jubiläum']], array_map(static fn (array $p): array => [$p['active'], $p['name']], array_reverse($list)));
+        $this->assertStringStartsWith('data:image/png;base64,', $list[0]['icon']);
+        $party = $list[0]['id'];
+
+        // Auswählen ersetzt alles, auch das Logo
+        $data = $this->call($app, 'POST', "$presets/$plain/apply")->data;
+        $this->assertNull($data['values']['name']);
+        $this->assertNull($data['dark']);
+        $this->assertFalse($data['logo']['own']);
+        $this->assertNull($app->settings->get(BrandingService::SETTING));
+        $this->assertSame(404, $app->branding()->imageForDelivery('logo', $version)['status']);
+
+        // … und zurück: genau wie vorher, mit denselben Adressen der Bilder
+        $this->assertEquals($before, $this->call($app, 'POST', "$presets/$party/apply")->data);
+        $this->assertSame(200, $app->branding()->imageForDelivery('test-icon-512', $version)['status']);
+
+        // Überschreiben, umbenennen, löschen
+        $this->call($app, 'DELETE', '/admin/branding/logo');
+        $this->assertFalse($this->call($app, 'GET', $presets)->data['presets'][0]['active']);
+        $row = $this->call($app, 'PUT', "$presets/$party")->data['presets'][0];
+        $this->assertTrue($row['active']);
+        $this->assertNull($row['icon']);
+        $this->assertSame(0, (int) $app->db->scalar('SELECT COUNT(*) FROM {brand_preset_images}'));
+        $this->assertSame('jubiläum 2', $this->call($app, 'PATCH', "$presets/$party", ['name' => 'jubiläum 2'])->data['presets'][0]['name']);
+        $this->assertCount(1, $this->call($app, 'DELETE', "$presets/$plain")->data['presets']);
+        foreach ([['PATCH', ''], ['PUT', ''], ['DELETE', ''], ['POST', '/apply']] as [$method, $suffix]) {
+            $this->assertSame(404, $this->call($app, $method, "$presets/$plain$suffix", ['name' => 'X'])->status, $method);
+        }
+        $this->assertSame('Fest', $app->config->name(), 'Löschen einer Variante ändert das Aussehen nicht');
+    }
+
+    public function testPresetNamesAndLimit(): void
+    {
+        $app = $this->app();
+        foreach ([null, ' ', ['x'], str_repeat('a', 61)] as $name) {
+            $this->assertSame(400, $this->call($app, 'POST', '/admin/branding/presets', ['name' => $name])->status);
+        }
+        for ($i = 1; $i <= 20; $i++) {
+            $this->assertSame(201, $this->call($app, 'POST', '/admin/branding/presets', ['name' => "Variante $i"])->status);
+        }
+        $this->assertSame(400, $this->call($app, 'POST', '/admin/branding/presets', ['name' => 'Eine zu viel'])->status);
+        $id = $this->call($app, 'GET', '/admin/branding/presets')->data['presets'][0]['id'];
+        $this->assertSame(400, $this->call($app, 'PATCH', "/admin/branding/presets/$id", ['name' => 'VARIANTE 2'])->status, 'Name schon vergeben');
+        $this->assertSame(200, $this->call($app, 'PATCH', "/admin/branding/presets/$id", ['name' => 'VARIANTE 1'])->status);
+    }
+
+    public function testBrokenPresetNeverBreaksTheApp(): void
+    {
+        $app = $this->app();
+        $now = '2026-12-31 12:00:00';
+        // Unvollständig aus einer Sicherung: ungültige Werte und fehlende Bilder zählen nicht
+        $id = $app->db->insert('brand_presets', ['name' => 'Alt', 'data' => json_encode(['name' => 'Alt', 'primary' => 'red', 'images' => str_repeat('a', 16)]), 'created_at' => $now, 'updated_at' => $now]);
+        $data = $this->call($app, 'POST', "/admin/branding/presets/$id/apply")->data;
+        $this->assertSame('Alt', $data['values']['name']);
+        $this->assertNull($data['values']['primary']);
+        $this->assertFalse($data['logo']['own']);
+    }
+
     public function testOnlyInStandaloneAndOnlyForAdmins(): void
     {
         $app = $this->app(own: false);
         $this->assertSame(404, $this->call($app, 'GET')->status);
         $this->assertSame(404, $this->call($app, 'PUT', body: ['name' => 'X'])->status);
+        $this->assertSame(404, $this->call($app, 'POST', '/admin/branding/presets', ['name' => 'X'])->status);
         $app->settings->set(BrandingService::SETTING, ['name' => 'X']);
         $this->assertSame('Musterverein', $app->config->name());
 
         $app = $this->app();
         $this->users->current = $this->users->add('anna', Roles::MEMBER);
-        foreach ([['GET', '/admin/branding'], ['PUT', '/admin/branding'], ['PUT', '/admin/branding/logo'], ['DELETE', '/admin/branding/logo']] as [$method, $path]) {
+        foreach ([['GET', '/admin/branding'], ['PUT', '/admin/branding'], ['PUT', '/admin/branding/logo'], ['DELETE', '/admin/branding/logo'],
+            ['GET', '/admin/branding/presets'], ['POST', '/admin/branding/presets'], ['PATCH', '/admin/branding/presets/1'], ['PUT', '/admin/branding/presets/1'], ['DELETE', '/admin/branding/presets/1'], ['POST', '/admin/branding/presets/1/apply']] as [$method, $path]) {
             $this->assertSame(403, $this->call($app, $method, $path)->status, "$method $path");
         }
     }

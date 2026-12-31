@@ -1,5 +1,6 @@
 // Typen der API (../api.ts): Zustand, Sicherung, Updates, Protokolle.
 
+import type { DarkColors } from '../../../branding/theme.mjs';
 import type { Locale } from '../i18n';
 export type StatusLevel = 'ok' | 'warn' | 'error' | 'off';
 
@@ -223,6 +224,8 @@ export interface Branding {
   values: { [K in keyof BrandingValues]: BrandingValues[K] | null };
   /** Was sonst gilt; Akzent- und Hintergrundfarbe null = aus der Hauptfarbe berechnet */
   defaults: Omit<BrandingValues, 'accent' | 'background'> & { accent: string | null; background: string | null };
+  /** Eigene Farben für die dunkle Darstellung; null = aus den hellen berechnet */
+  dark: DarkColors | null;
   /** Begrüßung und Willkommenstext je weiterer Sprache (leer kann als [] kommen) */
   translations: Partial<Record<Locale, Record<string, string>>>;
   fonts: string[];
@@ -230,7 +233,32 @@ export interface Branding {
   logo: { own: boolean; version: string | null; url: string | null; icon_url: string | null };
 }
 
-export type BrandingInput = Partial<Branding['values']> & { translations?: Partial<Record<Locale, Record<string, string>>> };
+/** Gespeicherte Variante des Aussehens; Farben null = wie im Paket bzw. berechnet */
+export interface BrandingPreset {
+  id: number;
+  name: string;
+  /** Entspricht genau dem jetzigen Aussehen */
+  active: boolean;
+  /** Eigener Name der Kompanie in dieser Variante */
+  title: string | null;
+  primary: string | null;
+  accent: string | null;
+  background: string | null;
+  dark: DarkColors | null;
+  /** App-Symbol als data:-Adresse; null = mitgeliefertes Logo */
+  icon: string | null;
+  updated_at: string;
+}
+
+export interface BrandingPresets {
+  presets: BrandingPreset[];
+  max: number;
+}
+
+export type BrandingInput = Partial<Branding['values']> & {
+  dark?: DarkColors | null;
+  translations?: Partial<Record<Locale, Record<string, string>>>;
+};
 
 export interface SiteLink {
   /** false: Testkopie */

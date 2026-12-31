@@ -35,6 +35,7 @@ import { applyTheme, loadTheme } from './theme';
 
 // Gewählte Darstellung (hell, dunkel, wie Gerät) vor dem ersten Zeichnen setzen.
 applyTheme(loadTheme());
+window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => applyTheme(loadTheme()));
 
 // Teilbarer Link …/installieren/ (auch ?kompanie_app=installieren oder ?r=/installieren)
 // → Anleitung in der App (#/installieren).
