@@ -17,7 +17,7 @@ final class TestCopyTest extends TestCase
     /** @var list<string> Anfragen, die wirklich hinausgingen */
     private array $sent = [];
 
-    private function client(string $statusUrl = ''): ReadOnlyHttpClient
+    private function client(string ...$postUrls): ReadOnlyHttpClient
     {
         $note = function (string $request): void {
             $this->sent[] = $request;
@@ -47,7 +47,7 @@ final class TestCopyTest extends TestCase
             {
                 return true;
             }
-        }, $statusUrl);
+        }, ...$postUrls);
     }
 
     public function testReadsAndRefreshesTheGoogleToken(): void
@@ -84,6 +84,13 @@ final class TestCopyTest extends TestCase
             }
         }
         $this->assertSame([], $this->sent);
+    }
+
+    /** Gemeinsames Paket: Auch ein Testsystem fragt mit dem Update-Schlüssel nach Versionen. */
+    public function testAsksForUpdates(): void
+    {
+        $this->client('', 'https://status.example/updates/check')->request('POST', 'https://status.example/updates/check', [], '{}');
+        $this->assertSame(['POST https://status.example/updates/check'], $this->sent);
     }
 
     public function testBlocksChangesAmongParallelRequests(): void

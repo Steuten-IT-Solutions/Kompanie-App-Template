@@ -29,6 +29,7 @@ The colours: **green** means everything is fine. **Yellow** means something shou
 - **The automatic update to … was postponed**: only if the backup in Google Drive didn’t work before an automatic update, with the buttons **Update anyway** and **Cancel**.
 - **Check for updates** and **Reload status**.
 - **Install updates automatically (recommended)** and **Receive pre-releases (for testing)**.
+- **Update key**: only if your app gets its updates with one. It shows which characters it ends in; with **Edit** you enter a new one. It is only saved once the update server accepts it. If it is missing or blocked, the app keeps running but gets no new versions. It is secret: don’t pass it on.
 - **Go back to an older version**: to expand, if there are earlier versions.
 - **Upload update package**: to expand, if you want to install an update as a file.
 - **Send status reports to the app’s maintainers**: only if your app provides for status reports.

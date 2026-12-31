@@ -96,6 +96,8 @@ export interface MaintenanceContract {
 
 export interface UpdateStatus {
   configured: boolean;
+  /** Update-Schlüssel der Kompanie (nur gemeinsames Paket); null oder fehlt: Dieses Paket braucht keinen. */
+  key?: { set: boolean; /** letzte Zeichen */ hint: string; /** Kompanie laut Cockpit */ name: string; error: string } | null;
   current: string;
   channel: 'early' | 'stable';
   auto: boolean;

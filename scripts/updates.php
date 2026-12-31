@@ -23,6 +23,9 @@
  *   php scripts/updates.php --list=updates.json [--add=…] --changelog=datei --changelog-version=1.2.3.4
  *       legt changelog.json (signiert) neben die Liste: das Changelog dieser Version aus scripts/changelog.php --app. Die App
  *       zeigt damit unter „Was ist neu“ auch Änderungen, die noch nicht installiert sind
+ *       mit --embed-changelog steht es gekürzt in der Liste selbst (gemeinsames Paket, scripts/publish-shared.sh)
+ *   php scripts/updates.php --list=updates.json --forget-unsent=<SHA-256,…> --sent=gesendet.json
+ *       nimmt Versionen heraus, deren Paket nie im Cockpit ankam, und gibt sie aus (scripts/shared-lib.sh)
  *
  * --channel=auto (Standard): stable, wenn der Kern schon auf der Demo geprüft ist (--stable-core=Inhalt
  * von STABLE_CORE: „Kern-Version Code-Prüfsumme“) oder sich nur das Aussehen ändert; sonst early.
@@ -42,7 +45,7 @@ use KompanieApp\Core\Update\UpdateList;
 use KompanieApp\Core\Update\UpdateService;
 use KompanieApp\Core\Update\Version;
 
-$opt = getopt('', ['list:', 'add:', 'base-url:', 'channel:', 'promote:', 'withdraw:', 'show', 'kompanie:', 'stable-core:', 'dry-run', 'next-version:', 'others:', 'find:', 'core-code:', 'config-hash:', 'checked-version', 'maintenance:', 'offer:', 'changelog:', 'changelog-version:']);
+$opt = getopt('', ['list:', 'add:', 'base-url:', 'channel:', 'promote:', 'withdraw:', 'show', 'kompanie:', 'stable-core:', 'dry-run', 'next-version:', 'others:', 'find:', 'core-code:', 'config-hash:', 'checked-version', 'maintenance:', 'offer:', 'changelog:', 'changelog-version:', 'embed-changelog', 'forget-unsent:', 'sent:']);
 $fail = static function (string $msg): never {
     fwrite(STDERR, "Fehler: $msg\n");
     exit(1);
@@ -153,6 +156,12 @@ try {
         $list->withdraw((string) $opt['withdraw']);
         echo "Version {$opt['withdraw']} zurückgezogen. stable: " . ($list->channel('stable') ?? '–') . ", early: " . ($list->channel('early') ?? '–') . "\n";
     }
+    if (isset($opt['forget-unsent'])) {
+        $sent = is_file((string) ($opt['sent'] ?? '')) ? UpdateList::fromPayload(SignedEnvelope::open((string) file_get_contents($opt['sent']), $trusted)) : null;
+        foreach ($list->forgetUnsent(explode(',', (string) $opt['forget-unsent']), $sent) as $v) {
+            echo $v, "\n";
+        }
+    }
     if (isset($opt['show'])) {
         echo json_encode($list->toArray(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), "\n";
         exit(0);
@@ -164,7 +173,13 @@ try {
             $fail('--changelog braucht die Ausgabe von scripts/changelog.php --app und --changelog-version.');
         }
         $payload = ['type' => UpdateService::CHANGELOG_TYPE, 'kompanie' => $list->kompanie(), 'version' => $v] + $changelog;
-        file_put_contents(dirname($file) . '/changelog.json', SignedEnvelope::sign($payload, $secret, $keyId));
+        if (isset($opt['embed-changelog'])) {
+            // Die Liste geht bei jeder Prüfung mit: nur die neuesten Versionen (das ganze Changelog steckt im Paket).
+            $payload['versionen'] = array_slice($payload['versionen'], 0, 5);
+            $list->setChangelog($payload);
+        } else {
+            file_put_contents(dirname($file) . '/changelog.json', SignedEnvelope::sign($payload, $secret, $keyId));
+        }
     }
     file_put_contents($file, SignedEnvelope::sign($list->toArray(), $secret, $keyId));
 } catch (RuntimeException $e) {

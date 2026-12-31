@@ -8,6 +8,7 @@ use KompanieApp\Core\Auth\Roles;
 use KompanieApp\Core\Domain\Passwords;
 use KompanieApp\Core\Domain\Text;
 use KompanieApp\Core\I18n\I18n;
+use KompanieApp\Core\Update\UpdateKey;
 
 /**
  * Einrichtung der eigenständigen Version: Datenverzeichnis schützen, config.php schreiben,
@@ -128,5 +129,16 @@ final class Setup
         $password ??= Passwords::readable(12);
         $id = $users->add($name, $login, $email, $password, Roles::ADMIN);
         return ['id' => $id, 'login' => $login, 'password' => $password];
+    }
+
+    /**
+     * Update-Schlüssel, mit dem install.php das Paket geladen hat (gemeinsames Paket, ADR 0013). Die App fragt mit derselben
+     * Installations-ID weiter, sonst zählte sie beim Schlüssel als zweite App.
+     *
+     * @param array<string, mixed> $answer Antwort des Cockpits
+     */
+    public static function updateKey(Kernel $kernel, string $key, string $installation, array $answer): void
+    {
+        UpdateKey::adopt($kernel->app()->settings, $key, $installation, $answer);
     }
 }

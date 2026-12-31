@@ -1402,6 +1402,7 @@ export const api = {
   status: () => request<AdminStatus>('GET', '/admin/status'),
   updateStatus: () => request<UpdateStatus>('GET', '/admin/update'),
   newerChanges: () => request<NewerChanges>('GET', '/admin/update/changelog'),
+  setUpdateKey: (key: string) => request<UpdateStatus>('PUT', '/admin/update/key', { key }),
   checkUpdates: () => request<UpdateStatus>('POST', '/admin/update/check'),
   installUpdate: (version: string, major = false, withoutDrive = false) =>
     request<{ installed: string }>('POST', '/admin/update/install', { version, major, without_drive: withoutDrive }),

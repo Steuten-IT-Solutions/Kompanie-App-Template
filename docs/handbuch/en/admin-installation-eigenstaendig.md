@@ -23,6 +23,8 @@ This is how you put the app on your own web space if your website doesn’t run 
 7. Click **App installieren** (install app). The installer downloads the app, sets it up and then deletes itself. If deleting doesn’t work, it says so; then delete `install.php` in the file manager.
 8. Log in with the account you just created. The app guides you through the [setup assistant](seite:admin-einrichtung).
 
+> If the installer asks for an **Update-Schlüssel** (update key) under **2. Einrichten**, enter the one your company got from the app’s maintainers (it starts with `KA-`). It is valid for one live app and one test system.
+
 ### Make background tasks reliable (recommended)
 
 The app does tasks in the background, e.g. syncing the {bereich.gallery} and calendar and the updates. This also works without you doing anything: after a visit to the app, it does any tasks that are due without making the visitor wait. If the app is rarely opened, though, the tasks are left undone.

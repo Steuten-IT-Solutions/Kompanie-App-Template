@@ -68,7 +68,9 @@ final class StatusReporter
 
     public function enabled(): bool
     {
-        return (bool) $this->app->settings->get(self::SETTING, false) && $this->url() !== '';
+        return (bool) $this->app->settings->get(self::SETTING, false) && $this->url() !== ''
+            // Gemeinsames Paket: Ohne Update-Schlüssel weiß niemand, zu welcher Kompanie die Meldung gehört.
+            && UpdateKey::identified($this->app->settings, $this->app->packageConfig);
     }
 
     /**
@@ -85,7 +87,7 @@ final class StatusReporter
         $data = [
             'format' => self::FORMAT,
             'installation' => $this->installationId(),
-            'kompanie' => (string) ($a->packageConfig['kompanie'] ?? ''),
+            'kompanie' => UpdateKey::kompanie($a->settings, $a->packageConfig),
             'version' => $a->env->version(),
             'variant' => $a->env->variant(),
             'php' => PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION,
@@ -239,16 +241,21 @@ final class StatusReporter
         if (!is_array($answer) || ($answer['nonce'] ?? null) !== $nonce || !array_key_exists('maintenance', $answer)) {
             return;
         }
-        $s = $this->app->settings;
-        if ($answer['maintenance'] === null) {
+        self::storeContract($this->app->settings, $answer['maintenance'], $this->app->time()->timestamp());
+    }
+
+    /** Vertrag laut Cockpit speichern (auch aus der Antwort zum Update-Schlüssel): null entfernt ihn, Ungültiges ändert nichts. */
+    public static function storeContract(\KompanieApp\Core\Port\Settings $s, mixed $maintenance, int $now): void
+    {
+        if ($maintenance === null) {
             if ($s->get(self::CONTRACT_SETTING) !== null) {
                 $s->delete(self::CONTRACT_SETTING);
             }
             return;
         }
-        $contract = self::validContract($answer['maintenance']);
+        $contract = self::validContract($maintenance);
         if ($contract !== null) {
-            $s->set(self::CONTRACT_SETTING, $contract + ['at' => $this->app->time()->timestamp()]);
+            $s->set(self::CONTRACT_SETTING, $contract + ['at' => $now]);
         }
     }
 

@@ -321,6 +321,8 @@ final class Subjects
             'PUT /admin/request-log' => $this->value('Anfragen-Protokoll', 'Anfragen aufzeichnen', fn (): bool => $this->app->requestLog()->active()),
             'DELETE /admin/request-log' => $this->event('Einstellungen', 'Anfragen-Protokoll', 'delete'),
             'DELETE /admin/update/held' => $this->event('Einstellungen', 'Zurückgestelltes Update', 'delete'),
+            // Nur dass er sich geändert hat: Der Schlüssel ist geheim (ADR 0013).
+            'PUT /admin/update/key' => $this->event('Einstellungen', 'Update-Schlüssel geändert', 'event'),
             'POST /admin/backup/server/delete' => $this->event('Sicherung', fn (Request $r): string => 'Sicherung ' . (is_string($r->input('id')) ? $r->input('id') : ''), 'delete'),
             // Updates und Sicherungen (ohne vergleichbaren Stand)
             'POST /admin/update/install' => $this->event('Einstellungen', static fn (Request $r): string => 'Update auf Version ' . (is_string($r->input('version')) ? $r->input('version') : '') . ' eingespielt', 'event'),

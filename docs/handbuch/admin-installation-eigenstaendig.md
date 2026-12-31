@@ -26,6 +26,8 @@ So bringst du die App auf euren eigenen Webspace, wenn eure Webseite nicht mit W
 7. Klicke auf **App installieren**. Der Installer lädt die App, richtet sie ein und löscht sich danach selbst. Klappt das Löschen nicht, sagt er es; dann löschst du `install.php` im Dateimanager.
 8. Melde dich mit dem eben angelegten Konto an. Die App führt dich durch den [Einrichtungsassistenten](seite:admin-einrichtung).
 
+> Fragt der Installer unter **2. Einrichten** nach einem **Update-Schlüssel**, trage den ein, den eure Kompanie von den Betreuern der App bekommen hat (er beginnt mit `KA-`). Er gilt für eine echte App und ein Testsystem.
+
 ### Hintergrundaufgaben zuverlässig machen (empfohlen)
 
 Die App erledigt Aufgaben im Hintergrund, z. B. den Abgleich von {bereich.gallery} und Kalender und die Updates. Das klappt auch ohne dein Zutun: Nach einem Besuch der App erledigt sie fällige Aufgaben, ohne den Besucher warten zu lassen. Wird die App selten aufgerufen, bleiben die Aufgaben aber liegen.

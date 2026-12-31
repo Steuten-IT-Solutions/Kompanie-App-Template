@@ -282,9 +282,25 @@ steht, oder fehlt die Liste, obwohl es Releases gibt, bricht der Lauf ab (siehe 
 Pull Requests in einem Kompanie-Repo bauen nur eine Vorschau (`preview-kompanie.yml`): Pakete
 (unsigniert) und Bildschirmfotos hängen als Ergebnis am Lauf.
 
+## Gemeinsames Paket (mit Update-Schlüssel)
+
+Neben den Paketen der Kompanien entsteht ein Paket für alle (`config/neutral`, [ADR 0012](adr/0012-gemeinsames-paket.md)). Die
+Apps bekommen es nur mit dem Update-Schlüssel ihrer Kompanie aus dem Cockpit ([ADR 0013](adr/0013-updates-mit-schluessel.md));
+Schlüssel legt man dort unter *ERP → Update-Schlüssel* an. Bis eine Kompanie umgestellt ist, kommen ihre Updates weiter aus ihrem Repo.
+
+- „Kompanien abgleichen“ prüft mit `scripts/find-shared.sh`, ob der Stand schon im Cockpit ist, und ruft sonst nach den Kompanien
+  [`publish-gemeinsam.yml`](../.github/workflows/publish-gemeinsam.yml) auf: gleicher Aufbau wie `publish-kompanie.yml`, im Job
+  `publish` läuft `scripts/publish-shared.sh`. Derselbe Programmcode bekommt dieselbe Nummer wie bei den Kompanien.
+- Die Adresse des Cockpits ist der Server aus `KOMPANIE_STATUS_URL`, Pfad `/updates/`. Ist die Variable leer, entsteht kein Paket.
+- Der Branch `gemeinsam` hält den Stand: `updates.json` (signierte Liste, mit dem Changelog der neuesten Versionen),
+  `gesendet.json` (zuletzt vom Cockpit angenommene Liste) und `install.php`. Nie löschen, sonst beginnen die Nummern von vorn.
+- Bricht ein Lauf ab, holt der nächste den Rest nach. Kam ein Paket nie an, nimmt er die Version wieder heraus und baut neu.
+- „Kernversion freigeben“ gibt auch das gemeinsame Paket frei. Unter *Versionen steuern* steht `gemeinsam` als Repo dafür.
+- Fehlt dem Cockpit das Paket einer schon verteilten Version, bricht der Lauf ab: das Paket auf dem Server aus der Sicherung holen.
+
 ## Zurückziehen
 
-Im Kern-Repo *Actions → Versionen steuern → Run workflow*: Kompanie-Repo, Aktion `withdraw`, Version.
+Im Kern-Repo *Actions → Versionen steuern → Run workflow*: Kompanie-Repo (oder `gemeinsam`), Aktion `withdraw`, Version.
 `stable` fällt auf die letzte schon einmal freigegebene Version derselben Hauptversion zurück;
 Installationen auf der zurückgezogenen Version spielen sie automatisch ein (außer dort, wo automatische
 Updates gesperrt sind, z. B. in WordPress per `AUTOMATIC_UPDATER_DISABLED`; dann zeigt die Statusseite den

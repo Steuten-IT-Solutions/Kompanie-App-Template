@@ -4,7 +4,7 @@
  *
  *   php scripts/package.php --config=pfad/kompanie.json --version=0.1.0.3 --out=dist/release [--kompanie=org/repo]
  *       [--kompanie-commit=sha] [--dist=ordner --brand=brand.json] [--updates-url=…] [--status-url=https://…]
- *       [--report-url=https://…] [--support="Text"] [--offer=app|website|both] [--trust-signing-key]
+ *       [--report-url=https://…] [--support="Text"] [--offer=app|website|both] [--shared] [--trust-signing-key]
  *       php scripts/package.php --code-hash     nur die Prüfsumme des Programmcodes ausgeben (für STABLE_CORE)
  *       php scripts/package.php --config-hash --kompanie=org/repo [--status-url=… --report-url=… --support=… --offer=…]
  *                                               nur die Prüfsumme der Paket-Konfiguration (update.json)
@@ -28,6 +28,9 @@
  * Mit --require-signature muss der Signaturschlüssel in TrustedKeys stehen, sonst könnten die
  * Installationen keine Updates prüfen, und --kompanie ist Pflicht.
  *
+ * --shared (ADR 0013): gemeinsames Paket aller Kompanien (config/neutral), nur eigenständig. Seine Versionen gibt das
+ * Cockpit nur mit dem Update-Schlüssel der Kompanie heraus (--updates-url ist dann die Adresse der Abfrage).
+ *
  * release.json enthält coreCode (siehe kompanie_code_hash): Prüfsumme über alle versionierten Dateien,
  * die in die Pakete eingehen, außer den Daten der Kompanie. Gleicher Wert = gleicher Programmcode,
  * unabhängig vom Commit.
@@ -45,7 +48,7 @@ use KompanieApp\Core\Update\UpdateList;
 use KompanieApp\Core\Update\Version;
 use KompanieApp\Standalone\Migrations as StandaloneMigrations;
 
-$opt = getopt('', ['config:', 'version:', 'out:', 'kompanie::', 'kompanie-commit::', 'dist::', 'brand::', 'require-signature', 'updates-url::', 'status-url::', 'report-url::', 'support::', 'offer::', 'trust-signing-key', 'code-hash', 'config-hash']);
+$opt = getopt('', ['config:', 'version:', 'out:', 'kompanie::', 'kompanie-commit::', 'dist::', 'brand::', 'require-signature', 'updates-url::', 'status-url::', 'report-url::', 'support::', 'offer::', 'shared', 'trust-signing-key', 'code-hash', 'config-hash']);
 $config = (string) ($opt['config'] ?? '');
 $version = (string) ($opt['version'] ?? '');
 $out = rtrim((string) ($opt['out'] ?? ''), '/');
@@ -220,7 +223,11 @@ $updatesUrl = (string) ($opt['updates-url'] ?? '');
 if ($updatesUrl === '' && preg_match('#^([^/]+)/([^/]+)$#', $repo, $m)) {
     $updatesUrl = 'https://' . strtolower($m[1]) . '.github.io/' . $m[2] . '/updates.json';
 }
-$downloadPage = $updatesUrl !== '' ? substr($updatesUrl, 0, (int) strrpos($updatesUrl, '/') + 1) : '';
+$shared = isset($opt['shared']);
+if ($shared && (string) ($opt['updates-url'] ?? '') === '') {
+    $fail('--shared braucht --updates-url (Abfrage beim Cockpit).');
+}
+$downloadPage = $updatesUrl !== '' && !$shared ? substr($updatesUrl, 0, (int) strrpos($updatesUrl, '/') + 1) : '';
 $updateJson = [
     'kompanie' => $repo,
     'updatesUrl' => $updatesUrl,
@@ -242,6 +249,10 @@ if ($offer !== '') {
         $fail('--offer muss ' . implode(', ', UpdateList::OFFERS) . ' sein.');
     }
     $updateJson['offer'] = $offer;
+}
+// Nur beim gemeinsamen Paket, damit die Prüfsumme der übrigen gleich bleibt.
+if ($shared) {
+    $updateJson['updateKey'] = true;
 }
 $updateEntry = ['content' => json_encode($updateJson, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n"];
 // Prüfsumme der Paket-Konfiguration (Update-Adresse, Schlüssel, Status- und Fehlermeldungen, Hilfe): Ändert sich etwas
@@ -354,7 +365,7 @@ if ($signing !== null) {
 }
 unlink($linkZip); // Kein eigener Teil des Releases: Es gibt das Plugin nur passend zur App.
 
-$packages = ['wordpress' => $wp, 'standalone' => $sa];
+$packages = $shared ? ['standalone' => $sa] : ['wordpress' => $wp, 'standalone' => $sa];
 $files = [];
 foreach ($packages as $variant => $entries) {
     $name = "kompanie-app-$variant.zip";
@@ -380,7 +391,7 @@ $release = [
     'schema' => ['core' => CoreMigrations::latest(), 'standalone' => max(array_keys(StandaloneMigrations::all()))],
     'published' => gmdate('Y-m-d'),
     'files' => $files,
-];
+] + ($shared ? ['shared' => true] : []);
 
 // Installer für diese Kompanie: Update-Adresse und Schlüssel einsetzen.
 $installer = (string) file_get_contents($root . '/installer/install.php');
@@ -393,6 +404,7 @@ $installerConfig = var_export([
     'downloadPage' => $downloadPage,
     'support' => (string) ($opt['support'] ?? ''),
     'neutral' => ($kompanie['neutral'] ?? false) === true,
+    'updateKey' => $shared,
 ], true);
 $installer = (string) preg_replace('#/\*KOMPANIE_INSTALLER_CONFIG\*/.*/\*KOMPANIE_INSTALLER_CONFIG_ENDE\*/#s', addcslashes($installerConfig, '\\$'), $installer, 1, $n);
 if ($n !== 1) {

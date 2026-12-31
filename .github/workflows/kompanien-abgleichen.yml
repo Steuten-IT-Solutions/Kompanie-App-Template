@@ -36,6 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       repos: ${{ steps.finden.outputs.repos }}
+      gemeinsam: ${{ steps.gemeinsam.outputs.gemeinsam }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -62,6 +63,19 @@ jobs:
           ANGEBOT: ${{ vars.KOMPANIE_ANGEBOT }}
         run: scripts/find-pending.sh >> "$GITHUB_OUTPUT"
 
+      # Gemeinsames Paket (ADR 0013); ein Fehler hier hält die Kompanien mit eigenem Repo nicht auf.
+      - name: Gemeinsames Paket mit neuem Stand?
+        id: gemeinsam
+        if: inputs.repo == ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          STATUS_URL: ${{ vars.KOMPANIE_STATUS_URL }}
+          REPORT_URL: ${{ vars.KOMPANIE_REPORT_URL }}
+          SUPPORT: ${{ vars.KOMPANIE_SUPPORT }}
+        run: scripts/find-shared.sh >> "$GITHUB_OUTPUT"
+
   veroeffentlichen:
     needs: finden
     if: needs.finden.outputs.repos != '[]'
@@ -76,4 +90,14 @@ jobs:
     # Nur diese beiden (nicht secrets: inherit); sie gelten erst im Job mit der Environment „veroeffentlichen“.
     secrets:
       KOMPANIE_APP_KEY: ${{ secrets.KOMPANIE_APP_KEY }}
+      KOMPANIE_SIGNING_KEY: ${{ secrets.KOMPANIE_SIGNING_KEY }}
+
+  # Nach den Kompanien mit eigenem Repo, damit derselbe Programmcode dieselbe Versionsnummer bekommt.
+  gemeinsam:
+    needs: [finden, veroeffentlichen]
+    if: ${{ !cancelled() && needs.finden.outputs.gemeinsam == 'true' }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish-gemeinsam.yml
+    secrets:
       KOMPANIE_SIGNING_KEY: ${{ secrets.KOMPANIE_SIGNING_KEY }}

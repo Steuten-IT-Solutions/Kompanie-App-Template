@@ -65,6 +65,8 @@ final class Backup
         'bug_reports_registered',
         // Wartungsvertrag laut Cockpit (StatusReporter::CONTRACT_SETTING): gilt für diese Installation.
         'maintenance_contract',
+        // Update-Schlüssel und was das Cockpit dazu sagt (UpdateKey): gilt für diese Installation.
+        'update_key', 'update_access',
         // Zustand der Sicherungen in Google Drive (BackupUploadService::STATE_SETTING): letzter Lauf, Fehler.
         'backup_drive_state',
         // Sicherungen auf dem eigenen Server (ServerBackupService): Schalter und Zustand gehören zu diesem Server. Eine

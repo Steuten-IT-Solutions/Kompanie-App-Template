@@ -23,6 +23,8 @@ $KONFIG = /*KOMPANIE_INSTALLER_CONFIG*/array(
     'downloadPage' => '',
     'support' => '',
     'neutral' => false,
+    // Gemeinsames Paket: Versionen gibt es nur mit dem Update-Schlüssel der Kompanie (ADR 0013)
+    'updateKey' => false,
 )/*KOMPANIE_INSTALLER_CONFIG_ENDE*/;
 
 ini_set('display_errors', '0');
@@ -114,12 +116,23 @@ function ki_base_url()
     return ($https ? 'https' : 'http') . '://' . $host . $dir . '/';
 }
 
-function ki_http_get($url, $timeout)
+/** @param string|null $post gesendeter Text (POST, JSON), sonst GET */
+function ki_http_get($url, $timeout, $headers = array(), $post = null)
 {
+    if ($post !== null) {
+        $headers[] = 'Content-Type: application/json';
+    }
     if (function_exists('curl_init')) {
         $ch = curl_init($url);
         curl_setopt_array($ch, array(CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 5, CURLOPT_TIMEOUT => $timeout,
-            CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_USERAGENT => 'Kompanie-App-Installer', CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS));
+            CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_USERAGENT => 'Kompanie-App-Installer', CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+            CURLOPT_HTTPHEADER => $headers));
+        if ($post !== null) {
+            curl_setopt($ch, CURLOPT_POSTFIELDS, $post);
+        }
+        if ($headers) {
+            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false); // der Schlüssel geht nie an eine andere Adresse
+        }
         $body = curl_exec($ch);
         $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         $error = curl_error($ch);
@@ -129,7 +142,8 @@ function ki_http_get($url, $timeout)
         }
         return array($status, $body);
     }
-    $ctx = stream_context_create(array('http' => array('timeout' => $timeout, 'ignore_errors' => true, 'user_agent' => 'Kompanie-App-Installer')));
+    $ctx = stream_context_create(array('http' => array('timeout' => $timeout, 'ignore_errors' => true, 'user_agent' => 'Kompanie-App-Installer',
+        'method' => $post !== null ? 'POST' : 'GET', 'header' => $headers, 'content' => (string) $post, 'follow_location' => $headers ? 0 : 1)));
     $body = @file_get_contents($url, false, $ctx);
     if ($body === false) {
         throw new RuntimeException('Keine Verbindung.');
@@ -139,6 +153,55 @@ function ki_http_get($url, $timeout)
         $status = (int) $m[1];
     }
     return array($status, $body);
+}
+
+/**
+ * Schlüssel der Kompanie und Installations-ID, mit denen nach Versionen gefragt wird (nur gemeinsames Paket); answer = letzte
+ * Antwort dazu (Kennung, Name und Angebot der Kompanie).
+ */
+$KI_ACCESS = array('key' => '', 'installation' => '', 'test' => false, 'answer' => array());
+
+function ki_set_access($key, $installation, $test)
+{
+    global $KI_ACCESS;
+    $KI_ACCESS = array('key' => strtoupper(trim($key)), 'installation' => $installation, 'test' => $test, 'answer' => array());
+}
+
+/** Verständlicher Grund, wenn das Cockpit zu diesem Schlüssel nichts herausgibt (wie Update\UpdateKey::message). */
+function ki_key_message($status, $body)
+{
+    $data = $status === 403 ? json_decode($body, true) : null;
+    $code = is_array($data) && isset($data['code']) && is_string($data['code']) ? $data['code'] : '';
+    $messages = array(
+        'unknown_key' => 'Diesen Update-Schlüssel gibt es nicht. Bitte die Eingabe prüfen oder bei uns nachfragen.',
+        'blocked' => 'Der Update-Schlüssel ist gesperrt. Bitte bei uns melden.',
+        'no_contract' => 'Zum Update-Schlüssel gehört kein Wartungsvertrag. Bitte bei uns melden.',
+        'installation_limit' => 'Der Update-Schlüssel gilt für eine echte App und ein Testsystem und wird schon von einer anderen App benutzt. Bitte bei uns melden.',
+    );
+    return isset($messages[$code]) ? $messages[$code] : ($code !== '' ? 'Der Update-Schlüssel wurde nicht angenommen. Bitte bei uns melden.' : '');
+}
+
+/** Fragt mit dem Update-Schlüssel nach den Versionen dieser Kompanie: array(signierte Liste, erlaubte Versionen). */
+function ki_keyed_list()
+{
+    global $KONFIG, $KI_ACCESS;
+    $a = $KI_ACCESS;
+    if (!preg_match('/^[A-Z0-9][A-Z0-9 -]{8,80}$/D', $a['key'])) {
+        throw new RuntimeException('Bitte den Update-Schlüssel eingeben (beginnt mit „KA-“).');
+    }
+    $r = ki_http_get($KONFIG['updatesUrl'], 20, array('X-Update-Key: ' . $a['key']), json_encode(array('installation' => $a['installation'], 'version' => null, 'test' => $a['test'])));
+    if ($message = ki_key_message($r[0], $r[1])) {
+        throw new RuntimeException($message);
+    }
+    $answer = json_decode($r[1], true);
+    if ($r[0] !== 200 || !is_array($answer) || !isset($answer['kompanie'])) {
+        throw new RuntimeException('Die Liste der Versionen ist nicht erreichbar (HTTP ' . $r[0] . '). Darf der Server Verbindungen nach außen aufbauen?');
+    }
+    if (empty($answer['list'])) {
+        throw new RuntimeException('Es gibt noch keine Version. Bitte später erneut versuchen.');
+    }
+    $KI_ACCESS['answer'] = $answer;
+    return array(json_encode($answer['list']), isset($answer['allowed']) ? (array) $answer['allowed'] : array());
 }
 
 /**
@@ -156,11 +219,17 @@ function ki_stable_entry($installed = null, $early = false)
     if ($KONFIG['updatesUrl'] === '' || !$KONFIG['trustedKeys']) {
         throw new RuntimeException('Dieser Installer ist nicht vollständig (keine Update-Adresse). Bitte die Datei neu von der Download-Seite laden.');
     }
-    $r = ki_http_get($KONFIG['updatesUrl'], 20);
-    if ($r[0] !== 200) {
-        throw new RuntimeException('Die Liste der Versionen ist nicht erreichbar (HTTP ' . $r[0] . '). Darf der Server Verbindungen nach außen aufbauen?');
+    $allowed = null;
+    if (!empty($KONFIG['updateKey'])) {
+        list($json, $allowed) = ki_keyed_list();
+    } else {
+        $r = ki_http_get($KONFIG['updatesUrl'], 20);
+        if ($r[0] !== 200) {
+            throw new RuntimeException('Die Liste der Versionen ist nicht erreichbar (HTTP ' . $r[0] . '). Darf der Server Verbindungen nach außen aufbauen?');
+        }
+        $json = $r[1];
     }
-    $env = json_decode($r[1], true);
+    $env = json_decode($json, true);
     if (!is_array($env) || !isset($env['payload'], $env['signature'], $env['keyId']) || !isset($KONFIG['trustedKeys'][$env['keyId']])) {
         throw new RuntimeException('Die Liste der Versionen ist nicht mit unserem Schlüssel signiert.');
     }
@@ -173,6 +242,22 @@ function ki_stable_entry($installed = null, $early = false)
     $list = json_decode($bytes, true);
     if (!is_array($list) || !isset($list['type']) || $list['type'] !== 'updates' || !isset($list['kompanie']) || $list['kompanie'] !== $KONFIG['kompanie']) {
         throw new RuntimeException('Die Liste der Versionen gehört nicht zu dieser Kompanie. Bitte den Installer neu von der Download-Seite laden.');
+    }
+    if ($allowed !== null) {
+        // Nur was der Schlüssel bekommt; die Kanäle zeigen dann auf die neueste dieser Versionen (Update\UpdateList::only).
+        $versions = array();
+        $channels = array('early' => null, 'stable' => null);
+        foreach (isset($list['versions']) ? $list['versions'] : array() as $e) {
+            if (isset($e['version']) && in_array($e['version'], $allowed, true)) {
+                $versions[] = $e;
+                $channels['early'] = $channels['early'] !== null ? $channels['early'] : $e['version'];
+                if ($channels['stable'] === null && in_array($e['version'], isset($list['stableHistory']) ? (array) $list['stableHistory'] : array(), true)) {
+                    $channels['stable'] = $e['version'];
+                }
+            }
+        }
+        $list['versions'] = $versions;
+        $list['channels'] = $channels;
     }
     $stable = isset($list['channels']['stable']) ? $list['channels']['stable'] : null;
     $withdrawn = isset($list['withdrawn']) ? (array) $list['withdrawn'] : array();
@@ -239,7 +324,16 @@ function ki_fetch_package($entry)
     if (strpos($f['url'], 'https://') !== 0 && !preg_match('#^http://(127\.0\.0\.1|localhost)[:/]#', $f['url'])) {
         throw new RuntimeException('Ungültige Download-Adresse.');
     }
-    $r = ki_http_get($f['url'], 180);
+    global $KONFIG, $KI_ACCESS;
+    $headers = array();
+    $base = preg_replace('#[^/]*$#', '', $KONFIG['updatesUrl']);
+    if (!empty($KONFIG['updateKey']) && strpos($f['url'], $base) === 0) {
+        $headers = array('X-Update-Key: ' . $KI_ACCESS['key'], 'X-Installation: ' . $KI_ACCESS['installation']);
+    }
+    $r = ki_http_get($f['url'], 180, $headers);
+    if ($headers && ($message = ki_key_message($r[0], $r[1]))) {
+        throw new RuntimeException($message);
+    }
     if ($r[0] !== 200) {
         throw new RuntimeException('Das Paket ließ sich nicht laden (HTTP ' . $r[0] . ').');
     }
@@ -450,6 +544,23 @@ function ki_db_version()
     return is_string($v) ? $v : '';
 }
 
+/** Update-Schlüssel und Installations-ID aus der Datenbank der Installation; Schlüssel leer, wenn keiner eingetragen ist. */
+function ki_db_access()
+{
+    list($pdo, $prefix) = ki_db();
+    $stmt = $pdo->prepare('SELECT name, value FROM ' . $prefix . "settings WHERE name IN ('update_key', 'installation_id')");
+    $stmt->execute();
+    $rows = array();
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $rows[$r['name']] = json_decode((string) $r['value'], true);
+    }
+    $id = isset($rows['installation_id']) ? $rows['installation_id'] : null;
+    if (!is_string($id) || !preg_match('/^[0-9a-f]{32}$/D', $id)) {
+        throw new RuntimeException('Die App hat noch keine Kennung. Bitte einmal in der App unter Einstellungen → Zustand und Updates den Update-Schlüssel eintragen.');
+    }
+    return array(isset($rows['update_key']) && is_string($rows['update_key']) ? $rows['update_key'] : '', $id);
+}
+
 /**
  * Liegen hier schon fremde Dateien (z. B. eine bestehende Webseite)? Dann nicht installieren,
  * sondern um einen eigenen Ordner bitten. Reste eines abgebrochenen Versuchs (unsere Dateien) sind ok.
@@ -566,6 +677,12 @@ if (ki_installed()) {
             if (!preg_match('/^\d+\.\d+\.\d+(\.\d+)?$/', $installedVersion)) {
                 $installedVersion = ki_db_version(); // Datei VERSION fehlt oder ist beschädigt
             }
+            if (!empty($KONFIG['updateKey'])) {
+                list($key, $installation) = ki_db_access();
+                $given = ki_post('update_key');
+                $config = include ki_data_dir() . '/config.php';
+                ki_set_access($given !== '' ? $given : $key, $installation, is_array($config) && !empty($config['test_copy']));
+            }
             $entry = ki_stable_entry($installedVersion);
             $work = ki_fetch_package($entry);
             try {
@@ -587,6 +704,7 @@ if (ki_installed()) {
         . '<div class="card"><h2>Die App ist hier schon installiert</h2><p>Hier lässt sich die aktuelle, für alle freigegebene Version neu einspielen, z. B. wenn ein automatisches Update nicht klappt oder Dateien beschädigt sind. <strong>Die Daten bleiben erhalten.</strong></p>'
         . '<form method="post"><input type="hidden" name="csrf" value="' . ki_h($csrf) . '"><label for="login">Benutzername eines Admins</label><input id="login" name="login" autocomplete="username" required>'
         . '<label for="password">Passwort</label><input id="password" name="password" type="password" autocomplete="current-password" required>'
+        . (!empty($KONFIG['updateKey']) ? '<label for="update_key">Update-Schlüssel (nur, wenn in der App keiner eingetragen ist)</label><input id="update_key" name="update_key" autocomplete="off">' : '')
         . '<button class="btn" type="submit">Aktualisieren / Reparieren</button></form></div>'
         . '<p class="hint">Wer das nicht vorhat: diese Datei install.php bitte wieder löschen.</p>');
 }
@@ -626,6 +744,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ki_checks_ok($checks)) {
         }
 
         $testCopy = ki_post('test_copy') === '1';
+        // Die Kennung entsteht hier und kommt danach in die App: Der Schlüssel gilt je eine echte App und ein Testsystem. Sie steht
+        // im Formular, damit ein zweiter Versuch nicht als weitere App zählt.
+        $installation = '';
+        if (!empty($KONFIG['updateKey'])) {
+            $installation = preg_match('/^[0-9a-f]{32}$/D', ki_post('installation')) ? ki_post('installation') : bin2hex(random_bytes(16));
+            ki_set_access(ki_post('update_key'), $installation, $testCopy);
+        }
         $entry = ki_stable_entry(null, $testCopy);
         $work = ki_fetch_package($entry);
         // Eine ältere Version kennt die Testkopie nicht und verschickte Mails wie die echte App.
@@ -669,6 +794,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ki_checks_ok($checks)) {
 
         $kernel = new KompanieApp\Standalone\Kernel(KI_DIR, $http);
         KompanieApp\Standalone\Setup::createAdmin($kernel, $name, $login, $email, $password);
+        if ($installation !== '') {
+            KompanieApp\Standalone\Setup::updateKey($kernel, $KI_ACCESS['key'], $installation, $KI_ACCESS['answer']);
+        }
         // Empfehlung: Cronjob beim Hoster (ohne läuft der Pseudo-Cron nach Besuchen, siehe Kernel::afterResponse).
         $cron = '';
         try {
@@ -703,6 +831,9 @@ ki_page('Installation', ($err !== '' ? '<div class="error">' . ki_h($err) . '</d
     . '<div class="card"><h2>1. Server prüfen</h2>' . ki_checks_html($checks)
     . (ki_checks_ok($checks) ? '' : '<p class="bad">Bitte die markierten Punkte beim Hoster beheben und die Seite neu laden.</p>') . '</div>'
     . (ki_checks_ok($checks) ? '<form method="post" class="card"><h2>2. Einrichten</h2><input type="hidden" name="csrf" value="' . ki_h($csrf) . '">'
+        . (!empty($KONFIG['updateKey']) ? '<input type="hidden" name="installation" value="' . ki_h(preg_match('/^[0-9a-f]{32}$/D', ki_post('installation')) ? ki_post('installation') : bin2hex(random_bytes(16))) . '">'
+            . '<label for="update_key">Update-Schlüssel</label><input id="update_key" name="update_key" value="' . ki_h(ki_post('update_key')) . '" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="KA-…">'
+            . '<p class="hint">Den Schlüssel bekommt deine Kompanie von uns. Damit lädt die App sich selbst und später neue Versionen.</p>' : '')
         . '<label for="url">Adresse der App</label><input id="url" name="url" value="' . ki_h(ki_post('url', ki_base_url())) . '" required>'
         . '<p class="hint">So erreichen die Mitglieder die App. Mit https:// ist sie sicher; ein Zertifikat (z. B. „Let’s Encrypt“) lässt sich bei fast allen Hostern kostenlos einschalten.</p>'
         . '<h2 style="margin-top:20px">Erster Admin</h2>'
