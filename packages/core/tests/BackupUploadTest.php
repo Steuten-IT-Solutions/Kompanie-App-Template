@@ -487,6 +487,27 @@ final class BackupUploadTest extends TestCase
         $this->assertStringContainsString('storage quota', (string) $offsite->status()['error'], 'Grund steht bei den Sicherungen');
     }
 
+    public function testTestSystemPausesDriveBackups(): void
+    {
+        $this->connect();
+        $this->api('PUT', '/admin/backup/drive', ['enabled' => true]);
+        $this->app->settings->set(BackupUploadService::STATE_SETTING, ['last_ok' => 0, 'last_try' => 1, 'error' => 'Speicher voll']);
+        $this->assertTrue($this->app->backupUpload()->active());
+        $this->assertSame('Speicher voll', $this->app->backupUpload()->status()['error']);
+
+        // Testkopie mit den Daten der echten App: vor einem Update kein Versuch in Drive, der alte Fehler zählt nicht
+        $copy = TestApp::create($this->app->db, new FakeUsers(), ['name' => 'Testkompanie'], $this->http(), clock: $this->clock, backup: $this->app->backup, testCopy: true);
+        $copy->settings->set(BackupUploadService::SETTING, $this->app->settings->get(BackupUploadService::SETTING));
+        $copy->settings->set(BackupUploadService::STATE_SETTING, $this->app->settings->get(BackupUploadService::STATE_SETTING));
+        $copy->settings->set(DriveClient::OAUTH_SETTING, $this->app->settings->get(DriveClient::OAUTH_SETTING));
+        $status = $copy->backupUpload()->status();
+        $this->assertTrue($status['enabled'] && $status['access'], 'eingerichtet wie in der echten App');
+        $this->assertFalse($copy->backupUpload()->active());
+        $this->assertNull($status['error']);
+        $copy->backupUpload()->runTask();
+        $this->assertSame([], $this->drive);
+    }
+
     public function testDeletedFolderIsCreatedAgain(): void
     {
         $this->connect();

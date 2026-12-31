@@ -20,6 +20,13 @@ BASE=https://github.com/org/kompanie-test/releases/download
 
 php scripts/package.php --config=config/kompanie.example.json --version="$CORE.1" --out="$T/r1" --kompanie=org/kompanie-test --require-signature --trust-signing-key > /dev/null
 [ -f "$T/r1/kompanie-app-wordpress.zip" ] && [ -f "$T/r1/kompanie-app-standalone.zip" ] && ok "Pakete gebaut" || fail "Pakete fehlen"
+# OPcache erkennt eine geänderte Datei nur am Datum: Es hängt vom Inhalt ab, bleibt bei gleichem Inhalt aber gleich.
+php scripts/package.php --config=config/kompanie.example.json --version="$CORE.1" --out="$T/r1b" --kompanie=org/kompanie-test --require-signature --trust-signing-key > /dev/null
+cmp -s "$T/r1/kompanie-app-standalone.zip" "$T/r1b/kompanie-app-standalone.zip" && ok "Gleiche Eingaben ergeben das gleiche Paket" || fail "Pakete unterscheiden sich"
+php -r '$z = new ZipArchive(); $z->open($argv[1]); $times = $contents = [];
+  for ($i = 0; $i < $z->numFiles; $i++) { $s = $z->statIndex($i); if (str_ends_with($s["name"], ".php")) { $times[$s["mtime"]] = 1; $contents[$s["crc"]] = 1; } }
+  exit(count($contents) > 100 && count($times) === count($contents) ? 0 : 1);' "$T/r1/kompanie-app-standalone.zip" \
+  && ok "Dateien mit anderem Inhalt haben ein anderes Datum" || fail "Dateien mit anderem Inhalt haben das gleiche Datum"
 grep -q '"format": "kompanie-app-signed"' "$T/r1/release.json" && ok "release.json signiert" || fail "release.json nicht signiert"
 if KOMPANIE_SIGNING_KEY= php scripts/package.php --config=config/kompanie.example.json --version="$CORE.9" --out="$T/x" --require-signature 2> /dev/null; then
   fail "Release ohne Schlüssel darf nicht entstehen"

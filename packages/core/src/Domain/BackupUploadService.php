@@ -63,10 +63,13 @@ final class BackupUploadService implements OffsiteBackup
         return ($this->config()['enabled'] ?? false) === true;
     }
 
-    /** Soll die Aufgabe eingeplant sein? */
+    /**
+     * Lädt die App Sicherungen hoch (wöchentlich und vor einem Update)? In einem Testsystem nicht, auch wenn die
+     * eingespielte Sicherung der echten App das einschaltet: Es ändert in Google Drive nichts (ReadOnlyHttpClient).
+     */
     public function active(): bool
     {
-        return $this->enabled() && $this->available() && $this->app->drive()->backupAccess();
+        return !$this->app->testCopy && $this->enabled() && $this->available() && $this->app->drive()->backupAccess();
     }
 
     /** @return array<string, mixed> */
@@ -84,7 +87,8 @@ final class BackupUploadService implements OffsiteBackup
             'folder_url' => $folder !== '' ? 'https://drive.google.com/drive/folders/' . rawurlencode($folder) : null,
             'last_ok' => $state['last_ok'] > 0 ? $state['last_ok'] : null,
             'last_try' => $state['last_try'] > 0 ? $state['last_try'] : null,
-            'error' => $state['error'] !== '' ? $state['error'] : null,
+            // Im Testsystem pausiert das Hochladen: ein früherer Fehler ist dort nichts, worum sich jemand kümmern muss.
+            'error' => $state['error'] !== '' && !$this->app->testCopy ? $state['error'] : null,
             // Wie lange das letzte Hochladen gedauert hat (Größe, Stücke, Sekunden), damit sich langsame Uploads einordnen lassen
             'last_upload' => $state['upload'],
             'every_days' => self::EVERY_DAYS,

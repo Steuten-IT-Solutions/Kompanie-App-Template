@@ -419,7 +419,7 @@ final class App
             // Empfänger den Eingang auf (erledigte Meldungen nach 30 Tagen).
             BugReportService::TASK => true,
             // Sicherung in Google Drive: täglich prüfen, wöchentlich hochladen.
-            BackupUploadService::TASK => !$this->testCopy && $this->backupUpload()->active(),
+            BackupUploadService::TASK => $this->backupUpload()->active(),
             // Sicherung auf dem eigenen Server: täglich prüfen, wöchentlich sichern.
             ServerBackupService::TASK => $this->serverBackup()->active(),
             // Hinweis an die Admins, wenn die Sicherung veraltet oder fehlgeschlagen ist: täglich prüfen.
