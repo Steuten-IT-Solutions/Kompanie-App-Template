@@ -93,7 +93,8 @@ final class StandaloneBackup implements BackupProvider
                 $settings[(string) $r['name']] = json_decode((string) $r['value'], true);
             }
         }
-        return ['settings' => $settings];
+        $look = (new PackageLook($this->kernel))->export();
+        return ['settings' => $settings] + ($look === null ? [] : ['look' => $look]);
     }
 
     public function canImport(): bool
@@ -147,6 +148,7 @@ final class StandaloneBackup implements BackupProvider
             $db->execute('DELETE FROM {cache}');
             // Andere Bereiche oder eine andere Galerie: beim nächsten Aufruf neu einplanen (App::upgrade).
             $db->execute('DELETE FROM {settings} WHERE name = ?', [App::PLAN_SETTING]);
+            (new PackageLook($this->kernel))->import($data['look'] ?? null);
         });
         Backup::restoreFiles($this->kernel->app()->files, $files);
     }

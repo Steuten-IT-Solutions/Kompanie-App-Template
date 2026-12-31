@@ -62,6 +62,30 @@ final class BrandingService
     }
 
     /**
+     * Das ganze Aussehen: eigene Angaben und, wo keine eingetragen sind, die aus dem Paket der Kompanie. Damit nimmt eine
+     * Sicherung das Aussehen in das gemeinsame Paket mit, das keines kennt (ADR 0012).
+     *
+     * @return array<string, mixed> Felder wie own(), ohne images, wenn das Logo aus dem Paket gilt
+     */
+    public function withPackage(): array
+    {
+        $data = $this->app->config->package()->toArray();
+        $out = [];
+        foreach (['name' => 'name', 'shortName' => 'short_name', 'description' => 'description', 'greeting' => 'greeting', 'guestWelcome' => 'guest_welcome', 'font' => 'font'] as $from => $to) {
+            $out[$to] = $data[$from] ?? null;
+        }
+        foreach (self::COLORS as $key) {
+            $out[$key] = $data['colors'][$key] ?? null;
+        }
+        foreach (is_array($data['translations'] ?? null) ? $data['translations'] : [] as $locale => $texts) {
+            $out['translations'][$locale] = ['greeting' => $texts['greeting'] ?? null, 'guest_welcome' => $texts['guestWelcome'] ?? null];
+        }
+        $own = $this->own();
+        $translations = array_replace_recursive($out['translations'] ?? [], $own['translations'] ?? []);
+        return self::valid(['translations' => $translations] + $own + $out);
+    }
+
+    /**
      * Auch aus einer Sicherung oder einer gespeicherten Variante nur, was gültig ist: Die Werte stehen in der App-Seite.
      *
      * @param array<array-key, mixed> $stored

@@ -245,6 +245,7 @@
   }
   .form.login {
     display: flex;
+    align-items: stretch;
     width: 100%;
     max-width: 420px;
     margin-inline: auto;

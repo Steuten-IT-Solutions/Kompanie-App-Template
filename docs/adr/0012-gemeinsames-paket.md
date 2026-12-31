@@ -21,6 +21,8 @@ Paket kamen noch die Basissprache und die Vorgaben, bis der Admin etwas einträg
   nicht mehr dazu.
 - Pakete aus Kompanie-Repos bleiben unverändert: Bei ihnen gilt die Sprache aus `kompanie.json`, und die Einrichtung fragt
   nicht nach dem Aussehen. Das gilt, bis die Kompanien auf das gemeinsame Paket umgestellt sind.
+- Die Sicherung aus dem Paket einer Kompanie nimmt Name, Texte, Farben, Logo und Basissprache mit, auch was nur im Paket
+  steht (Feld `look`). Beim Einspielen übernimmt sie nur das neutrale Paket (`adapters/standalone/src/PackageLook.php`).
 - Das neutrale Paket wird noch nicht veröffentlicht. Es gilt nur für die eigenständige Version.
 
 ## Folgen

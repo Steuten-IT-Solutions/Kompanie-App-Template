@@ -47,6 +47,8 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 - **Adresse für den Cronjob immer sichtbar**: In der eigenständigen Version steht unter
   [Einstellungen → Zustand und Updates](app:einstellungen/zustand) bei „Hintergrundaufgaben“ jetzt auch dann die Adresse für
   den Cronjob beim Hoster, wenn die Zeile grün ist. Läuft der Cronjob, steht dort stattdessen, wann er zuletzt lief.
+- **Logo auf der Anmeldeseite nicht mehr zu groß**: Es ragte in der eigenständigen Version am Rechner über die Karte hinaus.
+  Jetzt steht es klein und mittig über dem Namen.
 
 ## [0.20.0] – 2026-12-30
 

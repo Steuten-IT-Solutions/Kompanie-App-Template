@@ -553,6 +553,16 @@ p.small + p.small:not(.muted) {
 .login-first p {
   margin: 0 0 12px;
 }
+.login-logo {
+  display: block;
+  width: 96px;
+  height: 96px;
+  margin: 0 auto;
+  object-fit: contain;
+}
+.login-logo + h2 {
+  text-align: center;
+}
 .toast {
   position: fixed;
   left: 50%;
