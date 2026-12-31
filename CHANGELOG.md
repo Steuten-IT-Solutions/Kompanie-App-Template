@@ -49,6 +49,9 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   den Cronjob beim Hoster, wenn die Zeile grün ist. Läuft der Cronjob, steht dort stattdessen, wann er zuletzt lief.
 - **Logo auf der Anmeldeseite nicht mehr zu groß**: Es ragte in der eigenständigen Version am Rechner über die Karte hinaus.
   Jetzt steht es klein und mittig über dem Namen.
+- **Update sofort vollständig wirksam**: In der eigenständigen Version konnte nach einem Update bei manchen Hostern noch
+  eine Zeit lang ein Teil des alten Programms weiterlaufen, obwohl die App schon die neue Version anzeigte. So fehlten z. B.
+  Name, Farben und Logo in einer Sicherung, die direkt nach dem Update entstand.
 - **Testsystem: Update ohne Rückfrage zu Google Drive**: Hatte ein [Testsystem](app:einstellungen/testsystem) aus der
   Sicherung der echten App die Sicherungen in Google Drive übernommen, meldete es bei jedem Update, dass die Sicherung in
   Google Drive nicht geklappt hat. Jetzt lässt es diesen Schritt aus; die Sicherung auf dem Server entsteht weiterhin.

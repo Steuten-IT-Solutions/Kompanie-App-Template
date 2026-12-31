@@ -127,6 +127,16 @@ function kompanie_files(string $dir, array $exclude = [], bool $tracked = true, 
     return $files;
 }
 
+/**
+ * Datum einer Datei im Paket: hängt nur vom Inhalt ab (zwischen 2000 und 2020). Beim Entpacken bleibt es erhalten. Mit einem
+ * festen Datum für alle bemerkt OPcache nach einem Update nicht, dass eine Datei anders ist: opcache_reset() erreicht nur
+ * den eigenen Prozess (bei PHP als CGI/FastCGI hat jeder einen eigenen Speicher), die anderen führen den alten Code weiter aus.
+ */
+function kompanie_mtime(string $content): int
+{
+    return 946684800 + 2 * (crc32($content) % 315360000); // ZIP kennt nur gerade Sekunden
+}
+
 /** @param array<string, string> $entries Pfad im ZIP => Quelldatei oder ['content' => …] */
 function kompanie_zip(string $file, array $entries): void
 {
@@ -138,9 +148,9 @@ function kompanie_zip(string $file, array $entries): void
     ksort($entries);
     foreach ($entries as $name => $src) {
         is_array($src) ? $zip->addFromString($name, $src['content']) : $zip->addFile($src, $name);
-        // Feste Zeit und feste Rechte (rw-r--r--): gleiche Eingaben ergeben gleiche Pakete, und
+        // Datum aus dem Inhalt und feste Rechte (rw-r--r--): gleiche Eingaben ergeben gleiche Pakete, und
         // entpackte Dateien sind nie für alle beschreibbar.
-        $zip->setMtimeName($name, 946684800);
+        $zip->setMtimeName($name, kompanie_mtime(is_array($src) ? $src['content'] : (string) file_get_contents($src)));
         $zip->setExternalAttributesName($name, ZipArchive::OPSYS_UNIX, 0100644 << 16);
     }
     $zip->close();
