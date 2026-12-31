@@ -14,6 +14,17 @@ As long as setup hasn’t been finished, {rolle.admin} accounts see **Welcome!**
 - **Back** and **Continue**: below the middle steps. With **Continue** you skip a step without saving anything.
 
 ## Step by step
+### Language, name, logo and colours
+These two steps only appear if your app was delivered without a name and logo. Otherwise the assistant starts with the sections.
+
+1. Choose the language you write your content in and tap **Continue**. It can’t be changed after the setup; you can add more languages later.
+2. Enter your company’s name and a short name for the app icon.
+3. Tap **Choose logo** and pick a file. Without a logo the app uses the initials of the name.
+4. Choose the main and accent colours. The preview shows straight away what the app will look like.
+5. Tap **Continue**.
+
+You can change the name, logo and colours later under **Settings → Appearance**.
+
 ### Choose sections
 1. Switch on the sections your company uses.
 2. Tap **Continue**. The choice is now saved.

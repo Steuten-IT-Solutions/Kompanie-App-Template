@@ -206,6 +206,8 @@ export interface AppConfig {
   guestCapabilities?: Capability[];
   /** Nur für Admins: Die Einrichtung ist noch nicht abgeschlossen (Assistent anbieten). */
   setupPending?: boolean;
+  /** Nur für Admins: Die Einrichtung fragt auch Sprache, Name, Logo und Farben ab (gemeinsames Paket, ADR 0012). */
+  setupBranding?: boolean;
   /** Nur für Admins: Datensicherung als Datei herunterladen (Stück für Stück erzeugt); fehlt bei älteren Servern */
   backupUrl?: string | null;
   /** Wartungsmodus (Issue #42): an, Begründung (Klartext), seit (Unix-Zeit) */

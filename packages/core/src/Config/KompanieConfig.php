@@ -21,6 +21,9 @@ final class KompanieConfig
     /** @var (\Closure(): array<string, mixed>)|null eigene Angaben der Installation (Einstellungen → Aussehen) */
     private ?\Closure $brandingOverrides = null;
 
+    /** Basissprache aus der Installation (Ersteinrichtung), nur beim neutralen Paket */
+    private ?string $ownLanguage = null;
+
     /** @param array<string, mixed> $data */
     public function __construct(private readonly array $data)
     {
@@ -51,7 +54,9 @@ final class KompanieConfig
     /** Nur die Angaben aus dem Paket, ohne die der Installation; $name ersetzt darin den Namen. */
     public function package(?string $name = null): self
     {
-        return new self($name === null ? $this->data : ['name' => $name] + $this->data);
+        $package = new self($name === null ? $this->data : ['name' => $name] + $this->data);
+        $package->ownLanguage = $this->ownLanguage;
+        return $package;
     }
 
     public static function fromFile(string $file): self
@@ -63,9 +68,27 @@ final class KompanieConfig
         return new self(is_array($data) ? $data : []);
     }
 
-    /** Basissprache der Kompanie (beim Anlegen gewählt, danach fest); ohne Angabe Deutsch. */
+    /**
+     * Neutrales Paket (config/neutral, ADR 0012): Es gehört keiner bestimmten Kompanie. Name, Logo, Farben und Basissprache
+     * fragt die Ersteinrichtung ab.
+     */
+    public function neutral(): bool
+    {
+        return ($this->data['neutral'] ?? false) === true;
+    }
+
+    /** Basissprache aus der Ersteinrichtung; Unbekanntes gilt nicht. */
+    public function overrideLanguage(mixed $locale): void
+    {
+        $this->ownLanguage = I18n::isLocale($locale) ? $locale : null;
+    }
+
+    /** Basissprache der Kompanie (beim Anlegen bzw. in der Ersteinrichtung gewählt, danach fest); ohne Angabe Deutsch. */
     public function language(): string
     {
+        if ($this->ownLanguage !== null) {
+            return $this->ownLanguage;
+        }
         $value = $this->data['language'] ?? null;
         return I18n::isLocale($value) ? $value : I18n::SOURCE_LOCALE;
     }

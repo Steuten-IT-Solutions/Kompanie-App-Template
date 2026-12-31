@@ -1454,6 +1454,7 @@ export const api = {
   requestLog: () => request<RequestLogSummary>('GET', '/admin/request-log'),
   setRequestLog: (on: boolean) => request<RequestLogState>('PUT', '/admin/request-log', { on }),
   clearRequestLog: () => request<RequestLogSummary>('DELETE', '/admin/request-log'),
+  setSetupLanguage: (language: string) => request<{ language: string }>('PUT', '/admin/setup/language', { language }),
   setupDone: () => request<{ done: boolean }>('POST', '/admin/setup/done', {}),
 
   // Benachrichtigungen (Web Push): Konten über /me/push, Gäste über /push mit dem auth-Geheimnis des Geräts.

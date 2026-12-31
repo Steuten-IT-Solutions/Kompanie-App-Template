@@ -11409,6 +11409,37 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
 
+  /admin/setup/language:
+    put:
+      tags: [Wartung]
+      summary: Basissprache in der Einrichtung festlegen (nur gemeinsames Paket)
+      description: |
+        Nur solange `setupBranding` in `/config` true ist, sonst 400. Danach ist die Basissprache fest: In ihr stehen alle
+        Inhalte und eigenen Namen.
+      x-capability: manage_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [language]
+              properties:
+                language: { type: string, enum: [de, en] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [language]
+                properties:
+                  language: { type: string, enum: [de, en] }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
   /admin/setup/done:
     post:
       tags: [Wartung]
@@ -14023,6 +14054,11 @@ components:
             description: 'Wie viele Passive die angemeldete Person betreut (Meins → Meine Passiven); 0 ohne Anmeldung oder ohne den Bereich passive',
           }
         setupPending: { type: boolean, description: 'Nur für Admins true: Einrichtungsassistent noch nicht abgeschlossen' }
+        setupBranding:
+          {
+            type: boolean,
+            description: 'Nur für Admins true: Die laufende Einrichtung fragt auch Sprache, Name, Logo und Farben ab (gemeinsames Paket ohne Angaben einer Kompanie)',
+          }
         backupUrl:
           {
             type: [string, 'null'],

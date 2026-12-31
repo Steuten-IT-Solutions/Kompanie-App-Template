@@ -81,6 +81,7 @@ GET /board/mail                   | Wer eine Nachricht vom Brett per E-Mail bek√
 * /admin/news/test                | Einstellungen bleiben der App vorbehalten
 * /admin/event-kinds              | Einstellungen bleiben der App vorbehalten
 * /admin/setup/done               | Einrichtung bleibt der App vorbehalten
+* /admin/setup/language           | Einrichtung bleibt der App vorbehalten
 PUT /me/tiles                     | Anordnung der Kacheln ist eine Einstellung der App
 PUT /me/locale                    | Sprache ist eine Einstellung der App
 

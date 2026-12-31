@@ -22,6 +22,7 @@ $KONFIG = /*KOMPANIE_INSTALLER_CONFIG*/array(
     'primary' => '#2e6b3f',
     'downloadPage' => '',
     'support' => '',
+    'neutral' => false,
 )/*KOMPANIE_INSTALLER_CONFIG_ENDE*/;
 
 ini_set('display_errors', '0');
@@ -524,6 +525,13 @@ $err = '';
 // In einem eigenen Ordner neben WordPress nur nach ausdrücklicher Bestätigung; im Ordner von WordPress selbst nie.
 $wordpress = ki_wordpress();
 $besideWordpress = $wordpress === 'darueber' && ((isset($_GET['neben-wordpress']) && $_GET['neben-wordpress'] === '1') || ki_installed());
+$neutral = !empty($GLOBALS['KONFIG']['neutral']); // gemeinsames Paket: Name, Logo und Farben fragt die App selbst ab
+if ($wordpress !== '' && !$besideWordpress && $neutral) {
+    ki_page('WordPress gefunden', $wordpress === 'hier'
+        ? '<div class="card"><h2>Hier läuft WordPress</h2><p>Die App braucht einen eigenen Ordner neben WordPress. Bitte im Dateimanager einen anlegen (z. B. „app“), diese Datei <code>install.php</code> dorthin verschieben und die Seite dort öffnen.</p></div>'
+        : '<div class="card"><h2>Die App neben WordPress</h2><p>Im Ordner darüber läuft WordPress. Die App bekommt hier eigene Konten und eine eigene Datenbank; WordPress bleibt unverändert. Verbinden lassen sich beide später in der App unter Einstellungen → WordPress.</p>'
+            . '<a class="btn" href="?neben-wordpress=1">Hier installieren</a></div>');
+}
 if ($wordpress !== '' && !$besideWordpress) {
     ki_page('WordPress gefunden', '<div class="card"><h2>Hier läuft WordPress</h2><p>Für Webseiten mit WordPress gibt es die App als Plugin. Das ist einfacher und nutzt die Benutzer von WordPress.</p>'
         . '<ol><li>Auf der Download-Seite das Plugin herunterladen.</li><li>In WordPress unter <em>Plugins → Neues Plugin hinzufügen → Plugin hochladen</em> installieren und aktivieren.</li><li>Diese Datei <code>install.php</code> wieder löschen.</li></ol>'
@@ -676,7 +684,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ki_checks_ok($checks)) {
         $plain = str_starts_with($base, 'http://') && !in_array(strtolower((string) parse_url($base, PHP_URL_HOST)), ['localhost', '127.0.0.1', '[::1]'], true);
         $https = $plain ? '<p class="bad">Die App läuft über HTTP: Passwörter und Daten der Mitglieder gehen unverschlüsselt durchs Netz. Bitte beim Hoster ein Zertifikat einrichten lassen (oft kostenlos über Let’s Encrypt) und danach in config.php die Adresse (base_url) auf https:// umstellen.</p>' : '';
         $deleted = ki_self_delete();
-        ki_page('Fertig', '<div class="card"><h2>Die App ist eingerichtet</h2><p>Version ' . ki_h($entry['version']) . '. Jetzt mit dem eben angelegten Admin-Konto anmelden; danach führt die App durch die restliche Einrichtung (Bereiche wählen, dann z. B. Kalender, Galerie, Neuigkeiten).</p>'
+        ki_page('Fertig', '<div class="card"><h2>Die App ist eingerichtet</h2><p>Version ' . ki_h($entry['version']) . '. Jetzt mit dem eben angelegten Admin-Konto anmelden; danach führt die App durch die restliche Einrichtung (' . ($neutral ? 'Sprache, Name, Logo und Farben, danach die Bereiche' : 'Bereiche wählen, dann z. B. Kalender, Galerie, Neuigkeiten') . ').</p>'
             . $https . $cron
             . ($deleted ? '<p class="hint">Der Installer hat sich selbst gelöscht.</p>' : '<p class="bad">Bitte die Datei install.php jetzt im Dateimanager löschen.</p>')
             . '<a class="btn" href="' . ki_h($base) . '">Zur App</a></div>');

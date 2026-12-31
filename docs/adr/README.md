@@ -19,6 +19,7 @@ das alte still zu übergehen.
 | [0009](0009-konten-loescht-nur-die-person-selbst.md) | Konten löscht nur die Person selbst | angenommen | `packages/core/tests/FormerMembersTest.php` |
 | [0010](0010-app-und-wordpress-sind-getrennte-programme.md) | App und WordPress sind getrennte Programme | angenommen | `scripts/check-core-boundary.sh`, `tests/verbindung/run-tests.sh` |
 | [0011](0011-aussehen-in-der-installation.md) | Das Aussehen steht in der Installation | angenommen | `packages/core/tests/BrandingTest.php`, `packages/core/tests/ThemeTest.php` |
+| [0012](0012-gemeinsames-paket.md) | Ein gemeinsames Paket ohne Angaben einer Kompanie | angenommen | `packages/core/tests/NeutralPackageTest.php`, `scripts/e2e-neutral.sh` |
 
 ## Ein neues ADR anlegen
 

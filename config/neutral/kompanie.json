@@ -1,0 +1,8 @@
+{
+  "$schema": "../kompanie.schema.json",
+  "neutral": true,
+  "name": "Kompanie-App",
+  "colors": {
+    "primary": "#2f5d8a"
+  }
+}

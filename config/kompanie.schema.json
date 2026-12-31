@@ -13,6 +13,10 @@
     "$schema": {
       "type": "string"
     },
+    "neutral": {
+      "description": "Nur im gemeinsamen Paket (config/neutral, ADR 0012), nie in einem Kompanie-Repo: Das Paket gehört keiner bestimmten Kompanie. Name, Logo, Farben und Basissprache fragt die Ersteinrichtung ab.",
+      "type": "boolean"
+    },
     "name": {
       "description": "Voller Name, z. B. im Fenstertitel und in der Kopfzeile für Gäste.",
       "type": "string",

@@ -562,6 +562,7 @@
   "Ausgetreten oder verstorben? Dann hier eintragen statt das Konto zu löschen: Die Daten bleiben erhalten.": "Left or deceased? Then enter it here instead of deleting the account: the data is kept.",
   "Ausrichtung: Hochformat (portrait) oder Querformat (landscape).": "Orientation: portrait or landscape.",
   "Aussehen": "Style",
+  "Einstellungen|Aussehen": "Appearance",
   "Außer der Kompanie-App ist kein Plugin aktiv.": "No plugin other than the Kompanie-App is active.",
   "ausstehend": "pending",
   "Austritt": "Leaving date",
@@ -5947,5 +5948,9 @@
   "„{name}“ löschen": "Delete “{name}”",
   "„{name}“ mit dem jetzigen Aussehen überschreiben? Was bisher darin gespeichert ist, geht verloren.": "Overwrite “{name}” with the current appearance? What is saved in it now will be lost.",
   "„{name}“ umbenennen": "Rename “{name}”",
-  "„{name}“ überschreiben": "Overwrite “{name}”"
+  "„{name}“ überschreiben": "Overwrite “{name}”",
+  "Name, Logo und Farben": "Name, logo and colours",
+  "Das alles lässt sich später unter Einstellungen → Aussehen ändern.": "You can change all of this later under Settings → Appearance.",
+  "PNG, JPG, WebP oder SVG mit mindestens 512 Pixeln. Ohne Logo nimmt die App die Anfangsbuchstaben des Namens.": "PNG, JPG, WebP or SVG with at least 512 pixels. Without a logo the app uses the initials of the name.",
+  "Die Sprache lässt sich nur während der Einrichtung festlegen.": "The language can only be set during the setup."
 }
