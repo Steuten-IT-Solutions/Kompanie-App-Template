@@ -15,6 +15,7 @@ Tippe unten auf **Verwaltung**, dann auf **Einstellungen** und auf **Navigation*
 - Bei jedem Bereich und jeder eigenen Seite: **Umbenennen** mit einem eigenen Namen und einem Symbol.
 - Ein **Untermenü** hat einen Namen, ein Symbol und seine Bereiche.
 - In der Standardnavigation: **Untermenü der Standardnavigation** mit **Umbenennen** für **Intern**.
+- **Weitere Bezeichnungen**: eigene Namen für Bereiche, die in keiner Leiste stehen, z. B. {bereich.points} oder {bereich.penalties}, und für den einzelnen {begriff.rank}.
 - **Startseite**: was beim Öffnen der App erscheint, getrennt **Für Gäste** und **Angemeldet**.
 - **Darstellung**: **Namen unter den Symbolen zeigen**.
 - **Verwaltung**: die Knöpfe der **Startseite der Verwaltung** und unter **Einrichtungen** in ihrer Reihenfolge, für alle gleich. Es stehen nur Knöpfe von Bereichen darin, die ihr nutzt. **Siehst du selbst nicht** heißt: Dir fehlt das Recht dafür, andere sehen den Knopf aber.
@@ -76,6 +77,14 @@ Hat eure App außer Deutsch auch Englisch eingeschaltet, trägst du die englisch
 
 So lässt sich auch **Intern** der Standardnavigation umbenennen, ohne dass ihr eine eigene Navigation anlegt: Solange du die Reihenfolge unten in der Leiste nicht änderst, bleibt die Standardnavigation.
 
+### Weitere Bezeichnungen ändern
+Manche Bereiche stehen nie unten in der Leiste, haben aber auch einen Namen, z. B. Punkte, Strafen, Titel, Anwesenheit oder Umfragen. Dazu kommt das Wort für einen einzelnen Dienstgrad, das ihr z. B. in **Rang** ändern könnt.
+
+1. Trage unter **Weitere Bezeichnungen** den eigenen Namen ein (höchstens 24 Zeichen). Ein leeres Feld heißt: wie der Standard, der im Feld steht.
+2. Tippe auf **Navigation speichern**. Die App lädt danach einmal neu.
+
+Hier stehen nur Bereiche, die eingeschaltet sind. Der Punktekatalog heißt von selbst nach den Punkten, solange du ihm keinen eigenen Namen gibst. Feste Sätze wie **Zurzeit läuft keine Umfrage** ändern sich nicht. Die Namen der Rollen änderst du unter [Rollen](seite:admin-rollen-und-mitglieder).
+
 ### Die Startseite wählen
 1. Wähle unter **Startseite** bei **Für Gäste** und bei **Angemeldet** jeweils einen Punkt. Zur Wahl steht, was in der jeweiligen Leiste steht, auch Untermenüs; für Angemeldete auch **Meins**.
 2. Tippe auf **Navigation speichern**.
@@ -86,4 +95,4 @@ Wer die gewählte Startseite nicht sehen darf, landet auf dem ersten Punkt der L
 Schalte unter **Darstellung** **Namen unter den Symbolen zeigen** aus und tippe auf **Navigation speichern**. Unten stehen dann nur noch die Symbole, das hilft bei vielen Punkten. Die Namen stehen weiter oben auf jeder Seite.
 
 ### Zur Standardnavigation zurück
-Tippe auf **Standardnavigation wiederherstellen** und bestätige die Rückfrage. Das setzt die Navigation zurück: Reihenfolge und Untermenüs (auch die in **Intern** und die Leiste für Gäste), eigene Namen und Symbole, die Startseiten und die Namen unter den Symbolen. Die Reihenfolge der Verwaltung bleibt; dafür gibt es **Standardreihenfolge der Verwaltung**. In der Standardnavigation stehen {bereich.events}, {bereich.news} und {bereich.gallery} unten, dahinter {bereich.companies}, {bereich.sponsors} und jede eigene Seite, soweit sie an sind. Wer das Recht **Intern** hat, sieht unten höchstens fünf Punkte; was nicht passt, steht vorne unter **Intern**. Wer das Recht **Intern** hat, findet {bereich.directory}, {bereich.documents}, {bereich.board}, {bereich.ranks} und {bereich.catalog} unter **Intern**; alle anderen sehen {bereich.directory} und {bereich.documents} als eigene Punkte. Mit eurer eigenen Navigation spielt das Recht **Intern** für die Leiste keine Rolle mehr; sollen Gäste die Bereiche anders finden, gebt ihnen eine eigene Leiste.
+Tippe auf **Standardnavigation wiederherstellen** und bestätige die Rückfrage. Das setzt die Navigation zurück: Reihenfolge und Untermenüs (auch die in **Intern** und die Leiste für Gäste), eigene Namen und Symbole der Punkte, die Startseiten und die Namen unter den Symbolen. **Weitere Bezeichnungen** und die Reihenfolge der Verwaltung bleiben; für die Reihenfolge gibt es **Standardreihenfolge der Verwaltung**. In der Standardnavigation stehen {bereich.events}, {bereich.news} und {bereich.gallery} unten, dahinter {bereich.companies}, {bereich.sponsors} und jede eigene Seite, soweit sie an sind. Wer das Recht **Intern** hat, sieht unten höchstens fünf Punkte; was nicht passt, steht vorne unter **Intern**. Wer das Recht **Intern** hat, findet {bereich.directory}, {bereich.documents}, {bereich.board}, {bereich.ranks} und {bereich.catalog} unter **Intern**; alle anderen sehen {bereich.directory} und {bereich.documents} als eigene Punkte. Mit eurer eigenen Navigation spielt das Recht **Intern** für die Leiste keine Rolle mehr; sollen Gäste die Bereiche anders finden, gebt ihnen eine eigene Leiste.

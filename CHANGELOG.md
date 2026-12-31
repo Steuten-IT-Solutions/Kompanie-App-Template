@@ -36,6 +36,11 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   neue Symbol auf den Startbildschirm kommt. Die Farben der dunklen Darstellung berechnet die App, oder du legst sie selbst
   fest. Das ganze Aussehen lässt sich als Variante speichern und später wieder auswählen, z. B. für ein Jubiläum. Solange du
   nichts einträgst, bleibt alles wie bisher.
+- **Weitere Bezeichnungen selbst ändern**: Unter [Einstellungen → Navigation](app:einstellungen/navigation) gibst du jetzt
+  auch Bereichen einen eigenen Namen, die nicht unten in der Leiste stehen, z. B. Punkten, Strafen, Titeln, Anwesenheit
+  oder Umfragen. Auch das Wort „Dienstgrad“ lässt sich ändern, z. B. in „Rang“. Der Name gilt überall in der App, auch in
+  Benachrichtigungen und Mails. Für weitere Sprachen trägst du ihn unter [Einstellungen →
+  Sprachen](app:einstellungen/sprachen) ein.
 
 ### Behoben
 

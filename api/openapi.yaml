@@ -9357,7 +9357,7 @@ paths:
       description: |
         Einrichten je Sprache (Plan „Mehrsprachigkeit“): Der deutsche Name bleibt, wo er ist; hier steht der Name für eine
         weitere eingeschaltete Sprache (nicht Deutsch). Arten: `nav` (Name eines Bereichs, einer eigenen Seite oder von
-        „Intern“ in der Navigation, Kennung wie in `navigation_names`; höchstens 24 Zeichen), `role` (Name einer Rolle,
+        „Intern“ in der Navigation oder eine weitere Bezeichnung, Kennung wie in `navigation_names`; höchstens 24 Zeichen), `role` (Name einer Rolle,
         Kennung der Rolle; höchstens 30 Zeichen), `event_kind` (Terminart, Kennung ist ihr deutscher Name; 40 Zeichen) und
         `menu` (Untermenü, Kennung ist sein deutscher Name; 24 Zeichen), alle mit `manage_settings`; `rank` (Dienstgrad, ID;
         60 Zeichen) mit `manage_ranks`; `office` und `office_group` (Amt bzw. Gruppe, ID; 60 Zeichen) mit `manage_offices`. Ein leerer `text` löscht die Übersetzung
@@ -14114,7 +14114,7 @@ components:
           additionalProperties: { $ref: '#/components/schemas/TileLayouts' }
         section_labels:
           type: object
-          description: 'Eigene Namen als Abschnitte der Bezeichnungen (z. B. gallery, catalog, intern), gehen vor kompanie.json (Issue #362). Leer kommt als [] an.'
+          description: 'Eigene Namen als Abschnitte der Bezeichnungen (z. B. gallery, points, catalog, intern; rank ist ein einzelner Dienstgrad), gehen vor kompanie.json (Issue #362). Leer kommt als [] an.'
           additionalProperties: { type: string }
         section_labels_i18n:
           type: object

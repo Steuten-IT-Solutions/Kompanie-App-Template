@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { api, can, config, type MemberSummary, type WorkDuty, type WorkDutyEvent, type WorkDutyInput, type WorkDutyStatus } from '../api';
 import { confirmAsk } from '../ask';
 import { formatEuro, formatWeekdayDateYear, parseEuroToCents, parseLocalDate, todayYmd } from '../format';
+import brand from '../generated/brand';
 import { t, tn } from '../i18n';
 import { goBack, navigate } from '../router';
 import { Empty, ErrorBox, FoldSection, Loading, MemberPicker, Sheet, useAsync, useUnsaved, RowOpen } from '../ui';
@@ -523,13 +524,13 @@ function Booking({
     if (!(await confirmAsk(question))) return;
     await run(
       () => (kind === 'points' ? api.bookWorkDutyPoints(duty.id) : api.bookWorkDutyPenalties(duty.id)),
-      kind === 'points' ? t('Punkte gebucht') : t('Strafen gebucht'),
+      t('{points} gebucht', { points: kind === 'points' ? brand.labels.sections.points : brand.labels.sections.penalties }),
     );
   }
 
   return (
     <section className="card stack">
-      <h3>{t('Punkte und Strafen')}</h3>
+      <h3>{t('{points} und {penalties}', brand.labels.sections)}</h3>
       {points && (
         <button className="btn btn-block" disabled={busy || toBook.points === 0} onClick={() => book('points')}>
           {tn('{points} Punkte buchen ({count} Person)', '{points} Punkte buchen ({count} Personen)', toBook.points, {

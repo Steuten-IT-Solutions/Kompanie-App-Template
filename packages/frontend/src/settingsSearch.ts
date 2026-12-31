@@ -15,6 +15,7 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   { page: 'aussehen', label: t('Schrift für Überschriften'), words: t('Schriftart Font') },
   { page: 'aussehen', label: t('Begrüßung'), words: t('Willkommenstext Gäste') },
   { page: 'navigation', label: t('Unten in der Leiste'), words: t('Menü Reiter Tabs Reihenfolge Symbol') },
+  { page: 'navigation', label: t('Weitere Bezeichnungen'), words: t('Bereiche umbenennen Name Strafen Punkte Dienstgrad Titel') },
   { page: 'navigation', label: t('Startseite') },
   { page: 'navigation', label: t('Darstellung') },
   { page: 'rechtliches', label: t('Impressum') },

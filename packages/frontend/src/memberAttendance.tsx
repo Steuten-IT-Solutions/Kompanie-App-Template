@@ -7,6 +7,7 @@ import { ATTENDANCE_LABELS, type MemberAttendance as Data } from './api';
 import { attendanceYears, inPeriod, periodCounts, type AttendancePeriod } from './attendanceYears';
 import { formatDate } from './format';
 import { Sheet } from './ui';
+import brand from './generated/brand';
 import { t, tn } from './i18n';
 
 const CELLS = [
@@ -24,7 +25,7 @@ export function MemberAttendance({ data, open, onOpen, onClose }: { data: Data; 
   const entries = inPeriod(data.entries, period);
   return (
     <section className="member-attendance">
-      <h3 className="section-title">{t('Anwesenheit')}</h3>
+      <h3 className="section-title">{brand.labels.sections.attendance}</h3>
       <label className="member-attendance-period">
         <span>{t('Zeitraum')}</span>
         <select value={period} onChange={(e) => setPeriod(e.target.value)}>

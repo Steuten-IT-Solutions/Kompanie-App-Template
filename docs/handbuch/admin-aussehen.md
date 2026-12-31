@@ -61,7 +61,7 @@ Beim Auswählen ersetzt die Variante Name, Texte, Farben, Schrift und Logo. Ist 
 - **Wo es überall gilt:** in der App, in E-Mails, Benachrichtigungen und PDFs und auf eurer Webseite, wenn ihr sie mit der App betreibt. Die Farben der dunklen Darstellung gelten nur in der App.
 - **App-Symbol auf dem Handy:** Auf Handys, die die App schon installiert haben, bleibt nach einem neuen Logo meist das alte Symbol. Das bestimmen Android und iPhone, die App kann es nicht austauschen. Sie zeigt dort aber einmal einen Hinweis mit der Anleitung, wie man durch Neuinstallieren das neue bekommt (siehe [App installieren](seite:app-installieren)).
 - **Updates und Sicherungen:** Ein Update ändert eure Angaben nicht. Sie gehören mit allen Varianten zur [Datensicherung](seite:admin-updates-und-sicherung).
-- **Namen der Bereiche** änderst du unter [Navigation](seite:admin-navigation).
+- **Namen der Bereiche** und Bezeichnungen wie {bereich.points}, {bereich.penalties} oder {begriff.rank} änderst du unter [Navigation](seite:admin-navigation).
 
 ## Siehe auch
 

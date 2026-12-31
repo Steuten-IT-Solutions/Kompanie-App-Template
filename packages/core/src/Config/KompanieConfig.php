@@ -134,6 +134,9 @@ final class KompanieConfig
         if (($own[$section] ?? '') !== '') {
             return $own[$section];
         }
+        if ($section === 'catalog' && ($own['points'] ?? '') !== '') {
+            return I18n::t('{points}katalog', ['points' => $own['points']]);
+        }
         return $this->configuredSectionLabel($section, $default);
     }
 
@@ -158,6 +161,13 @@ final class KompanieConfig
 
     /** Ein einzelner Dienstgrad (Einzahl zum Bereich ranks), z. B. „Dienstgrad“ oder „Rang“. */
     public function rankLabel(): string
+    {
+        $own = $this->sectionOverrides !== null ? ($this->sectionOverrides)()['rank'] ?? '' : '';
+        return $own !== '' ? $own : $this->configuredRankLabel();
+    }
+
+    /** Wie rankLabel(), aber ohne den eigenen Namen der Installation. */
+    public function configuredRankLabel(): string
     {
         $label = $this->data['labels']['rank'] ?? null;
         return $this->localized('rank', 'rank', is_string($label) && trim($label) !== '' ? $label : 'Dienstgrad');

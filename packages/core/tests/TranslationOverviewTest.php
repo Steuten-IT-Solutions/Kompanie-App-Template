@@ -99,6 +99,8 @@ final class TranslationOverviewTest extends TestCase
         $this->assertSame(['source' => 'Fotos', 'text' => 'Photos', 'fallback' => 'Fotos'], array_intersect_key($navItems['galerie'], array_flip(['source', 'text', 'fallback'])));
         $this->assertSame(24, $navItems['galerie']['max']);
         $this->assertArrayHasKey('intern', $navItems);
+        $this->assertSame(['source' => 'Strafen', 'fallback' => 'Fines'], array_intersect_key($navItems['strafen'], array_flip(['source', 'fallback'])), 'auch Bezeichnungen außerhalb der Leiste');
+        $this->assertSame(['source' => 'Dienstgrad', 'fallback' => 'Rank'], array_intersect_key($navItems['dienstgrad'], array_flip(['source', 'fallback'])));
 
         $this->assertSame('Private', self::group($res->data, 'rank')[(string) $rank]['text']);
         $this->assertSame('Gefreiter', self::group($res->data, 'rank')[(string) $rank]['source']);
