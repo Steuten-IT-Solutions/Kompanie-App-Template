@@ -100,11 +100,18 @@ installer "$B" "$T/i3.html" "${setup[@]}" --data-urlencode "url=http://127.0.0.1
 grep -q "Die App ist eingerichtet" "$T/i3.html" && [ "$(cat "$T/www2/VERSION" | tr -d '[:space:]')" = "$CORE.2" ] && ok "Testsystem daneben bekommt die Vorabversion" || fail "Testsystem: $(text "$T/i3.html")"
 kernel "$T/www2" '$app->updates()->check();' && ok "Testsystem fragt selbst nach Updates (gleiche Installations-ID)" || fail "Testsystem: Prüfen"
 
-# 4. Update, gesperrter Schlüssel, Zurückziehen
+# 4. Abgelaufene Wartung, Update, gesperrter Schlüssel, Zurückziehen
 VERSION="$CORE.2" ACTION=promote scripts/control-shared.sh > /dev/null 2>&1
+cp "$C/keys.json" "$T/keys.json"
+sed -i "s/\"allowed\": *null/\"allowed\": [\"$CORE.1\"]/" "$C/keys.json" # wie nach dem Ende der Wartung: nur, was vorher erschien
+grep -q "\"allowed\": \[\"$CORE.1\"\]" "$C/keys.json" || fail "Attrappe: allowed"
+kernel "$T/www" '$app->updates()->runTask();'
+[ "$(tr -d '[:space:]' < "$T/www/VERSION")" = "$CORE.1" ] && [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$A/index.php?r=/api/v1/config")" = 200 ] \
+  && kernel "$T/www" '$s = $app->updates()->status(); exit($s["available"] === false && $s["error"] === "" ? 0 : 1);' && ok "Wartung abgelaufen: keine neuere Version, die App läuft weiter" || fail "Wartung abgelaufen"
+cp "$T/keys.json" "$C/keys.json"
 kernel "$T/www" '$app->updates()->runTask();'
 version() { tr -d '[:space:]' < "$T/www/VERSION"; }
-[ "$(version)" = "$CORE.2" ] && ok "Automatisches Update mit Schlüssel" || fail "Version nach Update: $(version)"
+[ "$(version)" = "$CORE.2" ] && ok "Wartung verlängert: automatisches Update mit Schlüssel" || fail "Version nach Update: $(version)"
 kernel "$T/www" 'exit($app->updates()->newerChanges()["versionen"] === [] && is_array($app->settings->get("update_changelog")) ? 0 : 1);' && ok "Changelog kam mit der Liste" || fail "Changelog"
 cp "$C/keys.json" "$T/keys.json"
 sed -i 's/"allowed"/"blocked": true, "allowed"/' "$C/keys.json"
