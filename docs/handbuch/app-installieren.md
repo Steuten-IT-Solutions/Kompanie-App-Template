@@ -46,6 +46,14 @@ Die App der {kompanie.name} läuft im Browser und lässt sich wie jede andere Ap
 
 ![Anleitung für Android mit den drei Punkten oben rechts](bild:app-installieren-android)
 
+### Neues App-Symbol auf den Startbildschirm holen
+Bekommt die App ein neues Logo, zeigt die installierte App einmal den Hinweis **Neues App-Symbol**. Austauschen kann sie das Symbol auf dem Startbildschirm nicht selbst: Chrome auf Android übernimmt nur kleine Änderungen von allein und behält sonst das alte Symbol. Auf dem iPhone bleibt immer das Symbol, das beim Hinzufügen galt. So bekommst du das neue:
+1. Tippe im Hinweis auf **So geht's**. Später findest du die Anleitung unter **Meins → Konto → App-Symbol erneuern**.
+2. Kopiere dort die Adresse. Hast du zuletzt ohne Internet gearbeitet, öffne die App vorher einmal mit Internet, damit nichts verloren geht, was noch nicht gesendet ist.
+3. Halte das alte Symbol gedrückt und entferne die App (Android: **Deinstallieren**).
+4. Öffne die Adresse in Chrome (Android) oder Safari (iPhone) und installiere die App wie oben beschrieben neu.
+5. Melde dich neu an, falls die App danach fragt, und prüfe, ob die [Benachrichtigungen](seite:benachrichtigungen) eingeschaltet sind.
+
 ### Die Anleitung an andere schicken
 1. Tippe unten auf der Seite auf **Link teilen**.
 2. Wähle z. B. WhatsApp oder E-Mail. Am Computer kopiert die App den Link.
@@ -53,8 +61,7 @@ Die App der {kompanie.name} läuft im Browser und lässt sich wie jede andere Ap
 ## Gut zu wissen
 - Ab iOS 16.4 können auch andere Browser auf dem iPhone (z. B. Chrome, Edge, Firefox) **Zum Home-Bildschirm** im Teilen-Menü anbieten; ob der Eintrag da ist, hängt vom Browser ab. Die App zeigt in diesen Browsern einen Hinweis; fehlt der Eintrag, kopiere die Adresse und öffne sie in Safari.
 - Ist die Adresse im eingebauten Browser einer anderen App geöffnet (WhatsApp, Facebook, Instagram o. Ä.), klappt die Installation nicht. Die App zeigt dann **Adresse kopieren**; öffne die Adresse in Safari bzw. Chrome.
-- Bekommt die App ein neues Logo, übernimmt Chrome auf Android das neue Symbol nach einiger Zeit von selbst; bei einer größeren Änderung fragt Chrome vorher nach. Auf dem iPhone bleibt das Symbol, das beim Hinzufügen gespeichert wurde.
-- Benutzt du die App schon installiert, steht hier „Alles erledigt“.
+- Benutzt du die App schon installiert, steht hier „Alles erledigt“, darunter die Anleitung für ein neues App-Symbol.
 - Was du zuletzt geladen hast, bleibt auch ohne Internet sichtbar. Oben steht dann „Offline – angezeigt werden die zuletzt geladenen Daten.“
 - Auf dem iPhone und iPad gibt es Benachrichtigungen nur in der installierten App, siehe [Benachrichtigungen](seite:benachrichtigungen).
 
@@ -62,4 +69,4 @@ Die App der {kompanie.name} läuft im Browser und lässt sich wie jede andere Ap
 - [Benachrichtigungen](seite:benachrichtigungen)
 - [Die App im Überblick](seite:app-ueberblick)
 
-> **Für Fortgeschrittene:** Quellen zu den Angaben über die Browser (Stand November 2026): web.dev „Installation“ (welche Browser echte Apps anlegen), Fehlerbericht samsunginternet/support#123 (Play Protect), Hilfeseiten von Mozilla, Opera und Chrome (Menüs, Benachrichtigungen), Chromium-Ankündigung zum Ende von Android 8 und 9.
+> **Für Fortgeschrittene:** Quellen zu den Angaben über die Browser (Stand November 2026): web.dev „Installation“ (welche Browser echte Apps anlegen), Fehlerbericht samsunginternet/support#123 (Play Protect), Hilfeseiten von Mozilla, Opera und Chrome (Menüs, Benachrichtigungen), Chromium-Ankündigung zum Ende von Android 8 und 9. Zum App-Symbol: Quelltext von Chrome 159 für Android (WebApkUpdateManager), Stand Dezember 2026; Chrome übernimmt ein neues Symbol nur, wenn es weniger als 11 % vom installierten abweicht.

@@ -58,6 +58,35 @@ test.describe('Android', () => {
   const { defaultBrowserType: _ignored, ...pixel } = devices['Pixel 7'];
   test.use(pixel);
 
+  test('Neues App-Symbol: die installierte App zeigt einmal, wie man es bekommt', async ({ page }) => {
+    await page.context().clearCookies();
+    // Als installierte App gestartet
+    await page.addInitScript(() => {
+      const matchMedia = window.matchMedia.bind(window);
+      window.matchMedia = (q: string) => (q.includes('display-mode: standalone') ? ({ matches: true } as MediaQueryList) : matchMedia(q));
+    });
+    await page.goto('/app/');
+    await expect(page.locator('.topbar')).toBeVisible();
+    await expect(page.locator('.install-hint')).toHaveCount(0);
+
+    await page.evaluate(() => localStorage.setItem('kompanie-app-icon', 'vorher'));
+    await page.reload();
+    const hint = page.locator('.install-hint');
+    await expect(hint).toContainText('Neues App-Symbol');
+    await shot(page, '12-app-symbol-hinweis');
+    await hint.getByRole('button', { name: "So geht's" }).click();
+    const guide = page.locator('.install-icon');
+    await expect(guide).toContainText('Deinstallieren');
+    await expect(guide.locator('code')).toHaveText(/\/app\/installieren\/$/);
+    await shot(page, '12-app-symbol-anleitung');
+
+    await page.goto('/app/#/termine');
+    await page.getByRole('button', { name: 'Hinweis schließen' }).click();
+    await page.reload();
+    await expect(page.locator('.topbar')).toBeVisible();
+    await expect(hint).toHaveCount(0);
+  });
+
   test('Installieren-Knopf öffnet den Installationsdialog des Browsers', async ({ page }) => {
     await page.context().clearCookies();
     await page.goto('/app/');

@@ -4,7 +4,7 @@ import { api, can, config, isMember, roleLabels, type OwnAccount } from '../api'
 import { SIGNATURE_RETURN_KEY } from '../board';
 import brand from '../generated/brand';
 import { t } from '../i18n';
-import { isStandalone } from '../install';
+import { detectPlatform, isStandalone } from '../install';
 import { LanguageCard } from '../language';
 import { OwnBirthdayCard, ownBirthday } from '../birthdays';
 import { navigate, useRoute } from '../router';
@@ -261,6 +261,15 @@ export default function Konto({
           <p className="muted small">{t('Mit unserem Logo auf dem Startbildschirm – Schritt für Schritt erklärt.')}</p>
           <button className="btn btn-secondary btn-block install-konto" onClick={() => navigate('installieren')}>
             {t('App installieren')}
+          </button>
+        </AccountCard>
+      )}
+
+      {isStandalone() && detectPlatform() !== 'other' && (
+        <AccountCard title={t('App-Symbol erneuern')}>
+          <p className="muted small">{t('Zeigt dein Startbildschirm noch ein altes Symbol? Hier steht, wie du das neue bekommst.')}</p>
+          <button className="btn btn-secondary btn-block install-konto" onClick={() => navigate('installieren')}>
+            {t('Anleitung öffnen')}
           </button>
         </AccountCard>
       )}
