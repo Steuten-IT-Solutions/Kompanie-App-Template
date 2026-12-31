@@ -434,7 +434,8 @@
 .install-foot {
   margin-top: 16px;
 }
-/* Android: „Klappt es nicht?“ und die Schritte im eigenen Browser (Installieren.tsx) */
+/* Android: „Klappt es nicht?“ und die Schritte im eigenen Browser (Installieren.tsx), ebenso die
+   Anleitung für ein neues App-Symbol */
 .install-trouble {
   margin-top: 16px;
   padding: 16px;
@@ -442,12 +443,16 @@
 .install-trouble h3 {
   margin: 0;
 }
-.install-trouble ul {
+.install-trouble ul,
+.install-trouble ol {
   margin: 0;
   padding-left: 1.2em;
 }
 .install-trouble li + li {
   margin-top: 8px;
+}
+.install-trouble.install-icon > * + * {
+  margin: 12px 0 0;
 }
 .install-other-steps {
   margin: 12px 0 0;

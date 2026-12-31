@@ -224,8 +224,43 @@ function Step({ n, title, children, pic }: { n: number; title: ReactNode; childr
   );
 }
 
-function CopyLink() {
-  const url = config?.appUrl ?? window.location.href.split('#')[0];
+/** In der installierten App: neues Symbol auf den Startbildschirm holen. Warum das nur so geht, steht in iconHint.ts. */
+function IconGuide({ ios }: { ios: boolean }) {
+  return (
+    <section className="card install-trouble stack install-icon" aria-labelledby="install-icon-title">
+      <h3 id="install-icon-title">{t('Altes App-Symbol auf dem Startbildschirm?')}</h3>
+      <p>
+        {ios
+          ? t('Das iPhone behält das Symbol, das beim Hinzufügen galt. Das neue bekommst du, wenn du die App entfernst und neu hinzufügst.')
+          : t('Chrome übernimmt ein deutlich anderes Symbol nicht von selbst. Das neue bekommst du, wenn du die App neu installierst.')}
+      </p>
+      <ol>
+        <li>{t('Öffne die App einmal mit Internet, damit nichts verloren geht, was noch nicht gesendet ist.')}</li>
+        <li>
+          {t('Kopiere diese Adresse, du brauchst sie gleich:')}
+          <CopyLink url={installUrl()} />
+        </li>
+        <li>
+          {ios
+            ? bold(t('Halte das alte Symbol auf dem Home-Bildschirm gedrückt und <b>entferne</b> bzw. <b>lösche</b> die App.'))
+            : bold(t('Halte das alte Symbol auf dem Startbildschirm gedrückt und wähle <b>„Deinstallieren“</b>.'))}
+        </li>
+        <li>
+          {ios
+            ? bold(t('Öffne die Adresse in <b>Safari</b>. Dort steht Schritt für Schritt, wie du die App hinzufügst.'))
+            : bold(t('Öffne die Adresse in <b>Chrome</b>. Dort steht Schritt für Schritt, wie du die App installierst.'))}
+        </li>
+      </ol>
+      <p className="muted small">
+        {t(
+          'Deine Daten liegen auf dem Server und bleiben erhalten. Melde dich danach neu an, falls die App danach fragt, und prüfe unter Meins → Konto, ob die Benachrichtigungen eingeschaltet sind.',
+        )}
+      </p>
+    </section>
+  );
+}
+
+function CopyLink({ url = config?.appUrl ?? window.location.href.split('#')[0] }: { url?: string }) {
   const [copied, setCopied] = useState(false);
   async function copy() {
     try {
@@ -415,9 +450,12 @@ export default function Installieren({ onToast }: { onToast: (msg: string) => vo
 
   if (isStandalone()) {
     return (
-      <div className="card install-intro">
-        <h2>{t('Alles erledigt')}</h2>
-        <p>{t('Die App ist bereits installiert – du benutzt sie gerade.')}</p>
+      <div className="install">
+        <div className="card install-intro">
+          <h2>{t('Alles erledigt')}</h2>
+          <p>{t('Die App ist bereits installiert – du benutzt sie gerade.')}</p>
+        </div>
+        {detected !== 'other' && <IconGuide ios={detected === 'ios'} />}
       </div>
     );
   }

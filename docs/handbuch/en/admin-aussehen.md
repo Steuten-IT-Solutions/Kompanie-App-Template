@@ -56,7 +56,7 @@ When you select a version, it replaces name, texts, colours, font and logo. If t
 
 - **Readability:** the app rejects colours that would make text unreadable. If a colour is only unsuitable for text, the app uses a suitable shade for it.
 - **Where it applies:** in the app, in emails, notifications and PDFs, and on your website if you run it with the app. The colours for dark mode only apply in the app.
-- **App icon on the phone:** if the app is already installed, Android only picks up the icon and name after a while. On an iPhone, remove the app from the home screen and add it again (see [Install the app](seite:app-installieren)).
+- **App icon on the phone:** on phones that already have the app installed, the old icon usually stays after a new logo. Android and the iPhone decide this, the app can’t replace it. But it shows a note there once, with instructions on how to get the new icon by reinstalling (see [Install the app](seite:app-installieren)).
 - **Updates and backups:** an update doesn’t change your settings. Together with all versions, they are part of the [backup](seite:admin-updates-und-sicherung).
 - **Names of the areas** are changed under [Navigation](seite:admin-navigation).
 

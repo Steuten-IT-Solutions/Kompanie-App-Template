@@ -8,6 +8,7 @@ import { logoSmallUrl as logoUrl } from './logo';
 import { detectPlatform, isStandalone, promptInstall, useCanPrompt } from './install';
 import BoardBanner from './BoardBanner';
 import { caps } from './sharpS';
+import IconHint from './IconHint';
 import PushHint from './PushHint';
 import UpdateBanner from './UpdateBanner';
 import OfflineRejectedBanner from './OfflineRejectedBanner';
@@ -810,7 +811,10 @@ export default function App({ notice = null }: { notice?: string | null }) {
       )}
       {!websiteOnly &&
         !['installieren', 'anmelden', 'registrieren', 'passwort', 'ki-zugang', 'einstellungen', 'einrichtung'].includes(tab) && (
-          <InstallBanner onToast={showToast} />
+          <>
+            <InstallBanner onToast={showToast} />
+            <IconHint />
+          </>
         )}
       {/* Gleich nach der Anmeldung, auf jeder Seite (auch nach einem geteilten Link): Benachrichtigungen anbieten */}
       {user &&

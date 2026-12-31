@@ -11,6 +11,7 @@
 // Standard für --config: $KOMPANIE_CONFIG, sonst das Beispiel im Repo. Standard für --assets: $KOMPANIE_ASSETS,
 // sonst der Ordner assets/ neben kompanie.json. Fehlt das Logo, entsteht eines aus den Initialen.
 
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -269,6 +270,13 @@ export async function build({ config, assets, out, publicDir }) {
     logoInput = Buffer.from(initialsSvg(cfg.name, theme.light.primary, theme.light['on-primary']));
   }
   await images(logoInput, out, publicDir, warnings);
+  // Kennung der App-Symbole für den Hinweis nach einem Wechsel (src/iconHint.ts). Aus dem Logo statt aus den fertigen
+  // Bildern: Eine neue Fassung von sharp schreibt andere Bytes, obwohl das Symbol gleich aussieht.
+  const iconVersion = createHash('sha256')
+    .update(logoFile ? readFileSync(logoFile) : logoInput)
+    .update(JSON.stringify(ICONS))
+    .digest('hex')
+    .slice(0, 12);
 
   const brand = {
     name: cfg.name,
@@ -280,6 +288,7 @@ export async function build({ config, assets, out, publicDir }) {
     font: cfg.font,
     themeColor: theme.light.primary,
     backgroundColor: theme.light.bg,
+    iconVersion,
     legal: cfg.legal,
     translations: cfg.translations,
   };
