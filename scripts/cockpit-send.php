@@ -56,7 +56,10 @@ $post = static function (string $path, string $body, array $headers) use ($base,
         sleep($attempt * 3);
     }
 };
-$refused = static fn (string $what, int $status, array $data): never => $fail("$what: Das Cockpit lehnt ab (HTTP $status" . (is_string($data['code'] ?? null) ? ", {$data['code']}" : '') . ').');
+// Keine Pfeilfunktion: Mit „never“ lehnt PHP 8.2 sie ab.
+$refused = static function (string $what, int $status, array $data) use ($fail): never {
+    $fail("$what: Das Cockpit lehnt ab (HTTP $status" . (is_string($data['code'] ?? null) ? ", {$data['code']}" : '') . ').');
+};
 
 if (isset($opt['list'])) {
     $list = @file_get_contents((string) $opt['list']);
