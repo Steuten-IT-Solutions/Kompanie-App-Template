@@ -27,6 +27,8 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ## [Unveröffentlicht]
 
+## [0.21.0] – 2027-01-01
+
 ### Neu
 
 - **Name, Farben und Logo selbst ändern**: In der eigenständigen Version legst du unter [Einstellungen →
