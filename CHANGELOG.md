@@ -27,8 +27,18 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ## [Unveröffentlicht]
 
+### Geändert
+
+- **Blöcke übersichtlicher bearbeiten**: Beim Bearbeiten von [Seiten](app:verwaltung/seiten), News und Nachrichten am
+  Schwarzen Brett steht jeder Block jetzt als Zeile mit Symbol, Name und Kurzinfo da und klappt zum Bearbeiten auf. Die
+  Reihenfolge änderst du durch Ziehen am Griff links, und mit dem kleinen + fügst du einen Block an einer beliebigen Stelle
+  ein. Die Einstellungen des Countdowns sind in Rubriken geordnet, die Vorschau steht am Computer daneben und am Handy
+  darüber.
+
 ### Behoben
 
+- **Countdown-Vorschau bei ganztägigen Terminen ohne falsche Uhrzeit**: Zählte ein Countdown bis zu einem ganztägigen
+  Termin, zeigte die Vorschau beim Bearbeiten „02:00 Uhr“ (im Winter „01:00 Uhr“). Die fertige Seite war nicht betroffen.
 - **Testsystem: verständlicher Hinweis zu Benachrichtigungen**: Unter [Einstellungen → Zustand und
   Updates](app:einstellungen/zustand) stand auf einem [Testsystem](app:einstellungen/testsystem), dem Server fehle etwas und
   der Hoster solle helfen. Jetzt steht dort, dass ein Testsystem absichtlich keine Benachrichtigungen verschickt, und die

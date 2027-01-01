@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { askOk } from '../ask';
-import { test, ADMIN_PASSWORD, adminMenu, login, insertBlock, shot, PNG } from './helpers';
+import { test, ADMIN_PASSWORD, adminMenu, login, insertBlock, onlyMembers, shot, PNG } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -94,7 +94,7 @@ test('Block einfügen: Fenster mit allen Blockarten, Zurück und Esc schließen 
   await adminMenu(page, 'Seiten');
   const form = page.locator('form', { has: page.getByRole('heading', { name: 'Neue Seite' }) });
   // Eine neue Seite beginnt mit einem Textblock.
-  const blocks = form.locator('.block-edit');
+  const blocks = form.locator('.block-item');
   await expect(blocks).toHaveCount(1);
   const open = form.getByRole('button', { name: '+ Block einfügen', exact: true });
   const dialog = page.getByRole('dialog', { name: 'Block einfügen' });
@@ -136,7 +136,7 @@ test('Eigene Seiten aus Blöcken: Countdown einfügen, Block nur für Mitglieder
   await form.getByLabel('Für wen?').selectOption({ label: 'Alle, auch ohne Anmeldung' });
   await form.getByRole('textbox', { name: 'Text', exact: true }).fill('Herzlich willkommen.');
   // Countdown darunter, ein Jahr im Voraus
-  await insertBlock(form, '+ Block darunter einfügen', 'countdown');
+  await insertBlock(form, '+ Block einfügen', 'countdown');
   const next = new Date();
   next.setFullYear(next.getFullYear() + 1);
   const date = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`;
@@ -148,7 +148,7 @@ test('Eigene Seiten aus Blöcken: Countdown einfügen, Block nur für Mitglieder
   await shot(page, 'seiten-countdown-bearbeiten');
   // Am Ende ein Text nur für Mitglieder
   await insertBlock(form, '+ Block einfügen', 'text');
-  await form.getByLabel('Zielgruppe des Blocks (Text)').last().selectOption('members');
+  await onlyMembers(form);
   await form.getByRole('textbox', { name: 'Text', exact: true }).last().fill('Treffpunkt intern.');
   await form.getByRole('button', { name: 'Anlegen', exact: true }).click();
   await expect(page.locator('.toast')).toHaveText('Seite angelegt');
@@ -178,6 +178,55 @@ test('Eigene Seiten aus Blöcken: Countdown einfügen, Block nur für Mitglieder
   }
 });
 
+test('Blöcke als Liste: nur einer offen, per Griff und Tasten verschieben, dazwischen einfügen, fehlende Angabe klappt auf', async ({
+  page,
+}) => {
+  await login(page, 'admin', ADMIN_PASSWORD);
+  await adminMenu(page, 'Seiten');
+  const form = page.locator('form', { has: page.getByRole('heading', { name: 'Neue Seite' }) });
+  await form.getByLabel('Titel').fill('Reihenfolge');
+  await form.getByRole('textbox', { name: 'Text', exact: true }).fill('Oben.');
+  await insertBlock(form, '+ Block einfügen', 'notice');
+  await form.getByLabel('Hinweis', { exact: true }).fill('Mitte.');
+  await insertBlock(form, '+ Block einfügen', 'countdown');
+  const items = form.locator('.block-item');
+  const names = form.locator('.block-item-text > strong');
+  await expect(names).toHaveText(['Text', 'Hinweis-Kasten', 'Countdown']);
+  await expect(form.locator('.block-item.is-open')).toHaveCount(1);
+  await expect(items.first()).toContainText('Oben.');
+
+  // Countdown ohne Datum: eingeklappt, Speichern klappt ihn samt Rubrik wieder auf
+  await form.locator('.block-part-toggle', { hasText: 'Aussehen' }).click();
+  await items.last().locator('.block-item-toggle').click();
+  await expect(form.locator('.block-item.is-open')).toHaveCount(0);
+  await form.getByRole('button', { name: 'Anlegen', exact: true }).click();
+  const date = items.last().locator('input[type="date"]').first();
+  await expect(date).toBeVisible();
+  await expect(date).toBeFocused();
+  await items.last().locator('.block-item-toggle').click();
+
+  // Ziehen: den letzten Block am Griff ganz nach oben
+  const handles = form.locator('.drag-handle');
+  await expect(handles).toHaveCount(3);
+  await handles.last().scrollIntoViewIfNeeded();
+  const from = (await handles.last().boundingBox())!;
+  const to = (await handles.first().boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y - 4, { steps: 8 });
+  await page.mouse.up();
+  await expect(names).toHaveText(['Countdown', 'Text', 'Hinweis-Kasten']);
+  // Mit der Tastatur wieder eine Stelle nach unten; der Griff behält den Fokus
+  await handles.first().focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(names).toHaveText(['Text', 'Countdown', 'Hinweis-Kasten']);
+  await expect(handles.nth(1)).toBeFocused();
+  // Vor dem zweiten Block einfügen
+  await form.getByRole('button', { name: 'Block hier einfügen' }).nth(1).click();
+  await page.locator('.block-kind[data-kind="divider"]').click();
+  await expect(names).toHaveText(['Text', 'Trennlinie', 'Countdown', 'Hinweis-Kasten']);
+});
+
 test('Eigene Seiten: Knopf mit Link und Nächste Termine, Gast sieht beide', async ({ page }) => {
   await login(page, 'admin', ADMIN_PASSWORD);
   await adminMenu(page, 'Seiten');
@@ -186,7 +235,7 @@ test('Eigene Seiten: Knopf mit Link und Nächste Termine, Gast sieht beide', asy
   await form.getByLabel('Titel').fill(title);
   await form.getByLabel('Für wen?').selectOption({ label: 'Alle, auch ohne Anmeldung' });
   await form.getByRole('textbox', { name: 'Text', exact: true }).fill('Sei dabei.');
-  await insertBlock(form, '+ Block darunter einfügen', 'button');
+  await insertBlock(form, '+ Block einfügen', 'button');
   await form.getByLabel('Beschriftung').fill('Zu den Terminen');
   await form.locator('.block-button-fields input[inputmode="url"]').fill('#/termine');
   await insertBlock(form, '+ Block einfügen', 'events');
@@ -221,7 +270,7 @@ test('Eigene Seiten: Hinweis-Kasten, Trennlinie, Ablauf und Zahlen', async ({ pa
   const title = `Hinweise ${Date.now().toString(36)}`;
   await form.getByLabel('Titel').fill(title);
   await form.getByRole('textbox', { name: 'Text', exact: true }).fill('Oben.');
-  await insertBlock(form, '+ Block darunter einfügen', 'notice');
+  await insertBlock(form, '+ Block einfügen', 'notice');
   await form.getByLabel('Hinweis', { exact: true }).fill('Halle gesperrt.');
   await form.locator('.block-notice-fields select').selectOption('warning');
   await insertBlock(form, '+ Block einfügen', 'divider');
@@ -267,8 +316,8 @@ test('Eigene Seiten: Block Sponsoren zeigt die Sponsoren mit Link', async ({ pag
     const form = page.locator('form', { has: page.getByRole('heading', { name: 'Neue Seite' }) });
     await form.getByLabel('Titel').fill(title);
     await form.getByRole('textbox', { name: 'Text', exact: true }).fill('Oben.');
-    await insertBlock(form, '+ Block darunter einfügen', 'sponsors');
-    await form.locator('.block-edit').last().getByLabel('Überschrift (optional)').fill('Mit Dank an');
+    await insertBlock(form, '+ Block einfügen', 'sponsors');
+    await form.locator('.block-item').last().getByLabel('Überschrift (optional)').fill('Mit Dank an');
     await form.getByRole('button', { name: 'Anlegen', exact: true }).click();
     await expect(page.locator('.toast')).toHaveText('Seite angelegt');
     const row = page.locator('.page-admin-list .row', { hasText: title });
@@ -303,7 +352,7 @@ test('Eigene Seiten: Karte zur Anfahrt öffnet den Ort in der Karten-App', async
   const title = `Anfahrt ${Date.now().toString(36)}`;
   await form.getByLabel('Titel').fill(title);
   await form.getByRole('textbox', { name: 'Text', exact: true }).fill('Oben.');
-  await insertBlock(form, '+ Block darunter einfügen', 'map');
+  await insertBlock(form, '+ Block einfügen', 'map');
   await form.locator('.block-map-fields input').nth(1).fill('Am Markt 1, 12345 Musterstadt');
   await form.getByRole('button', { name: 'Anlegen', exact: true }).click();
   await expect(page.locator('.toast')).toHaveText('Seite angelegt');
@@ -335,7 +384,7 @@ test('Eigene Seiten: Block Bild lädt ein eigenes Bild hoch und zeigt es mit Bil
   const title = `Bild ${Date.now().toString(36)}`;
   await form.getByLabel('Titel').fill(title);
   await form.getByRole('textbox', { name: 'Text', exact: true }).fill('Oben.');
-  await insertBlock(form, '+ Block darunter einfügen', 'image');
+  await insertBlock(form, '+ Block einfügen', 'image');
   const fields = form.locator('.block-image-fields');
   await fields.getByLabel('Bild', { exact: true }).setInputFiles(PNG);
   await expect(fields.locator('.block-image-preview')).toBeVisible();

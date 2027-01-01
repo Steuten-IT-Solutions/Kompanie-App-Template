@@ -11,6 +11,7 @@ import {
   countOrderSaves,
   login,
   insertBlock,
+  onlyMembers,
   shot,
   PNG,
   boardCard,
@@ -334,14 +335,14 @@ test('Schwarzes Brett aus Blöcken: Countdown und Text nur für Mitglieder, ohne
   const form = admin.locator('.board-form');
   await form.getByLabel('Titel').fill(title);
   await form.getByLabel('Text der Nachricht').fill('Alle sind eingeladen.');
-  await insertBlock(form, '+ Block darunter einfügen', 'countdown');
+  await insertBlock(form, '+ Block einfügen', 'countdown');
   const next = new Date();
   next.setFullYear(next.getFullYear() + 1);
   const date = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`;
   await form.getByLabel('Überschrift (optional)').fill('Bis zum Fest');
   await form.locator('.block-countdown-fields input[type="date"]').first().fill(date);
   await insertBlock(form, '+ Block einfügen', 'text');
-  await form.getByLabel('Zielgruppe des Blocks (Text)').last().selectOption('members');
+  await onlyMembers(form);
   await form.getByLabel('Text der Nachricht').last().fill('Treffpunkt intern.');
   await form.locator('.board-audience').selectOption('public');
   await form.getByRole('button', { name: 'Veröffentlichen' }).click();

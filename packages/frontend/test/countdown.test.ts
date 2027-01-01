@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  eventRange,
   chosenParts,
   countdownParts,
   countdownPhase,
@@ -319,4 +320,12 @@ test('Bild: neuer Block ohne Bild, zum Speichern ohne die Felder vom Server', ()
   assert.deepEqual(blocksInput(drafts), [
     { id: 'i1', type: 'image', audience: 'members', image: uid, alt: 'Foto', caption: 'Fest', size: 'small' },
   ]);
+});
+
+test('Vorschau eines Termins: ganztägig ab 0:00 Uhr Ortszeit, sonst der genannte Zeitpunkt', () => {
+  const day = eventRange({ start: '2027-06-25', end: '2027-06-26' });
+  assert.equal(new Date(day.starts_at!).getTime(), new Date(2027, 5, 25).getTime());
+  assert.equal(new Date(day.ends_at!).getTime(), new Date(2027, 5, 26).getTime());
+  const timed = { start: '2027-05-08T15:00:00+02:00', end: '2027-05-08T15:00:00+02:00' };
+  assert.deepEqual(eventRange(timed), { starts_at: '2027-05-08T13:00:00.000Z', ends_at: null });
 });

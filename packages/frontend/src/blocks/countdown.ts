@@ -205,3 +205,12 @@ export function nextDay(date: string): string {
   d.setUTCDate(d.getUTCDate() + 1);
   return d.toISOString().slice(0, 10);
 }
+
+/**
+ * Beginn und Ende eines Termins für die Vorschau beim Bearbeiten. Ganztägige Termine haben nur ein Datum: Sie gelten wie
+ * auf dem Server ab 0:00 Uhr Ortszeit (new Date('JJJJ-MM-TT') wäre 0:00 Uhr UTC, im Sommer also 2:00 Uhr).
+ */
+export function eventRange(e: { start: string; end: string }): { starts_at: string | null; ends_at: string | null } {
+  const iso = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? localIso(v) : new Date(v).toISOString());
+  return { starts_at: iso(e.start), ends_at: e.end && e.end !== e.start ? iso(e.end) : null };
+}

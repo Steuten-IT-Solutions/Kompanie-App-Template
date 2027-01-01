@@ -518,24 +518,6 @@ fieldset.countdown-banner-photo > :not(legend, .toggle) {
   display: grid;
   gap: 12px;
 }
-.block-edit {
-  display: grid;
-  gap: 10px;
-}
-.block-edit-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.block-edit-head select {
-  flex: 1 1 180px;
-  min-width: 0;
-}
-.block-edit-actions {
-  display: flex;
-  gap: 6px;
-}
 .block-insert-btn {
   width: 100%;
 }
@@ -876,4 +858,155 @@ a.block-events-title {
 /* „Für Gäste ausblenden“ beim Mitglied: Abstand zur Rolle darunter */
 .guest-hidden-panel {
   margin-bottom: 20px;
+}
+
+/* Blöcke bearbeiten: jeder Block eine Zeile, aufgeklappt mit Vorschau und Rubriken (BlocksEditor.tsx) */
+.block-list {
+  gap: 0;
+}
+.block-list > .block-insert:last-child {
+  margin-top: var(--space-3);
+}
+.block-item {
+  padding: 0;
+  margin: 0;
+}
+.block-item.is-open {
+  border-color: var(--accent);
+}
+.block-item-head {
+  display: flex;
+}
+.block-item-head .drag-handle {
+  margin: 0;
+  padding: 0 0 0 var(--space-3);
+}
+.block-entry.dragging {
+  box-shadow: none;
+}
+.block-entry.dragging .block-item {
+  box-shadow: 0 8px 24px rgb(0 0 0 / 22%);
+}
+.block-item-toggle,
+.block-part-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 48px;
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.block-item-toggle:focus-visible,
+.block-part-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.block-item-toggle[aria-expanded='true'] .fold-arrow,
+.block-part-toggle[aria-expanded='true'] .fold-arrow {
+  transform: rotate(90deg);
+}
+.block-item-text,
+.block-part-text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.block-item-text > .small,
+.block-part-text > .small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.block-item-body {
+  padding: 0 var(--space-4) var(--space-4);
+}
+.block-item-body:not([hidden]),
+.block-part-body:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+.block-item-body > div:not([class*='block-part']):not(.block-item-actions):not(.block-split) {
+  display: grid;
+  gap: var(--space-4);
+}
+.block-part {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.block-part-body {
+  padding: var(--space-1) var(--space-4) var(--space-4);
+}
+.block-parts {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  min-width: 0;
+}
+.block-item-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+.block-item-actions .btn-danger {
+  margin-left: auto;
+}
+.block-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+.block-insert-slim {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 32px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.block-insert-slim span {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 50%;
+  line-height: 1;
+}
+.block-insert-slim:hover span,
+.block-insert-slim:focus-visible span {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.block-list .countdown-design-options {
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+}
+/* Am Computer: Rubriken links, die Vorschau bleibt rechts stehen */
+@media (min-width: 900px) {
+  .block-split {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+  .block-split > .block-preview {
+    grid-row: 1;
+    grid-column: 2;
+    align-self: start;
+    position: sticky;
+    top: var(--space-4);
+  }
+  .block-split > .block-parts {
+    grid-row: 1;
+    grid-column: 1;
+  }
+}
+.block-list .segmented {
+  margin: 0;
 }

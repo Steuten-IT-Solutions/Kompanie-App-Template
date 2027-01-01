@@ -17,7 +17,7 @@ Tap **{bereich.news}** at the bottom. The **New post** button is at the top. To 
 ## Step by step
 ### Write a post
 1. Under **{bereich.news}**, tap **New post**.
-2. Enter a **Title**, choose a **Cover image** if needed and write the text under **Content**. You add pictures with the picture icon in the text. Add more blocks with **+ Insert block** (at the end) or **+ Insert block below**, move them with **↑** and **↓** and take them out with **Remove**.
+2. Enter a **Title**, choose a **Cover image** if needed and write the text under **Content**. You add pictures with the picture icon in the text. Add more blocks with **+ Insert block** (at the end) or the small **+** above a block, move them by the **handle** (six dots) and, once expanded, take them out with **Remove**.
 3. Tap **Publish**. The post is at the top of the list straight away, for everyone allowed to read the {bereich.news}, even without logging in.
 
 ### Insert more blocks

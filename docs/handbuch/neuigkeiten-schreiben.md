@@ -20,7 +20,7 @@ Tippe unten auf **{bereich.news}**. Oben steht der Knopf **Neuer Beitrag**. Zum 
 ## So gehst du vor
 ### Einen Beitrag schreiben
 1. Tippe unter **{bereich.news}** auf **Neuer Beitrag**.
-2. Gib einen **Titel** ein, wähle bei Bedarf ein **Titelbild** und schreibe unter **Inhalt** den Text. Bilder fügst du über das Bildsymbol im Text ein. Weitere Blöcke fügst du mit **+ Block einfügen** (am Ende) oder **+ Block darunter einfügen** hinzu, verschiebst sie mit **↑** und **↓** und nimmst sie mit **Entfernen** heraus.
+2. Gib einen **Titel** ein, wähle bei Bedarf ein **Titelbild** und schreibe unter **Inhalt** den Text. Bilder fügst du über das Bildsymbol im Text ein. Weitere Blöcke fügst du mit **+ Block einfügen** (am Ende) oder dem kleinen **+** über einem Block hinzu, verschiebst sie am **Griff** (sechs Punkte) und nimmst sie aufgeklappt mit **Entfernen** heraus.
 3. Tippe auf **Veröffentlichen**. Der Beitrag steht sofort oben in der Liste, für alle, die die {bereich.news} lesen dürfen, auch ohne Anmeldung.
 
 ### Weitere Blöcke einfügen
@@ -75,7 +75,7 @@ Mit der Quelle **Beiträge dieser WordPress-Seite** stehen die {bereich.news} al
 - Beiträge, die als WordPress-Beiträge oder aus einem Feed kommen, haben nur ihre eine Sprache.
 - Hat jemand den Beitrag gespeichert, während du ihn bearbeitet hast, meldet die App das beim Speichern. Lade den Beitrag dann neu und trage deine Änderungen noch einmal ein.
 - Bilder, die in keinem Block mehr stehen, löscht die App beim Speichern, ebenso ein ersetztes oder entferntes Titelbild.
-- Bei jedem Block wählst du **Für alle, die die Seite sehen** oder **Nur Mitglieder**. Blöcke nur für Mitglieder samt ihren Bildern fehlen ohne Anmeldung und für Gäste.
+- Bei jedem Block wählst du unter **Wer sieht den Block?** **Für alle, die die Seite sehen** oder **Nur Mitglieder**. Blöcke nur für Mitglieder samt ihren Bildern fehlen ohne Anmeldung und für Gäste.
 - Wechselt ein {rolle.admin} die Quelle wieder auf eine Webseite oder einen Feed, verschwinden die Beiträge aus der App, bleiben aber gespeichert. Mit **In der App schreiben** sind sie wieder da.
 - Das Recht dazu heißt **{bereich.news} schreiben**. Mit der Quelle **In der App schreiben** und mit WordPress auch mit **Beiträge dieser WordPress-Seite** legt die App die Rolle „{bereich.news} verwalten“ an; die vergibt ein {rolle.admin}.
 - Mit WordPress gibt dir das Recht im Editor von WordPress die Rechte für alle Beiträge: schreiben, ändern, veröffentlichen, löschen und Bilder in die Mediathek hochladen. Seiten der Webseite, neue Kategorien und die übrigen Einstellungen von WordPress gehören nicht dazu.
