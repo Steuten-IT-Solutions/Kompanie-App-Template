@@ -1,7 +1,6 @@
-import { Suspense, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, Suspense, useEffect, useId, useState, type ReactNode } from 'react';
 import {
   api,
-  type BlockAudience,
   type CountdownDesign,
   type CountdownUnit,
   type DocumentInfo,
@@ -38,6 +37,7 @@ import {
   type ImageDraft,
 } from './blockDrafts';
 import { BlockIcon } from './blockIcons';
+import { blockSummary, countdownAfterSummary, countdownGoalSummary, countdownLookSummary } from './blockSummary';
 import Countdown from './Countdown';
 import { COUNTDOWN_UNITS, localIso, previewRange } from './countdown';
 import { confirmAsk } from '../ask';
@@ -669,12 +669,18 @@ function NewsFields({ block, onChange }: { block: NewsDraft; onChange: (b: NewsD
  * Knopf „+ Block einfügen“ an einer Stelle der Liste. Er öffnet ein Fenster mit allen Blockarten, je mit Symbol, Name
  * und kurzer Erklärung; Tippen fügt den Block ein und schließt das Fenster („Zurück“ schließt es ebenso, Sheet).
  */
-function InsertBlock({ onInsert, label = t('+ Block einfügen') }: { onInsert: (type: BlockKind) => void; label?: string }) {
+function InsertBlock({ onInsert, slim = false }: { onInsert: (type: BlockKind) => void; slim?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="block-insert">
-      <button type="button" className="btn btn-secondary block-insert-btn" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        {label}
+      <button
+        type="button"
+        className={slim ? 'block-insert-slim' : 'btn btn-secondary block-insert-btn'}
+        aria-haspopup="dialog"
+        aria-label={slim ? t('Block hier einfügen') : undefined}
+        onClick={() => setOpen(true)}
+      >
+        {slim ? <span aria-hidden="true">+</span> : t('+ Block einfügen')}
       </button>
       {open && (
         <Sheet title={t('Block einfügen')} onClose={() => setOpen(false)}>
@@ -724,6 +730,48 @@ function upcomingEvents(): Promise<PublicEvent[]> {
     return [];
   });
   return events;
+}
+
+/**
+ * Einklappbare Rubrik in den Einstellungen eines Blocks: eingeklappt steht darunter in einer Zeile, was gerade gilt.
+ * Der Inhalt bleibt beim Einklappen erhalten (nur versteckt).
+ */
+function BlockPart({
+  title,
+  summary,
+  open,
+  onToggle,
+  children,
+}: {
+  title: string;
+  summary: string;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <section className="block-part">
+      <button type="button" className="block-part-toggle" aria-expanded={open} aria-controls={id} onClick={onToggle}>
+        <span className="block-part-text">
+          <strong>{title}</strong>
+          {!open && <span className="muted small">{summary}</span>}
+        </span>
+        <span className="fold-arrow" aria-hidden="true">
+          ›
+        </span>
+      </button>
+      <div id={id} className="block-part-body" hidden={!open}>
+        {children}
+      </div>
+    </section>
+  );
+}
+
+/** Beginn und Ende eines Termins für die Vorschau; ganztägige Termine gelten ab 0:00 Uhr Ortszeit, nicht UTC. */
+function eventRange(e: PublicEvent): { starts_at: string | null; ends_at: string | null } {
+  const iso = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? localIso(v) : new Date(v).toISOString());
+  return { starts_at: iso(e.start), ends_at: e.end && e.end !== e.start ? iso(e.end) : null };
 }
 
 /** Aussehen zur Auswahl, in der Reihenfolge der Kacheln. */
@@ -973,15 +1021,22 @@ function CountdownLook({
   );
 }
 
+type PartProps = { open: boolean; onToggle: () => void };
+
 function CountdownFields({
   block,
   onChange,
   idPrefix,
+  audience,
 }: {
   block: CountdownDraft;
   onChange: (b: CountdownDraft) => void;
   idPrefix: string;
+  /** Rubrik „Wer sieht den Block?“ (gemeinsam für alle Blockarten) */
+  audience: (part: PartProps) => ReactNode;
 }) {
+  const [openPart, setOpenPart] = useState<string | null>('goal');
+  const part = (id: string): PartProps => ({ open: openPart === id, onToggle: () => setOpenPart(openPart === id ? null : id) });
   const set = (patch: Partial<CountdownDraft>) => onChange({ ...block, ...patch });
   const [list, setList] = useState<PublicEvent[] | null>(null);
   useEffect(() => {
@@ -993,121 +1048,129 @@ function CountdownFields({
     };
   }, [block.source, list]);
   const event = block.source === 'event' ? list?.find((e) => e.id === block.event_id) : undefined;
-  const range =
-    block.source === 'event'
-      ? {
-          starts_at: event ? new Date(event.start).toISOString() : null,
-          ends_at: event && event.end && event.end !== event.start ? new Date(event.end).toISOString() : null,
-        }
-      : previewRange(block);
+  const range = block.source === 'event' ? (event ? eventRange(event) : { starts_at: null, ends_at: null }) : previewRange(block);
   const eventTitle = event?.title ?? block.event_title ?? null;
   const preview = { ...range, from_at: block.from_date ? localIso(block.from_date, block.from_time) : null };
   return (
-    <div className="block-countdown-fields">
-      <label className="field">
-        <span>{t('Überschrift (optional)')}</span>
-        <input
-          type="text"
-          maxLength={TITLE_MAX}
-          value={block.title}
-          placeholder={t('z. B. Bis zum Fest')}
-          onChange={(e) => set({ title: e.target.value })}
-        />
-      </label>
-      <CountdownLook block={block} set={set} idPrefix={idPrefix} range={preview} eventTitle={eventTitle} />
-      <fieldset className="block-source">
-        <legend>{t('Zählt bis')}</legend>
-        <label className="toggle">
-          <input type="radio" name={`${idPrefix}-source`} checked={block.source === 'date'} onChange={() => set({ source: 'date' })} />{' '}
-          {t('Datum')}
-        </label>
-        <label className="toggle">
-          <input type="radio" name={`${idPrefix}-source`} checked={block.source === 'event'} onChange={() => set({ source: 'event' })} />{' '}
-          {t('Termin')}
-        </label>
-      </fieldset>
-      {block.source === 'event' ? (
-        <label className="field">
-          <span>{t('Termin')}</span>
-          {list === null ? (
-            <Loading shape="text" />
-          ) : (
-            <select
-              value={block.event_id ?? ''}
-              onChange={(e) => set({ event_id: e.target.value ? Number(e.target.value) : undefined })}
-              required
-            >
-              <option value="">{t('Termin wählen')}</option>
-              {block.event_id && !event && (
-                <option value={block.event_id}>{block.event_title ?? t('Termin {id}', { id: block.event_id })}</option>
-              )}
-              {list.map((ev) => (
-                <option key={ev.id} value={ev.id}>
-                  {ev.title} ({ev.start_date.split('-').reverse().join('.')})
-                </option>
-              ))}
-            </select>
-          )}
-          <span className="muted small">
-            {t('Wird der Termin verschoben, zählt der Countdown mit. Beginn und Ende kommen aus dem Termin.')}
-          </span>
-        </label>
-      ) : (
-        <>
-          <div className="field-row">
-            <label className="field">
-              <span>{t('Datum')}</span>
-              <input type="date" value={block.date ?? ''} onChange={(e) => set({ date: e.target.value })} required />
-            </label>
-            <label className="field">
-              <span>{t('Uhrzeit (optional)')}</span>
-              <input type="time" value={block.time ?? ''} onChange={(e) => set({ time: e.target.value })} />
-            </label>
-          </div>
-          <div className="field-row">
-            <label className="field">
-              <span>{t('Ende am (optional)')}</span>
-              <input type="date" value={block.end_date ?? ''} onChange={(e) => set({ end_date: e.target.value })} />
-            </label>
-            <label className="field">
-              <span>{t('Ende um (optional)')}</span>
-              <input type="time" value={block.end_time ?? ''} onChange={(e) => set({ end_time: e.target.value })} />
-            </label>
-          </div>
-        </>
-      )}
-      <label className="field">
-        <span>{t('Text, solange es läuft (optional)')}</span>
-        <input
-          type="text"
-          maxLength={TEXT_MAX}
-          value={block.running_text}
-          placeholder={t('z. B. Das Fest läuft!')}
-          onChange={(e) => set({ running_text: e.target.value })}
-        />
-      </label>
-      <label className="field">
-        <span>{t('Danach')}</span>
-        <select value={block.after} onChange={(e) => set({ after: e.target.value as CountdownDraft['after'] })}>
-          <option value="text">{t('Text zeigen')}</option>
-          <option value="hide">{t('Block ausblenden')}</option>
-        </select>
-      </label>
-      {block.after === 'text' && (
-        <label className="field">
-          <span>{t('Text danach (optional)')}</span>
-          <input
-            type="text"
-            maxLength={TEXT_MAX}
-            value={block.after_text}
-            placeholder={t('z. B. Danke fürs Mitfeiern!')}
-            onChange={(e) => set({ after_text: e.target.value })}
-          />
-        </label>
-      )}
+    <div className="block-countdown-fields block-split">
       <div className="block-preview">
         <span className="muted small">{t('Vorschau')}</span>
         <Countdown block={{ ...block, event_title: eventTitle, ...preview }} />
+      </div>
+      <div className="block-parts">
+        <BlockPart title={t('Inhalt')} summary={countdownGoalSummary(block, event)} {...part('goal')}>
+          <label className="field">
+            <span>{t('Überschrift (optional)')}</span>
+            <input
+              type="text"
+              maxLength={TITLE_MAX}
+              value={block.title}
+              placeholder={t('z. B. Bis zum Fest')}
+              onChange={(e) => set({ title: e.target.value })}
+            />
+          </label>
+          <div className="field">
+            <span id={`${idPrefix}-source`}>{t('Zählt bis')}</span>
+            <div className="segmented" role="group" aria-labelledby={`${idPrefix}-source`}>
+              {(['event', 'date'] as const).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  className={block.source === s ? 'active' : ''}
+                  aria-pressed={block.source === s}
+                  onClick={() => set({ source: s })}
+                >
+                  {s === 'event' ? t('Termin') : t('Datum')}
+                </button>
+              ))}
+            </div>
+          </div>
+          {block.source === 'event' ? (
+            <label className="field">
+              <span>{t('Termin')}</span>
+              {list === null ? (
+                <Loading shape="text" />
+              ) : (
+                <select
+                  value={block.event_id ?? ''}
+                  onChange={(e) => set({ event_id: e.target.value ? Number(e.target.value) : undefined })}
+                  required
+                >
+                  <option value="">{t('Termin wählen')}</option>
+                  {block.event_id && !event && (
+                    <option value={block.event_id}>{block.event_title ?? t('Termin {id}', { id: block.event_id })}</option>
+                  )}
+                  {list.map((ev) => (
+                    <option key={ev.id} value={ev.id}>
+                      {ev.title} ({ev.start_date.split('-').reverse().join('.')})
+                    </option>
+                  ))}
+                </select>
+              )}
+              <span className="muted small">
+                {t('Wird der Termin verschoben, zählt der Countdown mit. Beginn und Ende kommen aus dem Termin.')}
+              </span>
+            </label>
+          ) : (
+            <>
+              <div className="field-row">
+                <label className="field">
+                  <span>{t('Datum')}</span>
+                  <input type="date" value={block.date ?? ''} onChange={(e) => set({ date: e.target.value })} required />
+                </label>
+                <label className="field">
+                  <span>{t('Uhrzeit (optional)')}</span>
+                  <input type="time" value={block.time ?? ''} onChange={(e) => set({ time: e.target.value })} />
+                </label>
+              </div>
+              <div className="field-row">
+                <label className="field">
+                  <span>{t('Ende am (optional)')}</span>
+                  <input type="date" value={block.end_date ?? ''} onChange={(e) => set({ end_date: e.target.value })} />
+                </label>
+                <label className="field">
+                  <span>{t('Ende um (optional)')}</span>
+                  <input type="time" value={block.end_time ?? ''} onChange={(e) => set({ end_time: e.target.value })} />
+                </label>
+              </div>
+            </>
+          )}
+        </BlockPart>
+        <BlockPart title={t('Aussehen')} summary={countdownLookSummary(block, COUNTDOWN_DESIGNS, UNIT_LABELS)} {...part('look')}>
+          <CountdownLook block={block} set={set} idPrefix={idPrefix} range={preview} eventTitle={eventTitle} />
+        </BlockPart>
+        <BlockPart title={t('Wenn es so weit ist')} summary={countdownAfterSummary(block)} {...part('after')}>
+          <label className="field">
+            <span>{t('Text, solange es läuft (optional)')}</span>
+            <input
+              type="text"
+              maxLength={TEXT_MAX}
+              value={block.running_text}
+              placeholder={t('z. B. Das Fest läuft!')}
+              onChange={(e) => set({ running_text: e.target.value })}
+            />
+          </label>
+          <label className="field">
+            <span>{t('Danach')}</span>
+            <select value={block.after} onChange={(e) => set({ after: e.target.value as CountdownDraft['after'] })}>
+              <option value="text">{t('Text zeigen')}</option>
+              <option value="hide">{t('Block ausblenden')}</option>
+            </select>
+          </label>
+          {block.after === 'text' && (
+            <label className="field">
+              <span>{t('Text danach (optional)')}</span>
+              <input
+                type="text"
+                maxLength={TEXT_MAX}
+                value={block.after_text}
+                placeholder={t('z. B. Danke fürs Mitfeiern!')}
+                onChange={(e) => set({ after_text: e.target.value })}
+              />
+            </label>
+          )}
+        </BlockPart>
+        {audience(part('audience'))}
       </div>
     </div>
   );
@@ -1132,96 +1195,142 @@ export default function BlocksEditor({
   /** eigener Editor für Textblöcke (Schwarzes Brett: mit „Signatur einfügen“) */
   renderText?: (props: { value: string; onChange: (html: string) => void; id: string }) => ReactNode;
 }) {
-  const insert = (at: number, type: BlockKind) => onChange([...value.slice(0, at), newBlock(type), ...value.slice(at)]);
+  // Ein neuer Block ist gleich aufgeklappt; offen ist immer höchstens einer.
+  const insert = (at: number, type: BlockKind) => {
+    const added = newBlock(type);
+    setOpenId(added.id);
+    onChange([...value.slice(0, at), added, ...value.slice(at)]);
+  };
   const update = (i: number, b: BlockDraft) => onChange(value.map((x, j) => (j === i ? b : x)));
+  const [openId, setOpenId] = useState<string | null>(value.length === 1 ? value[0].id : null);
+  const [audienceOpen, setAudienceOpen] = useState(false);
+  const toggle = (id: string) => {
+    setAudienceOpen(false);
+    setOpenId(openId === id ? null : id);
+  };
   return (
-    <div className="blocks-editor">
+    <div className="blocks-editor block-list">
       {value.length === 0 && <p className="muted small">{t('Noch keine Blöcke.')}</p>}
       {value.map((b, i) => {
         const kind = BLOCK_KINDS.find((k) => k.type === b.type);
         const label = kind ? kindLabel(kind) : b.type;
         const id = `${idPrefix}-${b.id}`;
-        return (
-          <div key={b.id} className="block-edit card">
-            <div className="block-edit-head">
-              <strong>{label}</strong>
-              <select
-                aria-label={t('Zielgruppe des Blocks ({name})', { name: label })}
-                value={b.audience}
-                onChange={(e) => update(i, { ...b, audience: e.target.value as BlockAudience })}
-              >
-                <option value="all">{allLabel}</option>
-                <option value="members">{t('Nur Mitglieder')}</option>
-              </select>
-              <span className="block-edit-actions">
-                <button
-                  type="button"
-                  className="btn btn-small btn-secondary"
-                  disabled={i === 0}
-                  onClick={() => onChange(moveBlock(value, i, -1))}
-                  aria-label={t('{name} nach oben', { name: label })}
-                >
-                  ↑
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-small btn-secondary"
-                  disabled={i === value.length - 1}
-                  onClick={() => onChange(moveBlock(value, i, 1))}
-                  aria-label={t('{name} nach unten', { name: label })}
-                >
-                  ↓
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-small btn-danger"
-                  onClick={async () =>
-                    (await confirmAsk(t('Block „{name}“ entfernen?', { name: label }))) && onChange(value.filter((_, j) => j !== i))
-                  }
-                >
-                  {t('Entfernen')}
-                </button>
-              </span>
+        const open = openId === b.id;
+        const summary = blockSummary(b);
+        const audience = (p: PartProps) => (
+          <BlockPart title={t('Wer sieht den Block?')} summary={b.audience === 'members' ? t('Nur Mitglieder') : allLabel} {...p}>
+            <div className="block-audience" role="radiogroup" aria-label={t('Zielgruppe des Blocks ({name})', { name: label })}>
+              {(['all', 'members'] as const).map((a) => (
+                <label key={a} className="toggle">
+                  <input
+                    type="radio"
+                    name={`${id}-audience`}
+                    checked={b.audience === a}
+                    onChange={() => update(i, { ...b, audience: a })}
+                  />{' '}
+                  {a === 'all' ? allLabel : t('Nur Mitglieder')}
+                </label>
+              ))}
             </div>
-            {b.type === 'text' && renderText ? (
-              renderText({ value: b.html, onChange: (html) => update(i, { ...b, html }), id })
-            ) : b.type === 'text' ? (
-              <Suspense fallback={<Loading shape="text" chunk />}>
-                <RichTextEditor value={b.html} onChange={(html) => update(i, { ...b, html })} label={t('Text')} id={id} />
-              </Suspense>
-            ) : b.type === 'button' ? (
-              <ButtonFields block={b} onChange={(c) => update(i, c)} />
-            ) : b.type === 'events' ? (
-              <EventsFields block={b} onChange={(c) => update(i, c)} />
-            ) : b.type === 'news' ? (
-              <NewsFields block={b} onChange={(c) => update(i, c)} />
-            ) : b.type === 'contacts' ? (
-              <ContactsFields block={b} onChange={(c) => update(i, c)} />
-            ) : b.type === 'notice' ? (
-              <NoticeFields block={b} onChange={(c) => update(i, c)} />
-            ) : b.type === 'divider' ? (
-              <DividerFields block={b} onChange={(c) => update(i, c)} />
-            ) : b.type === 'schedule' ? (
-              <ScheduleFields block={b} onChange={(c) => update(i, c)} />
-            ) : b.type === 'facts' ? (
-              <FactsFields block={b} onChange={(c) => update(i, c)} />
-            ) : b.type === 'poll' ? (
-              <PollFields block={b} onChange={(c) => update(i, c)} />
-            ) : b.type === 'album' ? (
-              <AlbumFields block={b} onChange={(c) => update(i, c)} />
-            ) : b.type === 'document' ? (
-              <DocumentFields block={b} onChange={(c) => update(i, c)} />
-            ) : b.type === 'sponsors' ? (
-              <SponsorsFields block={b} onChange={(c) => update(i, c)} />
-            ) : b.type === 'map' ? (
-              <MapFields block={b} onChange={(c) => update(i, c)} />
-            ) : b.type === 'image' ? (
-              <ImageFields block={b} onChange={(c) => update(i, c)} />
-            ) : (
-              <CountdownFields block={b} onChange={(c) => update(i, c)} idPrefix={id} />
-            )}
-            <InsertBlock onInsert={(kind) => insert(i + 1, kind)} label={t('+ Block darunter einfügen')} />
-          </div>
+          </BlockPart>
+        );
+        return (
+          <Fragment key={b.id}>
+            {i > 0 && <InsertBlock onInsert={(kind) => insert(i, kind)} slim />}
+            {/* Fehlt beim Speichern eine Pflichtangabe in einem eingeklappten Block, klappt er auf. */}
+            <div className={`block-item card${open ? ' is-open' : ''}`} onInvalidCapture={() => setOpenId(b.id)}>
+              <div className="block-item-head">
+                <button
+                  type="button"
+                  className="block-item-toggle"
+                  aria-expanded={open}
+                  aria-controls={`${id}-body`}
+                  onClick={() => toggle(b.id)}
+                >
+                  <span className="block-kind-icon">
+                    <BlockIcon type={b.type} />
+                  </span>
+                  <span className="block-item-text">
+                    <strong>{label}</strong>
+                    {!open && summary && <span className="muted small">{summary}</span>}
+                  </span>
+                  {b.audience === 'members' && <span className="badge badge-level-guest">{t('nur Mitglieder')}</span>}
+                  <span className="fold-arrow" aria-hidden="true">
+                    ›
+                  </span>
+                </button>
+              </div>
+              <div id={`${id}-body`} className="block-item-body" hidden={!open}>
+                {b.type === 'text' && renderText ? (
+                  renderText({ value: b.html, onChange: (html) => update(i, { ...b, html }), id })
+                ) : b.type === 'text' ? (
+                  <Suspense fallback={<Loading shape="text" chunk />}>
+                    <RichTextEditor value={b.html} onChange={(html) => update(i, { ...b, html })} label={t('Text')} id={id} />
+                  </Suspense>
+                ) : b.type === 'button' ? (
+                  <ButtonFields block={b} onChange={(c) => update(i, c)} />
+                ) : b.type === 'events' ? (
+                  <EventsFields block={b} onChange={(c) => update(i, c)} />
+                ) : b.type === 'news' ? (
+                  <NewsFields block={b} onChange={(c) => update(i, c)} />
+                ) : b.type === 'contacts' ? (
+                  <ContactsFields block={b} onChange={(c) => update(i, c)} />
+                ) : b.type === 'notice' ? (
+                  <NoticeFields block={b} onChange={(c) => update(i, c)} />
+                ) : b.type === 'divider' ? (
+                  <DividerFields block={b} onChange={(c) => update(i, c)} />
+                ) : b.type === 'schedule' ? (
+                  <ScheduleFields block={b} onChange={(c) => update(i, c)} />
+                ) : b.type === 'facts' ? (
+                  <FactsFields block={b} onChange={(c) => update(i, c)} />
+                ) : b.type === 'poll' ? (
+                  <PollFields block={b} onChange={(c) => update(i, c)} />
+                ) : b.type === 'album' ? (
+                  <AlbumFields block={b} onChange={(c) => update(i, c)} />
+                ) : b.type === 'document' ? (
+                  <DocumentFields block={b} onChange={(c) => update(i, c)} />
+                ) : b.type === 'sponsors' ? (
+                  <SponsorsFields block={b} onChange={(c) => update(i, c)} />
+                ) : b.type === 'map' ? (
+                  <MapFields block={b} onChange={(c) => update(i, c)} />
+                ) : b.type === 'image' ? (
+                  <ImageFields block={b} onChange={(c) => update(i, c)} />
+                ) : (
+                  <CountdownFields block={b} onChange={(c) => update(i, c)} idPrefix={id} audience={audience} />
+                )}
+                {b.type !== 'countdown' && audience({ open: audienceOpen, onToggle: () => setAudienceOpen(!audienceOpen) })}
+                <div className="block-item-actions">
+                  <button
+                    type="button"
+                    className="btn btn-small btn-secondary"
+                    disabled={i === 0}
+                    onClick={() => onChange(moveBlock(value, i, -1))}
+                    aria-label={t('{name} nach oben', { name: label })}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-small btn-secondary"
+                    disabled={i === value.length - 1}
+                    onClick={() => onChange(moveBlock(value, i, 1))}
+                    aria-label={t('{name} nach unten', { name: label })}
+                  >
+                    ↓
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-small btn-danger"
+                    onClick={async () =>
+                      (await confirmAsk(t('Block „{name}“ entfernen?', { name: label }))) && onChange(value.filter((_, j) => j !== i))
+                    }
+                  >
+                    {t('Entfernen')}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </Fragment>
         );
       })}
       <InsertBlock onInsert={(kind) => insert(value.length, kind)} />
