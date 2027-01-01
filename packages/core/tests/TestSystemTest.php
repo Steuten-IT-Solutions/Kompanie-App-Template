@@ -56,6 +56,16 @@ final class TestSystemTest extends TestCase
         }
     }
 
+    public function testPushIsOffOnPurposeNotMissingOnTheServer(): void
+    {
+        $push = static fn (App $app): array => array_column($app->status()->report()['items'], null, 'key')['push'];
+        $app = TestApp::create(TestApp::connection(), new FakeUsers(), testCopy: true);
+        $this->assertFalse($app->push()->supported());
+        $this->assertSame(\KompanieApp\Core\Push\WebPushCrypto::requirements(), $app->push()->adminStatus()['missing'], 'nur, was dem Server fehlt');
+        $this->assertSame(['ok', 'Diese App ist ein Testsystem und verschickt keine Benachrichtigungen.'], [$push($app)['level'], $push($app)['text']]);
+        $this->assertStringNotContainsString('Testsystem', $push($this->app(null))['text']);
+    }
+
     public function testNothingIsDroppedWithoutASwitch(): void
     {
         $system = new FakeTestSystem();

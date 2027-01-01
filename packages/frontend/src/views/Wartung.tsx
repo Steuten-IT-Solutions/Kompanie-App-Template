@@ -63,8 +63,9 @@ function StatusCard({ status }: { status: AdminStatus }) {
             <span className="status-text">
               <strong>{i.label}</strong>
               {/* Erklärungen stehen im Handbuch (Issue #343); in der App nur, was bei einem Problem zu tun ist.
-                  Ausnahme Hintergrundaufgaben: Der Text nennt die Adresse für den Cronjob und ob er läuft. */}
-              {(i.level === 'warn' || i.level === 'error' || i.key === 'cron') && (
+                  Ausnahme Hintergrundaufgaben: Der Text nennt die Adresse für den Cronjob und ob er läuft.
+                  Ebenso Push auf einem Testsystem: Der Text sagt, dass es absichtlich nichts verschickt. */}
+              {(i.level === 'warn' || i.level === 'error' || i.key === 'cron' || (i.key === 'push' && config?.testCopy)) && (
                 <>
                   <br />
                   <span className="small">
