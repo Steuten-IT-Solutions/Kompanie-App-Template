@@ -60,17 +60,41 @@ export function svgSize(viewBox: string | null, width: string | null, height: st
   return [Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale))];
 }
 
+/** Was vor dem Wurzelelement stehen darf: <?xml …?>, Kommentare und <!DOCTYPE …>, auch mit Angaben in eckigen Klammern */
+const SVG_PROLOG = /\s+|<\?[\s\S]*?\?>|<!--[\s\S]*?-->|<!DOCTYPE[^[>]*(?:\[[\s\S]*?\]\s*)?>/iy;
+const SVG_ROOT = /<(?:[\w.-]+:)?svg(?=[\s/>])(?:[^>"']|"[^"]*"|'[^']*')*>/y;
+
+/**
+ * Trägt Breite und Höhe in das öffnende <svg> ein, damit jeder Browser die Datei groß genug zeichnet; null, wenn es keine SVG
+ * ist. Bewusst nur am Text, ohne DOMParser: Aus einer fremden Datei soll nie ein Dokument der App entstehen. Gezeichnet wird
+ * das Ergebnis als Bild, darin führt der Browser keine Skripte aus.
+ */
+export function sizedSvg(text: string): string | null {
+  let at = 0;
+  for (SVG_PROLOG.lastIndex = 0; SVG_PROLOG.test(text); SVG_PROLOG.lastIndex = at) at = SVG_PROLOG.lastIndex;
+  SVG_ROOT.lastIndex = at;
+  const root = SVG_ROOT.exec(text)?.[0];
+  if (!root) return null;
+  const attribute = (name: string) => {
+    const found = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`).exec(root);
+    return found ? (found[1] ?? found[2]) : null;
+  };
+  const [viewBox, width, height] = [attribute('viewBox'), attribute('width'), attribute('height')];
+  const [w, h] = svgSize(viewBox, width, height);
+  const old = [width, height].map((v) => parseFloat(v ?? ''));
+  const box = !viewBox && old[0] > 0 && old[1] > 0 ? ` viewBox="0 0 ${old[0]} ${old[1]}"` : '';
+  const sized = root
+    .replace(box ? /\s(?:width|height|viewBox)\s*=\s*(?:"[^"]*"|'[^']*')/g : /\s(?:width|height)\s*=\s*(?:"[^"]*"|'[^']*')/g, '')
+    .replace(/^<[^\s/>]+/, (tag) => `${tag} width="${w}" height="${h}"${box}`);
+  // Die Angabe zur Zeichenkodierung in <?xml …?> fällt weg: Der Text ist schon gelesen und wird als UTF-8 gespeichert.
+  const prolog = text.slice(0, at).replace(/^\s*<\?xml\s[\s\S]*?\?>/, '');
+  return prolog.trimStart() + sized + text.slice(at + root.length);
+}
+
 async function svgBlob(file: File): Promise<Blob> {
-  const root = new DOMParser().parseFromString(await file.text(), 'image/svg+xml').documentElement;
-  if (root.localName !== 'svg') throw new Error(t('Die Datei ist kein lesbares Bild.'));
-  const [w, h] = svgSize(root.getAttribute('viewBox'), root.getAttribute('width'), root.getAttribute('height'));
-  if (!root.getAttribute('viewBox')) {
-    const old = [root.getAttribute('width'), root.getAttribute('height')].map((v) => parseFloat(v ?? ''));
-    if (old[0] > 0 && old[1] > 0) root.setAttribute('viewBox', `0 0 ${old[0]} ${old[1]}`);
-  }
-  root.setAttribute('width', String(w));
-  root.setAttribute('height', String(h));
-  return new Blob([new XMLSerializer().serializeToString(root)], { type: 'image/svg+xml' });
+  const svg = sizedSvg(await file.text());
+  if (svg === null) throw new Error(t('Die Datei ist kein lesbares Bild.'));
+  return new Blob([svg], { type: 'image/svg+xml' });
 }
 
 async function load(file: File): Promise<HTMLCanvasElement> {
