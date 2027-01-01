@@ -13,6 +13,10 @@ export function blockSummary(b: BlockDraft): string {
       return b.html
         .replace(/<[^>]*>/g, ' ')
         .replace(/&nbsp;/g, ' ')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&#0?39;/g, "'")
         .replace(/&amp;/g, '&')
         .replace(/\s+/g, ' ')
         .trim()
@@ -47,11 +51,9 @@ export function countdownGoalSummary(b: CountdownDraft, event?: PublicEvent): st
     b.source === 'event'
       ? event
         ? `${event.title}, ${day(event.start_date)}`
-        : (b.event_title ?? t('Termin wählen'))
-      : b.date
-        ? day(b.date) + (b.time ? `, ${b.time}` : '')
-        : t('Noch kein Datum');
-  return join(b.title, t('zählt bis {goal}', { goal }));
+        : b.event_title
+      : b.date && day(b.date) + (b.time ? `, ${b.time}` : '');
+  return join(b.title, goal ? t('zählt bis {goal}', { goal }) : b.source === 'event' ? t('Termin wählen') : t('Noch kein Datum'));
 }
 
 export function countdownLookSummary(

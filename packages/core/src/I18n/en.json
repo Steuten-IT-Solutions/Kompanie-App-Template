@@ -181,7 +181,6 @@
   "({done} von ca. {total} MB)": "({done} of approx. {total} MB)",
   "({done} von {total} MB)": "({done} of {total} MB)",
   "+ Begleitung (z. B. Partner/in)": "+ Companion (e.g. partner)",
-  "+ Block darunter einfügen": "+ Insert block below",
   "+ Block einfügen": "+ Insert block",
   "+ Dauer": "+ Duration",
   "+ Ehemalige Person anlegen": "+ Add former member",
@@ -5971,5 +5970,16 @@
   "Update-Schlüssel gespeichert.": "Update key saved.",
   "Update-Schlüssel: endet auf {hint}": "Update key: ends in {hint}",
   "Update-Schlüssel: endet auf {hint}, für {name}": "Update key: ends in {hint}, for {name}",
-  "Zum Update-Schlüssel gehört kein Wartungsvertrag. Bitte bei den Betreuern der App melden.": "There is no maintenance contract for this update key. Please contact the app’s maintainers."
+  "Zum Update-Schlüssel gehört kein Wartungsvertrag. Bitte bei den Betreuern der App melden.": "There is no maintenance contract for this update key. Please contact the app’s maintainers.",
+  "Angaben automatisch": "automatic details",
+  "Block hier einfügen": "Insert block here",
+  "Noch kein Datum": "No date yet",
+  "Wenn es so weit ist": "When the time comes",
+  "Wer sieht den Block?": "Who sees the block?",
+  "danach ausgeblendet": "hidden afterwards",
+  "zählt bis {goal}": "counts down to {goal}",
+  "{n} Programmpunkte": {
+    "one": "{n} programme item",
+    "other": "{n} programme items"
+  }
 }

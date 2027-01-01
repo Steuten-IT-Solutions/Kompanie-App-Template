@@ -518,24 +518,6 @@ fieldset.countdown-banner-photo > :not(legend, .toggle) {
   display: grid;
   gap: 12px;
 }
-.block-edit {
-  display: grid;
-  gap: 10px;
-}
-.block-edit-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.block-edit-head select {
-  flex: 1 1 180px;
-  min-width: 0;
-}
-.block-edit-actions {
-  display: flex;
-  gap: 6px;
-}
 .block-insert-btn {
   width: 100%;
 }
@@ -891,6 +873,19 @@ a.block-events-title {
 }
 .block-item.is-open {
   border-color: var(--accent);
+}
+.block-item-head {
+  display: flex;
+}
+.block-item-head .drag-handle {
+  margin: 0;
+  padding: 0 0 0 var(--space-3);
+}
+.block-entry.dragging {
+  box-shadow: none;
+}
+.block-entry.dragging .block-item {
+  box-shadow: 0 8px 24px rgb(0 0 0 / 22%);
 }
 .block-item-toggle,
 .block-part-toggle {

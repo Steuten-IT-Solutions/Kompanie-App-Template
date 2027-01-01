@@ -1,4 +1,4 @@
-import { Fragment, Suspense, useEffect, useId, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   api,
   type CountdownDesign,
@@ -39,8 +39,9 @@ import {
 import { BlockIcon } from './blockIcons';
 import { blockSummary, countdownAfterSummary, countdownGoalSummary, countdownLookSummary } from './blockSummary';
 import Countdown from './Countdown';
-import { COUNTDOWN_UNITS, localIso, previewRange } from './countdown';
+import { COUNTDOWN_UNITS, eventRange, localIso, previewRange } from './countdown';
 import { confirmAsk } from '../ask';
+import { useDragSort } from '../dragSort';
 import brand from '../generated/brand';
 import { t, tc } from '../i18n';
 import { officeTitle } from '../officeName';
@@ -751,7 +752,7 @@ function BlockPart({
 }) {
   const id = useId();
   return (
-    <section className="block-part">
+    <section className="block-part" onInvalidCapture={() => !open && onToggle()}>
       <button type="button" className="block-part-toggle" aria-expanded={open} aria-controls={id} onClick={onToggle}>
         <span className="block-part-text">
           <strong>{title}</strong>
@@ -766,12 +767,6 @@ function BlockPart({
       </div>
     </section>
   );
-}
-
-/** Beginn und Ende eines Termins für die Vorschau; ganztägige Termine gelten ab 0:00 Uhr Ortszeit, nicht UTC. */
-function eventRange(e: PublicEvent): { starts_at: string | null; ends_at: string | null } {
-  const iso = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? localIso(v) : new Date(v).toISOString());
-  return { starts_at: iso(e.start), ends_at: e.end && e.end !== e.start ? iso(e.end) : null };
 }
 
 /** Aussehen zur Auswahl, in der Reihenfolge der Kacheln. */
@@ -1177,8 +1172,9 @@ function CountdownFields({
 }
 
 /**
- * Inhalt aus Blöcken bearbeiten: Blöcke untereinander, je mit „Für wen?“, Verschieben und Entfernen; dazwischen und am
- * Ende „+ Block einfügen“.
+ * Inhalt aus Blöcken bearbeiten: jeder Block eine Zeile mit Symbol, Name und Kurzinfo, am Griff zu verschieben; davor und
+ * am Ende lässt sich ein Block einfügen. Aufgeklappt (immer nur einer) stehen darin die Einstellungen, „Wer sieht den
+ * Block?“, Verschieben mit ↑ und ↓ und Entfernen.
  */
 export default function BlocksEditor({
   value,
@@ -1204,6 +1200,28 @@ export default function BlocksEditor({
   const update = (i: number, b: BlockDraft) => onChange(value.map((x, j) => (j === i ? b : x)));
   const [openId, setOpenId] = useState<string | null>(value.length === 1 ? value[0].id : null);
   const [audienceOpen, setAudienceOpen] = useState(false);
+  const drag = useDragSort(value, onChange);
+  const invalid = useRef(false);
+  /**
+   * Fehlt beim Speichern eine Pflichtangabe in einem eingeklappten Block, kann der Browser sie nicht zeigen. Darum klappt
+   * der erste betroffene Block (und darin seine Rubrik, BlockPart) auf und die Meldung erscheint danach am Feld.
+   */
+  const showInvalid = (id: string, e: FormEvent<HTMLElement>) => {
+    if (invalid.current) {
+      e.stopPropagation();
+      return;
+    }
+    const field = e.target as HTMLInputElement;
+    if (field.checkVisibility()) {
+      return;
+    }
+    invalid.current = true;
+    setOpenId(id);
+    setTimeout(() => {
+      field.reportValidity();
+      invalid.current = false;
+    }, 50);
+  };
   const toggle = (id: string) => {
     setAudienceOpen(false);
     setOpenId(openId === id ? null : id);
@@ -1235,11 +1253,11 @@ export default function BlocksEditor({
           </BlockPart>
         );
         return (
-          <Fragment key={b.id}>
-            {i > 0 && <InsertBlock onInsert={(kind) => insert(i, kind)} slim />}
-            {/* Fehlt beim Speichern eine Pflichtangabe in einem eingeklappten Block, klappt er auf. */}
-            <div className={`block-item card${open ? ' is-open' : ''}`} onInvalidCapture={() => setOpenId(b.id)}>
+          <div key={b.id} {...drag.itemProps(i, 'block-entry')}>
+            <InsertBlock onInsert={(kind) => insert(i, kind)} slim />
+            <div className={`block-item card${open ? ' is-open' : ''}`} onInvalidCapture={(e) => showInvalid(b.id, e)}>
               <div className="block-item-head">
+                {!open && value.length > 1 && drag.handle(i, summary ? `${label}: ${summary}` : label)}
                 <button
                   type="button"
                   className="block-item-toggle"
@@ -1330,7 +1348,7 @@ export default function BlocksEditor({
                 </div>
               </div>
             </div>
-          </Fragment>
+          </div>
         );
       })}
       <InsertBlock onInsert={(kind) => insert(value.length, kind)} />

@@ -37,7 +37,7 @@ With the bar above the text you format the message as in an email program. First
 ## Step by step
 ### Publish a message
 1. Under **New message**, enter a **Title**. It appears in the banner, in the notification and as the subject of the email.
-2. Below, under **Content**, write the text and format it with the toolbar. It shows the common tools (bold, italic, underline, text colour, lists, link, picture, undo); behind **⋯** you find font, size, strikethrough, background colour, clear formatting, alignment, indent, divider and table. You add more blocks with **+ Insert block** (at the end) or **+ Insert block below**, e.g. a **Countdown** (see below), move them with **↑** and **↓** and take them out with **Remove**.
+2. Below, under **Content**, write the text and format it with the toolbar. It shows the common tools (bold, italic, underline, text colour, lists, link, picture, undo); behind **⋯** you find font, size, strikethrough, background colour, clear formatting, alignment, indent, divider and table. You add more blocks with **+ Insert block** (at the end) or the small **+** above a block, e.g. a **Countdown** (see below), move them by the **handle** (six dots) and, once expanded, take them out with **Remove**.
 3. If you want to send files along, tap **Attach file** under **Attachments** and choose one or more files. Any type of file is allowed; **×** takes one out again.
 4. In the **Visibility and delivery** section, choose under **Visible to** who sees the message:
    - **Internal** (default): {rolle.member} accounts and everyone with the internal calendar (e.g. candidates).

@@ -210,7 +210,7 @@ export async function appReady(page: Page) {
 }
 
 /**
- * „+ Block einfügen“ (bzw. „+ Block darunter einfügen“) in `scope` antippen und im Fenster die Blockart `type` wählen.
+ * „+ Block einfügen“ in `scope` antippen und im Fenster die Blockart `type` wählen.
  * Die Kacheln tragen die Blockart in data-kind, weil der Name (z. B. Sponsoren) aus der Konfiguration kommen kann.
  */
 export async function insertBlock(scope: Locator, label: string, type: string) {
@@ -218,6 +218,14 @@ export async function insertBlock(scope: Locator, label: string, type: string) {
   const dialog = scope.page().getByRole('dialog', { name: 'Block einfügen' });
   await dialog.locator(`.block-kind[data-kind="${type}"]`).click();
   await expect(dialog).toHaveCount(0);
+}
+
+/** Den aufgeklappten Block nur Mitgliedern zeigen (Rubrik „Wer sieht den Block?“). */
+export async function onlyMembers(scope: Locator) {
+  const block = scope.locator('.block-item.is-open');
+  await block.locator('.block-part-toggle', { hasText: 'Wer sieht den Block?' }).click();
+  await block.getByLabel('Nur Mitglieder').check();
+  await expect(block.locator('.badge')).toHaveText('nur Mitglieder');
 }
 
 /** Einmalcode wie aus einer Authenticator-App (TOTP, RFC 6238) zu einem Base32-Schlüssel. */
