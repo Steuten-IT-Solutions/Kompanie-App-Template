@@ -113,7 +113,11 @@ function PushCard({ onToast }: { onToast: (msg: string) => void }) {
     return (
       <div className="card push-card">
         <h3>{t('Benachrichtigungen')}</h3>
-        <p className="small muted">{t('Der Server dieser App kann noch keine Benachrichtigungen senden. Sag bitte dem Admin Bescheid.')}</p>
+        <p className="small muted">
+          {config?.testCopy
+            ? t('Diese App ist ein Testsystem und verschickt keine Benachrichtigungen.')
+            : t('Der Server dieser App kann noch keine Benachrichtigungen senden. Sag bitte dem Admin Bescheid.')}
+        </p>
       </div>
     );
   }

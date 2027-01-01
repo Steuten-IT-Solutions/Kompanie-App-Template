@@ -176,18 +176,15 @@ final class PushService
         return $this->repo ??= new PushRepository($this->app->db);
     }
 
-    /** @return string[] fehlende Voraussetzungen des Servers */
+    /** @return string[] fehlende Voraussetzungen des Servers; ein Testsystem (App::$testCopy) ist keine, siehe supported() */
     public function requirements(): array
     {
-        if ($this->app->testCopy) {
-            return [I18n::t('Diese App ist ein Testsystem und verschickt keine Benachrichtigungen.')];
-        }
         return WebPushCrypto::requirements();
     }
 
     public function supported(): bool
     {
-        return $this->requirements() === [];
+        return !$this->app->testCopy && $this->requirements() === [];
     }
 
     /**
