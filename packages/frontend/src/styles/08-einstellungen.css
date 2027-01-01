@@ -227,3 +227,167 @@ fieldset.rights-tree legend {
 .picker-list .badge {
   margin-left: 6px;
 }
+
+/* Aussehen: Logo, Farben und Vorschau */
+.brand-logos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+}
+.brand-logos figure,
+.brand-preview-figure {
+  margin: 0;
+  text-align: center;
+}
+.brand-logo-image {
+  display: block;
+  width: 112px;
+  height: 112px;
+  margin: 0 auto 6px;
+  object-fit: contain;
+}
+.brand-logo-icon {
+  display: block;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+}
+.brand-logo-round {
+  border-radius: 50%;
+}
+.brand-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.brand-color {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0;
+}
+.brand-color input[type='color'] {
+  flex: none;
+  width: 52px;
+  height: 44px;
+  min-height: 0;
+  padding: 4px;
+  cursor: pointer;
+}
+.brand-previews {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.brand-preview {
+  overflow: hidden;
+  margin-bottom: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  text-align: left;
+}
+.brand-preview-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: linear-gradient(180deg, var(--primary) 0%, var(--primary-deep) 100%);
+  border-bottom: 3px solid var(--accent);
+  color: var(--on-primary);
+  font-family: var(--font-head);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.brand-preview-head img {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+.brand-preview-head span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.brand-preview-body {
+  padding: 12px;
+  background: var(--bg);
+}
+.brand-preview-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+}
+.brand-preview-card strong {
+  color: var(--primary-text);
+  font-family: var(--font-head);
+}
+.brand-preview-muted {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.brand-preview-button {
+  margin-top: 4px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-family: var(--font-head);
+}
+
+/* Aussehen: gespeicherte Varianten */
+.brand-presets {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.brand-preset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.brand-preset .row-main {
+  flex: 1 1 140px;
+}
+.brand-preset .badge {
+  margin-left: 0;
+}
+.brand-preset-icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  object-fit: contain;
+}
+.brand-preset-colors {
+  display: flex;
+  gap: 5px;
+  margin-top: 5px;
+}
+.brand-preset-colors span {
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+}
+.brand-preset-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}

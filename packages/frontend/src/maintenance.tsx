@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api, applyMaintenance, config, toLogin, type MaintenanceState } from './api';
 import brand from './generated/brand';
-import logoUrl from './generated/logo-small.webp';
+import { logoSmallUrl as logoUrl } from './logo';
 import { ErrorBox, Loading, useAsync } from './ui';
 import { sources } from './viewData';
 import { confirmAsk } from './ask';

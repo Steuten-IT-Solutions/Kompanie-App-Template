@@ -961,6 +961,8 @@ final class Api
             'guestCapabilities' => array_map(static fn (Cap $c): string => $c->value, $a->roles()->guestCapabilities()),
             // Nur für Admins: Einrichtungsassistent beim ersten Öffnen anbieten.
             'maintenance' => self::maintenanceInfo($a->maintenance()->state()),
+            // Eigener Name, Texte und Logo (Einstellungen → Aussehen), gehen vor denen aus dem Paket; null = keine
+            'branding' => $a->branding()->forConfig(),
             // Testkopie der echten App: Hinweis auf jeder Seite
             'testCopy' => $a->testCopy,
             // Einrichtbare Navigation (Issue #277): null = Standardnavigation; nur Darstellung, die Rechte prüfen die Routen
@@ -996,6 +998,8 @@ final class Api
             // Eigene Seiten (Issue #287), die die Person lesen darf: für die Kacheln unter „Seiten“ (ohne Text)
             'pages' => array_map(static fn (array $p): array => ['id' => $p['id'], 'title' => $p['title']] + (isset($p['title_i18n']) ? ['title_i18n' => $p['title_i18n']] : []), $a->pages()->navigation($user)),
             'setupPending' => $this->can(Cap::ManageSettings) && !(bool) $a->settings->get(self::SETUP_SETTING, false),
+            // Die Einrichtung fragt auch Sprache, Name, Logo und Farben ab (neutrales Paket, ADR 0012)
+            'setupBranding' => $this->can(Cap::ManageSettings) && $a->setupBranding(),
             // Datensicherung als Datei herunterladen (Domain\BackupDownload); nur für Admins, nicht in der Vorschau
             'backupUrl' => $a->backup !== null && $this->can(Cap::ManageSettings) && !$a->preview()->active() ? $a->env->backupUrl() : null,
             // Vorschau „App als Rolle ansehen“ (Issue #63): {role, label}, null ohne (gültige) Vorschau

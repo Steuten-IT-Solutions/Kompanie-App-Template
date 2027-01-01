@@ -18,6 +18,10 @@ das alte still zu übergehen.
 | [0008](0008-ki-zugang-liest-alles-in-angehakten-bereichen.md) | KI-Zugang liest alles, was die Person sieht, nur in angehakten Bereichen | angenommen | `packages/core/tests/McpServerTest.php`, `packages/core/tests/OAuthTest.php` |
 | [0009](0009-konten-loescht-nur-die-person-selbst.md) | Konten löscht nur die Person selbst | angenommen | `packages/core/tests/FormerMembersTest.php` |
 | [0010](0010-app-und-wordpress-sind-getrennte-programme.md) | App und WordPress sind getrennte Programme | angenommen | `scripts/check-core-boundary.sh`, `tests/verbindung/run-tests.sh` |
+| [0011](0011-aussehen-in-der-installation.md) | Das Aussehen steht in der Installation | angenommen | `packages/core/tests/BrandingTest.php`, `packages/core/tests/ThemeTest.php` |
+| [0012](0012-gemeinsames-paket.md) | Ein gemeinsames Paket ohne Angaben einer Kompanie | angenommen | `packages/core/tests/NeutralPackageTest.php`, `scripts/e2e-neutral.sh` |
+| [0013](0013-updates-mit-schluessel.md) | Updates des gemeinsamen Pakets nur mit dem Schlüssel der Kompanie | angenommen | `packages/core/tests/UpdateServiceTest.php`, `tests/cockpit/run-tests.sh` |
+| [0014](0014-umstiegsversion.md) | Kompanien mit eigenem Paket steigen über eine Umstiegsversion um | angenommen | `tests/cockpit/run-tests.sh`, `tests/release/run-tests.sh` |
 
 ## Ein neues ADR anlegen
 

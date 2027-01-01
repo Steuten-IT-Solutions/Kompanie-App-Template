@@ -20,6 +20,13 @@ BASE=https://github.com/org/kompanie-test/releases/download
 
 php scripts/package.php --config=config/kompanie.example.json --version="$CORE.1" --out="$T/r1" --kompanie=org/kompanie-test --require-signature --trust-signing-key > /dev/null
 [ -f "$T/r1/kompanie-app-wordpress.zip" ] && [ -f "$T/r1/kompanie-app-standalone.zip" ] && ok "Pakete gebaut" || fail "Pakete fehlen"
+# OPcache erkennt eine geänderte Datei nur am Datum: Es hängt vom Inhalt ab, bleibt bei gleichem Inhalt aber gleich.
+php scripts/package.php --config=config/kompanie.example.json --version="$CORE.1" --out="$T/r1b" --kompanie=org/kompanie-test --require-signature --trust-signing-key > /dev/null
+cmp -s "$T/r1/kompanie-app-standalone.zip" "$T/r1b/kompanie-app-standalone.zip" && ok "Gleiche Eingaben ergeben das gleiche Paket" || fail "Pakete unterscheiden sich"
+php -r '$z = new ZipArchive(); $z->open($argv[1]); $times = $contents = [];
+  for ($i = 0; $i < $z->numFiles; $i++) { $s = $z->statIndex($i); if (str_ends_with($s["name"], ".php")) { $times[$s["mtime"]] = 1; $contents[$s["crc"]] = 1; } }
+  exit(count($contents) > 100 && count($times) === count($contents) ? 0 : 1);' "$T/r1/kompanie-app-standalone.zip" \
+  && ok "Dateien mit anderem Inhalt haben ein anderes Datum" || fail "Dateien mit anderem Inhalt haben das gleiche Datum"
 grep -q '"format": "kompanie-app-signed"' "$T/r1/release.json" && ok "release.json signiert" || fail "release.json nicht signiert"
 if KOMPANIE_SIGNING_KEY= php scripts/package.php --config=config/kompanie.example.json --version="$CORE.9" --out="$T/x" --require-signature 2> /dev/null; then
   fail "Release ohne Schlüssel darf nicht entstehen"
@@ -282,6 +289,18 @@ H1="$(php scripts/package.php --config-hash --kompanie=org/kompanie-test --statu
 H2="$(php scripts/package.php --config-hash --kompanie=org/kompanie-test --status-url=https://status.example.org/ --report-url=https://status.example.org/reports)"
 [ "$H0" = "$H1" ] && [ "$H0" != "$H2" ] && ok "Ohne Adresse für Fehlermeldungen gleiche Prüfsumme, mit Adresse eine neue" || fail "Prüfsumme mit reportUrl: $H0 $H1 $H2"
 if php scripts/package.php --config-hash --kompanie=org/kompanie-test --report-url=http://unsicher.example.org/ > /dev/null 2>&1; then fail "http-Adresse für Fehlermeldungen angenommen"; else ok "Adresse für Fehlermeldungen nur mit https"; fi
+
+# Umstiegsversion (ADR 0014): nur mit Eintrag in KOMPANIE_UMSTIEG, auch mit geprüftem Programmcode zuerst early
+CORE_REPO=org/kern scripts/umstieg.sh org/kompanie-test | grep -q . && fail "Umstieg ohne Eintrag"
+[ "$(UMSTIEG=$'# Name\'s\n\n andere\r\nOrg/Kompanie-Test\r' CORE_REPO=org/kern scripts/umstieg.sh org/kompanie-test)" = org/kern ] && ok "KOMPANIE_UMSTIEG: nur eingetragene Kompanien" || fail "KOMPANIE_UMSTIEG"
+if UMSTIEG='kompanie test' CORE_REPO=org/kern scripts/umstieg.sh org/kompanie-test > /dev/null 2>&1; then fail "KOMPANIE_UMSTIEG: Fehler im Aufbau angenommen"; fi
+php -r '$k = json_decode(file_get_contents("config/kompanie.example.json"), true); unset($k["labels"]); file_put_contents($argv[1], json_encode($k));' "$T/umstieg.json"
+git init --quiet --bare "$T/umstieg.git" && mkdir -p "$T/umstieg" && cp "$T/gh" "$T/umstieg/gh"
+env REPO=org/kompanie-test KOMPANIE_SHA="$SHA1" CONFIG="$T/umstieg.json" DIST="$T/checked/dist" BRAND="$T/checked/brand" STABLE_CORE="$CORE $CODE" TRUST_SIGNING_KEY=1 \
+  GIT_REMOTE="file://$T/umstieg.git" GH="$T/umstieg/gh" GH_TOKEN=x STATUS_URL=https://status.example.org/x UMSTIEG=kompanie-test CORE_REPO=org/kern scripts/publish-release.sh > /dev/null
+R="$T/umstieg/releases/v$CORE.1"
+J="$(unzip -p "$R/kompanie-app-standalone.zip" kompanie-app/update.json)"
+[ -f "$R/PRERELEASE" ] && grep -q '"updatesUrl": "https://status.example.org/updates/check"' <<< "$J" && grep -q '"from": "org/kompanie-test"' <<< "$J" && ok "Umstiegsversion: Updates vom Cockpit, zuerst early" || fail "Umstiegsversion: $J"
 
 # Zurückgezogener Stand kommt auch mit geänderter Paket-Konfiguration nicht wieder
 env REPO=org/kompanie-test ACTION=withdraw VERSION="$CORE.6" GIT_REMOTE="file://$T/remote.git" GH="$T/gh" GH_TOKEN=x scripts/control-release.sh > /dev/null

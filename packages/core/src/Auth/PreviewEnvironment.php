@@ -77,6 +77,12 @@ final class PreviewEnvironment implements Environment
         return $this->preview->url($this->inner->companyLogoUrl($id, $version));
     }
 
+    public function brandImageUrl(string $name, string $version): string
+    {
+        // Für alle gleich, auch in der Vorschau
+        return $this->inner->brandImageUrl($name, $version);
+    }
+
     public function memberPhotoUrl(int $userId, string $version, int $size): string
     {
         return $this->preview->url($this->inner->memberPhotoUrl($userId, $version, $size));

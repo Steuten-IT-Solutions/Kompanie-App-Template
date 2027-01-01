@@ -27,6 +27,44 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ## [Unveröffentlicht]
 
+## [0.21.0] – 2027-01-01
+
+### Neu
+
+- **Name, Farben und Logo selbst ändern**: In der eigenständigen Version legst du unter [Einstellungen →
+  Aussehen](app:einstellungen/aussehen) fest, wie eure App heißt und aussieht: Name, Begrüßung, Willkommenstext, Farben,
+  Schrift für Überschriften und Logo. Eine Vorschau zeigt das Ergebnis hell und dunkel, die App-Symbole entstehen aus dem
+  Logo von selbst. Wer die App schon auf dem Handy hat, bekommt nach einem neuen Logo einmal eine kurze Anleitung, wie das
+  neue Symbol auf den Startbildschirm kommt. Die Farben der dunklen Darstellung berechnet die App, oder du legst sie selbst
+  fest. Das ganze Aussehen lässt sich als Variante speichern und später wieder auswählen, z. B. für ein Jubiläum. Solange du
+  nichts einträgst, bleibt alles wie bisher.
+- **Weitere Bezeichnungen selbst ändern**: Unter [Einstellungen → Navigation](app:einstellungen/navigation) gibst du jetzt
+  auch Bereichen einen eigenen Namen, die nicht unten in der Leiste stehen, z. B. Punkten, Strafen, Titeln, Anwesenheit
+  oder Umfragen. Auch das Wort „Dienstgrad“ lässt sich ändern, z. B. in „Rang“. Der Name gilt überall in der App, auch in
+  Benachrichtigungen und Mails. Für weitere Sprachen trägst du ihn unter [Einstellungen →
+  Sprachen](app:einstellungen/sprachen) ein.
+- **Updates mit Update-Schlüssel**: Nach und nach holen die eigenständigen Apps neue Versionen mit einem Schlüssel, den jede
+  Kompanie von den Betreuern der App bekommt. Ist eure App so weit, weist sie darauf hin, und ein Admin trägt ihn einmal unter
+  [Einstellungen → Zustand und Updates](app:einstellungen/zustand) ein. Aussehen und Daten bleiben, wie sie sind. Ohne Schlüssel
+  läuft die App weiter, bekommt aber keine neuen Versionen.
+
+### Behoben
+
+- **Adresse für den Cronjob immer sichtbar**: In der eigenständigen Version steht unter
+  [Einstellungen → Zustand und Updates](app:einstellungen/zustand) bei „Hintergrundaufgaben“ jetzt auch dann die Adresse für
+  den Cronjob beim Hoster, wenn die Zeile grün ist. Läuft der Cronjob, steht dort stattdessen, wann er zuletzt lief.
+- **Logo auf der Anmeldeseite nicht mehr zu groß**: Es ragte in der eigenständigen Version am Rechner über die Karte hinaus.
+  Jetzt steht es klein und mittig über dem Namen.
+- **Update sofort vollständig wirksam**: In der eigenständigen Version konnte nach einem Update bei manchen Hostern noch
+  eine Zeit lang ein Teil des alten Programms weiterlaufen, obwohl die App schon die neue Version anzeigte. So fehlten z. B.
+  Name, Farben und Logo in einer Sicherung, die direkt nach dem Update entstand.
+- **Grund einer gescheiterten Update-Suche gleich sichtbar**: Klappt „Nach Updates suchen“ unter
+  [Einstellungen → Zustand und Updates](app:einstellungen/zustand) nicht, steht der Grund jetzt direkt über dem Knopf statt
+  ganz unten.
+- **Testsystem: Update ohne Rückfrage zu Google Drive**: Hatte ein [Testsystem](app:einstellungen/testsystem) aus der
+  Sicherung der echten App die Sicherungen in Google Drive übernommen, meldete es bei jedem Update, dass die Sicherung in
+  Google Drive nicht geklappt hat. Jetzt lässt es diesen Schritt aus; die Sicherung auf dem Server entsteht weiterhin.
+
 ## [0.20.0] – 2026-12-30
 
 ### Neu

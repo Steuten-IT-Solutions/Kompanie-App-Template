@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   api,
   ApiError,
@@ -60,10 +60,11 @@ function StatusCard({ status }: { status: AdminStatus }) {
         {status.items.map((i) => (
           <li key={i.key} className={`status-item status-${i.level}`}>
             <span className="status-dot" role="img" aria-label={LEVEL_TEXT[i.level]} />
-            <span>
+            <span className="status-text">
               <strong>{i.label}</strong>
-              {/* Erklärungen stehen im Handbuch (Issue #343); in der App nur, was bei einem Problem zu tun ist */}
-              {(i.level === 'warn' || i.level === 'error') && (
+              {/* Erklärungen stehen im Handbuch (Issue #343); in der App nur, was bei einem Problem zu tun ist.
+                  Ausnahme Hintergrundaufgaben: Der Text nennt die Adresse für den Cronjob und ob er läuft. */}
+              {(i.level === 'warn' || i.level === 'error' || i.key === 'cron') && (
                 <>
                   <br />
                   <span className="small">
@@ -174,6 +175,87 @@ function UpdateProgressBar({ progress }: { progress: UpdateProgress | null }) {
   );
 }
 
+/** Update-Schlüssel der Kompanie (gemeinsames Paket): eintragen oder ändern. Der Server zeigt nur die letzten Zeichen. */
+function UpdateKeyField({
+  info,
+  disabled,
+  onSaved,
+  onToast,
+}: {
+  info: NonNullable<UpdateStatus['key']>;
+  disabled: boolean;
+  onSaved: (u: UpdateStatus) => void;
+  onToast: (msg: string) => void;
+}) {
+  const [open, setOpen] = useState(!info.set);
+  const [key, setKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      onSaved(await api.setUpdateKey(key));
+      setKey('');
+      setOpen(false);
+      onToast(t('Update-Schlüssel gespeichert.'));
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="small">
+      {info.set && (
+        <p>
+          {info.name
+            ? t('Update-Schlüssel: endet auf {hint}, für {name}', { hint: info.hint, name: info.name })
+            : t('Update-Schlüssel: endet auf {hint}', { hint: info.hint })}{' '}
+          {!open && (
+            <button type="button" className="link-button" disabled={disabled} onClick={() => setOpen(true)}>
+              {t('Ändern')}
+            </button>
+          )}
+        </p>
+      )}
+      {open && (
+        <form onSubmit={save}>
+          <label className="field">
+            <span>{t('Update-Schlüssel')}</span>
+            <input
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+              placeholder="KA-…"
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              required
+            />
+          </label>
+          <p className="muted">
+            {t('Den Schlüssel bekommt ihr von den Betreuern der App. Ohne ihn läuft die App weiter, bekommt aber keine neuen Versionen.')}
+          </p>
+          {error && <p className="form-error">{error}</p>}
+          <div className="button-row">
+            <button className="btn" disabled={busy || disabled}>
+              {busy ? t('Prüft …') : t('Speichern')}
+            </button>
+            {info.set && (
+              <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setOpen(false)}>
+                {t('Abbrechen')}
+              </button>
+            )}
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
 function Updates({ status, onChanged, onToast }: { status: AdminStatus; onChanged: () => void; onToast: (msg: string) => void }) {
   const [u, setU] = useState<UpdateStatus>(status.updates);
   const [reports, setReports] = useState(status.statusReports.enabled);
@@ -203,6 +285,17 @@ function Updates({ status, onChanged, onToast }: { status: AdminStatus; onChange
       setError((err as Error).message);
     } finally {
       setBusy(null);
+    }
+  }
+
+  /** Scheitert die Suche, steht der Grund im Stand („Letzte Prüfung“, über dem Knopf) statt unten in der Karte. */
+  async function check() {
+    try {
+      setU(await api.checkUpdates());
+    } catch (err) {
+      const now = await api.updateStatus().catch(() => null);
+      if (!now?.error || now.key?.set === false) throw err;
+      setU(now);
     }
   }
 
@@ -368,6 +461,7 @@ function Updates({ status, onChanged, onToast }: { status: AdminStatus; onChange
             {u.channel === 'early' && ' ' + t('(Vorab-Kanal)')} · {t('zuletzt geprüft: {date}', { date: date(u.checked_at) })} ·{' '}
             <a href="#/einstellungen/neuerungen">{t('Was ist neu')}</a>
           </p>
+          {u.key && <UpdateKeyField info={u.key} disabled={!!busy} onSaved={setU} onToast={onToast} />}
           {maintenance && (
             <p className={maintenanceEnded ? 'form-error small' : 'small'}>
               {maintenance}
@@ -438,7 +532,11 @@ function Updates({ status, onChanged, onToast }: { status: AdminStatus; onChange
             </div>
           )}
           {progress !== undefined && <UpdateProgressBar progress={progress} />}
-          {u.error && <p className="form-error small">{t('Letzte Prüfung: {error}', { error: u.error })}</p>}
+          {u.error && u.key?.set !== false && (
+            <p className="form-error small" role="alert">
+              {t('Letzte Prüfung: {error}', { error: u.error })}
+            </p>
+          )}
           {u.last && !u.last.ok && u.last.to !== u.held?.version && (
             <p className="form-error small">
               {t('Letztes Update auf {version} hat nicht geklappt: {error}', { version: u.last.to, error: u.last.error })}
@@ -462,7 +560,10 @@ function Updates({ status, onChanged, onToast }: { status: AdminStatus; onChange
               </button>
             </>
           ) : (
-            !u.withdrawn && !u.maintenanceEnded && <p className="small">{t('✓ Die App ist auf dem neuesten Stand.')}</p>
+            !u.error &&
+            !u.withdrawn &&
+            !u.maintenanceEnded &&
+            !(u.key && (!u.key.set || u.key.error)) && <p className="small">{t('✓ Die App ist auf dem neuesten Stand.')}</p>
           )}
           {u.major && u.majorVersion && (
             <div className="small">
@@ -485,12 +586,7 @@ function Updates({ status, onChanged, onToast }: { status: AdminStatus; onChange
             </div>
           )}
           <div className="button-row">
-            <button
-              type="button"
-              className="btn btn-secondary"
-              disabled={!!busy}
-              onClick={() => run('check', async () => setU(await api.checkUpdates()))}
-            >
+            <button type="button" className="btn btn-secondary" disabled={!!busy} onClick={() => run('check', check)}>
               {busy === 'check' ? t('Prüft …') : t('Nach Updates suchen')}
             </button>
             <button type="button" className="btn btn-secondary" disabled={!!busy} onClick={onChanged}>

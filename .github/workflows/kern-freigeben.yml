@@ -110,8 +110,37 @@ jobs:
           STABLE_CORE_VALUE: ${{ needs.pruefen.outputs.stable }}
         run: core/scripts/control-release.sh
 
+  # Gemeinsames Paket (ADR 0013): Liste im Branch „gemeinsam“ und im Cockpit
+  gemeinsam:
+    needs: pruefen
+    runs-on: ubuntu-latest
+    environment: veroeffentlichen
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.2'
+          extensions: sodium, mbstring, curl
+          tools: none
+
+      - name: Update-Liste ändern und ans Cockpit schicken
+        env:
+          KOMPANIE_SIGNING_KEY: ${{ secrets.KOMPANIE_SIGNING_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          STATUS_URL: ${{ vars.KOMPANIE_STATUS_URL }}
+          ACTION: promote-checked
+          VERSION: ''
+          STABLE_CORE_VALUE: ${{ needs.pruefen.outputs.stable }}
+        run: scripts/control-shared.sh
+
   eintragen:
-    needs: [pruefen, freigeben]
+    needs: [pruefen, freigeben, gemeinsam]
     if: ${{ !cancelled() && needs.pruefen.result == 'success' }}
     runs-on: ubuntu-latest
     environment: veroeffentlichen

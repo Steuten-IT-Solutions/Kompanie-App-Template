@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import sharp from 'sharp';
 import { contrast, ensureContrast, mix } from '../color.mjs';
 import { deriveTheme } from '../theme.mjs';
+import { fixtures } from './theme-fixtures.mjs';
 import { BrandError, build, enclosingCircle, initialsSvg, loadConfig } from '../brand.mjs';
 
 function tmp(config, files = {}) {
@@ -80,6 +81,13 @@ test('Alle Schrift-Flächen-Paare sind lesbar (Tableiste, Umschalter, Kennzahlen
     const hintBg = mix(l.card, l.accent, 0.16);
     assert.ok(contrast(l['hint-strong'], hintBg) >= 4.5 && contrast(l['hint-text'], hintBg) >= 4.5, `${id}: Hinweisbanner`);
   }
+});
+
+test('Farben stimmen mit den gemeinsamen Beispielen für PHP überein (sonst: node test/theme-fixtures.mjs)', () => {
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(fixtures)),
+    JSON.parse(readFileSync(new URL('./theme-fixtures.json', import.meta.url), 'utf8')),
+  );
 });
 
 test('Dunkler Hintergrund wird verständlich abgelehnt', () => {

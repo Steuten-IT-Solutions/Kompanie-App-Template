@@ -22,6 +22,8 @@ use KompanieApp\Core\Domain\PersonalDataExport;
 use KompanieApp\Core\Domain\ReportService;
 use KompanieApp\Core\Domain\BirthdayService;
 use KompanieApp\Core\Domain\BoardMailService;
+use KompanieApp\Core\Domain\BrandingPresetService;
+use KompanieApp\Core\Domain\BrandingService;
 use KompanieApp\Core\Domain\NotificationMailService;
 use KompanieApp\Core\Domain\BoardService;
 use KompanieApp\Core\Domain\BugReportService;
@@ -131,6 +133,7 @@ use KompanieApp\Core\Telemetry\Code;
 use KompanieApp\Core\Telemetry\Detail;
 use KompanieApp\Core\Telemetry\Telemetry;
 use KompanieApp\Core\Update\StatusReporter;
+use KompanieApp\Core\Update\UpdateKey;
 use KompanieApp\Core\Update\UpdateService;
 use KompanieApp\Core\Update\UpdateUpload;
 
@@ -229,10 +232,16 @@ final class App
         public readonly ?\KompanieApp\Core\Port\SiteLink $siteLink = null,
         /** Schalter „Testsystem“ in den Einstellungen; null, wo es keinen gibt (WordPress-Plugin). */
         public readonly ?\KompanieApp\Core\Port\TestSystem $testSystem = null,
+        /** Name, Farben und Logo in der App einstellbar (Einstellungen → Aussehen); nur in der eigenständigen Version. */
+        public readonly bool $ownBranding = false,
     ) {
         // Vorschau „App als Rolle ansehen“ (Issue #63): Wer die Anfrage stellt und die Adressen geschützter Dateien gehen
         // über die Vorschau – so gilt sie überall gleich, ohne dass Dienste oder Adapter sie kennen müssen.
-        // Basissprache der Kompanie: Sprache der Inhalte und Vorgabe, bis die Anfrage ihre Sprache setzt (Http\Api)
+        // Basissprache der Kompanie: Sprache der Inhalte und Vorgabe, bis die Anfrage ihre Sprache setzt (Http\Api). Beim
+        // neutralen Paket steht sie in der Installation (Ersteinrichtung, ADR 0012), sonst in kompanie.json.
+        if ($ownBranding && $config->neutral()) {
+            $config->overrideLanguage($settings->get(LanguageService::BASE_SETTING));
+        }
         I18n::setBase($config->language());
         // Zugang für KI-Assistenten: Trägt die Anfrage ein Token, stellt sie die Person des Zugangs (AccessTokenService).
         $this->tokenContext = new AccessTokenContext($authContext, fn (): AccessTokenService => $this->accessTokens());
@@ -246,6 +255,10 @@ final class App
             $this->features()->enabled('offices'),
             I18n::locale(),
         ));
+        // Eigener Name und eigene Farben (Einstellungen → Aussehen) ebenso
+        if ($ownBranding) {
+            $config->overrideBranding(fn (): array => $this->branding()->own());
+        }
     }
 
     /**
@@ -273,6 +286,12 @@ final class App
     public function preview(): Preview
     {
         return $this->preview;
+    }
+
+    /** Läuft die Ersteinrichtung eines neutralen Pakets noch? Dann fragt sie auch Sprache, Name, Logo und Farben ab (ADR 0012). */
+    public function setupBranding(): bool
+    {
+        return $this->ownBranding && $this->config->neutral() && !(bool) $this->settings->get(\KompanieApp\Core\Http\Api::SETUP_SETTING, false);
     }
 
     public function migrator(): Migrator
@@ -349,7 +368,9 @@ final class App
         try {
             $notice = $this->updates()->takeInstalledNotice();
             if ($notice !== null) {
-                $this->pushTriggers()->updateInstalled($notice['version'], $notice['from'], $notice['withdrawn']);
+                // Nach dem Umstieg auf das gemeinsame Paket (ADR 0014) fehlt der Update-Schlüssel noch.
+                $keyMissing = ($this->updates()->status()['key']['set'] ?? true) === false;
+                $this->pushTriggers()->updateInstalled($notice['version'], $notice['from'], $notice['withdrawn'], $keyMissing);
             }
         } catch (\Throwable $e) {
             error_log('Kompanie-App: Benachrichtigung zum eingespielten Update nicht eingereiht: ' . $e->getMessage());
@@ -400,7 +421,7 @@ final class App
             // Empfänger den Eingang auf (erledigte Meldungen nach 30 Tagen).
             BugReportService::TASK => true,
             // Sicherung in Google Drive: täglich prüfen, wöchentlich hochladen.
-            BackupUploadService::TASK => !$this->testCopy && $this->backupUpload()->active(),
+            BackupUploadService::TASK => $this->backupUpload()->active(),
             // Sicherung auf dem eigenen Server: täglich prüfen, wöchentlich sichern.
             ServerBackupService::TASK => $this->serverBackup()->active(),
             // Hinweis an die Admins, wenn die Sicherung veraltet oder fehlgeschlagen ist: täglich prüfen.
@@ -1141,6 +1162,18 @@ final class App
         return $this->service(TestSystemService::class, fn () => new TestSystemService($this));
     }
 
+    /** Name, Texte, Farben und Logo der Installation (Einstellungen → Aussehen) */
+    public function branding(): BrandingService
+    {
+        return $this->service(BrandingService::class, fn () => new BrandingService($this));
+    }
+
+    /** Gespeicherte Varianten des Aussehens */
+    public function brandingPresets(): BrandingPresetService
+    {
+        return $this->service(BrandingPresetService::class, fn () => new BrandingPresetService($this));
+    }
+
     public function navigation(): NavigationService
     {
         return $this->service(NavigationService::class, fn () => new NavigationService($this->settings, $this->translations()));
@@ -1164,6 +1197,7 @@ final class App
             $this->packageConfig,
             $this->telemetry(),
             $this->backupUpload(),
+            UpdateKey::needed($this->packageConfig) ? new UpdateKey($this->settings, $this->http, $this->packageConfig, $this->env->version(), $this->testCopy, fn (): string => $this->statusReporter()->installationId()) : null,
         ));
     }
 

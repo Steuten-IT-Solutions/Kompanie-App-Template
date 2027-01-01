@@ -57,15 +57,16 @@ for u in Verwalter Mitglied1 Mitglied2; do
 done
 
 # Beispieltermine als iCal-Feed (ersetzt im Test den Google Kalender).
-Y=$(date +%Y); N=$((Y + 1))
-IN7=$(php -r 'echo date("Ymd", time() + 7 * 86400);')
+# Termine relativ zu heute: Die App zeigt nur 365 Tage voraus, ein festes Datum im nächsten Jahr läge Anfang Januar dahinter.
+tag() { php -r 'echo date("Ymd", time() + (int) $argv[1] * 86400);' "$1"; }
+IN7=$(tag 7)
 cat > "$DIR/wp/test.ics" <<ICS
 BEGIN:VCALENDAR
 VERSION:2.0
 BEGIN:VEVENT
 UID:e1
-DTSTART;VALUE=DATE:${N}0508
-DTEND;VALUE=DATE:${N}0509
+DTSTART;VALUE=DATE:$(tag 120)
+DTEND;VALUE=DATE:$(tag 121)
 SUMMARY:Frühlingsfest
 LOCATION:Marktplatz
 END:VEVENT
@@ -79,8 +80,8 @@ DESCRIPTION:Bitte pünktlich sein!
 END:VEVENT
 BEGIN:VEVENT
 UID:e3
-DTSTART;VALUE=DATE:${N}0625
-DTEND;VALUE=DATE:${N}0629
+DTSTART;VALUE=DATE:$(tag 170)
+DTEND;VALUE=DATE:$(tag 174)
 SUMMARY:Sommerfest
 LOCATION:Festplatz
 END:VEVENT

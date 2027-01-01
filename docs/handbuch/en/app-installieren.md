@@ -44,6 +44,14 @@ If you open the instructions in another browser, the app shows a note at the top
 
 ![Instructions for Android with the three dots at the top right](bild:app-installieren-android)
 
+### Get a new app icon onto the home screen
+If the app gets a new logo, the installed app shows the note **New app icon** once. It can’t replace the icon on the home screen itself: Chrome on Android only picks up small changes by itself and otherwise keeps the old icon. On the iPhone, the icon from when you added the app always stays. This is how you get the new one:
+1. Tap **Show me how** in the note. Later you’ll find the instructions under **My area → Account → Renew app icon**.
+2. Copy the address there. If you last worked without internet, open the app once with internet first so that nothing unsent is lost.
+3. Press and hold the old icon and remove the app (Android: **Uninstall**).
+4. Open the address in Chrome (Android) or Safari (iPhone) and install the app again as described above.
+5. Log in again if the app asks you to, and check that [notifications](seite:benachrichtigungen) are switched on.
+
 ### Send the instructions to others
 1. Tap **Share link** at the bottom of the page.
 2. Choose e.g. WhatsApp or email. On a computer, the app copies the link.
@@ -51,8 +59,7 @@ If you open the instructions in another browser, the app shows a note at the top
 ## Good to know
 - From iOS 16.4, other browsers on the iPhone (e.g. Chrome, Edge, Firefox) can also offer **Add to Home Screen** in the share menu; whether the entry is there depends on the browser. The app shows a note in these browsers; if the entry is missing, copy the address and open it in Safari.
 - If the address is open in another app’s built-in browser (WhatsApp, Facebook, Instagram or similar), installation won’t work. The app then shows **Copy address**; open the address in Safari or Chrome.
-- If the app gets a new logo, Chrome on Android picks up the new icon by itself after a while; for a bigger change, Chrome asks first. On the iPhone, the icon saved when you added it stays.
-- If you are already using the installed app, this page says “All done”.
+- If you are already using the installed app, this page says “All done”, followed by the instructions for a new app icon.
 - What you loaded last stays visible even without internet. The top then says “Offline – showing the most recently loaded data.”
 - On the iPhone and iPad, notifications only work in the installed app, see [Notifications](seite:benachrichtigungen).
 
@@ -60,4 +67,4 @@ If you open the instructions in another browser, the app shows a note at the top
 - [Notifications](seite:benachrichtigungen)
 - [The app at a glance](seite:app-ueberblick)
 
-> **For advanced users:** Sources for the details about the browsers (as of November 2026): web.dev “Installation” (which browsers create real apps), bug report samsunginternet/support#123 (Play Protect), help pages from Mozilla, Opera and Chrome (menus, notifications), Chromium announcement on the end of Android 8 and 9.
+> **For advanced users:** Sources for the details about the browsers (as of November 2026): web.dev “Installation” (which browsers create real apps), bug report samsunginternet/support#123 (Play Protect), help pages from Mozilla, Opera and Chrome (menus, notifications), Chromium announcement on the end of Android 8 and 9. On the app icon: source code of Chrome 159 for Android (WebApkUpdateManager), as of December 2026; Chrome only picks up a new icon if it differs from the installed one by less than 11 %.

@@ -18,6 +18,7 @@ If you donâ€™t know which page something is on, type it into **Search settings â
 
 - **App**
   - **Sections**: which sections the app has for everyone. See [Sections](seite:admin-bereiche).
+  - **Appearance**: name, greeting, colours, font and logo of your app (standalone version only).
   - **Navigation**: which sections are in the bar at the bottom and which in submenus, and the order of the admin buttons. See [Navigation](seite:admin-navigation).
   - **Legal notice and privacy**: links to the legal notice and privacy policy, visible to everyone. See [Legal notice and privacy](seite:admin-rechtliches).
   - **Languages**: whether the app offers English besides German. See [Languages](seite:admin-sprachen).

@@ -183,6 +183,16 @@ test('Seite in der Mitgliederliste: Geburtstag nur, wem das Mitglied ihn zeigt, 
   await openKonto(member);
   await kontoBereich(member, 'Geburtstag');
   const birthday = member.locator('.birthday-card');
+  // Auf die Antwort warten, nicht nur auf den Hinweis: Der vom vorigen Speichern kann noch stehen, und die andere Seite
+  // lädt sonst neu, bevor der Server gespeichert hat.
+  const saveBirthday = async () => {
+    const [res] = await Promise.all([
+      member.waitForResponse((r) => r.request().method() !== 'GET' && decodeURIComponent(r.url()).includes('/me/birthday')),
+      birthday.getByRole('button', { name: 'Geburtstag speichern' }).click(),
+    ]);
+    expect(res.ok()).toBe(true);
+    await expect(member.locator('.toast')).toHaveText('Geburtstag gespeichert');
+  };
   await birthday.getByLabel('Tag').selectOption('12');
   await birthday.getByLabel('Monat').selectOption('3');
   await birthday.getByLabel('Jahr', { exact: true }).fill('1988');
@@ -190,8 +200,7 @@ test('Seite in der Mitgliederliste: Geburtstag nur, wem das Mitglied ihn zeigt, 
   await expect(birthday.getByLabel(/Auf meiner Seite/)).toHaveValue('members');
   await birthday.getByLabel(/Auf meiner Seite/).selectOption('public');
   await expect(birthday).toContainText('Dort steht das ganze Datum mit deinem Alter.');
-  await birthday.getByRole('button', { name: 'Geburtstag speichern' }).click();
-  await expect(member.locator('.toast')).toHaveText('Geburtstag gespeichert');
+  await saveBirthday();
   // Den eigenen Eintritt sieht es nur unter „Meins“, ohne ihn antippen zu können; unter „Konto“ gibt es ihn nicht.
   await expect(member.locator('.account-card', { hasText: 'Eintritt' })).toHaveCount(0);
   await member.locator('.tabbar').getByRole('button', { name: 'Meins' }).click();
@@ -221,13 +230,11 @@ test('Seite in der Mitgliederliste: Geburtstag nur, wem das Mitglied ihn zeigt, 
 
   // Ohne „Alter anzeigen“ nur Tag und Monat; „Nicht anzeigen“ blendet den Geburtstag aus, der Eintritt bleibt.
   await birthday.getByLabel(/Alter anzeigen/).uncheck();
-  await birthday.getByRole('button', { name: 'Geburtstag speichern' }).click();
-  await expect(member.locator('.toast')).toHaveText('Geburtstag gespeichert');
+  await saveBirthday();
   await page.reload();
   await expect(facts).toHaveText('Geburtstag 12.03. · Eintritt 01.04.2005');
   await birthday.getByLabel(/Auf meiner Seite/).selectOption('none');
-  await birthday.getByRole('button', { name: 'Geburtstag speichern' }).click();
-  await expect(member.locator('.toast')).toHaveText('Geburtstag gespeichert');
+  await saveBirthday();
   await page.reload();
   await expect(page.locator('.member-page').getByRole('heading', { name: 'Mitglied2' })).toBeVisible();
   await expect(facts).toHaveText('Eintritt 01.04.2005');

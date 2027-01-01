@@ -16,6 +16,17 @@ Solange die Einrichtung nicht abgeschlossen ist, steht für {rolle.admin}s oben 
 - **Zurück** und **Weiter**: unter den mittleren Schritten. Mit **Weiter** überspringst du einen Schritt, ohne etwas zu speichern.
 
 ## So gehst du vor
+### Sprache, Name, Logo und Farben
+Diese beiden Schritte kommen nur, wenn eure App ohne Namen und Logo ausgeliefert wurde. Sonst beginnt der Assistent mit den Bereichen.
+
+1. Wähle die Sprache, in der ihr eure Inhalte schreibt, und tippe auf **Weiter**. Nach der Einrichtung lässt sie sich nicht mehr ändern; weitere Sprachen kannst du später dazuschalten.
+2. Trage den Namen eurer Kompanie ein, dazu einen Kurznamen für das App-Symbol.
+3. Tippe auf **Logo auswählen** und wähle eine Datei. Ohne Logo nimmt die App die Anfangsbuchstaben des Namens.
+4. Wähle Haupt- und Akzentfarbe. Die Vorschau zeigt gleich, wie die App damit aussieht.
+5. Tippe auf **Weiter**.
+
+Name, Logo und Farben änderst du später unter **Einstellungen → Aussehen**.
+
 ### Bereiche wählen
 1. Schalte die Bereiche ein, die eure Kompanie nutzt.
 2. Tippe auf **Weiter**. Die Auswahl wird jetzt gespeichert.

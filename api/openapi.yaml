@@ -9357,7 +9357,7 @@ paths:
       description: |
         Einrichten je Sprache (Plan „Mehrsprachigkeit“): Der deutsche Name bleibt, wo er ist; hier steht der Name für eine
         weitere eingeschaltete Sprache (nicht Deutsch). Arten: `nav` (Name eines Bereichs, einer eigenen Seite oder von
-        „Intern“ in der Navigation, Kennung wie in `navigation_names`; höchstens 24 Zeichen), `role` (Name einer Rolle,
+        „Intern“ in der Navigation oder eine weitere Bezeichnung, Kennung wie in `navigation_names`; höchstens 24 Zeichen), `role` (Name einer Rolle,
         Kennung der Rolle; höchstens 30 Zeichen), `event_kind` (Terminart, Kennung ist ihr deutscher Name; 40 Zeichen) und
         `menu` (Untermenü, Kennung ist sein deutscher Name; 24 Zeichen), alle mit `manage_settings`; `rank` (Dienstgrad, ID;
         60 Zeichen) mit `manage_ranks`; `office` und `office_group` (Amt bzw. Gruppe, ID; 60 Zeichen) mit `manage_offices`. Ein leerer `text` löscht die Übersetzung
@@ -9506,6 +9506,192 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
+  /admin/branding:
+    get:
+      tags: [Einstellungen]
+      summary: Aussehen der Installation (nur eigenständige Version)
+      description: Name, Texte, Farben, Schrift und Logo. Unter WordPress → 404.
+      x-capability: manage_settings
+      responses:
+        '200': { $ref: '#/components/responses/Branding' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [Einstellungen]
+      summary: Name, Texte, Farben und Schrift speichern
+      description: |
+        Geht vor den Angaben aus dem Paket. Fehlende Felder bleiben unverändert, null oder leer setzt zurück auf `defaults`.
+        Farben, mit denen Text nicht lesbar wäre, werden abgelehnt (400).
+      x-capability: manage_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: [string, 'null'], maxLength: 80 }
+                short_name: { type: [string, 'null'], maxLength: 30 }
+                description: { type: [string, 'null'], maxLength: 200 }
+                greeting: { type: [string, 'null'], maxLength: 100, description: 'Muss {name} enthalten' }
+                guest_welcome: { type: [string, 'null'], maxLength: 300 }
+                primary: { type: [string, 'null'], pattern: '^#[0-9a-fA-F]{6}$' }
+                accent: { type: [string, 'null'], pattern: '^#[0-9a-fA-F]{6}$' }
+                background: { type: [string, 'null'], pattern: '^#[0-9a-fA-F]{6}$' }
+                font: { type: [string, 'null'], description: 'Eine aus `fonts`' }
+                dark:
+                  description: 'Eigene Farben für die dunkle Darstellung, immer alle fünf; null = aus den hellen berechnet'
+                  oneOf:
+                    - { $ref: '#/components/schemas/BrandingDark' }
+                    - { type: 'null' }
+                translations:
+                  type: object
+                  description: 'Je weiterer Sprache greeting und guest_welcome; nur genannte Sprachen ändern sich'
+                  additionalProperties: { type: object, additionalProperties: { type: string } }
+      responses:
+        '200': { $ref: '#/components/responses/Branding' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /admin/branding/logo:
+    put:
+      tags: [Einstellungen]
+      summary: Eigenes Logo mit allen App-Symbolen speichern
+      description: |
+        Die App erzeugt alle Bilder im Browser aus einer Datei; es müssen immer alle zusammen kommen. PNG, höchstens 2 MB je Bild,
+        Symbole genau in ihrer Größe. Ausgeliefert unter `<App>/marke/<Name>?v=<Fassung>`, für alle erreichbar.
+      x-capability: manage_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [images]
+              properties:
+                images:
+                  type: object
+                  description: 'PNG als Base64 (auch als data:-Adresse) je Name; test-… mit dem Streifen „TEST“'
+                  required:
+                    - logo
+                    - logo-small
+                    - icon-512
+                    - icon-192
+                    - icon-maskable-512
+                    - apple-touch-icon
+                    - favicon-32
+                    - test-icon-512
+                    - test-icon-192
+                    - test-icon-maskable-512
+                    - test-apple-touch-icon
+                    - test-favicon-32
+                  additionalProperties: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Branding' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Einstellungen]
+      summary: Eigenes Logo entfernen (danach gilt das aus dem Paket)
+      x-capability: manage_settings
+      responses:
+        '200': { $ref: '#/components/responses/Branding' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /admin/branding/presets:
+    get:
+      tags: [Einstellungen]
+      summary: Gespeicherte Varianten des Aussehens
+      description: Unter WordPress → 404.
+      x-capability: manage_settings
+      responses:
+        '200': { $ref: '#/components/responses/BrandingPresets' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Einstellungen]
+      summary: Jetziges Aussehen als Variante speichern
+      description: Name, Texte, Farben, Schrift und Logo. Höchstens 20 Varianten, jeder Name nur einmal.
+      x-capability: manage_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 60 }
+      responses:
+        '201': { $ref: '#/components/responses/BrandingPresets' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /admin/branding/presets/{id}:
+    patch:
+      tags: [Einstellungen]
+      summary: Variante umbenennen
+      x-capability: manage_settings
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 60 }
+      responses:
+        '200': { $ref: '#/components/responses/BrandingPresets' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [Einstellungen]
+      summary: Variante mit dem jetzigen Aussehen überschreiben
+      x-capability: manage_settings
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { $ref: '#/components/responses/BrandingPresets' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Einstellungen]
+      summary: Variante löschen (das jetzige Aussehen bleibt)
+      x-capability: manage_settings
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { $ref: '#/components/responses/BrandingPresets' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /admin/branding/presets/{id}/apply:
+    post:
+      tags: [Einstellungen]
+      summary: Variante auswählen
+      description: Ersetzt alle eigenen Angaben und das Logo.
+      x-capability: manage_settings
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { $ref: '#/components/responses/Branding' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
   /admin/test-system:
     get:
       tags: [Einstellungen]
@@ -10670,6 +10856,31 @@ paths:
         '502': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
 
+  /admin/update/key:
+    put:
+      tags: [Wartung]
+      summary: Update-Schlüssel der Kompanie eintragen (nur gemeinsames Paket)
+      description: Gespeichert wird er erst, wenn der Update-Server ihn annimmt; danach sucht die App gleich nach Updates.
+      x-capability: manage_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key]
+              properties:
+                key: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpdateStatus' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
   /admin/update:
     get:
       tags: [Wartung]
@@ -11223,6 +11434,37 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
 
+  /admin/setup/language:
+    put:
+      tags: [Wartung]
+      summary: Basissprache in der Einrichtung festlegen (nur gemeinsames Paket)
+      description: |
+        Nur solange `setupBranding` in `/config` true ist, sonst 400. Danach ist die Basissprache fest: In ihr stehen alle
+        Inhalte und eigenen Namen.
+      x-capability: manage_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [language]
+              properties:
+                language: { type: string, enum: [de, en] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [language]
+                properties:
+                  language: { type: string, enum: [de, en] }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
   /admin/setup/done:
     post:
       tags: [Wartung]
@@ -11360,6 +11602,64 @@ components:
                     created: { type: integer, description: Unix-Zeit }
                     size: { type: integer, description: Bytes }
                     version: { type: [string, 'null'], description: Version vor dem Update (nur update) }
+    Branding:
+      description: Aussehen der Installation
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [values, defaults, dark, translations, fonts, logo]
+            properties:
+              values:
+                type: object
+                description: 'Eingetragene Werte (Felder wie beim Speichern); null = es gilt defaults'
+                additionalProperties: { type: [string, 'null'] }
+              defaults:
+                type: object
+                description: 'Was sonst gilt; accent und background null = aus der Hauptfarbe berechnet'
+                additionalProperties: { type: [string, 'null'] }
+              dark:
+                oneOf:
+                  - { $ref: '#/components/schemas/BrandingDark' }
+                  - { type: 'null' }
+              translations: { type: object, additionalProperties: { type: object, additionalProperties: { type: string } } }
+              fonts: { type: array, items: { type: string } }
+              logo:
+                type: object
+                required: [own, version, url, icon_url]
+                properties:
+                  own: { type: boolean }
+                  version: { type: [string, 'null'] }
+                  url: { type: [string, 'null'] }
+                  icon_url: { type: [string, 'null'] }
+    BrandingPresets:
+      description: Gespeicherte Varianten nach Namen
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [presets, max]
+            properties:
+              max: { type: integer, description: Höchstzahl }
+              presets:
+                type: array
+                items:
+                  type: object
+                  required: [id, name, active, title, primary, accent, background, dark, icon, updated_at]
+                  properties:
+                    id: { type: integer }
+                    name: { type: string }
+                    active: { type: boolean, description: Entspricht genau dem jetzigen Aussehen }
+                    title: { type: [string, 'null'], description: Eigener Name der Kompanie in der Variante }
+                    primary: { type: [string, 'null'] }
+                    accent: { type: [string, 'null'] }
+                    background: { type: [string, 'null'] }
+                    dark:
+                      oneOf:
+                        - { $ref: '#/components/schemas/BrandingDark' }
+                        - { type: 'null' }
+                    icon: { type: [string, 'null'], description: 'App-Symbol als data:-Adresse; null = Logo aus dem Paket' }
+                    updated_at: { type: string }
     TestSystem:
       description: Stand des Schalters
       content:
@@ -11554,6 +11854,15 @@ components:
               deleted: { type: boolean }
 
   schemas:
+    BrandingDark:
+      type: object
+      required: [primary, accent, background, card, text]
+      properties:
+        primary: { type: string, pattern: '^#[0-9a-fA-F]{6}$' }
+        accent: { type: string, pattern: '^#[0-9a-fA-F]{6}$' }
+        background: { type: string, pattern: '^#[0-9a-fA-F]{6}$' }
+        card: { type: string, pattern: '^#[0-9a-fA-F]{6}$' }
+        text: { type: string, pattern: '^#[0-9a-fA-F]{6}$' }
     OAuthTokenRequest:
       type: object
       required: [grant_type]
@@ -13604,6 +13913,14 @@ components:
       type: object
       properties:
         configured: { type: boolean, description: Paket mit Update-Adresse und der Adapter kann einspielen }
+        key:
+          type: [object, 'null']
+          description: 'Update-Schlüssel der Kompanie (nur gemeinsames Paket, ADR 0013); null = dieses Paket braucht keinen'
+          properties:
+            set: { type: boolean }
+            hint: { type: string, description: 'Letzte Zeichen des Schlüssels, nie der ganze' }
+            name: { type: string, description: 'Kompanie, zu der er gehört' }
+            error: { type: string, description: 'Warum er zuletzt abgelehnt wurde (z. B. unknown_key, blocked), sonst leer' }
         current: { type: string }
         channel: { type: string, enum: [early, stable] }
         auto: { type: boolean }
@@ -13770,6 +14087,11 @@ components:
             description: 'Wie viele Passive die angemeldete Person betreut (Meins → Meine Passiven); 0 ohne Anmeldung oder ohne den Bereich passive',
           }
         setupPending: { type: boolean, description: 'Nur für Admins true: Einrichtungsassistent noch nicht abgeschlossen' }
+        setupBranding:
+          {
+            type: boolean,
+            description: 'Nur für Admins true: Die laufende Einrichtung fragt auch Sprache, Name, Logo und Farben ab (gemeinsames Paket ohne Angaben einer Kompanie)',
+          }
         backupUrl:
           {
             type: [string, 'null'],
@@ -13781,6 +14103,19 @@ components:
             type: boolean,
             description: 'Nur die Webseite gebucht (Angebot `website` in der Update-Liste): Die App ist dann bloß ihre Verwaltung; Navigation, Einrichtung und Verwaltung zeigen nur, was eine Webseite braucht',
           }
+        branding:
+          type: [object, 'null']
+          description: 'Eigener Name, Texte und Logo der Installation (Einstellungen → Aussehen); gehen vor denen aus dem Paket, null = keine'
+          properties:
+            name: { type: string }
+            short_name: { type: string }
+            description: { type: string }
+            greeting: { type: [string, 'null'], description: 'null = aus dem Paket' }
+            guest_welcome: { type: [string, 'null'], description: 'null = aus dem Paket' }
+            translations: { type: object, additionalProperties: { type: object, additionalProperties: { type: string } } }
+            theme_color: { type: string }
+            logo: { type: [string, 'null'], description: 'null = aus dem Paket' }
+            logo_small: { type: [string, 'null'], description: 'null = aus dem Paket' }
         testCopy:
           {
             type: boolean,
@@ -13812,7 +14147,7 @@ components:
           additionalProperties: { $ref: '#/components/schemas/TileLayouts' }
         section_labels:
           type: object
-          description: 'Eigene Namen als Abschnitte der Bezeichnungen (z. B. gallery, catalog, intern), gehen vor kompanie.json (Issue #362). Leer kommt als [] an.'
+          description: 'Eigene Namen als Abschnitte der Bezeichnungen (z. B. gallery, points, catalog, intern; rank ist ein einzelner Dienstgrad), gehen vor kompanie.json (Issue #362). Leer kommt als [] an.'
           additionalProperties: { type: string }
         section_labels_i18n:
           type: object

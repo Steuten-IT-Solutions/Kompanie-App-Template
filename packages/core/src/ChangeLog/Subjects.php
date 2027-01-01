@@ -120,6 +120,10 @@ final class Subjects
         '/passive-members/settings' => ['fee_cents' => 'Jahresbeitrag (Vorschlag, Cent)', 'methods' => 'Zahlungsarten', 'birthday_ages' => 'Geburtstage: Alter', 'birthday_days' => 'Geburtstage: Tage vorher'],
         '/admin/wordpress' => ['connected' => 'Verbunden', 'site' => 'Webseite'],
         '/admin/test-system' => ['enabled' => 'Testsystem an'],
+        '/admin/branding' => [
+            'values.name' => 'Name', 'values.short_name' => 'Kurzname', 'values.description' => 'Beschreibung', 'values.greeting' => 'Begrüßung', 'values.guest_welcome' => 'Willkommenstext für Gäste',
+            'values.primary' => 'Hauptfarbe', 'values.accent' => 'Akzentfarbe', 'values.background' => 'Hintergrundfarbe', 'values.font' => 'Schrift für Überschriften', 'logo.own' => 'Eigenes Logo', 'logo.version' => 'Fassung des Logos',
+        ],
         '/admin/website' => ['home_page_title' => 'Startseite der Webseite', 'entry.state' => 'Einstiegsdatei', 'addresses.short' => 'Kurze Adressen', 'contact.email' => 'E-Mail-Adresse des Kontaktformulars'],
     ];
 
@@ -285,6 +289,10 @@ final class Subjects
             'POST /admin/wordpress/code' => $this->event('Einstellungen', 'Code zum Verbinden mit WordPress', 'create'),
             'DELETE /admin/wordpress' => $this->settings('Verbindung mit WordPress', '/admin/wordpress'),
             'PUT /admin/test-system' => $this->settings('Testsystem', '/admin/test-system'),
+            'PUT /admin/branding' => $this->settings('Aussehen', '/admin/branding', [], self::brandingFields(...)),
+            'POST /admin/branding/presets/{id}/apply' => $this->settings('Aussehen', '/admin/branding', [], self::brandingFields(...)),
+            'PUT /admin/branding/logo' => $this->settings('Logo der App', '/admin/branding'),
+            'DELETE /admin/branding/logo' => $this->settings('Logo der App', '/admin/branding'),
             'PUT /admin/ai-access' => $this->value('Einstellungen', 'Zugang für KI-Assistenten', fn (): bool => $this->app->accessTokens()->enabled()),
             'DELETE /admin/ai-access/{id}' => $this->event('Einstellungen', static fn (Request $r): string => 'Zugang für KI-Assistenten ' . $r->id() . ' widerrufen', 'delete'),
             'PATCH /passive-members/settings' => $this->settings('Einstellungen der Passiven', '/passive-members/settings'),
@@ -313,6 +321,8 @@ final class Subjects
             'PUT /admin/request-log' => $this->value('Anfragen-Protokoll', 'Anfragen aufzeichnen', fn (): bool => $this->app->requestLog()->active()),
             'DELETE /admin/request-log' => $this->event('Einstellungen', 'Anfragen-Protokoll', 'delete'),
             'DELETE /admin/update/held' => $this->event('Einstellungen', 'Zurückgestelltes Update', 'delete'),
+            // Nur dass er sich geändert hat: Der Schlüssel ist geheim (ADR 0013).
+            'PUT /admin/update/key' => $this->event('Einstellungen', 'Update-Schlüssel geändert', 'event'),
             'POST /admin/backup/server/delete' => $this->event('Sicherung', fn (Request $r): string => 'Sicherung ' . (is_string($r->input('id')) ? $r->input('id') : ''), 'delete'),
             // Updates und Sicherungen (ohne vergleichbaren Stand)
             'POST /admin/update/install' => $this->event('Einstellungen', static fn (Request $r): string => 'Update auf Version ' . (is_string($r->input('version')) ? $r->input('version') : '') . ' eingespielt', 'event'),
@@ -323,6 +333,7 @@ final class Subjects
             'POST /admin/backup/server/restore' => $this->event('Einstellungen', static fn (Request $r): string => 'Sicherung ' . (is_string($r->input('id')) ? $r->input('id') . ' ' : '') . 'vom Server wiederhergestellt', 'event'),
             'POST /admin/backup/server/create' => $this->event('Einstellungen', 'Sicherung auf dem Server erstellt', 'event'),
             'POST /admin/backup/drive/upload' => $this->event('Einstellungen', 'Sicherung in Google Drive hochgeladen', 'event'),
+            'PUT /admin/setup/language' => $this->event('Einstellungen', static fn (Request $r): string => 'Basissprache festgelegt: ' . ($r->input('language') === 'en' ? 'Englisch' : 'Deutsch'), 'event'),
             'POST /admin/setup/done' => $this->event('Einstellungen', 'Ersteinrichtung abgeschlossen', 'event'),
         ];
         // Anlegen, Ändern und Löschen in den Bereichen
@@ -425,6 +436,9 @@ final class Subjects
             return mb_strlen($text) > 60 ? mb_substr($text, 0, 60) . ' …' : $text;
         }, ['status' => 'Status', 'reason' => 'Begründung'], subject: 'user_id');
 
+        // Prüfsumme der Angaben: Das Protokoll sagt, dass sich die Variante geändert hat, der Inhalt steht im Eintrag „Aussehen“
+        $brandPresets = $this->spec('Variante des Aussehens', 'brand_presets', 'name', ['name' => 'Bezeichnung', 'data' => ['Inhalt', 'secret']]);
+
         $map = [];
         // Einträge mit Anlegen (POST), Ändern (PATCH bzw. PUT) und Löschen; null = die Route gibt es nicht
         foreach ([
@@ -455,6 +469,7 @@ final class Subjects
             [$photos, 'POST /admin/gallery/albums/{id}/photos', 'PATCH /gallery/photos/{id}', 'DELETE /admin/gallery/photos/{id}'],
             [$albums, 'POST /admin/gallery/albums', 'PATCH /admin/gallery/albums/{id}', 'DELETE /admin/gallery/albums/{id}'],
             [$mailings, 'POST /mails', null, null],
+            [$brandPresets, 'POST /admin/branding/presets', 'PATCH /admin/branding/presets/{id}', 'DELETE /admin/branding/presets/{id}'],
         ] as [$spec, $create, $update, $delete]) {
             $map[$create] = $this->table($spec, static fn (): array => [], true);
             foreach ([$update, $delete] as $key) {
@@ -466,6 +481,7 @@ final class Subjects
         // Weitere Änderungen an einem Eintrag (Adresse mit seiner ID)
         foreach ([
             'POST /ranks/{id}/badge' => $ranks, 'DELETE /ranks/{id}/badge' => $ranks,
+            'PUT /admin/branding/presets/{id}' => $brandPresets,
             'POST /sponsors/{id}/logo' => $sponsors, 'DELETE /sponsors/{id}/logo' => $sponsors,
             'POST /companies/{id}/logo' => $companies, 'DELETE /companies/{id}/logo' => $companies, 'PUT /companies/{id}/members' => $companies,
             'POST /documents/{id}/file' => $documents,
@@ -1009,6 +1025,25 @@ final class Subjects
     }
 
     /**
+     * Aussehen: Texte in weiteren Sprachen als ein Feld, Farben der dunklen Darstellung nur, wenn sie selbst gewählt sind.
+     *
+     * @param array<string, mixed> $data Antwort von GET /admin/branding
+     * @return array<string, string|null>
+     */
+    private static function brandingFields(array $data): array
+    {
+        $dark = is_array($data['dark'] ?? null) ? $data['dark'] : [];
+        return [
+            'Texte in weiteren Sprachen' => is_array($data['translations'] ?? null) ? (string) json_encode($data['translations'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null,
+            'Dunkle Darstellung: Hauptfarbe' => $dark['primary'] ?? null,
+            'Dunkle Darstellung: Akzentfarbe' => $dark['accent'] ?? null,
+            'Dunkle Darstellung: Hintergrundfarbe' => $dark['background'] ?? null,
+            'Dunkle Darstellung: Karten' => $dark['card'] ?? null,
+            'Dunkle Darstellung: Schrift' => $dark['text'] ?? null,
+        ];
+    }
+
+    /**
      * Schlüssel der GET-Routen der Einstellungen, die nicht ins Protokoll kommen (Zustand, Zähler, Hinweise, feste Listen
      * oder als Geheimnis erfasst). Ein Test prüft, dass jeder andere Schlüssel einen Anzeigenamen hat.
      *
@@ -1017,6 +1052,8 @@ final class Subjects
     public static function settingsIgnored(): array
     {
         return [
+            // Vorgaben aus dem Paket und Auswahl; Übersetzungen stehen als ein Feld im Eintrag, Adressen folgen aus der Fassung
+            '/admin/branding' => ['defaults.', 'dark', 'dark.', 'fonts', 'translations', 'translations.', 'logo.url', 'logo.icon_url'],
             '/admin/settings' => [
                 'google.redirect_uri', 'google.client_secret_set', 'google.last_result', 'google.calendar_access', 'google.write_access',
                 'calendar.connection_needs_calendar_access', 'calendar.ics_url_set', 'calendar.google_api_key_set', 'gallery.configured',

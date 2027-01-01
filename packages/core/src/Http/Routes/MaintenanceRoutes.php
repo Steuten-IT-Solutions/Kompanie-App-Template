@@ -127,6 +127,11 @@ trait MaintenanceRoutes
                 $a->scheduleTasks();
                 return $a->updates()->status();
             }, null, $denySettings),
+            // Update-Schlüssel der Kompanie (nur gemeinsames Paket, ADR 0013)
+            new Route('PUT', '/admin/update/key', Cap::ManageSettings, function (Request $r) use ($a) {
+                $a->updates()->setKey(is_string($r->input('key')) ? $r->input('key') : '');
+                return $a->updates()->status();
+            }, null, $denySettings),
             new Route('GET', '/admin/backup', Cap::ManageSettings, function (Request $r) use ($a) {
                 $backup = $a->backup ?? throw new ApiError(404, 'not_available', I18n::t('Die Datensicherung gibt es in dieser Installation nicht.'));
                 $data = ($r->queryFlag('change_log') ? $backup->withChangeLog() : $backup)->export();
@@ -219,6 +224,18 @@ trait MaintenanceRoutes
             // Schalter „Testsystem“ (Port\TestSystem): sperrt Mails und Push, kennzeichnet das App-Symbol
             new Route('GET', '/admin/test-system', Cap::ManageSettings, fn () => $a->testSystemSwitch()->status(), null, $denySettings),
             new Route('PUT', '/admin/test-system', Cap::ManageSettings, fn (Request $r) => $a->testSystemSwitch()->set($r->input('enabled')), null, $denySettings),
+            // Name, Texte, Farben und Logo der Installation (Domain\BrandingService), nur in der eigenständigen Version
+            new Route('GET', '/admin/branding', Cap::ManageSettings, fn () => $a->branding()->describe(), null, $denySettings),
+            new Route('PUT', '/admin/branding', Cap::ManageSettings, fn (Request $r) => $a->branding()->save($r->body), null, $denySettings),
+            new Route('PUT', '/admin/branding/logo', Cap::ManageSettings, fn (Request $r) => $a->branding()->saveImages($r->input('images')), null, $denySettings),
+            new Route('DELETE', '/admin/branding/logo', Cap::ManageSettings, fn () => $a->branding()->removeImages(), null, $denySettings),
+            // Gespeicherte Varianten des Aussehens (Domain\BrandingPresetService)
+            new Route('GET', '/admin/branding/presets', Cap::ManageSettings, fn () => $a->brandingPresets()->list(), null, $denySettings),
+            new Route('POST', '/admin/branding/presets', Cap::ManageSettings, fn (Request $r) => Response::created($a->brandingPresets()->create($r->input('name'))), null, $denySettings),
+            new Route('PATCH', '/admin/branding/presets/{id}', Cap::ManageSettings, fn (Request $r) => $a->brandingPresets()->rename($r->id(), $r->input('name')), null, $denySettings),
+            new Route('PUT', '/admin/branding/presets/{id}', Cap::ManageSettings, fn (Request $r) => $a->brandingPresets()->overwrite($r->id()), null, $denySettings),
+            new Route('DELETE', '/admin/branding/presets/{id}', Cap::ManageSettings, fn (Request $r) => $a->brandingPresets()->delete($r->id()), null, $denySettings),
+            new Route('POST', '/admin/branding/presets/{id}/apply', Cap::ManageSettings, fn (Request $r) => $a->brandingPresets()->apply($r->id()), null, $denySettings),
             new Route('GET', '/admin/former/retention', Cap::ManageSettings, fn () => $a->formerMembers()->retentionStatus(), null, $denySettings),
             new Route('PUT', '/admin/former/retention', Cap::ManageSettings, fn (Request $r) => $a->formerMembers()->setRetention($r->body, Input::bool($r->input('preview'))), null, $denySettings),
             new Route('GET', '/admin/backup/drive', Cap::ManageSettings, fn () => $a->backupUpload()->status(), null, $denySettings),
@@ -256,6 +273,14 @@ trait MaintenanceRoutes
                 return ['restored' => true];
             }, null, $denySettings),
             new Route('POST', '/admin/backup/server/delete', Cap::ManageSettings, fn (Request $r) => $a->serverBackup()->delete($r->input('id')), null, $denySettings),
+            // Erster Schritt der Einrichtung beim neutralen Paket (ADR 0012); nach dem Abschluss ist die Basissprache fest
+            new Route('PUT', '/admin/setup/language', Cap::ManageSettings, function (Request $r) use ($a) {
+                if (!$a->setupBranding()) {
+                    throw ApiError::invalid(I18n::t('Die Sprache lässt sich nur während der Einrichtung festlegen.'));
+                }
+                $a->languages()->chooseBase($r->input('language'), $a->config);
+                return ['language' => I18n::base()];
+            }, null, $denySettings),
             new Route('POST', '/admin/setup/done', Cap::ManageSettings, function () use ($a) {
                 $a->settings->set(self::SETUP_SETTING, true);
                 return ['done' => true];

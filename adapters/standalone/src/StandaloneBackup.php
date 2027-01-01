@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KompanieApp\Standalone;
 
 use KompanieApp\Core\App;
+use KompanieApp\Core\Domain\BrandingService;
 use KompanieApp\Core\Domain\NewsService;
 use KompanieApp\Core\I18n\I18n;
 use KompanieApp\Core\Port\BackupProvider;
@@ -92,7 +93,8 @@ final class StandaloneBackup implements BackupProvider
                 $settings[(string) $r['name']] = json_decode((string) $r['value'], true);
             }
         }
-        return ['settings' => $settings];
+        $look = (new PackageLook($this->kernel))->export();
+        return ['settings' => $settings] + ($look === null ? [] : ['look' => $look]);
     }
 
     public function canImport(): bool
@@ -122,7 +124,13 @@ final class StandaloneBackup implements BackupProvider
             if (!$pushHere) {
                 $tables = $backup->dropForeignPush($tables);
             }
-            $backup->restore($tables, [...self::TABLES, ...Backup::MOVE_TABLES]);
+            $allowed = [...self::TABLES, ...Backup::MOVE_TABLES];
+            if (!isset($data['settings'][BrandingService::SETTING])) {
+                // Sicherung ohne eigenes Aussehen: Das eingestellte bleibt wie jede Einstellung, die in der Sicherung fehlt,
+                // also auch sein Logo. Sonst verwiese es auf Bilder, die es nicht mehr gibt.
+                $allowed = array_values(array_diff($allowed, ['brand_images']));
+            }
+            $backup->restore($tables, $allowed);
             $skip = Backup::skipSettings(self::SKIP_SETTINGS, isset($tables['change_log']));
             if (isset($tables['change_log'])) {
                 // Fehlen Schalter und Frist in der Sicherung, galt dort die Vorgabe: Die Werte von hier gehen nicht weiter.
@@ -140,6 +148,7 @@ final class StandaloneBackup implements BackupProvider
             $db->execute('DELETE FROM {cache}');
             // Andere Bereiche oder eine andere Galerie: beim nächsten Aufruf neu einplanen (App::upgrade).
             $db->execute('DELETE FROM {settings} WHERE name = ?', [App::PLAN_SETTING]);
+            (new PackageLook($this->kernel))->import($data['look'] ?? null);
         });
         Backup::restoreFiles($this->kernel->app()->files, $files);
     }

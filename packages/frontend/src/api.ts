@@ -64,6 +64,9 @@ import type {
   RequestLogState,
   RequestLogSummary,
   SiteLink,
+  Branding,
+  BrandingInput,
+  BrandingPresets,
   UpdateStatus,
   UpdateUploadInfo,
 } from './api/betrieb';
@@ -1399,6 +1402,7 @@ export const api = {
   status: () => request<AdminStatus>('GET', '/admin/status'),
   updateStatus: () => request<UpdateStatus>('GET', '/admin/update'),
   newerChanges: () => request<NewerChanges>('GET', '/admin/update/changelog'),
+  setUpdateKey: (key: string) => request<UpdateStatus>('PUT', '/admin/update/key', { key }),
   checkUpdates: () => request<UpdateStatus>('POST', '/admin/update/check'),
   installUpdate: (version: string, major = false, withoutDrive = false) =>
     request<{ installed: string }>('POST', '/admin/update/install', { version, major, without_drive: withoutDrive }),
@@ -1451,6 +1455,7 @@ export const api = {
   requestLog: () => request<RequestLogSummary>('GET', '/admin/request-log'),
   setRequestLog: (on: boolean) => request<RequestLogState>('PUT', '/admin/request-log', { on }),
   clearRequestLog: () => request<RequestLogSummary>('DELETE', '/admin/request-log'),
+  setSetupLanguage: (language: string) => request<{ language: string }>('PUT', '/admin/setup/language', { language }),
   setupDone: () => request<{ done: boolean }>('POST', '/admin/setup/done', {}),
 
   // Benachrichtigungen (Web Push): Konten über /me/push, Gäste über /push mit dem auth-Geheimnis des Geräts.
@@ -1527,6 +1532,17 @@ export const api = {
   /** Schalter „Testsystem“ (nur eigenständige Version, manage_settings) */
   testSystem: () => request<{ enabled: boolean }>('GET', '/admin/test-system'),
   setTestSystem: (enabled: boolean) => request<{ enabled: boolean }>('PUT', '/admin/test-system', { enabled }),
+  /** Name, Texte, Farben, Schrift und Logo (Einstellungen → Aussehen, nur eigenständige Version, manage_settings) */
+  branding: () => request<Branding>('GET', '/admin/branding'),
+  saveBranding: (input: BrandingInput) => request<Branding>('PUT', '/admin/branding', input),
+  setBrandLogo: (images: Record<string, string>) => request<Branding>('PUT', '/admin/branding/logo', { images }),
+  removeBrandLogo: () => request<Branding>('DELETE', '/admin/branding/logo'),
+  brandingPresets: () => request<BrandingPresets>('GET', '/admin/branding/presets'),
+  createBrandingPreset: (name: string) => request<BrandingPresets>('POST', '/admin/branding/presets', { name }),
+  renameBrandingPreset: (id: number, name: string) => request<BrandingPresets>('PATCH', `/admin/branding/presets/${id}`, { name }),
+  overwriteBrandingPreset: (id: number) => request<BrandingPresets>('PUT', `/admin/branding/presets/${id}`),
+  deleteBrandingPreset: (id: number) => request<BrandingPresets>('DELETE', `/admin/branding/presets/${id}`),
+  applyBrandingPreset: (id: number) => request<Branding>('POST', `/admin/branding/presets/${id}/apply`),
   /** Anmeldung eines KI-Assistenten: Anfrage zeigen und zustimmen bzw. ablehnen; Antwort ist die Rücksprung-Adresse. */
   oauthRequest: (key: string) => request<OAuthRequest>('GET', `/oauth/requests/${encodeURIComponent(key)}`),
   decideOAuthRequest: (key: string, approve: boolean, scope?: 'read' | 'write', areas?: string[]) =>

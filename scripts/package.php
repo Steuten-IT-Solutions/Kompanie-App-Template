@@ -4,7 +4,8 @@
  *
  *   php scripts/package.php --config=pfad/kompanie.json --version=0.1.0.3 --out=dist/release [--kompanie=org/repo]
  *       [--kompanie-commit=sha] [--dist=ordner --brand=brand.json] [--updates-url=…] [--status-url=https://…]
- *       [--report-url=https://…] [--support="Text"] [--offer=app|website|both] [--trust-signing-key]
+ *       [--report-url=https://…] [--support="Text"] [--offer=app|website|both] [--shared] [--trust-signing-key]
+ *       [--bridge=org/kern [--updates-base=https://…/updates/]]
  *       php scripts/package.php --code-hash     nur die Prüfsumme des Programmcodes ausgeben (für STABLE_CORE)
  *       php scripts/package.php --config-hash --kompanie=org/repo [--status-url=… --report-url=… --support=… --offer=…]
  *                                               nur die Prüfsumme der Paket-Konfiguration (update.json)
@@ -28,6 +29,13 @@
  * Mit --require-signature muss der Signaturschlüssel in TrustedKeys stehen, sonst könnten die
  * Installationen keine Updates prüfen, und --kompanie ist Pflicht.
  *
+ * --shared (ADR 0013): gemeinsames Paket aller Kompanien (config/neutral), nur eigenständig. Seine Versionen gibt das
+ * Cockpit nur mit dem Update-Schlüssel der Kompanie heraus (--updates-url ist dann die Adresse der Abfrage).
+ *
+ * --bridge (ADR 0014): Umstiegsversion, die letzte über die Liste der Kompanie. Ihr eigenständiges Paket ist schon das
+ * gemeinsame (Quelle der Updates: Cockpit, Server von --status-url oder --updates-base), bringt aber Angaben, Logo und
+ * Symbole der Kompanie noch einmal mit (src/lib/look.json). WordPress-Plugin und install.php bleiben wie bisher.
+ *
  * release.json enthält coreCode (siehe kompanie_code_hash): Prüfsumme über alle versionierten Dateien,
  * die in die Pakete eingehen, außer den Daten der Kompanie. Gleicher Wert = gleicher Programmcode,
  * unabhängig vom Commit.
@@ -38,14 +46,16 @@ declare(strict_types=1);
 $root = dirname(__DIR__);
 require $root . '/adapters/standalone/autoload.php';
 
+use KompanieApp\Core\Config\KompanieConfig;
 use KompanieApp\Core\Storage\Sql\Migrations as CoreMigrations;
 use KompanieApp\Core\Update\SignedEnvelope;
 use KompanieApp\Core\Update\TrustedKeys;
 use KompanieApp\Core\Update\UpdateList;
 use KompanieApp\Core\Update\Version;
 use KompanieApp\Standalone\Migrations as StandaloneMigrations;
+use KompanieApp\Standalone\PackageLook;
 
-$opt = getopt('', ['config:', 'version:', 'out:', 'kompanie::', 'kompanie-commit::', 'dist::', 'brand::', 'require-signature', 'updates-url::', 'status-url::', 'report-url::', 'support::', 'offer::', 'trust-signing-key', 'code-hash', 'config-hash']);
+$opt = getopt('', ['config:', 'version:', 'out:', 'kompanie::', 'kompanie-commit::', 'dist::', 'brand::', 'require-signature', 'updates-url::', 'status-url::', 'report-url::', 'support::', 'offer::', 'shared', 'bridge::', 'updates-base::', 'trust-signing-key', 'code-hash', 'config-hash']);
 $config = (string) ($opt['config'] ?? '');
 $version = (string) ($opt['version'] ?? '');
 $out = rtrim((string) ($opt['out'] ?? ''), '/');
@@ -124,6 +134,16 @@ function kompanie_files(string $dir, array $exclude = [], bool $tracked = true, 
     return $files;
 }
 
+/**
+ * Datum einer Datei im Paket: hängt nur vom Inhalt ab (zwischen 2000 und 2020). Beim Entpacken bleibt es erhalten. Mit einem
+ * festen Datum für alle bemerkt OPcache nach einem Update nicht, dass eine Datei anders ist: opcache_reset() erreicht nur
+ * den eigenen Prozess (bei PHP als CGI/FastCGI hat jeder einen eigenen Speicher), die anderen führen den alten Code weiter aus.
+ */
+function kompanie_mtime(string $content): int
+{
+    return 946684800 + 2 * (crc32($content) % 315360000); // ZIP kennt nur gerade Sekunden
+}
+
 /** @param array<string, string> $entries Pfad im ZIP => Quelldatei oder ['content' => …] */
 function kompanie_zip(string $file, array $entries): void
 {
@@ -135,9 +155,9 @@ function kompanie_zip(string $file, array $entries): void
     ksort($entries);
     foreach ($entries as $name => $src) {
         is_array($src) ? $zip->addFromString($name, $src['content']) : $zip->addFile($src, $name);
-        // Feste Zeit und feste Rechte (rw-r--r--): gleiche Eingaben ergeben gleiche Pakete, und
+        // Datum aus dem Inhalt und feste Rechte (rw-r--r--): gleiche Eingaben ergeben gleiche Pakete, und
         // entpackte Dateien sind nie für alle beschreibbar.
-        $zip->setMtimeName($name, 946684800);
+        $zip->setMtimeName($name, kompanie_mtime(is_array($src) ? $src['content'] : (string) file_get_contents($src)));
         $zip->setExternalAttributesName($name, ZipArchive::OPSYS_UNIX, 0100644 << 16);
     }
     $zip->close();
@@ -220,7 +240,11 @@ $updatesUrl = (string) ($opt['updates-url'] ?? '');
 if ($updatesUrl === '' && preg_match('#^([^/]+)/([^/]+)$#', $repo, $m)) {
     $updatesUrl = 'https://' . strtolower($m[1]) . '.github.io/' . $m[2] . '/updates.json';
 }
-$downloadPage = $updatesUrl !== '' ? substr($updatesUrl, 0, (int) strrpos($updatesUrl, '/') + 1) : '';
+$shared = isset($opt['shared']);
+if ($shared && (string) ($opt['updates-url'] ?? '') === '') {
+    $fail('--shared braucht --updates-url (Abfrage beim Cockpit).');
+}
+$downloadPage = $updatesUrl !== '' && !$shared ? substr($updatesUrl, 0, (int) strrpos($updatesUrl, '/') + 1) : '';
 $updateJson = [
     'kompanie' => $repo,
     'updatesUrl' => $updatesUrl,
@@ -243,10 +267,32 @@ if ($offer !== '') {
     }
     $updateJson['offer'] = $offer;
 }
-$updateEntry = ['content' => json_encode($updateJson, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n"];
+// Nur beim gemeinsamen Paket, damit die Prüfsumme der übrigen gleich bleibt.
+if ($shared) {
+    $updateJson['updateKey'] = true;
+}
+$packageEntry = static fn (array $json): array => ['content' => json_encode($json, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n"];
+// Umstiegsversion: Quelle der Updates ist schon das gemeinsame Paket; „from“ nennt die bisherige Kennung der Kompanie, bis der
+// Update-Schlüssel eingetragen ist.
+$bridge = (string) ($opt['bridge'] ?? '');
+$standaloneJson = $updateJson;
+if ($bridge !== '') {
+    if ($shared || $repo === '' || !preg_match('#^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$#', $bridge)) {
+        $fail('--bridge=Organisation/Kern-Repo braucht --kompanie und geht nicht zusammen mit --shared.');
+    }
+    $base = (string) ($opt['updates-base'] ?? '');
+    if ($base === '' && $updateJson['statusUrl'] !== '') {
+        $url = parse_url($updateJson['statusUrl']);
+        $base = 'https://' . $url['host'] . (isset($url['port']) ? ':' . $url['port'] : '') . '/updates/';
+    }
+    if ($base === '') {
+        $fail('--bridge braucht --status-url (die Updates liegen auf demselben Server).');
+    }
+    $standaloneJson = ['kompanie' => $bridge, 'updatesUrl' => $base . 'check', 'downloadPage' => '', 'from' => $repo, 'updateKey' => true] + $updateJson;
+}
 // Prüfsumme der Paket-Konfiguration (Update-Adresse, Schlüssel, Status- und Fehlermeldungen, Hilfe): Ändert sich etwas
 // davon, braucht jede Kompanie eine neue Version (scripts/updates.php --find, scripts/find-pending.sh).
-$configHash = hash('sha256', (string) json_encode($updateJson, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+$configHash = hash('sha256', (string) json_encode($bridge === '' ? $updateJson : [$updateJson, $standaloneJson], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
 if (isset($opt['config-hash'])) {
     echo $configHash, "\n";
     exit(0);
@@ -266,6 +312,25 @@ $appHtaccess = [
     'app/assets/.htaccess' => $root . '/adapters/shared/app-assets.htaccess',
 ];
 $kompanieJson = ['content' => (string) file_get_contents($config)];
+if ($bridge !== '') {
+    // Was die Umstiegsversion nicht in die Installation übernimmt (PackageLook), ginge mit dem gemeinsamen Paket still verloren.
+    $lost = array_keys(array_diff_key($kompanie, array_flip(['$schema', 'name', 'shortName', 'description', 'greeting', 'guestWelcome', 'font', 'colors', 'language', 'translations', 'labels', 'features'])));
+    $own = new KompanieConfig($kompanie);
+    $default = new KompanieConfig([]);
+    foreach (array_keys((array) ($kompanie['labels']['roles'] ?? [])) as $level) {
+        $own->roleLabel((string) $level) === $default->roleLabel((string) $level) || $lost[] = "labels.roles.$level";
+    }
+    foreach (array_keys((array) ($kompanie['labels']['sections'] ?? [])) as $section) {
+        $own->configuredSectionLabel((string) $section) === $default->configuredSectionLabel((string) $section) || $lost[] = "labels.sections.$section";
+    }
+    $own->configuredRankLabel() === $default->configuredRankLabel() || $lost[] = 'labels.rank';
+    foreach ((array) ($kompanie['translations'] ?? []) as $locale => $texts) {
+        empty($texts['labels']) || $lost[] = "translations.$locale.labels";
+    }
+    if ($lost !== []) {
+        $fail('Umstiegsversion: Diese Angaben aus kompanie.json kennt das gemeinsame Paket nicht: ' . implode(', ', $lost) . '. Bitte erst in der App eintragen und hier entfernen.');
+    }
+}
 
 // WordPress-Plugin
 $wp = [];
@@ -292,7 +357,7 @@ foreach ($licenses as $rel => $src) {
     $wp["kompanie-app/$rel"] = $src;
 }
 $wp['kompanie-app/kompanie.json'] = $kompanieJson;
-$wp['kompanie-app/update.json'] = $updateEntry;
+$wp['kompanie-app/update.json'] = $packageEntry($updateJson);
 
 // Eigenständige Version
 $sa = [];
@@ -323,9 +388,12 @@ foreach ($licenses as $rel => $src) {
     $sa["kompanie-app/$rel"] = $src;
 }
 $sa['kompanie-app/sw.js'] = $dist . '/sw.js';
-$sa['kompanie-app/kompanie.json'] = $kompanieJson;
+$sa['kompanie-app/kompanie.json'] = $bridge === '' ? $kompanieJson : $root . '/config/neutral/kompanie.json';
+if ($bridge !== '') {
+    $sa['kompanie-app/' . PackageLook::LOOK_FILE] = ['content' => json_encode(['kompanie' => $kompanie, 'iconVersion' => $brand['iconVersion'] ?? ''], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n"];
+}
 $sa['kompanie-app/VERSION'] = ['content' => $version . "\n"];
-$sa['kompanie-app/update.json'] = $updateEntry;
+$sa['kompanie-app/update.json'] = $packageEntry($standaloneJson);
 
 // WordPress-Plugin „Kompanie-Verbindung“ (ADR 0010) als fertiges ZIP, zum Herunterladen in der App und für die Updates des
 // Plugins. Unter src/ aus demselben Grund wie PHPMailer. Dazu signiert Version und Prüfsumme: Das Plugin prüft sie mit
@@ -354,7 +422,7 @@ if ($signing !== null) {
 }
 unlink($linkZip); // Kein eigener Teil des Releases: Es gibt das Plugin nur passend zur App.
 
-$packages = ['wordpress' => $wp, 'standalone' => $sa];
+$packages = $shared ? ['standalone' => $sa] : ['wordpress' => $wp, 'standalone' => $sa];
 $files = [];
 foreach ($packages as $variant => $entries) {
     $name = "kompanie-app-$variant.zip";
@@ -380,7 +448,7 @@ $release = [
     'schema' => ['core' => CoreMigrations::latest(), 'standalone' => max(array_keys(StandaloneMigrations::all()))],
     'published' => gmdate('Y-m-d'),
     'files' => $files,
-];
+] + ($shared ? ['shared' => true] : []);
 
 // Installer für diese Kompanie: Update-Adresse und Schlüssel einsetzen.
 $installer = (string) file_get_contents($root . '/installer/install.php');
@@ -392,6 +460,8 @@ $installerConfig = var_export([
     'primary' => (string) ($kompanie['colors']['primary'] ?? '#2e6b3f'),
     'downloadPage' => $downloadPage,
     'support' => (string) ($opt['support'] ?? ''),
+    'neutral' => ($kompanie['neutral'] ?? false) === true,
+    'updateKey' => $shared,
 ], true);
 $installer = (string) preg_replace('#/\*KOMPANIE_INSTALLER_CONFIG\*/.*/\*KOMPANIE_INSTALLER_CONFIG_ENDE\*/#s', addcslashes($installerConfig, '\\$'), $installer, 1, $n);
 if ($n !== 1) {

@@ -2,7 +2,7 @@
 // Erzeugt aus kompanie.json und dem Logo alles, was die App für eine Kompanie braucht:
 //   <out>/brand.json, <out>/brand.ts   Name, Texte, Bezeichnungen, Bereiche, Schrift
 //   <out>/theme.css                    Farbschema hell und dunkel
-//   <out>/fonts.ts                     Einbindung der gewählten Schrift
+//   <out>/fonts.ts                     Einbindung der wählbaren Schriften
 //   <out>/logo.png                     Logo (höchstens 512 px)
 //   <public>/icons/*.png               App-Icons, Android-Icon mit Sicherheitsabstand, Apple-Icon, Favicon
 //   <public>/icons/test/*.png          dieselben mit dem Streifen „TEST“ für Testsysteme (Einstellungen → Testsystem)
@@ -11,12 +11,19 @@
 // Standard für --config: $KOMPANIE_CONFIG, sonst das Beispiel im Repo. Standard für --assets: $KOMPANIE_ASSETS,
 // sonst der Ordner assets/ neben kompanie.json. Fehlt das Logo, entsteht eines aus den Initialen.
 
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
 import sharp from 'sharp';
+import { FONT_STACK } from './fonts.mjs';
+import { initialsSvg } from './initials.mjs';
+import { iconPlacement, ICONS, testBandSvg, visibleCenter } from './icon-geometry.mjs';
 import { deriveTheme, themeCss } from './theme.mjs';
+
+export { enclosingCircle, testBandSvg } from './icon-geometry.mjs';
+export { initialsSvg } from './initials.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '../..');
@@ -42,13 +49,6 @@ const FONTS = {
     '@fontsource/source-sans-3/latin-ext-700.css',
   ],
 };
-const FONT_STACK = {
-  System: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
-  Oswald: "'Oswald', 'Arial Narrow', 'Roboto Condensed', sans-serif",
-  'Roboto Slab': "'Roboto Slab', Georgia, serif",
-  'Source Sans 3': "'Source Sans 3', 'Segoe UI', Roboto, Arial, sans-serif",
-};
-
 /**
  * brand.ts: die Bezeichnungen aus kompanie.json in der Sprache der App (src/brandLocale.ts), darüber die eigenen Namen
  * der Installation (Issue #362, /config section_labels). Das geschieht hier, beim ersten Laden, damit alle Ansichten sie sehen, auch die, die einen Namen
@@ -56,18 +56,22 @@ const FONT_STACK = {
  */
 const BRAND_TS = `// Automatisch erzeugt aus kompanie.json – nicht von Hand ändern.
 import brand from './brand.json';
-import { localizeBrand, ownSections } from '../brandLocale';
+import { applyOwnSections, localizeBrand, ownBranding, ownSections } from '../brandLocale';
+
+const installed = (globalThis as { KOMPANIE_CONFIG?: Parameters<typeof ownSections>[0] & Parameters<typeof ownBranding>[1] }).KOMPANIE_CONFIG;
+
+// Eigener Name und eigene Texte der Installation (Einstellungen → Aussehen) gehen vor kompanie.json
+ownBranding(brand, installed);
 
 // In einer weiteren Sprache: Vorgaben übersetzt, translations.<sprache> aus kompanie.json davor (Plan „Mehrsprachigkeit“)
 localizeBrand(brand);
 
 /** Namen aus kompanie.json bzw. der Standard, ohne die eigenen der Installation (Einstellungen → Navigation zeigt sie an). */
 export const defaultSections: Readonly<typeof brand.labels.sections> = { ...brand.labels.sections };
+export const defaultRank: string = brand.labels.rank;
 
 // Eigene Namen der Installation, in einer weiteren Sprache die für sie eingetragenen
-const own = ownSections((globalThis as { KOMPANIE_CONFIG?: Parameters<typeof ownSections>[0] }).KOMPANIE_CONFIG);
-const sections = brand.labels.sections as Record<string, string>;
-for (const [key, label] of Object.entries(own)) if (key in sections && typeof label === 'string' && label !== '') sections[key] = label;
+applyOwnSections(brand.labels, ownSections(installed));
 
 export default brand;
 export type Brand = typeof brand;
@@ -158,127 +162,10 @@ export function loadConfig(file) {
   };
 }
 
-/** Initialen als Ersatz-Logo, z. B. „Musterkompanie Beispielstadt“ → „MB“. */
-export function initialsSvg(name, background, foreground) {
-  const words = name.split(/\s+/).filter((w) => /\p{L}/u.test(w));
-  const initials = (words.length > 1 ? words[0][0] + words[1][0] : (words[0] ?? 'K').slice(0, 2)).toUpperCase();
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-<circle cx="256" cy="256" r="240" fill="${background}"/>
-<text x="256" y="256" dy="0.35em" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="210" font-weight="700" fill="${foreground}">${initials.replace(/[<&>]/g, '')}</text>
-</svg>`;
-}
-
-/**
- * Kleinster Kreis um alle Punkte (Welzl, schrittweise): Mittelpunkt und Radius. Für Logos, die nicht rechteckig sind,
- * z. B. ein Schild oben eckig und unten rund: Mittig auf diesen Kreis gesetzt, haben die Ecken überall denselben
- * Abstand zum runden Zuschnitt (Android-Icon, Startbildschirm), statt nur oben und unten gleich viel Rand.
- */
-export function enclosingCircle(points) {
-  const circle2 = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, r: Math.hypot(a.x - b.x, a.y - b.y) / 2 });
-  const circle3 = (a, b, c) => {
-    const d = 2 * (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y));
-    if (Math.abs(d) < 1e-9) {
-      // auf einer Linie: Kreis um die beiden äußersten
-      const pairs = [circle2(a, b), circle2(a, c), circle2(b, c)];
-      return pairs.reduce((m, k) => (k.r > m.r ? k : m));
-    }
-    const sa = a.x * a.x + a.y * a.y;
-    const sb = b.x * b.x + b.y * b.y;
-    const sc = c.x * c.x + c.y * c.y;
-    const x = (sa * (b.y - c.y) + sb * (c.y - a.y) + sc * (a.y - b.y)) / d;
-    const y = (sa * (c.x - b.x) + sb * (a.x - c.x) + sc * (b.x - a.x)) / d;
-    return { x, y, r: Math.hypot(a.x - x, a.y - y) };
-  };
-  const inside = (k, p) => Math.hypot(p.x - k.x, p.y - k.y) <= k.r + 1e-7;
-  // Gemischt, damit es schnell bleibt (Umrisspunkte kommen geordnet); mit festem Startwert, damit jeder Build dieselben
-  // Icons ergibt.
-  const pts = [...points];
-  let seed = 12345;
-  for (let i = pts.length - 1; i > 0; i--) {
-    seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
-    const j = seed % (i + 1);
-    [pts[i], pts[j]] = [pts[j], pts[i]];
-  }
-  const n = pts.length;
-  let k = { x: 0, y: 0, r: -1 };
-  for (let i = 0; i < n; i++) {
-    if (inside(k, pts[i])) continue;
-    k = { x: pts[i].x, y: pts[i].y, r: 0 };
-    for (let j = 0; j < i; j++) {
-      if (inside(k, pts[j])) continue;
-      k = circle2(pts[i], pts[j]);
-      for (let m = 0; m < j; m++) {
-        if (!inside(k, pts[m])) k = circle3(pts[i], pts[j], pts[m]);
-      }
-    }
-  }
-  return k;
-}
-
-/** Mittelpunkt des Kreises um die sichtbaren Pixel eines Bilds (PNG mit Alphakanal); ohne Durchsichtiges: Bildmitte. */
-async function visibleCenter(png) {
+/** Mittelpunkt des Sichtbaren in einem Bild (PNG mit Alphakanal), siehe visibleCenter in icon-geometry.mjs. */
+async function centerOf(png) {
   const { data, info } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  const { width: w, height: h, channels } = info;
-  // Je Zeile das erste und letzte sichtbare Pixel (mit seinen äußeren Ecken) genügt: Der Kreis hängt nur vom Umriss ab.
-  const points = [];
-  for (let y = 0; y < h; y++) {
-    let first = -1;
-    let last = -1;
-    for (let x = 0; x < w; x++) {
-      if (data[(y * w + x) * channels + 3] > 16) {
-        if (first < 0) first = x;
-        last = x;
-      }
-    }
-    if (first >= 0) points.push({ x: first, y }, { x: first, y: y + 1 }, { x: last + 1, y }, { x: last + 1, y: y + 1 });
-  }
-  if (points.length === 0) return { x: w / 2, y: h / 2, width: w, height: h };
-  const k = enclosingCircle(points);
-  return { x: k.x, y: k.y, width: w, height: h };
-}
-
-/**
- * Streifen „TEST“ für das App-Symbol eines Testsystems (Schalter in den Einstellungen), quer über die ganze Breite.
- * Die Buchstaben sind Rechtecke statt Text: So hängt das Bild nicht davon ab, welche Schriften der Rechner hat.
- *
- * @param size Kantenlänge des Icons in Pixeln
- * @param top, height Lage des Streifens, als Anteil der Kantenlänge
- * @param width Breite des Worts, als Anteil der Kantenlänge
- */
-export function testBandSvg(size, { top, height, width }) {
-  // Raster je Buchstabe: 5 breit, 7 hoch; [x, y, Breite, Höhe]
-  const letters = {
-    T: [
-      [0, 0, 5, 1.6],
-      [1.7, 0, 1.6, 7],
-    ],
-    E: [
-      [0, 0, 1.6, 7],
-      [0, 0, 5, 1.5],
-      [0, 2.75, 4.5, 1.5],
-      [0, 5.5, 5, 1.5],
-    ],
-    S: [
-      [0, 0, 5, 1.5],
-      [0, 0, 1.6, 4.25],
-      [0, 2.75, 5, 1.5],
-      [3.4, 2.75, 1.6, 4.25],
-      [0, 5.5, 5, 1.5],
-    ],
-  };
-  const word = ['T', 'E', 'S', 'T'];
-  const step = 6.2;
-  const cols = step * (word.length - 1) + 5;
-  const unit = (width * size) / cols;
-  const x0 = (size - width * size) / 2;
-  const y0 = (top + height / 2) * size - 3.5 * unit;
-  const rects = word.flatMap((l, i) =>
-    letters[l].map(
-      ([x, y, w, h]) =>
-        `<rect x="${x0 + (i * step + x) * unit}" y="${y0 + y * unit}" width="${w * unit}" height="${h * unit}" fill="#ffffff"/>`,
-    ),
-  );
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect x="0" y="${top * size}" width="${size}" height="${height * size}" fill="#c62828"/>${rects.join('')}</svg>`;
+  return visibleCenter(data, info.width, info.height);
 }
 
 function findLogo(assetsDir) {
@@ -335,15 +222,11 @@ async function images(logoInput, outDir, publicDir, warnings) {
   writeFileSync(join(outDir, 'logo-small.webp'), small);
 
   // Mittig auf den kleinsten Kreis um das Sichtbare statt auf das umgebende Rechteck (siehe enclosingCircle).
-  const center = await visibleCenter(logo);
-  const icon = async (size, inner, file, band) => {
-    const scale = Math.min(inner / center.width, inner / center.height);
-    const w = Math.max(1, Math.round(center.width * scale));
-    const h = Math.max(1, Math.round(center.height * scale));
-    const content = await sharp(logo).resize(w, h, { fit: 'fill' }).toBuffer();
-    const clamp = (v, max) => Math.min(Math.max(v, 0), max);
-    const left = clamp(Math.round(size / 2 - center.x * scale), size - w);
-    const top = clamp(Math.round(size / 2 - center.y * scale), size - h);
+  const center = await centerOf(logo);
+  mkdirSync(join(publicDir, 'icons/test'), { recursive: true });
+  for (const { name, size, inner, band } of ICONS) {
+    const { left, top, width, height } = iconPlacement(center, size, inner);
+    const content = await sharp(logo).resize(width, height, { fit: 'fill' }).toBuffer();
     const write = (layers, target) =>
       sharp({ create: { width: size, height: size, channels: 4, background: '#ffffff' } })
         .composite(layers)
@@ -351,17 +234,9 @@ async function images(logoInput, outDir, publicDir, warnings) {
         .png()
         .toFile(target);
     const layer = { input: content, left, top };
-    await write([layer], join(publicDir, 'icons', file));
-    await write([layer, { input: Buffer.from(testBandSvg(size, band)), left: 0, top: 0 }], join(publicDir, 'icons/test', file));
-  };
-  mkdirSync(join(publicDir, 'icons/test'), { recursive: true });
-  const band = { top: 0.64, height: 0.26, width: 0.68 };
-  await icon(512, 448, 'icon-512.png', band);
-  await icon(192, 168, 'icon-192.png', band);
-  // Android schneidet Icons rund oder eckig zu: Inhalt nur im inneren Kreis (80 %).
-  await icon(512, 320, 'icon-maskable-512.png', { top: 0.58, height: 0.2, width: 0.5 });
-  await icon(180, 156, 'apple-touch-icon.png', band);
-  await icon(32, 30, 'favicon-32.png', { top: 0.5, height: 0.5, width: 0.94 });
+    await write([layer], join(publicDir, 'icons', `${name}.png`));
+    await write([layer, { input: Buffer.from(testBandSvg(size, band)), left: 0, top: 0 }], join(publicDir, 'icons/test', `${name}.png`));
+  }
 }
 
 export async function build({ config, assets, out, publicDir }) {
@@ -386,6 +261,13 @@ export async function build({ config, assets, out, publicDir }) {
     logoInput = Buffer.from(initialsSvg(cfg.name, theme.light.primary, theme.light['on-primary']));
   }
   await images(logoInput, out, publicDir, warnings);
+  // Kennung der App-Symbole für den Hinweis nach einem Wechsel (src/iconHint.ts). Aus dem Logo statt aus den fertigen
+  // Bildern: Eine neue Fassung von sharp schreibt andere Bytes, obwohl das Symbol gleich aussieht.
+  const iconVersion = createHash('sha256')
+    .update(logoFile ? readFileSync(logoFile) : logoInput)
+    .update(JSON.stringify(ICONS))
+    .digest('hex')
+    .slice(0, 12);
 
   const brand = {
     name: cfg.name,
@@ -397,6 +279,7 @@ export async function build({ config, assets, out, publicDir }) {
     font: cfg.font,
     themeColor: theme.light.primary,
     backgroundColor: theme.light.bg,
+    iconVersion,
     legal: cfg.legal,
     translations: cfg.translations,
   };
@@ -405,8 +288,12 @@ export async function build({ config, assets, out, publicDir }) {
   writeFileSync(join(out, 'theme.css'), themeCss(theme).replace(':root {\n', `:root {\n  --font-head: ${FONT_STACK[cfg.font]};\n`));
   writeFileSync(
     join(out, 'fonts.ts'),
-    `// Automatisch erzeugt: Schrift „${cfg.font}“, lokal gebündelt (kein Abruf bei Google).\n` +
-      FONTS[cfg.font].map((f) => `import '${f}';`).join('\n') +
+    '// Automatisch erzeugt: die wählbaren Schriften, lokal gebündelt (kein Abruf bei Google). Der Browser lädt nur die,\n' +
+      '// die --font-head nennt (kompanie.json oder Einstellungen → Aussehen).\n' +
+      Object.values(FONTS)
+        .flat()
+        .map((f) => `import '${f}';`)
+        .join('\n') +
       '\nexport {};\n',
   );
   return { brand, theme, warnings };

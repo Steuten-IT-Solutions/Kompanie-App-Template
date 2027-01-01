@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KompanieApp\Core\Domain;
 
 use KompanieApp\Core\Auth\User;
+use KompanieApp\Core\Config\KompanieConfig;
 use KompanieApp\Core\Http\ApiError;
 use KompanieApp\Core\I18n\I18n;
 use KompanieApp\Core\Port\Settings;
@@ -24,6 +25,8 @@ use KompanieApp\Core\Storage\UserSettings;
 final class LanguageService
 {
     public const SETTING = 'languages';
+    /** Basissprache aus der Ersteinrichtung, nur beim neutralen Paket (KompanieConfig::neutral) */
+    public const BASE_SETTING = 'base_language';
     public const USER_SETTING = 'locale';
 
     public function __construct(private readonly Settings $settings, private readonly UserSettings $userSettings)
@@ -36,6 +39,20 @@ final class LanguageService
         $stored = $this->settings->get(self::SETTING, '');
         $list = is_string($stored) ? explode(',', $stored) : [];
         return array_values(array_unique(array_merge([I18n::base()], array_filter($list, I18n::isLocale(...)))));
+    }
+
+    /**
+     * Basissprache in der Ersteinrichtung festlegen (neutrales Paket, ADR 0012). Danach ist sie fest: Alle Inhalte stehen in
+     * ihr. Ob die Einrichtung noch läuft, prüft die Route.
+     */
+    public function chooseBase(mixed $locale, KompanieConfig $config): void
+    {
+        if (!I18n::isLocale($locale)) {
+            throw ApiError::invalid(I18n::t('Unbekannte Sprache.'));
+        }
+        $this->settings->set(self::BASE_SETTING, $locale);
+        $config->overrideLanguage($locale);
+        I18n::setBase($locale);
     }
 
     /**

@@ -282,9 +282,45 @@ steht, oder fehlt die Liste, obwohl es Releases gibt, bricht der Lauf ab (siehe 
 Pull Requests in einem Kompanie-Repo bauen nur eine Vorschau (`preview-kompanie.yml`): Pakete
 (unsigniert) und Bildschirmfotos hängen als Ergebnis am Lauf.
 
+## Gemeinsames Paket (mit Update-Schlüssel)
+
+Neben den Paketen der Kompanien entsteht ein Paket für alle (`config/neutral`, [ADR 0012](adr/0012-gemeinsames-paket.md)). Die
+Apps bekommen es nur mit dem Update-Schlüssel ihrer Kompanie aus dem Cockpit ([ADR 0013](adr/0013-updates-mit-schluessel.md));
+Schlüssel legt man dort unter *ERP → Update-Schlüssel* an. Bis eine Kompanie umgestellt ist, kommen ihre Updates weiter aus ihrem Repo.
+
+- „Kompanien abgleichen“ prüft mit `scripts/find-shared.sh`, ob der Stand schon im Cockpit ist, und ruft sonst nach den Kompanien
+  [`publish-gemeinsam.yml`](../.github/workflows/publish-gemeinsam.yml) auf: gleicher Aufbau wie `publish-kompanie.yml`, im Job
+  `publish` läuft `scripts/publish-shared.sh`. Derselbe Programmcode bekommt dieselbe Nummer wie bei den Kompanien.
+- Die Adresse des Cockpits ist der Server aus `KOMPANIE_STATUS_URL`, Pfad `/updates/`. Ist die Variable leer, entsteht kein Paket.
+- Der Branch `gemeinsam` hält den Stand: `updates.json` (signierte Liste, mit dem Changelog der neuesten Versionen),
+  `gesendet.json` (zuletzt vom Cockpit angenommene Liste) und `install.php`. Nie löschen, sonst beginnen die Nummern von vorn.
+- Bricht ein Lauf ab, holt der nächste den Rest nach. Kam ein Paket nie an, nimmt er die Version wieder heraus und baut neu.
+- „Kernversion freigeben“ gibt auch das gemeinsame Paket frei. Unter *Versionen steuern* steht `gemeinsam` als Repo dafür.
+- Fehlt dem Cockpit das Paket einer schon verteilten Version, bricht der Lauf ab: das Paket auf dem Server aus der Sicherung holen.
+
+## Umstieg einer Kompanie auf das gemeinsame Paket
+
+Die Umstiegsversion ([ADR 0014](adr/0014-umstiegsversion.md)) kommt über die alte Liste der Kompanie, übernimmt ihr Aussehen in die
+Installation und holt danach alles vom Cockpit. Reihenfolge:
+
+1. Im Cockpit einen Update-Schlüssel für die Kompanie anlegen (Kennung: ihr Repo, wie bisher).
+2. Ihr Repo in die **Variable `KOMPANIE_UMSTIEG`** eintragen (am selben Ort wie `KOMPANIE_WARTUNG`, ein Name je Zeile). Der nächste
+   Abgleich baut die Umstiegsversion, immer zuerst als `early`. Nennt `kompanie.json` etwas, das das gemeinsame Paket nicht
+   kennt, bricht der Lauf ab und sagt, was.
+3. Auf einer Installation mit **Vorabversionen erhalten** testen, dann freigeben: mit dem nächsten Release oder über
+   *Versionen steuern* (`promote`).
+4. Ein Admin trägt den Schlüssel in der App ein: *Einstellungen → Zustand und Updates*. Bis dahin gibt es keine neuen Versionen;
+   die App weist darauf hin.
+5. Erst wenn im gemeinsamen Paket eine freigegebene Version steht, bekommen Apps ohne Vorabversionen dort etwas Neues.
+6. Laufen alle Installationen der Kompanie mit Schlüssel, ihre Zeile aus `KOMPANIE_WARTUNG` nehmen: Die alte Liste bleibt dann
+   stehen. Repo, Releases und `gh-pages` bleiben, damit auch sehr alte Installationen noch umsteigen.
+
+Die Zeile aus `KOMPANIE_UMSTIEG` nehmen, bevor jemand umgestiegen ist, macht den Schritt rückgängig: Der nächste Abgleich baut
+wieder ein eigenes Paket. Apps, die schon umgestiegen sind, holt es nicht zurück.
+
 ## Zurückziehen
 
-Im Kern-Repo *Actions → Versionen steuern → Run workflow*: Kompanie-Repo, Aktion `withdraw`, Version.
+Im Kern-Repo *Actions → Versionen steuern → Run workflow*: Kompanie-Repo (oder `gemeinsam`), Aktion `withdraw`, Version.
 `stable` fällt auf die letzte schon einmal freigegebene Version derselben Hauptversion zurück;
 Installationen auf der zurückgezogenen Version spielen sie automatisch ein (außer dort, wo automatische
 Updates gesperrt sind, z. B. in WordPress per `AUTOMATIC_UPDATER_DISABLED`; dann zeigt die Statusseite den

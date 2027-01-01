@@ -20,12 +20,13 @@ final class UpdateNoticeTest extends TestCase
     private FakeUsers $users;
     private MemorySettings $settings;
     private App $app;
+    private UpdateTarget $target;
 
     protected function setUp(): void
     {
         $this->users = new FakeUsers();
         $this->settings = new MemorySettings();
-        $target = new class () implements UpdateTarget {
+        $this->target = new class () implements UpdateTarget {
             public function variant(): string
             {
                 return 'standalone';
@@ -50,7 +51,7 @@ final class UpdateNoticeTest extends TestCase
             $this->users,
             settings: $this->settings,
             packageConfig: ['kompanie' => 'org/k', 'updatesUrl' => 'https://example.org/updates.json'],
-            updateTarget: $target,
+            updateTarget: $this->target,
             version: '1.0.0.2',
         );
         if (!$this->app->push()->supported()) {
@@ -93,6 +94,21 @@ final class UpdateNoticeTest extends TestCase
         $this->last('withdrawn', '1.0.0.3', 1000);
         $this->app->upgrade();
         $this->assertSame([['admin', 'Version 1.0.0.3 wurde zurückgezogen. Die App hat sie automatisch durch Version 1.0.0.2 ersetzt.', 'einstellungen/zustand']], $this->queued());
+    }
+
+    public function testMissingUpdateKeyIsMentioned(): void
+    {
+        // Umstieg auf das gemeinsame Paket (ADR 0014)
+        $this->last('auto', '1.0.0.1', 1000);
+        TestApp::create(
+            $this->app->db,
+            $this->users,
+            settings: $this->settings,
+            packageConfig: ['kompanie' => 'org/kern', 'from' => 'org/k', 'updatesUrl' => 'https://example.org/updates/check', 'updateKey' => true],
+            updateTarget: $this->target,
+            version: '1.0.0.2',
+        )->upgrade();
+        $this->assertSame([['admin', 'Version 1.0.0.2 wurde automatisch installiert. Für weitere Updates bitte den Update-Schlüssel eintragen.', 'einstellungen/zustand']], $this->queued());
     }
 
     public function testManualUpdateIsNotAnnounced(): void

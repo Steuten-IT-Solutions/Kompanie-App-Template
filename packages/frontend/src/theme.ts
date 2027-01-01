@@ -30,6 +30,16 @@ export function applyTheme(choice: ThemeChoice): void {
   const root = document.documentElement;
   if (choice === 'system') delete root.dataset.theme;
   else root.dataset.theme = choice;
+  syncThemeColor();
+}
+
+/**
+ * Farbe der Statusleiste auf dem Handy wie die Kopfzeile: Die dunkle Darstellung kann eine eigene Hauptfarbe haben
+ * (Einstellungen → Aussehen).
+ */
+function syncThemeColor(): void {
+  const primary = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim();
+  if (primary) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', primary);
 }
 
 export function saveTheme(choice: ThemeChoice): void {

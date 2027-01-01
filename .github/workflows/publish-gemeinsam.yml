@@ -1,0 +1,126 @@
+# Baut und signiert das gemeinsame Paket aller Kompanien (config/neutral, ADR 0012) und legt es ins Cockpit; die Apps holen
+# es dort mit ihrem Update-Schlüssel (ADR 0013). Von Hand oder aus „Kompanien abgleichen“. Aufbau wie publish-kompanie.yml:
+# - Job „build“ ohne Geheimnisse (npm, Oberfläche, Bilder für das Handbuch); sein Ergebnis gilt als nicht vertrauenswürdig.
+# - Job „publish“ hinter der Environment „veroeffentlichen“, ohne npm: übernimmt nur erlaubte Dateitypen, baut und signiert
+#   das Paket aus dem eigenen Checkout und schickt es ans Cockpit (scripts/publish-shared.sh).
+name: Gemeinsames Paket veröffentlichen
+
+on:
+  workflow_dispatch:
+  # Nur für kompanien-abgleichen.yml in diesem Repo; der Aufrufer muss das Secret der Environment weitergeben.
+  workflow_call:
+    secrets:
+      KOMPANIE_SIGNING_KEY:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.2'
+          extensions: pdo_sqlite, gd, sodium, zip, mbstring, curl, openssl, simplexml, intl
+          tools: composer
+
+      - name: PHP-Abhängigkeiten (PHPMailer)
+        run: composer install --no-dev --no-interaction --no-progress
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: App bauen
+        env:
+          KOMPANIE_CONFIG: ${{ github.workspace }}/config/neutral/kompanie.json
+          KOMPANIE_ASSETS: ${{ github.workspace }}/config/neutral/assets
+        run: scripts/build-frontend.sh
+
+      - name: Bilder für das Handbuch
+        env:
+          KOMPANIE_CONFIG: ${{ github.workspace }}/config/neutral/kompanie.json
+        run: |
+          npx playwright install --with-deps chromium
+          scripts/handbuch-bilder.sh packages/frontend/dist/handbuch/bilder
+
+      - name: Ergebnis zusammenstellen
+        run: |
+          mkdir -p out/brand
+          cp -r packages/frontend/dist out/dist
+          cp packages/frontend/src/generated/brand.json out/brand/
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: build-gemeinsam
+          path: out
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: veroeffentlichen
+    # Nie zwei Veröffentlichungen gleichzeitig (sonst könnten beide dieselbe Versionsnummer vergeben).
+    concurrency:
+      group: gemeinsam-publish
+      cancel-in-progress: false
+    # Nur für den Branch „gemeinsam“ (signierte Liste und install.php)
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.2'
+          extensions: sodium, zip, mbstring, curl
+          tools: composer
+
+      - name: PHP-Abhängigkeiten (PHPMailer)
+        run: composer install --no-dev --no-interaction --no-progress
+
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: build-gemeinsam
+          path: ${{ runner.temp }}/untrusted
+
+      - name: Build-Ergebnis prüfen und übernehmen (nur erlaubte Dateitypen)
+        env:
+          IN: ${{ runner.temp }}/untrusted
+          OUT: ${{ runner.temp }}/checked
+        run: |
+          php scripts/import-build.php --from="$IN/dist" --to="$OUT/dist" --types=js,css,html,png,jpg,jpeg,webp,svg,ico,json,webmanifest,woff2,txt
+          php scripts/import-build.php --from="$IN/brand" --to="$OUT/brand" --types=json --max-mb=2
+
+      # Derselbe Programmcode soll dieselbe Versionsnummer haben wie bei den Kompanien mit eigenem Repo.
+      - name: Update-Listen der Kompanien
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WARTUNG: ${{ vars.KOMPANIE_WARTUNG }}
+        run: scripts/fetch-update-lists.sh "$RUNNER_TEMP/other-lists"
+
+      - name: Paket bauen, signieren und ins Cockpit legen
+        env:
+          KOMPANIE_SIGNING_KEY: ${{ secrets.KOMPANIE_SIGNING_KEY }}
+          KOMPANIE_CORE_COMMIT: ${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DIST: ${{ runner.temp }}/checked/dist
+          BRAND: ${{ runner.temp }}/checked/brand
+          OTHER_LISTS: ${{ runner.temp }}/other-lists
+          STATUS_URL: ${{ vars.KOMPANIE_STATUS_URL }}
+          REPORT_URL: ${{ vars.KOMPANIE_REPORT_URL }}
+          SUPPORT: ${{ vars.KOMPANIE_SUPPORT }}
+        run: scripts/publish-shared.sh

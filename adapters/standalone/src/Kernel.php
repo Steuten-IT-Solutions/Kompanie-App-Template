@@ -32,6 +32,7 @@ use KompanieApp\Core\Port\StreamingHttpClient;
 use KompanieApp\Core\Storage\Sql\Migrator;
 use KompanieApp\Core\Storage\Sql\PdoConnection;
 use KompanieApp\Core\Update\StatusReporter;
+use KompanieApp\Core\Update\UpdateKey;
 
 /**
  * Setzt die eigenständige Version zusammen und beantwortet HTTP-Anfragen.
@@ -54,6 +55,7 @@ use KompanieApp\Core\Update\StatusReporter;
  *   /mitgliedsfoto/<id>?v=…&s=… Foto eines Mitglieds (index.php?r=/mitgliedsfoto/…&v=…&s=…)
  *   /sponsorlogo/<id>?v=…    Logo eines Sponsors (index.php?r=/sponsorlogo/…&v=…)
  *   /kompanielogo/<id>?v=…   Logo einer Kompanie (index.php?r=/kompanielogo/…&v=…)
+ *   /marke/<name>?v=…        Eigenes Logo und App-Symbole der Installation (index.php?r=/marke/…&v=…)
  *   /bild/<kennung>          Bild in formatiertem Inhalt (index.php?r=/bild/…)
  *   /anhang/<kennung>        Dateianhang (index.php?r=/anhang/…), immer als Download
  *   /terminanhang/<termin>/<datei>  Anhang eines Google-Termins aus Drive (wer den internen Kalender sieht)
@@ -235,7 +237,7 @@ final class Kernel
         if ($config->testCopy()) {
             // Die Testkopie arbeitet mit den Zugangsdaten der echten App: nur lesen. Statusmeldungen gehen weiter hinaus (mit
             // Zustimmung, als Testsystem gekennzeichnet), Fehlermeldungen nicht: Darin kann Text echter Mitglieder stehen.
-            $httpClient = $httpClient instanceof ExtendedHttpClient && $httpClient instanceof StreamingHttpClient ? new ReadOnlyHttpClient($httpClient, StatusReporter::safeUrl($package['statusUrl'] ?? '')) : throw new \LogicException('HTTP-Client');
+            $httpClient = $httpClient instanceof ExtendedHttpClient && $httpClient instanceof StreamingHttpClient ? new ReadOnlyHttpClient($httpClient, StatusReporter::safeUrl($package['statusUrl'] ?? ''), UpdateKey::needed($package) ? StatusReporter::safeUrl($package['updatesUrl'] ?? '') : '') : throw new \LogicException('HTTP-Client');
             unset($package['reportUrl']);
         }
         $siteUrl = trim((string) $settings->get('site_url', ''));
@@ -283,6 +285,7 @@ final class Kernel
             testCopy: $config->testCopy(),
             siteLink: new StandaloneSiteLink($this->link, $this->env, new PluginPackage($this->root), $config->testCopy()),
             testSystem: new StandaloneTestSystem($data, $this->link),
+            ownBranding: true,
         );
         $this->app->watchFatals();
         return $this->app;
@@ -296,7 +299,9 @@ final class Kernel
         if ($own->pending()) {
             $own->migrate();
         }
+        $before = $app->settings->get(App::VERSION_SETTING);
         $app->upgrade();
+        (new PackageLook($this))->takeOver(is_string($before) ? $before : '');
     }
 
     /**
@@ -408,6 +413,8 @@ final class Kernel
             $this->beginPreview();
             $app = $this->app();
             $this->sendBody($app->companies()->logoForDelivery($app->authContext->currentUser(), (int) $m[1], is_string($_GET['v'] ?? null) ? $_GET['v'] : null));
+        } elseif (preg_match('#^/marke/([a-z0-9-]{1,40})$#', $path, $m)) {
+            $this->sendBody($this->app()->branding()->imageForDelivery($m[1], $_GET['v'] ?? null));
         } elseif (preg_match('#^/bild/([a-f0-9]{32})$#', $path, $m)) {
             $this->beginPreview();
             $app = $this->app();
@@ -637,14 +644,14 @@ final class Kernel
             'name' => $c->name(),
             'short_name' => $c->shortName(),
             'description' => $c->description(),
-            'lang' => 'de',
+            'lang' => I18n::base(),
             'start_url' => $app->env->appUrl(),
             'scope' => $app->env->appUrl(),
             'display' => 'standalone',
             'orientation' => 'any',
             'background_color' => '#ffffff',
             'theme_color' => $c->primaryColor(),
-            'icons' => ManifestIcons::entries($icons, $this->appDir() . '/icons', $app->testCopy),
+            'icons' => $app->branding()->manifestIcons() ?? ManifestIcons::entries($icons, $this->appDir() . '/icons', $app->testCopy),
             'share_target' => ShareTarget::entry($app->env->appUrl()),
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         if ($this->notModified(FileCache::contentEtag($body))) {
@@ -956,6 +963,8 @@ final class Kernel
             $config,
         );
         $html = (string) file_get_contents($file);
+        // Basissprache der Kompanie; die Sprache der Person setzt die App beim Start (i18n.ts)
+        $html = str_replace('<html lang="de">', '<html lang="' . I18n::base() . '">', $html);
         // Relative Pfade aus dem Vite-Build (base: './') auf das App-Verzeichnis umbiegen.
         $base = htmlspecialchars($app->env->appUrl() . 'app/', ENT_QUOTES);
         // Testsystem: auch das Symbol im Browser-Tab und auf dem iPhone mit Kennzeichnung (wie im Manifest)
@@ -963,6 +972,8 @@ final class Kernel
             $html = str_replace('./' . ManifestIcons::DIR, './' . ManifestIcons::DIR . ManifestIcons::TEST_DIR, $html);
         }
         $html = str_replace(['"./', "'./"], ['"' . $base, "'" . $base], $html);
+        // Eigener Name, eigene Farben und eigenes Logo (Einstellungen → Aussehen)
+        $html = $app->branding()->applyToPage($html);
         $pos = stripos($html, '<head>');
         $html = $pos === false ? $head . $html : substr_replace($html, $head, $pos + 6, 0);
 
@@ -1137,7 +1148,7 @@ final class Kernel
         return $set ?? (parse_url($base !== '' ? $base : $this->http->baseUrl(), PHP_URL_PATH) ?: '/') === '/';
     }
 
-    private function appDir(): string
+    public function appDir(): string
     {
         return $this->root . '/app';
     }

@@ -58,6 +58,35 @@ test.describe('Android', () => {
   const { defaultBrowserType: _ignored, ...pixel } = devices['Pixel 7'];
   test.use(pixel);
 
+  test('Neues App-Symbol: die installierte App zeigt einmal, wie man es bekommt', async ({ page }) => {
+    await page.context().clearCookies();
+    // Als installierte App gestartet
+    await page.addInitScript(() => {
+      const matchMedia = window.matchMedia.bind(window);
+      window.matchMedia = (q: string) => (q.includes('display-mode: standalone') ? ({ matches: true } as MediaQueryList) : matchMedia(q));
+    });
+    await page.goto('/app/');
+    await expect(page.locator('.topbar')).toBeVisible();
+    await expect(page.locator('.install-hint')).toHaveCount(0);
+
+    await page.evaluate(() => localStorage.setItem('kompanie-app-icon', 'vorher'));
+    await page.reload();
+    const hint = page.locator('.install-hint');
+    await expect(hint).toContainText('Neues App-Symbol');
+    await shot(page, '12-app-symbol-hinweis');
+    await hint.getByRole('button', { name: "So geht's" }).click();
+    const guide = page.locator('.install-icon');
+    await expect(guide).toContainText('Deinstallieren');
+    await expect(guide.locator('code')).toHaveText(/\/app\/installieren\/$/);
+    await shot(page, '12-app-symbol-anleitung');
+
+    await page.goto('/app/#/termine');
+    await page.getByRole('button', { name: 'Hinweis schließen' }).click();
+    await page.reload();
+    await expect(page.locator('.topbar')).toBeVisible();
+    await expect(hint).toHaveCount(0);
+  });
+
   test('Installieren-Knopf öffnet den Installationsdialog des Browsers', async ({ page }) => {
     await page.context().clearCookies();
     await page.goto('/app/');
@@ -305,6 +334,32 @@ test('Zustand der App: Galerie nennt den Grund und führt zur aufgeklappten List
   // Zuklappen geht weiter
   await list.locator('summary').click();
   await expect(list.getByText('umzug.avi')).toBeHidden();
+  await page.context().unrouteAll({ behavior: 'ignoreErrors' });
+});
+
+test('Zustand der App: Hintergrundaufgaben zeigen die Cron-Adresse auch bei Grün', async ({ page }) => {
+  // Antwort ergänzt: Die Zeile gibt es nur in der eigenständigen Version, und ihr Text hängt vom Server ab.
+  const url = 'https://app.beispiel.de/app/cron?key=0123456789abcdef0123456789abcdef';
+  const cron = { key: 'cron', label: 'Hintergrundaufgaben', level: 'ok', text: `Zuverlässiger ist ein Cronjob: ${url}` };
+  await page.context().route(
+    (u: URL) => decodeURIComponent(u.href).includes('/admin/status'),
+    async (route) => {
+      const res = await route.fetch();
+      const body = await res.json();
+      body.items = [...body.items.filter((i: { key: string }) => i.key !== 'cron'), cron];
+      await route.fulfill({ response: res, json: body });
+    },
+  );
+  await login(page, 'admin', ADMIN_PASSWORD);
+  await page.goto('/app/#/einstellungen/zustand');
+  const item = page.locator('.status-item.status-ok', { hasText: 'Hintergrundaufgaben' });
+  await expect(item).toContainText(url);
+  // Die lange Adresse bricht am Handy um, statt aus der Karte zu ragen.
+  expect(await item.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  // Bei den übrigen grünen Zeilen bleibt der Text weg.
+  await expect(page.locator('.status-item.status-ok', { hasText: 'Server' }).locator('.small')).toHaveCount(0);
+  await item.scrollIntoViewIfNeeded();
+  await shot(page, '19-zustand-cron');
   await page.context().unrouteAll({ behavior: 'ignoreErrors' });
 });
 

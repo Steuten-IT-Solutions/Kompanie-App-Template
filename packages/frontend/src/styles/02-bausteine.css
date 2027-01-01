@@ -234,7 +234,8 @@ p.small + p.small:not(.muted) {
   bottom: 12px;
   width: 96px;
   opacity: 0.12;
-  background: no-repeat right center / contain url('../generated/logo-small.webp');
+  /* --brand-logo: eigenes Logo der Installation (Einstellungen → Aussehen), setzt der Server in der Seite */
+  background: no-repeat right center / contain var(--brand-logo, url('../generated/logo-small.webp'));
   filter: grayscale(1) brightness(2);
 }
 .stat > * {
@@ -551,6 +552,16 @@ p.small + p.small:not(.muted) {
 .setup-hint p,
 .login-first p {
   margin: 0 0 12px;
+}
+.login-logo {
+  display: block;
+  width: 96px;
+  height: 96px;
+  margin: 0 auto;
+  object-fit: contain;
+}
+.login-logo + h2 {
+  text-align: center;
 }
 .toast {
   position: fixed;

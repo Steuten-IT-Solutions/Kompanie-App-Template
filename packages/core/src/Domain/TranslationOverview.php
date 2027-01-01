@@ -38,12 +38,14 @@ final class TranslationOverview
         'brett' => ['board'],
         'dienstgrade' => ['ranks'],
         'punktekatalog' => ['points'],
+        'listen' => ['lists'],
     ];
 
     /** Abschnitt in kompanie.json je festem Bereich (KompanieConfig::configuredSectionLabel). */
     private const NAV_SECTIONS = [
         'termine' => 'events', 'news' => 'news', 'galerie' => 'gallery', 'kompanien' => 'companies', 'sponsoren' => 'sponsors',
         'dokumente' => 'documents', 'brett' => 'board', 'dienstgrade' => 'ranks', 'punktekatalog' => 'catalog',
+        'listen' => 'lists',
     ];
 
     /** Inhalt => Rechte (eines reicht) */
@@ -163,7 +165,7 @@ final class TranslationOverview
     }
 
     /**
-     * Bereiche der Navigation, die an sind, eigene Seiten und „Intern“: eigener Name, sonst der Name aus kompanie.json
+     * Bereiche der Navigation, die an sind, eigene Seiten, weitere Bezeichnungen (z. B. Punkte) und „Intern“: eigener Name, sonst der Name aus kompanie.json
      * bzw. der Titel der Seite.
      *
      * @return list<array{0: string, 1: string, 2: string}>
@@ -200,6 +202,14 @@ final class TranslationOverview
                 $titleIn = ($pageTr[(int) $r['id']][$locale]['title'] ?? '') !== '' ? $pageTr[(int) $r['id']][$locale]['title'] : $title;
                 $add(NavigationService::PAGE_PREFIX . $r['id'], $title, $titleIn);
             }
+        }
+        foreach (NavigationService::OTHER_NAMES as $key => $section) {
+            // Ohne Mitgliederliste heißen die Ämter wie der Punkt „mitglieder“ der Leiste (oben)
+            if (!$features->enabled($section === 'rank' ? 'ranks' : $section) || ($key === 'aemter' && !$features->enabled('directory'))) {
+                continue;
+            }
+            $standard = static fn (): string => $section === 'rank' ? $config->configuredRankLabel() : $config->configuredSectionLabel($section);
+            $add($key, I18n::in(I18n::base(), $standard), I18n::in($locale, $standard));
         }
         $add(
             NavigationService::INTERN,

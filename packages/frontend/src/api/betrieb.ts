@@ -1,5 +1,7 @@
 // Typen der API (../api.ts): Zustand, Sicherung, Updates, Protokolle.
 
+import type { DarkColors } from '../../../branding/theme.mjs';
+import type { Locale } from '../i18n';
 export type StatusLevel = 'ok' | 'warn' | 'error' | 'off';
 
 /** Sicherungen in Google Drive (Einstellungen → Datensicherung). */
@@ -94,6 +96,8 @@ export interface MaintenanceContract {
 
 export interface UpdateStatus {
   configured: boolean;
+  /** Update-Schlüssel der Kompanie (nur gemeinsames Paket); null oder fehlt: Dieses Paket braucht keinen. */
+  key?: { set: boolean; /** letzte Zeichen */ hint: string; /** Kompanie laut Cockpit */ name: string; error: string } | null;
   current: string;
   channel: 'early' | 'stable';
   auto: boolean;
@@ -204,6 +208,60 @@ export interface SoftwareVersions {
 }
 
 /** Verbindung mit einer WordPress-Webseite über das Plugin „Kompanie-Verbindung“ */
+export interface BrandingValues {
+  name: string;
+  short_name: string;
+  description: string;
+  greeting: string;
+  guest_welcome: string;
+  primary: string;
+  accent: string;
+  background: string;
+  font: string;
+}
+
+/** Einstellungen → Aussehen: was die Installation selbst festlegt */
+export interface Branding {
+  /** Eingetragen; null = es gilt defaults */
+  values: { [K in keyof BrandingValues]: BrandingValues[K] | null };
+  /** Was sonst gilt; Akzent- und Hintergrundfarbe null = aus der Hauptfarbe berechnet */
+  defaults: Omit<BrandingValues, 'accent' | 'background'> & { accent: string | null; background: string | null };
+  /** Eigene Farben für die dunkle Darstellung; null = aus den hellen berechnet */
+  dark: DarkColors | null;
+  /** Begrüßung und Willkommenstext je weiterer Sprache (leer kann als [] kommen) */
+  translations: Partial<Record<Locale, Record<string, string>>>;
+  fonts: string[];
+  /** version, url, icon_url: null ohne eigenes Logo */
+  logo: { own: boolean; version: string | null; url: string | null; icon_url: string | null };
+}
+
+/** Gespeicherte Variante des Aussehens; Farben null = wie im Paket bzw. berechnet */
+export interface BrandingPreset {
+  id: number;
+  name: string;
+  /** Entspricht genau dem jetzigen Aussehen */
+  active: boolean;
+  /** Eigener Name der Kompanie in dieser Variante */
+  title: string | null;
+  primary: string | null;
+  accent: string | null;
+  background: string | null;
+  dark: DarkColors | null;
+  /** App-Symbol als data:-Adresse; null = mitgeliefertes Logo */
+  icon: string | null;
+  updated_at: string;
+}
+
+export interface BrandingPresets {
+  presets: BrandingPreset[];
+  max: number;
+}
+
+export type BrandingInput = Partial<Branding['values']> & {
+  dark?: DarkColors | null;
+  translations?: Partial<Record<Locale, Record<string, string>>>;
+};
+
 export interface SiteLink {
   /** false: Testkopie */
   available: boolean;

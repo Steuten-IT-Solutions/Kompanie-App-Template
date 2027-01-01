@@ -10,6 +10,7 @@ use KompanieApp\Core\Http\ApiError;
 use KompanieApp\Core\I18n\I18n;
 use KompanieApp\Core\Push\PushService;
 use KompanieApp\Core\Update\StatusReporter;
+use KompanieApp\Core\Update\UpdateKey;
 
 /**
  * Fehlermeldungen aus der App (Issue #64, Wire-Format in docs/FEHLERMELDUNGEN.md).
@@ -83,10 +84,13 @@ final class BugReportService
     {
     }
 
-    /** Ob die Admins Meldungen an die Betreuer weiterleiten können (nur mit Adresse des Empfängers). */
+    /**
+     * Ob die Admins Meldungen an die Betreuer weiterleiten können: nur mit Adresse des Empfängers, beim gemeinsamen Paket
+     * erst mit Update-Schlüssel (vorher ist die Kompanie unbekannt).
+     */
     public function forwardable(): bool
     {
-        return $this->url() !== '';
+        return $this->url() !== '' && UpdateKey::identified($this->app->settings, $this->app->packageConfig);
     }
 
     /**
@@ -382,7 +386,7 @@ final class BugReportService
         return [
             'format' => 1,
             'installation' => $this->app->statusReporter()->installationId(),
-            'kompanie' => (string) ($this->app->packageConfig['kompanie'] ?? ''),
+            'kompanie' => UpdateKey::kompanie($this->app->settings, $this->app->packageConfig),
             'sent' => $this->app->time()->timestamp(),
             'nonce' => bin2hex(random_bytes(8)),
             'report' => ['id' => (string) $row['uuid']] + $report,

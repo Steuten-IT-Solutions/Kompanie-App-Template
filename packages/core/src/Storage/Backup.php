@@ -65,6 +65,10 @@ final class Backup
         'bug_reports_registered',
         // Wartungsvertrag laut Cockpit (StatusReporter::CONTRACT_SETTING): gilt für diese Installation.
         'maintenance_contract',
+        // Update-Schlüssel und was das Cockpit dazu sagt (UpdateKey): gilt für diese Installation.
+        'update_key', 'update_access',
+        // Zuletzt gelaufene Version des gemeinsamen Pakets (PackageLook::VERSION_SETTING).
+        'look_version',
         // Zustand der Sicherungen in Google Drive (BackupUploadService::STATE_SETTING): letzter Lauf, Fehler.
         'backup_drive_state',
         // Sicherungen auf dem eigenen Server (ServerBackupService): Schalter und Zustand gehören zu diesem Server. Eine
@@ -92,7 +96,7 @@ final class Backup
         'ai_access',
     ];
     /** Tabellen des Kerns, in einer Reihenfolge, die beim Einfügen passt. */
-    public const CORE_TABLES = ['point_catalog', 'points', 'penalties', 'events', 'albums', 'photos', 'ranks', 'member_ranks', 'rank_history', 'titles', 'member_titles', 'member_roles', 'attendance_lists', 'attendance_entries', 'doc_categories', 'documents', 'board_messages', 'board_message_revisions', 'board_reads', 'rich_images', 'user_signatures', 'user_settings', 'polls', 'poll_options', 'poll_votes', 'poll_answers', 'birthdays', 'join_years', 'inventory_items', 'inventory_log', 'member_photos', 'member_contacts', 'office_groups', 'offices', 'office_terms', 'office_holders', 'office_group_terms', 'former_members', 'lists', 'list_columns', 'list_rows', 'list_values', 'mailings', 'attachments', 'sponsors', 'companies', 'member_companies', 'gallery_submissions', 'app_pages', 'app_news', 'push_subscriptions', 'internal_events', 'event_responses', 'passive_members', 'passive_payments', 'event_kinds', 'candidate_since', 'translations', 'calendar_archive', 'jubilee_honors', 'work_duties', 'work_duty_people', 'inventory_issues', 'event_places', 'inventory_materials', 'inventory_reservations', 'event_documents', 'guest_hidden'];
+    public const CORE_TABLES = ['point_catalog', 'points', 'penalties', 'events', 'albums', 'photos', 'ranks', 'member_ranks', 'rank_history', 'titles', 'member_titles', 'member_roles', 'attendance_lists', 'attendance_entries', 'doc_categories', 'documents', 'board_messages', 'board_message_revisions', 'board_reads', 'rich_images', 'user_signatures', 'user_settings', 'polls', 'poll_options', 'poll_votes', 'poll_answers', 'birthdays', 'join_years', 'inventory_items', 'inventory_log', 'member_photos', 'member_contacts', 'office_groups', 'offices', 'office_terms', 'office_holders', 'office_group_terms', 'former_members', 'lists', 'list_columns', 'list_rows', 'list_values', 'mailings', 'attachments', 'sponsors', 'companies', 'member_companies', 'gallery_submissions', 'app_pages', 'app_news', 'push_subscriptions', 'internal_events', 'event_responses', 'passive_members', 'passive_payments', 'event_kinds', 'candidate_since', 'translations', 'calendar_archive', 'jubilee_honors', 'work_duties', 'work_duty_people', 'inventory_issues', 'event_places', 'inventory_materials', 'inventory_reservations', 'event_documents', 'guest_hidden', 'brand_images', 'brand_presets', 'brand_preset_images'];
     /**
      * Tabellen, die beim Wiederherstellen nur geleert werden, wenn die Sicherung sie enthält: Push-Abos waren früher nicht
      * in Sicherungen; eine ältere Sicherung soll die Geräte nicht abmelden (der Schlüssel bleibt dann ebenfalls).
@@ -111,7 +115,7 @@ final class Backup
     public const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE;
     /** write(): Zeilen je Abfrage; Tabellen mit großen Zeilen (Fotos und Bilder als Base64) zeilenweise. */
     private const CHUNK_ROWS = 200;
-    private const HEAVY_TABLES = ['member_photos', 'rich_images', 'sponsors', 'companies', 'gallery_submissions'];
+    private const HEAVY_TABLES = ['member_photos', 'rich_images', 'sponsors', 'companies', 'gallery_submissions', 'brand_images', 'brand_preset_images'];
     /** write(): Block einer Datei (Vielfaches von 3, damit die Base64-Teile aneinanderpassen). */
     private const FILE_BLOCK = 3 * 1024 * 1024;
 

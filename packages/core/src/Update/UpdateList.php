@@ -189,8 +189,9 @@ final class UpdateList
             }
             $files[$variant] = ['url' => $baseUrl . rawurlencode($f['name']), 'sha256' => $f['sha256'], 'size' => (int) ($f['size'] ?? 0)];
         }
-        if (!isset($files['wordpress'], $files['standalone'])) {
-            throw new \RuntimeException('release.json muss beide Pakete enthalten.');
+        // Das gemeinsame Paket gibt es nur eigenständig (ADR 0012), Pakete aus Kompanie-Repos immer in beiden Varianten.
+        if (!isset($files['standalone']) || (!isset($files['wordpress']) && ($release['shared'] ?? false) !== true)) {
+            throw new \RuntimeException('release.json muss beide Pakete enthalten (gemeinsames Paket: das eigenständige).');
         }
         array_unshift($this->data['versions'], [
             'version' => $v,
@@ -396,6 +397,62 @@ final class UpdateList
             }
         }
         return null;
+    }
+
+    /**
+     * Die Liste, wie sie für einen Update-Schlüssel gilt: nur Versionen, die er bekommt (Antwort des Cockpits). Kanäle zeigen
+     * auf die neueste davon, Nummer und zurückgezogene Versionen bleiben.
+     *
+     * @param list<string> $allowed
+     */
+    public function only(array $allowed): self
+    {
+        $list = new self($this->data);
+        $list->data['versions'] = array_values(array_filter($this->data['versions'], static fn (array $e): bool => in_array($e['version'] ?? null, $allowed, true)));
+        $newest = static function (bool $stable) use ($list): ?string {
+            foreach ($list->available() as $e) {
+                if (!$stable || $list->wasStable($e['version'])) {
+                    return $e['version'];
+                }
+            }
+            return null;
+        };
+        $list->data['channels'] = ['early' => $newest(false), 'stable' => $newest(true)];
+        return $list;
+    }
+
+    /**
+     * Nimmt Versionen wieder heraus, deren Paket nie im Cockpit ankam (scripts/shared-lib.sh). Nur für solche, die noch keine
+     * Installation gesehen hat ($sent = zuletzt angenommene Liste); ihre Nummer wird danach neu vergeben.
+     *
+     * @param list<string> $sha256 fehlende Pakete
+     * @return list<string> herausgenommene Versionen
+     */
+    public function forgetUnsent(array $sha256, ?self $sent): array
+    {
+        $gone = [];
+        foreach ($this->data['versions'] as $e) {
+            if (array_intersect(array_column($e['files'], 'sha256'), $sha256) === []) {
+                continue;
+            }
+            if ($sent?->entry($e['version']) !== null) {
+                throw new \RuntimeException("Das Paket der schon verteilten Version {$e['version']} fehlt auf dem Server; bitte dort aus der Sicherung zurückholen.");
+            }
+            $gone[] = $e['version'];
+        }
+        if ($gone !== []) {
+            $this->data['versions'] = array_values(array_filter($this->data['versions'], static fn (array $e): bool => !in_array($e['version'], $gone, true)));
+            $this->data['stableHistory'] = array_values(array_diff($this->data['stableHistory'], $gone));
+            $this->data['channels'] = $this->only(array_column($this->data['versions'], 'version'))->data['channels'];
+            $this->touch();
+        }
+        return $gone;
+    }
+
+    /** Changelog der neuesten Version in der Liste (nur gemeinsames Paket, UpdateService::check). Ändert die Nummer nicht. */
+    public function setChangelog(array $changelog): void
+    {
+        $this->data['changelog'] = $changelog;
     }
 
     /** @return array<int, array<string, mixed>> neueste zuerst, ohne zurückgezogene */

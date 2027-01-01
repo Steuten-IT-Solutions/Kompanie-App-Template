@@ -15,7 +15,7 @@ import {
 import { useDragSort } from '../dragSort';
 import { formatDate, formatEuro, fromLocalInput, toLocalInput, todayYmd } from '../format';
 import brand from '../generated/brand';
-import logoUrl from '../generated/logo-small.webp';
+import { logoSmallUrl as logoUrl } from '../logo';
 import type { ListPdfInput } from '../listPdf';
 import { columnWidths, csvFileName, csvPhone, listFileBase, longBirthday, sortRowsBy, toCsv, type SortValue } from '../lists';
 import { sortRowsByName, splitName } from '../memberSort';

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { api, ApiError, config } from '../api';
 import brand from '../generated/brand';
-import logoUrl from '../generated/logo.png';
+import { logoUrl } from '../logo';
 import { LegalLinks } from '../legal';
 import { navigate } from '../router';
 import { withLoginParam } from '../loginRepair';

@@ -3,7 +3,7 @@ import { api } from '../api';
 import { todayYmd } from '../format';
 import { t } from '../i18n';
 import brand from '../generated/brand';
-import logoUrl from '../generated/logo-small.webp';
+import { logoSmallUrl as logoUrl } from '../logo';
 import { Icon } from '../icons';
 import { previewRole } from '../preview';
 import { rangeLabel, reportPresets, type ReportRange } from '../report';

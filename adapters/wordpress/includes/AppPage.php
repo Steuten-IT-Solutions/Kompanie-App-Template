@@ -198,7 +198,7 @@ final class AppPage
             'name' => $c->name(),
             'short_name' => $c->shortName(),
             'description' => $c->description(),
-            'lang' => 'de',
+            'lang' => I18n::base(),
             'start_url' => $app->env->appUrl(),
             'scope' => $app->env->appUrl(),
             'display' => 'standalone',

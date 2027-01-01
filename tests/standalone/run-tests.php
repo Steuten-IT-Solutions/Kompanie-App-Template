@@ -527,6 +527,37 @@ try {
     $c->ok($anon[0] === 200 && ($anon[2]['content-type'] ?? '') === 'image/svg+xml' && str_starts_with((string) ($anon[2]['cache-control'] ?? ''), 'public'), 'Logo ohne Anmeldung: öffentlich');
     $c->ok(!str_contains((string) file_get_contents($logoUrl), 'script'), 'Ausgeliefert wird das bereinigte SVG');
     $c->ok($d->send('GET', $base . 'index.php?r=/kompanielogo/999999', [], null)[0] === 404, 'Unbekanntes Logo → 404');
+    // Aussehen (Einstellungen → Aussehen): eigener Name, eigene Farben und eigenes Logo in Seite, Manifest und Auslieferung
+    $brandPng = static function (int $w, int $h): string {
+        $img = imagecreatetruecolor($w, $h);
+        ob_start();
+        imagepng($img);
+        return base64_encode((string) ob_get_clean());
+    };
+    $brandImages = array_map(static fn (int|array $size): string => is_array($size) ? $brandPng(...$size) : $brandPng($size, $size), \KompanieApp\Core\Domain\BrandingService::IMAGES);
+    $packageName = json_decode((string) file_get_contents($base . 'index.php?r=/manifest.webmanifest'), true)['name'] ?? '';
+    [$s] = $d->request('PUT', '/admin/branding', ['name' => 'Kpsa & Co', 'primary' => '#aa2244']);
+    [$s2] = $d->request('PUT', '/admin/branding/logo', ['images' => $brandImages]);
+    $c->ok($s === 200 && $s2 === 200, 'Aussehen gespeichert');
+    $manifest = json_decode((string) file_get_contents($base . 'index.php?r=/manifest.webmanifest'), true);
+    $c->ok(($manifest['name'] ?? '') === 'Kpsa & Co' && ($manifest['theme_color'] ?? '') === '#aa2244', 'Manifest mit eigenem Namen und eigener Farbe');
+    $icon = $d->send('GET', (string) ($manifest['icons'][0]['src'] ?? ''), [], null);
+    $c->ok($icon[0] === 200 && ($icon[2]['content-type'] ?? '') === 'image/png' && str_contains((string) ($icon[2]['cache-control'] ?? ''), 'immutable'), 'Eigenes App-Symbol ohne Anmeldung');
+    $page = (string) file_get_contents($base);
+    $c->ok(str_contains($page, '<title>Kpsa &amp; Co</title>') && str_contains($page, '--primary:#aa2244;') && str_contains($page, '--brand-logo:url('), 'App-Seite mit eigenem Namen, eigener Farbe und eigenem Logo');
+    $c->ok($d->send('GET', $base . 'index.php?r=/marke/geheim', [], null)[0] === 404, 'Unbekanntes Bild → 404');
+    // Gespeicherte Variante: kopiert Angaben und Bilder in der Datenbank hin und zurück (SQLite und MariaDB)
+    [$s, $presets] = $d->request('POST', '/admin/branding/presets', ['name' => 'Kpsa Variante']);
+    $presetId = (int) ($presets['presets'][0]['id'] ?? 0);
+    $d->request('DELETE', '/admin/branding/logo');
+    $d->request('PUT', '/admin/branding', ['name' => null, 'primary' => null]);
+    [$s2] = $d->request('POST', "/admin/branding/presets/$presetId/apply");
+    $c->ok($s === 201 && $s2 === 200 && $d->send('GET', (string) ($manifest['icons'][0]['src'] ?? ''), [], null)[0] === 200, 'Variante gespeichert und wieder ausgewählt, Symbol unter derselben Adresse');
+    $c->ok(str_contains((string) file_get_contents($base), '<title>Kpsa &amp; Co</title>'), 'App-Seite wieder mit dem Namen aus der Variante');
+    $d->request('DELETE', "/admin/branding/presets/$presetId");
+    $d->request('DELETE', '/admin/branding/logo');
+    $d->request('PUT', '/admin/branding', ['name' => null, 'primary' => null]);
+    $c->ok((json_decode((string) file_get_contents($base . 'index.php?r=/manifest.webmanifest'), true)['name'] ?? '') === $packageName, 'Zurückgesetzt: wieder der Name aus dem Paket');
     // Bilder der Beschreibung (Issue #281): öffentlich wie die Liste
     $gd = imagecreatetruecolor(3, 2);
     ob_start();
@@ -1075,6 +1106,19 @@ try {
     @unlink($badge);
     $c->ok((int) $kernel->db()->scalar('SELECT COUNT(*) FROM {sessions}') === 0, 'Nach dem Import müssen sich alle neu anmelden');
     $c->ok($kernel->users()->verifyPassword($anna, 'anna-passwort'), 'Passwörter bleiben erhalten');
+    // Eigenes Logo: bleibt, wenn die Sicherung kein eigenes Aussehen kennt; sonst gilt das aus der Sicherung.
+    $brandImage = static fn (): ?string => $kernel->db()->scalar("SELECT data FROM {brand_images} WHERE name = 'logo'") ?: null;
+    $kernel->db()->insert('brand_images', ['name' => 'logo', 'data' => 'hier', 'updated_at' => '2031-01-01 00:00:00']);
+    $c->ok(!isset($export['settings']['branding']), 'Sicherung ohne eigenes Aussehen');
+    $backup->import((string) json_encode($export));
+    $c->ok($brandImage() === 'hier', 'Sicherung ohne eigenes Aussehen: eingestelltes Logo bleibt');
+    $branded = $export;
+    $branded['settings']['branding'] = ['name' => 'Aus der Sicherung'];
+    $branded['tables']['brand_images'] = [['name' => 'logo', 'data' => 'dort', 'updated_at' => '2031-01-01 00:00:00']];
+    $backup->import((string) json_encode($branded));
+    $c->ok($brandImage() === 'dort' && ($kernel->app()->settings->fresh('branding')['name'] ?? '') === 'Aus der Sicherung', 'Sicherung mit eigenem Aussehen ersetzt das eingestellte');
+    $kernel->app()->settings->delete('branding');
+    $kernel->db()->execute('DELETE FROM {brand_images}');
     // Push-Abos gehören zur App unter einer Adresse: Eine Sicherung einer anderen Adresse (Produktiv-App in eine
     // Test-Installation) bringt weder Abos noch Schlüssel mit und entfernt die bisherigen Abos.
     $c->ok(($export['appUrl'] ?? '') === $kernel->app()->env->appUrl(), 'Sicherung nennt die Adresse der App');
@@ -1180,6 +1224,38 @@ try {
     $c->ok($kernel->users()->count() === 4, 'Abgelehnte Sicherungen ändern nichts');
     $backup->import((string) json_encode($export));
     $kernel->db()->execute('DELETE FROM {login_attempts}');
+    // Umzug ins gemeinsame Paket (ADR 0012): Die Sicherung bringt das Aussehen aus dem Paket der Kompanie mit.
+    $package = $kernel->app()->config->package()->toArray();
+    $c->ok(($export['look']['branding']['name'] ?? '') === $package['name'] && ($export['look']['branding']['primary'] ?? '') === strtolower($package['colors']['primary'])
+        && count($export['look']['images']) === count(\KompanieApp\Core\Domain\BrandingService::IMAGES), 'Sicherung enthält Name, Farben und Logo aus dem Paket');
+    $sharedDir = $data . '-gemeinsam';
+    putenv("KOMPANIE_DATA_DIR=$sharedDir");
+    putenv("KOMPANIE_CONFIG=$root/config/neutral/kompanie.json");
+    try {
+        $sharedHttp = new HttpContext([], ['HTTP_HOST' => 'gemeinsam.example'], '/');
+        Setup::install(new Kernel($app, $sharedHttp), ['driver' => 'sqlite'], 'https://gemeinsam.example/', 'query');
+        (new Kernel($app, $sharedHttp))->app()->backup->import((string) json_encode($export));
+        $shared = (new Kernel($app, $sharedHttp))->app();
+        $c->ok($shared->config->neutral() && $shared->config->name() === $package['name'] && $shared->config->primaryColor() === strtolower($package['colors']['primary']), 'Gemeinsames Paket übernimmt Name und Farben aus der Sicherung');
+        $look = $shared->branding()->imageForDelivery('logo', null);
+        $c->ok($look['status'] === 200 && base64_encode($look['body'] ?? '') === $export['look']['images']['logo'] && str_contains((string) $shared->branding()->imageUrl('icon-192'), 'marke/'), 'Gemeinsames Paket übernimmt Logo und App-Symbole aus der Sicherung');
+        $again = $shared->backup->export();
+        $c->ok(!isset($again['look']) && ($again['settings']['branding']['name'] ?? '') === $package['name'], 'Danach gehört das Aussehen zur Installation');
+        $changed = $export;
+        $changed['look'] = ['branding' => ['name' => 'Nur Text', 'primary' => 'rot'], 'images' => ['logo' => 'kein Bild']];
+        $shared->backup->import((string) json_encode($changed));
+        $c->ok($shared->config->name() === 'Nur Text' && $shared->branding()->imageUrl('logo') === null, 'Ungültiges Aussehen in der Sicherung gilt nicht');
+    } finally {
+        putenv("KOMPANIE_DATA_DIR=$data");
+        putenv('KOMPANIE_CONFIG');
+        $rmrf = static function (string $dir) use (&$rmrf): void {
+            foreach (array_diff((array) @scandir($dir), ['.', '..', false]) as $f) {
+                is_dir("$dir/$f") ? $rmrf("$dir/$f") : @unlink("$dir/$f");
+            }
+            @rmdir($dir);
+        };
+        $rmrf($sharedDir);
+    }
     // Testkopie: Installation mit den Daten der echten App, die nichts nach außen schickt.
     $app0Id = $kernel->app()->statusReporter()->installationId();
     $copyDir = $data . '-kopie';

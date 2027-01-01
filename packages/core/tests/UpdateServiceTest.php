@@ -18,6 +18,7 @@ use KompanieApp\Core\Tests\Support\NullScheduler;
 use KompanieApp\Core\Update\OffsiteBackup;
 use KompanieApp\Core\Update\SignedEnvelope;
 use KompanieApp\Core\Update\StatusReporter;
+use KompanieApp\Core\Update\UpdateKey;
 use KompanieApp\Core\Update\UpdateList;
 use KompanieApp\Core\Update\UpdateService;
 use KompanieApp\Core\Update\UpdateUpload;
@@ -54,6 +55,8 @@ final class UpdateServiceTest extends TestCase
     public array $progressSeen = [];
     public ?UpdateService $watch = null;
     private string $dir = '';
+    /** Gemeinsames Paket (ADR 0013): Antwort des Cockpits auf die Frage nach Versionen; null: Paket aus einem Kompanie-Repo */
+    private ?array $cockpit = null;
 
     protected function setUp(): void
     {
@@ -65,6 +68,10 @@ final class UpdateServiceTest extends TestCase
         $this->settings = new MemorySettings(['schema_version' => 2]);
         $this->dir = sys_get_temp_dir() . '/kompanie-upd-' . bin2hex(random_bytes(4));
         $this->http = new FakeHttpClient(function (string $m, string $url): array {
+            if (str_ends_with($url, '/updates/check')) {
+                $answer = $this->cockpit['answer'] ?? ['kompanie' => 'org/kunde', 'name' => 'Kunde'] + $this->cockpit + ['list' => json_decode($this->listJson, true)];
+                return ['status' => $this->cockpit['status'] ?? 200, 'body' => (string) json_encode($answer)];
+            }
             if (str_ends_with($url, 'updates.json')) {
                 return ['status' => 200, 'body' => $this->listJson];
             }
@@ -79,7 +86,7 @@ final class UpdateServiceTest extends TestCase
     /**
      * @param string[] $stable nacheinander freigegebene Versionen
      */
-    private function publish(array $versions, array $stable, array $withdrawn = [], array $extra = [], ?string $maintenance = null, ?string $offer = null): void
+    private function publish(array $versions, array $stable, array $withdrawn = [], array $extra = [], ?string $maintenance = null, ?string $offer = null, string $base = 'https://example.org/dl/v%s/'): void
     {
         $list = UpdateList::create('org/k', 'K');
         $list->setMaintenance($maintenance);
@@ -88,7 +95,7 @@ final class UpdateServiceTest extends TestCase
             $this->zips[$v] ??= 'ZIP-' . $v;
             $file = fn (string $n) => ['name' => $n, 'sha256' => hash('sha256', $this->zips[$v]), 'size' => strlen($this->zips[$v])];
             $list->addRelease(['version' => $v, 'kompanie' => 'org/k', 'coreVersion' => '1.0.0', 'schema' => ['core' => $extra[$v]['schema'] ?? 2], 'minPhp' => $extra[$v]['minPhp'] ?? '8.1',
-                'files' => ['wordpress' => $file('w.zip'), 'standalone' => $file('kompanie-app-standalone.zip')]], "https://example.org/dl/v$v/");
+                'files' => ['wordpress' => $file('w.zip'), 'standalone' => $file('kompanie-app-standalone.zip')]], sprintf($base, $v));
         }
         foreach ($stable as $v) {
             $list->promote($v);
@@ -201,8 +208,120 @@ final class UpdateServiceTest extends TestCase
             }
         };
         $dir = $this->dir;
+        if ($this->cockpit !== null) {
+            $config = ['updatesUrl' => 'https://cockpit.example/updates/check', 'trustedKeys' => $this->trusted, 'kompanie' => 'org/k', 'updateKey' => true];
+            return new UpdateService($this->settings, $this->http, new LocalFileStorage("$dir/p", 'https://x/', "$dir/i", ''), new Time(new FixedClock()), $current, $target, $backup,
+                $config, $telemetry, $offsite, new UpdateKey($this->settings, $this->http, $config, $current, true, static fn (): string => str_repeat('a', 32)));
+        }
         return new UpdateService($this->settings, $this->http, new LocalFileStorage("$dir/p", 'https://x/', "$dir/i", ''), new Time(new FixedClock()), $current, $target, $backup,
             ['updatesUrl' => 'https://org.github.io/k/updates.json', 'trustedKeys' => $this->trusted, 'kompanie' => 'org/k'], $telemetry, $offsite);
+    }
+
+    /** Gemeinsames Paket (ADR 0013): Versionen gibt es nur mit dem Schlüssel der Kompanie, und nur die, die er bekommt. */
+    public function testUpdatesWithKey(): void
+    {
+        $this->publish(['1.0.0.1', '1.0.0.2', '1.0.0.3', '1.0.0.4'], ['1.0.0.2', '1.0.0.3'], [], [], null, null, 'https://cockpit.example/updates/packages/%s/');
+        $this->cockpit = ['allowed' => ['1.0.0.1', '1.0.0.2'], 'offer' => 'app', 'maintenance' => ['until' => '2027-06-30', 'renewal' => null]];
+        $s = $this->service('1.0.0.1');
+
+        $s->runTask();
+        $this->assertSame([], $this->http->calls, 'ohne Schlüssel keine Anfrage');
+        $this->assertSame(['set' => false, 'hint' => '', 'name' => '', 'error' => ''], $s->status()['key']);
+        $this->assertThrows(fn () => $s->check(), 'noch kein Update-Schlüssel');
+
+        $s->setKey(' ka-abcde-12345 ');
+        $call = $this->http->calls[0];
+        $this->assertSame(['POST', 'https://cockpit.example/updates/check', false], [$call['method'], $call['url'], $call['redirects']]);
+        $this->assertSame('KA-ABCDE-12345', $call['headers']['X-Update-Key']);
+        $this->assertSame(['installation' => str_repeat('a', 32), 'version' => '1.0.0.1', 'test' => true], json_decode((string) $call['body'], true));
+        $st = $s->status();
+        $this->assertSame(['set' => true, 'hint' => '12345', 'name' => 'Kunde', 'error' => ''], $st['key']);
+        $this->assertSame('1.0.0.2', $st['latest'], 'neueste freigegebene, die der Schlüssel bekommt');
+        $this->assertSame('app', $s->offer());
+        $this->assertSame('2027-06-30', $st['contract']['until'] ?? null);
+        $this->assertSame('org/kunde', UpdateKey::kompanie($this->settings, ['updateKey' => true, 'kompanie' => 'org/k']));
+
+        $s->runTask();
+        $this->assertSame([['1.0.0.2', 'ZIP-1.0.0.2']], $this->installed);
+        $call = end($this->http->calls);
+        $this->assertSame('https://cockpit.example/updates/packages/1.0.0.2/kompanie-app-standalone.zip', $call['url']);
+        $this->assertSame(['KA-ABCDE-12345', str_repeat('a', 32), false], [$call['headers']['X-Update-Key'], $call['headers']['X-Installation'], $call['redirects']]);
+
+        // Vorabversionen: die neueste erlaubte, auch wenn die Liste neuere kennt
+        $this->settings->set('update_channel', 'early');
+        $this->cockpit['allowed'][] = '1.0.0.3';
+        $s->check();
+        $this->assertSame('1.0.0.3', $s->status()['latest']);
+    }
+
+    public function testListOfTheFormerSourceNoLongerCounts(): void
+    {
+        // Umstieg (ADR 0014): Gemerkt ist noch die Liste der Kompanie, mit höherer laufender Nummer.
+        $this->publish(['1.0.0.1', '1.0.0.2'], ['1.0.0.2']);
+        $this->cockpit = ['allowed' => ['1.0.0.1', '1.0.0.2']];
+        $this->settings->set('update_state', ['checked_at' => 1, 'error' => 'alt', 'list' => ['type' => 'updates', 'kompanie' => 'org/alt', 'serial' => 9999999999, 'versions' => [['version' => '1.0.0.9']], 'channels' => ['stable' => '1.0.0.9']]]);
+        $s = $this->service('1.0.0.1');
+        $this->assertSame([[], false, ''], [$s->status()['versions'], $s->status()['available'], $s->status()['error']]);
+        $s->setKey('KA-ABCDE-12345');
+        $this->assertSame(['', '1.0.0.2'], [$s->status()['error'], $s->status()['latest']]);
+    }
+
+    public function testPackageKnowsTheKompanieUntilTheKeyIsSet(): void
+    {
+        $config = ['updateKey' => true, 'kompanie' => 'org/kern', 'from' => 'org/kunde'];
+        $this->assertSame('org/kunde', UpdateKey::kompanie($this->settings, $config));
+        $this->assertTrue(UpdateKey::identified($this->settings, $config));
+        $this->settings->set(UpdateKey::ACCESS, ['kompanie' => 'org/neu']);
+        $this->assertSame('org/neu', UpdateKey::kompanie($this->settings, $config));
+    }
+
+    public function testKeyNeverLeavesUpdateServer(): void
+    {
+        $this->publish(['1.0.0.1', '1.0.0.2'], ['1.0.0.2']); // Paket liegt woanders
+        $this->cockpit = ['allowed' => ['1.0.0.1', '1.0.0.2']];
+        $s = $this->service('1.0.0.1');
+        $s->setKey('KA-ABCDE-12345');
+        $s->install('1.0.0.2');
+        $this->assertArrayNotHasKey('X-Update-Key', end($this->http->calls)['headers']);
+    }
+
+    public function testRefusedKey(): void
+    {
+        $this->publish(['1.0.0.1', '1.0.0.2'], ['1.0.0.2']);
+        $this->cockpit = ['allowed' => ['1.0.0.1', '1.0.0.2']];
+        $s = $this->service('1.0.0.1');
+        $s->setKey('KA-ABCDE-12345');
+
+        $this->cockpit = ['status' => 403, 'answer' => ['code' => 'unknown_key']];
+        $this->assertThrows(fn () => $s->setKey('KA-FALSCH-12345'), 'gibt es nicht');
+        $this->assertSame('12345', $s->status()['key']['hint']);
+        $this->assertSame('KA-ABCDE-12345', $this->settings->get(UpdateKey::SETTING), 'ein falscher ersetzt den gültigen nicht');
+
+        $this->cockpit['answer']['code'] = 'blocked';
+        $this->assertThrows(fn () => $s->check(), 'gesperrt');
+        $this->assertSame(['blocked', 'Kunde'], [$s->status()['key']['error'], $s->status()['key']['name']], 'Kompanie bleibt für Statusmeldungen bekannt');
+
+        // Server gestört: kein Urteil über den Schlüssel
+        $this->cockpit = ['allowed' => []];
+        $s->check();
+        $this->cockpit = ['status' => 503, 'answer' => []];
+        $this->assertThrows(fn () => $s->check(), 'HTTP 503');
+        $this->assertSame('', $s->status()['key']['error']);
+    }
+
+    /** Beim gemeinsamen Paket steckt das Changelog in der Liste. */
+    public function testChangelogInsideKeyedList(): void
+    {
+        $this->publish(['1.0.0.1', '1.1.0.1'], ['1.1.0.1']);
+        $payload = SignedEnvelope::open($this->listJson, $this->trusted);
+        $payload['changelog'] = ['type' => UpdateService::CHANGELOG_TYPE, 'kompanie' => 'org/k', 'version' => '1.1.0.1', 'versionen' => [['version' => '1.1.0', 'abschnitte' => []], ['version' => '1.0.0', 'abschnitte' => []]]];
+        $this->listJson = SignedEnvelope::sign($payload, $this->secret, $this->keyId);
+        $this->cockpit = ['allowed' => ['1.0.0.1', '1.1.0.1']];
+        $s = $this->service('1.0.0.1');
+        $s->setKey('KA-ABCDE-12345');
+        $this->assertSame(['1.1.0'], array_column($s->newerChanges()['versionen'], 'version'));
+        $this->assertArrayNotHasKey('changelog', $this->settings->get('update_state')['list'] ?? []);
+        $this->assertCount(2, $this->http->calls, 'keine eigene Anfrage nach changelog.json');
     }
 
     /** Statusmeldungen (Issue #20): gescheitertes Update, Zurückrollen und Fehler der Liste als Codes. */

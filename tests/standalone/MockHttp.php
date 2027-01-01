@@ -131,12 +131,13 @@ final class MockHttp implements ExtendedHttpClient, StreamingHttpClient
 
     private static function ics(): string
     {
-        $n = (int) gmdate('Y') + 1;
-        $in7 = date('Ymd', time() + 7 * 86400);
+        // Alles relativ zu heute: Die App zeigt nur 365 Tage voraus, ein festes Datum im nächsten Jahr läge Anfang Januar dahinter.
+        $day = static fn (int $n): string => date('Ymd', time() + $n * 86400);
+        $in7 = $day(7);
         return "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n"
-            . "BEGIN:VEVENT\r\nUID:e1\r\nDTSTART;VALUE=DATE:{$n}0508\r\nDTEND;VALUE=DATE:{$n}0509\r\nSUMMARY:Frühlingsfest\r\nLOCATION:Marktplatz\r\nEND:VEVENT\r\n"
+            . "BEGIN:VEVENT\r\nUID:e1\r\nDTSTART;VALUE=DATE:{$day(120)}\r\nDTEND;VALUE=DATE:{$day(121)}\r\nSUMMARY:Frühlingsfest\r\nLOCATION:Marktplatz\r\nEND:VEVENT\r\n"
             . "BEGIN:VEVENT\r\nUID:e2\r\nDTSTART;TZID=Europe/Berlin:{$in7}T190000\r\nDTEND;TZID=Europe/Berlin:{$in7}T230000\r\nSUMMARY:Vereinsabend\r\nLOCATION:Vereinslokal\r\nDESCRIPTION:Bitte pünktlich sein!\r\nEND:VEVENT\r\n"
-            . "BEGIN:VEVENT\r\nUID:e3\r\nDTSTART;VALUE=DATE:{$n}0625\r\nDTEND;VALUE=DATE:{$n}0629\r\nSUMMARY:Sommerfest\r\nLOCATION:Festplatz\r\nEND:VEVENT\r\n"
+            . "BEGIN:VEVENT\r\nUID:e3\r\nDTSTART;VALUE=DATE:{$day(170)}\r\nDTEND;VALUE=DATE:{$day(174)}\r\nSUMMARY:Sommerfest\r\nLOCATION:Festplatz\r\nEND:VEVENT\r\n"
             . "END:VCALENDAR\r\n";
     }
 

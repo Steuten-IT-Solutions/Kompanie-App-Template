@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { expect } from '@playwright/test';
 import { askCancel, askOk } from '../ask';
@@ -475,9 +476,10 @@ test('Fehler melden: Gast und Mitglied, Eingang der Admins (schließen, weiterle
   }
 
   // Eigenständig: Die Hintergrundaufgabe schickt die Meldung an den simulierten Empfänger (mit Namen, signiert). Ohne
-  // Cronjob startet die Aufgabe über den Selbstaufruf, höchstens einmal pro Minute: Das kann etwas dauern.
+  // Cronjob startet die Aufgabe über den Selbstaufruf, höchstens einmal pro Minute; die Pause davor überspringt der Test.
   const log = process.env.KOMPANIE_DATA_DIR ? `${process.env.KOMPANIE_DATA_DIR}/mock-reports.jsonl` : '';
   if (STANDALONE && log && forward > 0) {
+    execSync('php tests/standalone/e2e-cron-sofort.php', { cwd: new URL('../../../..', import.meta.url).pathname, stdio: 'inherit' });
     await expect
       .poll(
         async () => {

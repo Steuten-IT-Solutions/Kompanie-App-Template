@@ -27,7 +27,7 @@ import { afterLoad } from './afterLoad';
 import { onServiceWorkerMessage } from './earlyMessages';
 import { backgroundUploadFinished } from './uploadQueue';
 import { checkLoginOnStart } from './loginCheck';
-// Gewählte Schrift aus kompanie.json, lokal gebündelt (kein Abruf bei Google).
+// Schriften für Überschriften, lokal gebündelt (kein Abruf bei Google).
 import './generated/fonts';
 import './generated/theme.css';
 import './styles.css';
@@ -35,6 +35,7 @@ import { applyTheme, loadTheme } from './theme';
 
 // Gewählte Darstellung (hell, dunkel, wie Gerät) vor dem ersten Zeichnen setzen.
 applyTheme(loadTheme());
+window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => applyTheme(loadTheme()));
 
 // Teilbarer Link …/installieren/ (auch ?kompanie_app=installieren oder ?r=/installieren)
 // → Anleitung in der App (#/installieren).

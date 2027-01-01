@@ -826,6 +826,18 @@ Schriften nur aus einer **mitgelieferten Auswahl** (Lizenzen geklärt, kein Abru
 
 **Vorschau:** Die CI jedes Kompanie-Repos startet die App mit Beispieldaten und hängt Screenshots (hell/dunkel) an Pull Requests und Releases.
 
+### Aussehen in der Installation (ADR 0011)
+
+In der eigenständigen Version legt der Admin Name, Texte, Farben, Schrift und Logo unter _Einstellungen → Aussehen_ selbst fest. Das geht vor den Angaben aus dem Paket; was fehlt, kommt weiter von dort.
+
+- **Speicher:** Einstellung `branding` (Texte, Farben, Schrift, Übersetzungen), Bilder in der Tabelle `brand_images`. Beides gehört zur Sicherung. Zugriff nur über `Domain\BrandingService`; `KompanieConfig` nimmt Name, Beschreibung und Farben von dort (`overrideBranding`), damit Mails, Manifest, Webseite und Anmeldung sie ohne eigenes Zutun zeigen.
+- **Farben:** `Config\Theme` rechnet wie `packages/branding/theme.mjs`; gemeinsame Beispiele in `packages/branding/test/theme-fixtures.json`. `applyToPage` setzt sie als `<style>` in die App-Seite, dazu Titel, Symbole und Schrift, damit beim Start nichts Altes aufblitzt.
+- **Dunkle Darstellung:** ohne Angabe berechnet; mit `dark` (immer fünf Farben: `primary`, `accent`, `background`, `card`, `text`) leitet `manualDark` den Rest daraus ab. `src/theme.ts` setzt die Farbe der Statusleiste auf die Hauptfarbe der gezeigten Darstellung.
+- **Varianten:** `Domain\BrandingPresetService`, Tabellen `brand_presets` (Einstellung `branding` als JSON) und `brand_preset_images`. Auswählen ersetzt Einstellung und Bilder in einer Transaktion; die Fassung des Logos bleibt gleich, daran erkennt die Liste die ausgewählte Variante.
+- **Logo:** Der Browser macht aus der Datei alle Größen (`src/brandIcons.ts`, Maße aus `packages/branding/icon-geometry.mjs`), weil GD keine SVG lesen kann. Der Server prüft Format und Maße und kodiert neu. Auslieferung `<App>/marke/<Name>?v=<Fassung>` (`Environment::brandImageUrl`), für alle erreichbar.
+- **App:** `/config` bringt `branding` mit; `generated/brand.ts` legt es beim Laden über `brand.json` (`ownBranding`), das Logo kommt aus `src/logo.ts`.
+- **Schriften:** Alle wählbaren liegen im Paket; vorab gespeichert wird nur die aus `kompanie.json`, die anderen beim ersten Abruf.
+
 ## 11. Updates und Zurückrollen
 
 ### Versionen
@@ -834,6 +846,7 @@ Schriften nur aus einer **mitgelieferten Auswahl** (Lizenzen geklärt, kein Abru
 - Kompanie: Kern-Version plus laufende Build-Nummer, z. B. `1.4.0.3`. Auch eine Logo-Änderung wird so als Update ausgeliefert.
 - Jedes Release enthält `release.json`: Version, Mindest-PHP-Version, nötige Erweiterungen, ob Migrationen dabei sind, Signatur.
 - Jede Änderung am Programmcode auf `main` baut über **„Kompanien abgleichen“** (alle 30 Minuten, findet die Repos über das Topic `kompanie-app`) neue Versionen für alle Kompanien mit Wartungsabo (Variable `KOMPANIE_WARTUNG`, [RELEASE.md](RELEASE.md#wartungsabo)), zuerst im Kanal `early`.
+- Das gemeinsame Paket holt seine Versionen mit dem Update-Schlüssel der Kompanie aus dem Cockpit (`Update/UpdateKey`, [ADR 0013](adr/0013-updates-mit-schluessel.md)); Prüfen, Sichern und Zurückrollen sind gleich.
 
 ### Signatur
 
@@ -996,7 +1009,7 @@ Ablauf, Probelauf, Bericht und Rückfallplan beschreibt das Übernahme-Plugin in
 - **Unit-Tests** für den Kern (PHPUnit), mit Test-Umsetzungen der Ports.
 - **Repository-Contract-Tests** gegen MySQL/MariaDB und SQLite.
 - **API-Contract-Tests** gegen beide Adapter.
-- **E2E-Tests** (Playwright) gegen beide Adapter.
+- **E2E-Tests** (Playwright) gegen beide Adapter, in der CI je Adapter in vier Teilen gleichzeitig. Welche Datei in welchem Teil läuft, steht in `packages/frontend/e2e/teile.ts`; eine neue Datei muss dort eingetragen werden.
 - **Installer und Updater** (`tests/update/run-tests.sh`, mit dem PHP-Testserver): frische Installation mit `install.php`, Update, Zurückrollen, Zurückziehen, manipuliertes Paket, ältere Liste, Reparaturmodus, Liste einer fremden Kompanie. Release-Ablauf: `tests/release/run-tests.sh`. Geplant: Apache und nginx, zu alte PHP-Version.
 - **Rückwärtstest** (geplant): Contract-Tests der vorigen Version gegen den Datenbestand der neuen.
 - **Branding:** Kontrastprüfung, Icon-Erzeugung, Screenshots.
