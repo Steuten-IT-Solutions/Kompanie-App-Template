@@ -449,6 +449,10 @@ button.member-date {
   padding: 16px;
   margin-bottom: 16px;
 }
+/* Eintrag einer Liste, der gerade bearbeitet wird: Die Karte selbst hat keinen Innenabstand, das Formular bringt ihn mit. */
+.card-list > .card:not(.row) > .form {
+  padding: 16px;
+}
 /*
  * Formular-Karte nach einer Liste, einem Leerhinweis oder einem breiten Knopf (Issue #179): derselbe Abstand wie unter
  * ihr. Die Eltern sind Blöcke, die Ränder fallen zusammen, also kein doppelter Abstand nach einer Karte.
@@ -459,6 +463,7 @@ button.member-date {
   margin-top: 16px;
 }
 .form.card h3,
+.card-list > .card > .form > h3,
 .settings-section h3 {
   margin: 0;
   font-family: var(--font-head);
