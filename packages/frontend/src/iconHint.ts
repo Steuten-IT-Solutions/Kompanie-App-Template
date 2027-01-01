@@ -13,10 +13,14 @@ export const ICON_SEEN_KEY = 'kompanie-app-icon-seen';
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
-/** Kennung des jetzigen Symbols: Fassung des eigenen Logos (…?v=…) oder die aus dem Paket, im Testsystem mit Streifen. */
+/**
+ * Kennung des jetzigen Symbols: Fassung des eigenen Logos (…?v=…) oder die aus dem Paket, im Testsystem mit Streifen.
+ * Endet die Fassung auf 0000, hat die App das Symbol unverändert aus dem Paket übernommen (PackageLook::SAME_ICON): Dann
+ * bleibt die Kennung die aus dem Paket, und niemand bekommt einen Hinweis.
+ */
 export function iconVersion(packaged: string, ownLogoUrl: string | null | undefined, testCopy: boolean): string {
   const own = ownLogoUrl ? /[?&]v=([^&#]+)/.exec(ownLogoUrl)?.[1] : undefined;
-  return (own ?? packaged) + (testCopy ? '-test' : '');
+  return (own?.replace(/^([0-9a-f]{12})0000$/, '$1') ?? packaged) + (testCopy ? '-test' : '');
 }
 
 /** Hat sich das Symbol seit der Installation geändert, und wurde der Hinweis dazu noch nicht weggetippt? */

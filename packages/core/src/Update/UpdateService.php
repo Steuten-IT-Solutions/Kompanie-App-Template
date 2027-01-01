@@ -91,8 +91,7 @@ final class UpdateService
             $offer = $this->key->offer();
             return in_array($offer, UpdateList::OFFERS, true) ? $offer : null;
         }
-        $state = $this->settings->get(self::STATE, []);
-        $list = is_array($state) ? ($state['list'] ?? null) : null;
+        $list = $this->state()['list'] ?? null;
         $offer = is_array($list) && $this->configured() ? ($list['offer'] ?? null) : ($this->config['offer'] ?? null);
         return in_array($offer, UpdateList::OFFERS, true) ? $offer : null;
     }
@@ -123,6 +122,21 @@ final class UpdateService
     public function setAuto(bool $auto): void
     {
         $this->settings->set(self::AUTO, $auto);
+    }
+
+    /**
+     * Stand der letzten Prüfung. Gehört die gemerkte Liste zu einer anderen Quelle (nach dem Umstieg auf das gemeinsame Paket
+     * die der Kompanie, ADR 0014), zählt nichts davon: weder ihre Versionen noch ihre laufende Nummer.
+     *
+     * @return array<string, mixed>
+     */
+    private function state(): array
+    {
+        $state = $this->settings->get(self::STATE, []);
+        $state = is_array($state) ? $state : [];
+        $kompanie = (string) ($this->config['kompanie'] ?? '');
+        $of = is_array($state['list'] ?? null) ? (string) ($state['list']['kompanie'] ?? '') : '';
+        return $kompanie !== '' && $of !== '' && $of !== $kompanie ? [] : $state;
     }
 
     /**
@@ -166,7 +180,7 @@ final class UpdateService
             }
             // Nie eine ältere Liste als die zuletzt gesehene annehmen (Schutz vor dem Unterschieben
             // einer alten, ebenfalls signierten Liste, z. B. mit einer zurückgezogenen Version).
-            $previous = (array) ($this->settings->get(self::STATE, [])['list'] ?? []);
+            $previous = (array) ($this->state()['list'] ?? []);
             if ($list->serial() < (int) ($previous['serial'] ?? 0)) {
                 $step = 'older_list';
                 throw new \RuntimeException(I18n::t('Die Update-Liste ist älter als die zuletzt geladene und wird nicht verwendet.'));
@@ -174,7 +188,7 @@ final class UpdateService
             $state['list'] = $list->toArray();
         } catch (\RuntimeException $e) {
             $state['error'] = $e->getMessage();
-            $state['list'] = $this->settings->get(self::STATE, [])['list'] ?? null;
+            $state['list'] = $this->state()['list'] ?? null;
             $this->settings->set(self::STATE, $state);
             if ($e instanceof UpdateKeyRefused) {
                 $step = $e->reason;
@@ -267,7 +281,7 @@ final class UpdateService
     public function newerChanges(): array
     {
         $out = ['versionen' => [], 'vorab' => null];
-        $state = (array) $this->settings->get(self::STATE, []);
+        $state = $this->state();
         $log = $this->settings->get(self::CHANGELOG);
         if (!$this->configured() || !is_array($state['list'] ?? null) || !is_array($log)) {
             return $out;
@@ -292,7 +306,7 @@ final class UpdateService
     /** @return array<string, mixed> Stand für die Statusseite und die Einstellungen */
     public function status(): array
     {
-        $state = (array) $this->settings->get(self::STATE, []);
+        $state = $this->state();
         $out = [
             'configured' => $this->configured(),
             // Update-Schlüssel; null: Dieses Paket braucht keinen.
@@ -474,7 +488,7 @@ final class UpdateService
         try {
             $list = $this->check();
         } catch (ApiError $e) {
-            $state = (array) $this->settings->get(self::STATE, []);
+            $state = $this->state();
             if (!is_array($state['list'] ?? null)) {
                 throw $e;
             }
@@ -530,10 +544,10 @@ final class UpdateService
     private function installVersion(string $version, string $kind, bool $allowMajor, bool $withoutDrive, ?string $localZip): void
     {
         $this->requireConfigured();
-        $state = (array) $this->settings->get(self::STATE, []);
+        $state = $this->state();
         if (!is_array($state['list'] ?? null)) {
             $this->check();
-            $state = (array) $this->settings->get(self::STATE, []);
+            $state = $this->state();
         }
         $list = UpdateList::fromPayload($state['list']);
         $entry = $list->entry($version);

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Gemeinsames Paket (ADR 0013) von Anfang bis Ende mit einer Attrappe des Cockpits (router.php) und einem Wegwerf-Schlüssel:
 #   veröffentlichen → abgebrochene Läufe nachholen → install.php mit Update-Schlüssel → Update → gesperrter Schlüssel →
-#   Zurückziehen → install.php im Reparaturmodus.
+#   Zurückziehen → install.php im Reparaturmodus → Umstieg einer Kompanie mit eigenem Paket (ADR 0014).
 # Vorher: scripts/build-frontend.sh (beliebige Konfiguration).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -127,5 +127,49 @@ grep -q "zurückgezogen und wird nicht neu veröffentlicht" <<< "$(pub b 2>&1)" 
 cp "$T/branch/install.php" "$T/www/install.php"
 installer "$A" "$T/i4.html" --data-urlencode "login=admin" --data-urlencode "password=geheim-12345"
 grep -q "Version $CORE.1 ist eingespielt" "$T/i4.html" && ok "Reparaturmodus lädt mit dem gespeicherten Schlüssel" || fail "Reparatur: $(text "$T/i4.html")"
+
+# 6. Umstieg (ADR 0014): eigenes Paket der Kompanie → Umstiegsversion über ihre alte Liste → Schlüssel → gemeinsames Paket
+# Cockpit von vorn: Der Stand von oben ist zurückgezogen und käme nicht wieder.
+rm -f "$C"/*.zip "$C/list.json" "$C/installations.json"
+git init --quiet --bare "$T/remote-2.git" && export GIT_REMOTE="file://$T/remote-2.git"
+pub a > /dev/null 2>&1 && pub b > /dev/null 2>&1 || fail "Cockpit von vorn"
+O=$((PORT + 3)); OLD="http://127.0.0.1:$O"; U="$T/umstieg"
+mkdir -p "$T/alt" && start "$O" -t "$T/alt"
+own() { # own <Nummer> [Argumente für package.php …]: Paket der Kompanie in ihre eigene Liste
+  local n="$1"; shift
+  php scripts/package.php --config="$T/alt/kompanie.json" --brand="$T/alt/brand.json" --version="$CORE.$n" --out="$T/alt/r$n" --kompanie=org/kunde --updates-url="$OLD/updates.json" \
+    --status-url=https://status.example.org/ --offer=app --require-signature --trust-signing-key "$@" > /dev/null
+  php scripts/updates.php --list="$T/alt/updates.json" --add="$T/alt/r$n/release.json" --base-url="$OLD/r$n/" --kompanie=org/kunde --channel=stable > /dev/null
+}
+php -r '$k = json_decode(file_get_contents("config/kompanie.example.json"), true); unset($k["labels"], $k["legal"]);
+  file_put_contents("$argv[1]/kompanie.json", json_encode(["greeting" => "Moin, {name}", "translations" => ["en" => ["greeting" => "Hello, {name}"]]] + $k));' "$T/alt"
+cp packages/frontend/src/generated/brand.json "$T/alt/brand.json"
+own 1
+unzip -q "$T/alt/r1/kompanie-app-standalone.zip" -d "$T/entpackt" && mv "$T/entpackt/kompanie-app" "$U"
+php "$U/bin/kompanie.php" install --url="http://127.0.0.1:$O/" > /dev/null
+kernel "$U" '$app->branding()->save(["primary" => "#123456"]); $app->brandingPresets()->create("Jubiläum"); $app->branding()->save(["primary" => "#654321"]); $app->settings->set("setup_done", true); $app->updates()->check();'
+ICON="$(sed -n 's/.*"iconVersion": "\(.*\)".*/\1/p' "$T/alt/brand.json")"
+php -r '$k = json_decode(file_get_contents($argv[1]), true); $k["labels"]["rank"] = "Rang"; file_put_contents($argv[2], json_encode($k));' "$T/alt/kompanie.json" "$T/rang.json"
+if php scripts/package.php --config="$T/rang.json" --brand="$T/alt/brand.json" --version="$CORE.9" --out="$T/x" --kompanie=org/kunde --bridge=org/kern --updates-base="$UPDATES_BASE" > "$T/lost.log" 2>&1; then fail "Umstiegsversion trotz eigener Bezeichnung"; fi
+grep -q "labels.rank" "$T/lost.log" && ok "Umstiegsversion: Abbruch, wenn eine Angabe verloren ginge" || fail "Abbruch: $(cat "$T/lost.log")"
+own 2 --bridge=org/kern --updates-base="$UPDATES_BASE"
+grep -q "\"updatesUrl\": \"$OLD/updates.json\"" <<< "$(unzip -p "$T/alt/r2/kompanie-app-wordpress.zip" kompanie-app/update.json)" && ok "WordPress-Plugin behält seine bisherige Liste" || fail "WordPress-Paket"
+if grep -rq "$KEY" "$T/alt"; then fail "Update-Schlüssel im Paket der Kompanie"; fi
+kernel "$U" '$app->updates()->runTask();'
+[ "$(tr -d '[:space:]' < "$U/VERSION")" = "$CORE.2" ] && ok "Umstiegsversion kommt über die alte Liste" || fail "Umstieg: $(cat "$U/VERSION")"
+look() { kernel "$U" '$b = $app->branding(); $o = $b->own(); $p = $app->brandingPresets()->list()["presets"][0];
+  echo json_encode([$app->config->neutral(), $app->config->name(), $o["greeting"] ?? null, $o["translations"]["en"]["greeting"], $o["primary"], $o["accent"] ?? "", $o["images"], $b->imageForDelivery("icon-192", null)["status"], $p["title"], $p["primary"], $p["icon"] !== null], JSON_UNESCAPED_UNICODE);'; }
+EXPECT="$(php -r '$k = json_decode(file_get_contents($argv[1]), true); echo json_encode([true, $k["name"], "Moin, {name}", "Hello, {name}", "#654321", $k["colors"]["accent"] ?? "", $argv[2] . "0000", 200, $k["name"], "#123456", true], JSON_UNESCAPED_UNICODE);' "$T/alt/kompanie.json" "$ICON")"
+[ "$(look)" = "$EXPECT" ] && ok "Aussehen und Varianten stehen danach in der Installation" || fail "Aussehen: $(look) statt $EXPECT"
+unzip -p "$U/../alt/r1/kompanie-app-standalone.zip" kompanie-app/app/icons/icon-192.png > "$T/icon.png"
+[ "$(kernel "$U" 'echo hash("sha256", $app->branding()->imageForDelivery("icon-192", null)["body"]);')" = "$(sha256sum "$T/icon.png" | cut -d' ' -f1)" ] && ok "App-Symbol ist Byte für Byte dasselbe" || fail "App-Symbol"
+[ "$(kernel "$U" '$s = $app->updates()->status(); $app->updates()->runTask(); echo json_encode([$s["configured"], $s["key"]["set"], $s["versions"], $s["available"], $s["error"], $app->updates()->offer(), $app->statusReporter()->payload()["kompanie"]]);')" = '[true,false,[],false,"","app","org\/kunde"]' ] \
+  && ok "Ohne Schlüssel: App läuft, keine Versionen der alten Liste, Kompanie und Angebot bekannt" || fail "Ohne Schlüssel"
+kernel "$U" '$app->branding()->save(["greeting" => null]);' # eine spätere Änderung des Admins bleibt
+kernel "$U" '$app->updates()->setKey("'"$KEY"'"); exit($app->updates()->status()["error"] === "" ? 0 : 1);' && ok "Schlüssel eingetragen: Liste des Cockpits gilt" || fail "Schlüssel nach dem Umstieg"
+pub c > "$T/p6.log" 2>&1 || fail "Gemeinsame Version: $(cat "$T/p6.log")"
+VERSION="$CORE.3" ACTION=promote scripts/control-shared.sh > /dev/null 2>&1
+kernel "$U" '$app->updates()->runTask();'
+[ "$(tr -d '[:space:]' < "$U/VERSION")" = "$CORE.3" ] && [ ! -f "$U/src/lib/look.json" ] && [ "$(look 2> /dev/null)" = "$(sed 's/"Moin, {name}"/null/' <<< "$EXPECT")" ] && ok "Nächste Version kommt aus dem Cockpit, das Aussehen bleibt" || fail "Gemeinsames Paket: $(cat "$U/VERSION") $(look)"
 
 echo; echo "$pass bestanden, 0 fehlgeschlagen"

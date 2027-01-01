@@ -18,12 +18,13 @@ test('Passive: Liste aus einer Tabelle importieren, mit Kopfzeile unter dem Tite
   await page.getByRole('button', { name: 'Tabelle importieren' }).click();
   await expect(page.getByRole('heading', { name: 'Passive importieren' })).toBeVisible();
   // Erfundene Daten: Titel über der Kopfzeile, Betrag in der Spalte der Zahlungsart, Datum am Anfang der Spalte „Info“
+  // (ohne Jahr, es gilt das laufende; der 1. Januar liegt nie in der Zukunft, das lehnte der Import ab)
   const csv = [
     ';Stand: 01.11.2026',
     '',
     `Nachname;Vorname;Strasse;PLZ;Wohnort;Bar;PayPal;Info;Eintritt;Bemerkung`,
     `${id};Erika;Musterstr. 3;12345;Musterstadt;25;;;2023;Will keine Post`,
-    `${id};Otto;;;;;25;12.03. per PayPal;vor 2014;`,
+    `${id};Otto;;;;;25;01.01. per PayPal;vor 2014;`,
     `${id};Fritz;;;;;;;2099;Kommt erst noch`,
     ';Summe;;;;25;25;;;',
   ].join('\n');
@@ -34,7 +35,7 @@ test('Passive: Liste aus einer Tabelle importieren, mit Kopfzeile unter dem Tite
   await expect(page.getByRole('status')).toContainText('Neu: 3 Passive · davon mit Beitrag');
   await page.locator('.passive-import-columns').getByLabel('Bezahlt am').selectOption({ label: 'Info' });
   await page.getByRole('button', { name: 'Vorschau' }).click();
-  await expect(page.locator('.office-import-rows')).toContainText('PayPal, 12.03.2026');
+  await expect(page.locator('.office-import-rows')).toContainText(`PayPal, 01.01.${new Date().getFullYear()}`);
   await expect(page.getByRole('button', { name: 'Übernehmen' })).toBeDisabled();
   await page.getByRole('checkbox', { name: 'Zeilen mit Fehler überspringen' }).check();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/passive-import.png`, fullPage: true });

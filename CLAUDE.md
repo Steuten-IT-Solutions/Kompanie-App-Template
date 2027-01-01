@@ -12,6 +12,7 @@ Vor jeder Änderung `docs/adr/README.md` lesen und die dort genannten Entscheidu
   wird in der Ersteinrichtung oder den Einstellungen festgelegt, nie nur in `kompanie.json` (ADR 0012).
 - Der Update-Schlüssel ist geheim: nie in Paket, Repo, Protokoll oder Sicherung, gesendet nur an die Adresse der Abfrage. Fehlt
   er, gibt es nur keine Updates; die App läuft weiter (ADR 0013).
+- Bestehende Kompanien kommen nur über die Umstiegsversion auf das gemeinsame Paket; ihre alte Liste nie löschen (ADR 0014).
 - `packages/core/` ruft kein WordPress auf; Umgebungsabhängiges über `packages/core/src/Port/` (ADR 0003).
 - Migrationen innerhalb einer Hauptversion nur additiv (ADR 0004).
 - Persönliche Angaben anderer nur mit `view_personal`/`manage_personal`, geprüft im Server (ADR 0005).

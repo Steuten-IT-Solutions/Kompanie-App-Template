@@ -299,7 +299,9 @@ final class Kernel
         if ($own->pending()) {
             $own->migrate();
         }
+        $before = $app->settings->get(App::VERSION_SETTING);
         $app->upgrade();
+        (new PackageLook($this))->takeOver(is_string($before) ? $before : '');
     }
 
     /**

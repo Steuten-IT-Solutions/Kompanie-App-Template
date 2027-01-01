@@ -32,7 +32,7 @@ Die Farben: **Grün** heißt alles in Ordnung. **Gelb** heißt, etwas sollte erl
 - **Das automatische Update auf … wurde zurückgestellt**: nur, wenn vor einem automatischen Update die Sicherung in Google Drive nicht geklappt hat, mit den Knöpfen **Trotzdem aktualisieren** und **Abbrechen**.
 - **Nach Updates suchen** und **Zustand neu laden**.
 - **Updates automatisch einspielen (empfohlen)** und **Vorabversionen erhalten (zum Testen)**.
-- **Update-Schlüssel**: nur, wenn eure App ihre Updates damit bekommt. Hier steht, auf welche Zeichen er endet; mit **Ändern** trägst du einen neuen ein. Gespeichert wird er erst, wenn der Update-Server ihn annimmt. Fehlt er oder ist er gesperrt, läuft die App weiter, bekommt aber keine neuen Versionen. Er ist geheim: Gib ihn nicht weiter.
+- **Update-Schlüssel**: nur, wenn eure App ihre Updates damit bekommt. Hier steht, auf welche Zeichen er endet; mit **Ändern** trägst du einen neuen ein. Gespeichert wird er erst, wenn der Update-Server ihn annimmt. Fehlt er oder ist er gesperrt, läuft die App weiter, bekommt aber keine neuen Versionen. Er ist geheim: Gib ihn nicht weiter. Fragt eure App nach einem Update zum ersten Mal danach, trag den Schlüssel ein, den ihr von den Betreuern der App bekommt. Name, Farben, Logo und alle Daten bleiben dabei, wie sie sind.
 - **Auf eine ältere Version zurück**: zum Aufklappen, wenn es frühere Versionen gibt.
 - **Update-Paket hochladen**: zum Aufklappen, wenn du ein Update als Datei einspielen willst.
 - **Statusmeldungen an die Betreuer der App senden**: nur, wenn eure App Statusmeldungen vorsieht.

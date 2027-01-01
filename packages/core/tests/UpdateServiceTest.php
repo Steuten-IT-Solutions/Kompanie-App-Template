@@ -254,6 +254,27 @@ final class UpdateServiceTest extends TestCase
         $this->assertSame('1.0.0.3', $s->status()['latest']);
     }
 
+    public function testListOfTheFormerSourceNoLongerCounts(): void
+    {
+        // Umstieg (ADR 0014): Gemerkt ist noch die Liste der Kompanie, mit höherer laufender Nummer.
+        $this->publish(['1.0.0.1', '1.0.0.2'], ['1.0.0.2']);
+        $this->cockpit = ['allowed' => ['1.0.0.1', '1.0.0.2']];
+        $this->settings->set('update_state', ['checked_at' => 1, 'error' => 'alt', 'list' => ['type' => 'updates', 'kompanie' => 'org/alt', 'serial' => 9999999999, 'versions' => [['version' => '1.0.0.9']], 'channels' => ['stable' => '1.0.0.9']]]);
+        $s = $this->service('1.0.0.1');
+        $this->assertSame([[], false, ''], [$s->status()['versions'], $s->status()['available'], $s->status()['error']]);
+        $s->setKey('KA-ABCDE-12345');
+        $this->assertSame(['', '1.0.0.2'], [$s->status()['error'], $s->status()['latest']]);
+    }
+
+    public function testPackageKnowsTheKompanieUntilTheKeyIsSet(): void
+    {
+        $config = ['updateKey' => true, 'kompanie' => 'org/kern', 'from' => 'org/kunde'];
+        $this->assertSame('org/kunde', UpdateKey::kompanie($this->settings, $config));
+        $this->assertTrue(UpdateKey::identified($this->settings, $config));
+        $this->settings->set(UpdateKey::ACCESS, ['kompanie' => 'org/neu']);
+        $this->assertSame('org/neu', UpdateKey::kompanie($this->settings, $config));
+    }
+
     public function testKeyNeverLeavesUpdateServer(): void
     {
         $this->publish(['1.0.0.1', '1.0.0.2'], ['1.0.0.2']); // Paket liegt woanders

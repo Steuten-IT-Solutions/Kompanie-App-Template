@@ -41,6 +41,10 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   oder Umfragen. Auch das Wort „Dienstgrad“ lässt sich ändern, z. B. in „Rang“. Der Name gilt überall in der App, auch in
   Benachrichtigungen und Mails. Für weitere Sprachen trägst du ihn unter [Einstellungen →
   Sprachen](app:einstellungen/sprachen) ein.
+- **Updates mit Update-Schlüssel**: Nach und nach holen die eigenständigen Apps neue Versionen mit einem Schlüssel, den jede
+  Kompanie von den Betreuern der App bekommt. Ist eure App so weit, weist sie darauf hin, und ein Admin trägt ihn einmal unter
+  [Einstellungen → Zustand und Updates](app:einstellungen/zustand) ein. Aussehen und Daten bleiben, wie sie sind. Ohne Schlüssel
+  läuft die App weiter, bekommt aber keine neuen Versionen.
 
 ### Behoben
 

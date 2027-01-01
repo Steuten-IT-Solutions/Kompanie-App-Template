@@ -235,4 +235,7 @@ jobs:
           WARTUNG: ${{ vars.KOMPANIE_WARTUNG }}
           # Gebuchtes Angebot je Kompanie (scripts/angebot.php)
           ANGEBOT: ${{ vars.KOMPANIE_ANGEBOT }}
+          # Kompanien, die ihre Umstiegsversion auf das gemeinsame Paket bekommen (scripts/umstieg.sh, ADR 0014)
+          UMSTIEG: ${{ vars.KOMPANIE_UMSTIEG }}
+          CORE_REPO: ${{ github.repository }}
         run: core/scripts/publish-release.sh
