@@ -34,7 +34,8 @@ ok "Fehler im Aufbau brechen ab (fehlendes oder ungültiges Datum, Leerzeichen i
   && [ -z "$(WARTUNG="$LIST" php scripts/wartung.php --until=Org/kompanie-d)" ] && ok "--until gibt das Datum aus" || fail "--until"
 WARTUNG="$LIST" php scripts/wartung.php --check 2> /dev/null && ok "--check" || fail "--check"
 
-[ "$(ONLY=Org/kompanie-a WARTUNG="$LIST" scripts/kompanien.sh 2> /dev/null)" = Org/kompanie-a ] \
-  && [ -z "$(ONLY=Org/kompanie-d WARTUNG="$LIST" scripts/kompanien.sh 2> /dev/null)" ] && ok "kompanien.sh mit ONLY beachtet die Wartung" || fail "kompanien.sh ONLY"
+# ohne --today: nur mit unbefristeter Wartung unabhängig vom heutigen Datum
+[ "$(ONLY=Org/kompanie-b WARTUNG="$LIST" scripts/kompanien.sh 2> /dev/null)" = Org/kompanie-b ] \
+  && [ -z "$(ONLY=Org/kompanie-c WARTUNG="$LIST" scripts/kompanien.sh 2> /dev/null)" ] && ok "kompanien.sh mit ONLY beachtet die Wartung" || fail "kompanien.sh ONLY"
 
 echo "$pass Tests bestanden"
