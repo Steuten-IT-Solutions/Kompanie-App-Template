@@ -69,7 +69,16 @@ final class BrandingService
      */
     public function withPackage(): array
     {
-        $data = $this->app->config->package()->toArray();
+        return self::complete($this->own(), $this->app->config->package()->toArray());
+    }
+
+    /**
+     * @param array<string, mixed> $own wie own()
+     * @param array<string, mixed> $data kompanie.json der Kompanie
+     * @return array<string, mixed>
+     */
+    public static function complete(array $own, array $data): array
+    {
         $out = [];
         foreach (['name' => 'name', 'shortName' => 'short_name', 'description' => 'description', 'greeting' => 'greeting', 'guestWelcome' => 'guest_welcome', 'font' => 'font'] as $from => $to) {
             $out[$to] = $data[$from] ?? null;
@@ -80,7 +89,6 @@ final class BrandingService
         foreach (is_array($data['translations'] ?? null) ? $data['translations'] : [] as $locale => $texts) {
             $out['translations'][$locale] = ['greeting' => $texts['greeting'] ?? null, 'guest_welcome' => $texts['guestWelcome'] ?? null];
         }
-        $own = $this->own();
         $translations = array_replace_recursive($out['translations'] ?? [], $own['translations'] ?? []);
         return self::valid(['translations' => $translations] + $own + $out);
     }

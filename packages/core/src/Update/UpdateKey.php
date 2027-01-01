@@ -49,14 +49,18 @@ final class UpdateKey
 
     /**
      * Kennung der Kompanie für Status- und Fehlermeldungen. Beim gemeinsamen Paket nennt sie das Cockpit zum Schlüssel;
-     * leer, solange keiner eingetragen ist.
+     * leer, solange keiner eingetragen ist. Die Umstiegsversion (ADR 0014) kennt bis dahin die bisherige („from“).
      *
      * @param array<string, mixed> $config
      */
     public static function kompanie(Settings $settings, array $config): string
     {
-        $from = self::needed($config) ? $settings->get(self::ACCESS) : $config;
-        return is_array($from) && is_string($from['kompanie'] ?? null) ? $from['kompanie'] : '';
+        $access = self::needed($config) ? $settings->get(self::ACCESS) : $config;
+        $kompanie = is_array($access) ? ($access['kompanie'] ?? '') : '';
+        if ($kompanie === '' && self::needed($config)) {
+            $kompanie = $config['from'] ?? '';
+        }
+        return is_string($kompanie) ? $kompanie : '';
     }
 
     /** Weiß die App, zu welcher Kompanie sie gehört? Pakete aus Kompanie-Repos immer. */
@@ -71,10 +75,11 @@ final class UpdateKey
         return is_string($key) ? $key : '';
     }
 
-    /** Gebuchtes Angebot laut Cockpit, null = keine Angabe */
+    /** Gebuchtes Angebot laut Cockpit, null = keine Angabe; vor der ersten Antwort das aus der Umstiegsversion */
     public function offer(): mixed
     {
-        return $this->access()['offer'] ?? null;
+        $access = $this->access();
+        return ($access['kompanie'] ?? '') === '' ? ($this->config['offer'] ?? null) : ($access['offer'] ?? null);
     }
 
     /** @return array{set: bool, hint: string, name: string, error: string} für Admins; nie der ganze Schlüssel */

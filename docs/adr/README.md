@@ -21,6 +21,7 @@ das alte still zu übergehen.
 | [0011](0011-aussehen-in-der-installation.md) | Das Aussehen steht in der Installation | angenommen | `packages/core/tests/BrandingTest.php`, `packages/core/tests/ThemeTest.php` |
 | [0012](0012-gemeinsames-paket.md) | Ein gemeinsames Paket ohne Angaben einer Kompanie | angenommen | `packages/core/tests/NeutralPackageTest.php`, `scripts/e2e-neutral.sh` |
 | [0013](0013-updates-mit-schluessel.md) | Updates des gemeinsamen Pakets nur mit dem Schlüssel der Kompanie | angenommen | `packages/core/tests/UpdateServiceTest.php`, `tests/cockpit/run-tests.sh` |
+| [0014](0014-umstiegsversion.md) | Kompanien mit eigenem Paket steigen über eine Umstiegsversion um | angenommen | `tests/cockpit/run-tests.sh`, `tests/release/run-tests.sh` |
 
 ## Ein neues ADR anlegen
 

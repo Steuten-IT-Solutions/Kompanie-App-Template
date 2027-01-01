@@ -368,7 +368,9 @@ final class App
         try {
             $notice = $this->updates()->takeInstalledNotice();
             if ($notice !== null) {
-                $this->pushTriggers()->updateInstalled($notice['version'], $notice['from'], $notice['withdrawn']);
+                // Nach dem Umstieg auf das gemeinsame Paket (ADR 0014) fehlt der Update-Schlüssel noch.
+                $keyMissing = ($this->updates()->status()['key']['set'] ?? true) === false;
+                $this->pushTriggers()->updateInstalled($notice['version'], $notice['from'], $notice['withdrawn'], $keyMissing);
             }
         } catch (\Throwable $e) {
             error_log('Kompanie-App: Benachrichtigung zum eingespielten Update nicht eingereiht: ' . $e->getMessage());

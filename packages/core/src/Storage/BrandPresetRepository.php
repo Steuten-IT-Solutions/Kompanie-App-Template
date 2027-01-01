@@ -97,6 +97,25 @@ final class BrandPresetRepository
         });
     }
 
+    /**
+     * Angaben einer Variante ergänzen; ihre Bilder nur, wenn welche angegeben sind.
+     *
+     * @param array<string, mixed> $data
+     * @param array<string, string>|null $images Name => PNG
+     */
+    public function complete(int $id, array $data, ?array $images): void
+    {
+        $this->db->transaction(function () use ($id, $data, $images): void {
+            $this->db->update('brand_presets', ['data' => self::json($data)], ['id' => $id]);
+            if ($images !== null) {
+                $this->db->execute('DELETE FROM {brand_preset_images} WHERE preset_id = ?', [$id]);
+                foreach ($images as $name => $png) {
+                    $this->db->insert('brand_preset_images', ['preset_id' => $id, 'name' => $name, 'data' => base64_encode($png)]);
+                }
+            }
+        });
+    }
+
     private function copyImages(int $id): void
     {
         $this->db->execute('DELETE FROM {brand_preset_images} WHERE preset_id = ?', [$id]);

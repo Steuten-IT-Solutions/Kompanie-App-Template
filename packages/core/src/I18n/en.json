@@ -5541,6 +5541,7 @@
   "Updates: neue Version verfügbar oder installiert": "Updates: new version available or installed",
   "App aktualisiert": "App updated",
   "Version {version} wurde automatisch installiert.": "Version {version} was installed automatically.",
+  "Version {version} wurde automatisch installiert. Für weitere Updates bitte den Update-Schlüssel eintragen.": "Version {version} was installed automatically. Please enter the update key to get further updates.",
   "Version {from} wurde zurückgezogen. Die App hat sie automatisch durch Version {version} ersetzt.": "Version {from} was withdrawn. The app replaced it automatically with version {version}.",
   "Neue Version der App": "New version of the app",
   "Die neue Hauptversion {version} steht bereit. Sie wird nur von Hand eingespielt.": "The new major version {version} is ready. It is only installed by hand.",

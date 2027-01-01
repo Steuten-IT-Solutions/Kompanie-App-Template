@@ -13,6 +13,8 @@ test('Kennung: eigenes Logo vor dem aus dem Paket, Testsystem eigens', () => {
   assert.equal(iconVersion('paket', 'https://example.org/app/marke/logo?v=abc', false), 'abc');
   assert.equal(iconVersion('paket', 'https://example.org/app/index.php?r=/marke/logo&v=abc', false), 'abc');
   assert.equal(iconVersion('paket', 'https://example.org/app/marke/logo?v=abc', true), 'abc-test');
+  // Umstieg auf das gemeinsame Paket: dasselbe Symbol, nur jetzt in der Installation
+  assert.equal(iconVersion('neutral', 'https://example.org/app/marke/logo?v=0123456789ab0000', false), '0123456789ab');
 });
 
 test('erster Start merkt sich das Symbol, ein neues meldet sich bis zum Wegtippen', () => {

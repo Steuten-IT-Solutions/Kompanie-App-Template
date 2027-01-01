@@ -361,16 +361,18 @@ final class PushTriggers
      * Die App hat selbst ein Update eingespielt (App::upgrade, UpdateService::takeInstalledNotice): an alle, die
      * Updates einspielen dürfen. Öffnet „Was ist neu“, beim Ersatz einer zurückgezogenen Version „Zustand und Updates“.
      */
-    public function updateInstalled(string $version, string $from, bool $withdrawn): int
+    public function updateInstalled(string $version, string $from, bool $withdrawn, bool $keyMissing = false): int
     {
         return $this->perLanguage(fn (?\Closure $only): int => $this->push->notifyAudience(
             PushService::TYPE_UPDATES,
             PushService::message(
                 I18n::t('App aktualisiert'),
-                $withdrawn
-                    ? I18n::t('Version {from} wurde zurückgezogen. Die App hat sie automatisch durch Version {version} ersetzt.', ['from' => $from, 'version' => $version])
-                    : I18n::t('Version {version} wurde automatisch installiert.', ['version' => $version]),
-                $withdrawn ? 'einstellungen/zustand' : 'einstellungen/neuerungen',
+                match (true) {
+                    $keyMissing => I18n::t('Version {version} wurde automatisch installiert. Für weitere Updates bitte den Update-Schlüssel eintragen.', ['version' => $version]),
+                    $withdrawn => I18n::t('Version {from} wurde zurückgezogen. Die App hat sie automatisch durch Version {version} ersetzt.', ['from' => $from, 'version' => $version]),
+                    default => I18n::t('Version {version} wurde automatisch installiert.', ['version' => $version]),
+                },
+                $withdrawn || $keyMissing ? 'einstellungen/zustand' : 'einstellungen/neuerungen',
                 'update-' . $version,
             ),
             $only ?? static fn (int $uid): bool => true,

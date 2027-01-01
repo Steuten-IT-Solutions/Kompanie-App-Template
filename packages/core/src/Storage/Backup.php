@@ -67,6 +67,8 @@ final class Backup
         'maintenance_contract',
         // Update-Schlüssel und was das Cockpit dazu sagt (UpdateKey): gilt für diese Installation.
         'update_key', 'update_access',
+        // Zuletzt gelaufene Version des gemeinsamen Pakets (PackageLook::VERSION_SETTING).
+        'look_version',
         // Zustand der Sicherungen in Google Drive (BackupUploadService::STATE_SETTING): letzter Lauf, Fehler.
         'backup_drive_state',
         // Sicherungen auf dem eigenen Server (ServerBackupService): Schalter und Zustand gehören zu diesem Server. Eine

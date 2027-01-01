@@ -298,6 +298,26 @@ Schlüssel legt man dort unter *ERP → Update-Schlüssel* an. Bis eine Kompanie
 - „Kernversion freigeben“ gibt auch das gemeinsame Paket frei. Unter *Versionen steuern* steht `gemeinsam` als Repo dafür.
 - Fehlt dem Cockpit das Paket einer schon verteilten Version, bricht der Lauf ab: das Paket auf dem Server aus der Sicherung holen.
 
+## Umstieg einer Kompanie auf das gemeinsame Paket
+
+Die Umstiegsversion ([ADR 0014](adr/0014-umstiegsversion.md)) kommt über die alte Liste der Kompanie, übernimmt ihr Aussehen in die
+Installation und holt danach alles vom Cockpit. Reihenfolge:
+
+1. Im Cockpit einen Update-Schlüssel für die Kompanie anlegen (Kennung: ihr Repo, wie bisher).
+2. Ihr Repo in die **Variable `KOMPANIE_UMSTIEG`** eintragen (am selben Ort wie `KOMPANIE_WARTUNG`, ein Name je Zeile). Der nächste
+   Abgleich baut die Umstiegsversion, immer zuerst als `early`. Nennt `kompanie.json` etwas, das das gemeinsame Paket nicht
+   kennt, bricht der Lauf ab und sagt, was.
+3. Auf einer Installation mit **Vorabversionen erhalten** testen, dann freigeben: mit dem nächsten Release oder über
+   *Versionen steuern* (`promote`).
+4. Ein Admin trägt den Schlüssel in der App ein: *Einstellungen → Zustand und Updates*. Bis dahin gibt es keine neuen Versionen;
+   die App weist darauf hin.
+5. Erst wenn im gemeinsamen Paket eine freigegebene Version steht, bekommen Apps ohne Vorabversionen dort etwas Neues.
+6. Laufen alle Installationen der Kompanie mit Schlüssel, ihre Zeile aus `KOMPANIE_WARTUNG` nehmen: Die alte Liste bleibt dann
+   stehen. Repo, Releases und `gh-pages` bleiben, damit auch sehr alte Installationen noch umsteigen.
+
+Die Zeile aus `KOMPANIE_UMSTIEG` nehmen, bevor jemand umgestiegen ist, macht den Schritt rückgängig: Der nächste Abgleich baut
+wieder ein eigenes Paket. Apps, die schon umgestiegen sind, holt es nicht zurück.
+
 ## Zurückziehen
 
 Im Kern-Repo *Actions → Versionen steuern → Run workflow*: Kompanie-Repo (oder `gemeinsam`), Aktion `withdraw`, Version.

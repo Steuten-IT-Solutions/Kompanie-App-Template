@@ -8,6 +8,7 @@ use KompanieApp\Core\Domain\BrandingService;
 use KompanieApp\Core\Domain\LanguageService;
 use KompanieApp\Core\Domain\LogoImage;
 use KompanieApp\Core\I18n\I18n;
+use KompanieApp\Core\Storage\BrandPresetRepository;
 
 /**
  * Umzug vom Paket einer Kompanie ins gemeinsame Paket (ADR 0012): Name, Farben, Logo und Basissprache stehen bisher zum Teil
@@ -16,6 +17,17 @@ use KompanieApp\Core\I18n\I18n;
  */
 final class PackageLook
 {
+    /**
+     * Nur in der Umstiegsversion (ADR 0014): {kompanie: kompanie.json, iconVersion}. Sie ist schon das gemeinsame Paket,
+     * gebaut aber noch mit Logo und Symbolen der Kompanie. Unter src/, weil ältere Versionen beim Update nur die
+     * Einträge aus StandaloneUpdateTarget::PROGRAM tauschen.
+     */
+    public const LOOK_FILE = 'src/lib/look.json';
+    /** Zuletzt gelaufene Version des gemeinsamen Pakets */
+    public const VERSION_SETTING = 'look_version';
+    /** Kennzeichnet Bilder, die unverändert aus dem Paket kommen: danach ist das App-Symbol dasselbe (iconHint.ts) */
+    private const SAME_ICON = '0000';
+
     public function __construct(private readonly Kernel $kernel)
     {
     }
@@ -63,6 +75,75 @@ final class PackageLook
         foreach ($settings as $name => $value) {
             $app->settings->set($name, $value);
         }
+    }
+
+    /**
+     * Umstiegsversion: Beim ersten Start nach dem Paket der Kompanie (auch nach dem Zurückrollen dorthin) ergänzen, was in
+     * der Installation noch nicht steht. Läuft danach nicht mehr, damit ein Admin alles ändern kann. Klappt es nicht,
+     * versucht es der nächste Aufruf noch einmal.
+     *
+     * @param string $before Version, die zuletzt lief; leer bei einer neuen Installation
+     */
+    public function takeOver(string $before): void
+    {
+        $app = $this->kernel->app();
+        if (!$app->config->neutral()) {
+            return;
+        }
+        $version = $this->kernel->version();
+        $last = $app->settings->get(self::VERSION_SETTING);
+        if ($last === $version) {
+            return;
+        }
+        try {
+            $look = json_decode((string) @file_get_contents($this->kernel->root . '/' . self::LOOK_FILE), true);
+            if (is_array($look) && is_array($look['kompanie'] ?? null) && ($last === null || $last !== $before)) {
+                $this->kernel->db()->transaction(fn () => $this->fill($look['kompanie'], $look['iconVersion'] ?? null));
+            }
+            $app->settings->set(self::VERSION_SETTING, $version);
+        } catch (\Throwable $e) {
+            error_log('Kompanie-App: Aussehen aus dem Paket nicht übernommen: ' . $e->getMessage());
+        }
+    }
+
+    /** @param array<string, mixed> $kompanie kompanie.json der Kompanie */
+    private function fill(array $kompanie, mixed $iconVersion): void
+    {
+        $app = $this->kernel->app();
+        $images = $this->packageImages();
+        $token = is_string($iconVersion) && preg_match('/^[0-9a-f]{12}$/D', $iconVersion) === 1 ? $iconVersion . self::SAME_ICON : bin2hex(random_bytes(8));
+        $complete = static function (array $own) use ($kompanie, $images, $token): array {
+            $own = BrandingService::complete($own, $kompanie);
+            return isset($own['images']) || $images === null ? $own : $own + ['images' => $token];
+        };
+        $own = $app->branding()->own();
+        if (!isset($own['images']) && $images !== null) {
+            $app->branding()->repository()->replace($images, $app->time()->nowUtc());
+        }
+        $app->settings->set(BrandingService::SETTING, $complete($own));
+        if ($app->settings->get(LanguageService::BASE_SETTING) === null && I18n::isLocale($kompanie['language'] ?? null)) {
+            $app->settings->set(LanguageService::BASE_SETTING, $kompanie['language']);
+        }
+        // Auch die Varianten merken sich nur, was vom Paket abweicht.
+        $presets = new BrandPresetRepository($this->kernel->db());
+        foreach ($presets->all() as $preset) {
+            $data = BrandingService::valid($preset['data']);
+            $presets->complete($preset['id'], $complete($data), isset($data['images']) ? null : $images);
+        }
+    }
+
+    /** @return array<string, string>|null alle Bilder aus dem Paket; null, wenn eines fehlt (nur zusammen passen sie) */
+    private function packageImages(): ?array
+    {
+        $images = [];
+        foreach (array_keys(BrandingService::IMAGES) as $name) {
+            $bytes = $this->fromPackage($name);
+            if ($bytes === null) {
+                return null;
+            }
+            $images[$name] = $bytes;
+        }
+        return $images;
     }
 
     /** @return array<string, string>|null Name => PNG; null, wenn eines fehlt oder kein PNG ist */
