@@ -34,9 +34,14 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
   Reihenfolge änderst du durch Ziehen am Griff links, und mit dem kleinen + fügst du einen Block an einer beliebigen Stelle
   ein. Die Einstellungen des Countdowns sind in Rubriken geordnet, die Vorschau steht am Computer daneben und am Handy
   darüber.
+- **Neue Seite über eine Karte mit Plus anlegen**: Unter [Verwaltung → Einrichtungen → Seiten](app:verwaltung/seiten) steht
+  das leere Formular nicht mehr dauernd unter der Liste und auch nicht mehr unter einer Seite, die du gerade bearbeitest. Die
+  Karte *Neue Seite* am Ende der Liste öffnet es.
 
 ### Behoben
 
+- **Abstand zum Rand beim Bearbeiten**: Beim Bearbeiten von Seiten, Sponsoren, Titeln, Dienstgraden, Ämtergruppen und
+  Kompanien klebten Felder und Knöpfe am Rand der Karte.
 - **Countdown-Vorschau bei ganztägigen Terminen ohne falsche Uhrzeit**: Zählte ein Countdown bis zu einem ganztägigen
   Termin, zeigte die Vorschau beim Bearbeiten „02:00 Uhr“ (im Winter „01:00 Uhr“). Die fertige Seite war nicht betroffen.
 - **Testsystem: verständlicher Hinweis zu Benachrichtigungen**: Unter [Einstellungen → Zustand und

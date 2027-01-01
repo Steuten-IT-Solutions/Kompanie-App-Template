@@ -598,3 +598,46 @@ section.settings-section > .gallery-upload-list:last-child {
 .website-page-actions > :not(.toggle) {
   margin-left: auto;
 }
+
+/* Einrichtungen → Seiten: Karte mit Plus am Ende der Liste, öffnet das Formular für eine neue Seite */
+.page-add {
+  display: flex;
+  align-self: stretch;
+}
+.page-add > button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 72px;
+  padding: 12px 16px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.page-add > button > span {
+  font-size: 1.7rem;
+  line-height: 1;
+}
+.page-add > button:hover {
+  border-color: var(--accent);
+  background: var(--card);
+}
+/* Unter der Kopfleiste halten, wenn das Formular ins Bild rückt */
+.page-new {
+  scroll-margin-top: 100px;
+}
+/* Beim Bearbeiten nie in einer schmalen Spalte, auch wenn gerade kein Griff zu sehen ist */
+.card-list.page-admin-list:has(> .card > .form) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  max-width: 960px;
+  margin-inline: auto;
+}

@@ -1,4 +1,4 @@
-import { Suspense, useState, type FormEvent } from 'react';
+import { Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, config, type PageAudience, type PageDetail, type PageInput, type PageSummary } from '../api';
 import { useDragSort, useSaveQueue } from '../dragSort';
 import { formatShortTime } from '../format';
@@ -216,14 +216,19 @@ function PageEditor({ id, onDone, onToast }: { id: number; onDone: (saved: boole
 
 /**
  * Verwaltung → Einrichtungen → Seiten (Issue #287): eigene Seiten anlegen, bearbeiten (Titel, für wen, Inhalt aus Blöcken),
- * als Entwurf oder gleich
- * veröffentlicht, Reihenfolge per Griff, löschen.
+ * als Entwurf oder gleich veröffentlicht, Reihenfolge per Griff, löschen. Das Formular für eine neue Seite öffnet erst die
+ * Karte mit dem Plus am Ende der Liste; beim Bearbeiten ist beides ausgeblendet (ein angefangener Text bleibt erhalten).
  */
 export function PageAdmin({ onToast }: { onToast: (msg: string) => void }) {
   const { data, error, loading, reload, setData } = useAsync(sources.pages.load, sources.pages.deps, sources.pages.key);
   const [draft, setDraft] = useState<Draft>(empty);
-  const [newKey, setNewKey] = useState(0);
+  const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
+  const newForm = useRef<HTMLLIElement>(null);
+  // Die Karte mit dem Plus steht unten: Das Formular gleich ganz ins Bild holen, nicht nur sein erstes Feld.
+  useEffect(() => {
+    if (creating) newForm.current?.scrollIntoView({ block: 'start' });
+  }, [creating]);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -245,9 +250,14 @@ export function PageAdmin({ onToast }: { onToast: (msg: string) => void }) {
 
   async function add(asDraft: boolean) {
     if (await run(() => api.createPage({ ...inputOf(draft), draft: asDraft }), asDraft ? t('Entwurf angelegt') : t('Seite angelegt'))) {
-      setDraft(empty());
-      setNewKey((k) => k + 1);
+      closeNew();
     }
+  }
+
+  function closeNew() {
+    setDraft(empty());
+    setFormError(null);
+    setCreating(false);
   }
 
   const saveOrder = useSaveQueue();
@@ -270,86 +280,108 @@ export function PageAdmin({ onToast }: { onToast: (msg: string) => void }) {
   if (error || !data)
     return <ErrorBox message={error ?? t('Die {section} konnten nicht geladen werden.', { section: sec.pages })} onRetry={reload} />;
   const list = data;
+  const showNew = creating && editing === null;
+  const errorNote = formError && (
+    <p className="form-error" role="alert">
+      {formError}
+    </p>
+  );
 
   return (
     <div>
       <TranslationsHint />
-      {formError && (
-        <p className="form-error" role="alert">
-          {formError}
-        </p>
-      )}
-      {list.length === 0 ? (
-        <Empty>{t('Noch keine {section}.', { section: sec.pages })}</Empty>
-      ) : (
-        <ul className="card-list page-admin-list">
-          {list.map((p, i) =>
-            editing === p.id ? (
-              <li key={p.id} {...sort.itemProps(i, 'card')}>
-                <PageEditor
-                  id={p.id}
-                  onToast={onToast}
-                  onDone={(saved) => {
-                    setEditing(null);
-                    if (saved) reload();
-                  }}
-                />
-              </li>
-            ) : (
-              <li key={p.id} {...sort.itemProps(i, 'card row')}>
-                {list.length > 1 && sort.handle(i, p.title)}
-                <div className="row-main">
-                  <div className="row-title">
-                    {p.title} <PageBadges page={p} />
-                  </div>
-                  {p.updated_at && (
-                    <div className="row-sub">
-                      {p.updated_by_name
-                        ? t('Zuletzt geändert {time} von {name}', { time: formatShortTime(p.updated_at), name: p.updated_by_name })
-                        : t('Zuletzt geändert {time}', { time: formatShortTime(p.updated_at) })}
-                    </div>
-                  )}
-                  <div className="row-actions">
-                    <IconButton icon="edit" label={t('Bearbeiten')} disabled={busy} onClick={() => setEditing(p.id)} />
-                    <IconButton
-                      icon="delete"
-                      label={t('Löschen')}
-                      variant="danger"
-                      disabled={busy}
-                      onClick={async () =>
-                        (await confirmAsk(t('Seite „{title}“ samt ihren Bildern löschen?', { title: p.title }))) &&
-                        run(() => api.deletePage(p.id), t('Gelöscht'))
-                      }
-                    />
-                  </div>
+      {!showNew && errorNote}
+      {list.length === 0 && !showNew && <Empty>{t('Noch keine {section}.', { section: sec.pages })}</Empty>}
+      <ul className="card-list page-admin-list">
+        {list.map((p, i) =>
+          editing === p.id ? (
+            <li key={p.id} {...sort.itemProps(i, 'card')}>
+              <PageEditor
+                id={p.id}
+                onToast={onToast}
+                onDone={(saved) => {
+                  setEditing(null);
+                  if (saved) reload();
+                }}
+              />
+            </li>
+          ) : (
+            <li key={p.id} {...sort.itemProps(i, 'card row')}>
+              {list.length > 1 && sort.handle(i, p.title)}
+              <div className="row-main">
+                <div className="row-title">
+                  {p.title} <PageBadges page={p} />
                 </div>
-              </li>
-            ),
-          )}
-        </ul>
-      )}
-
-      <form
-        className="form card"
-        onSubmit={(e: FormEvent) => {
-          e.preventDefault();
-          void add(false);
-        }}
-      >
-        <h3>{t('Neue Seite')}</h3>
-        <PageFields key={newKey} draft={draft} onChange={setDraft} idPrefix="page-new" />
-        <button className="btn btn-block" type="submit" disabled={busy}>
-          {t('Anlegen')}
-        </button>
-        <button
-          className="btn btn-block btn-secondary"
-          type="button"
-          disabled={busy || draft.title.trim() === ''}
-          onClick={() => void add(true)}
-        >
-          {t('Als Entwurf anlegen')}
-        </button>
-      </form>
+                {p.updated_at && (
+                  <div className="row-sub">
+                    {p.updated_by_name
+                      ? t('Zuletzt geändert {time} von {name}', { time: formatShortTime(p.updated_at), name: p.updated_by_name })
+                      : t('Zuletzt geändert {time}', { time: formatShortTime(p.updated_at) })}
+                  </div>
+                )}
+                <div className="row-actions">
+                  <IconButton icon="edit" label={t('Bearbeiten')} disabled={busy} onClick={() => setEditing(p.id)} />
+                  <IconButton
+                    icon="delete"
+                    label={t('Löschen')}
+                    variant="danger"
+                    disabled={busy}
+                    onClick={async () =>
+                      (await confirmAsk(t('Seite „{title}“ samt ihren Bildern löschen?', { title: p.title }))) &&
+                      run(() => api.deletePage(p.id), t('Gelöscht'))
+                    }
+                  />
+                </div>
+              </div>
+            </li>
+          ),
+        )}
+        {showNew && (
+          <li className="card page-new" ref={newForm}>
+            <form
+              className="form"
+              onSubmit={(e: FormEvent) => {
+                e.preventDefault();
+                void add(false);
+              }}
+            >
+              <h3>{t('Neue Seite')}</h3>
+              <PageFields draft={draft} onChange={setDraft} idPrefix="page-new" autoFocus />
+              {errorNote}
+              <div className="button-row">
+                <button className="btn" type="submit" disabled={busy}>
+                  {t('Anlegen')}
+                </button>
+                <button
+                  className="btn btn-secondary"
+                  type="button"
+                  disabled={busy || draft.title.trim() === ''}
+                  onClick={() => void add(true)}
+                >
+                  {t('Als Entwurf anlegen')}
+                </button>
+                <button className="btn btn-secondary" type="button" disabled={busy} onClick={closeNew}>
+                  {t('Abbrechen')}
+                </button>
+              </div>
+            </form>
+          </li>
+        )}
+        {!creating && editing === null && (
+          <li className="page-add">
+            <button
+              type="button"
+              onClick={() => {
+                setFormError(null);
+                setCreating(true);
+              }}
+            >
+              <span aria-hidden="true">+</span>
+              {t('Neue Seite')}
+            </button>
+          </li>
+        )}
+      </ul>
     </div>
   );
 }

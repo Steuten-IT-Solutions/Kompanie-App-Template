@@ -10,15 +10,15 @@ Tap **Admin** at the bottom, then **Setup** and the **{bereich.pages}** button. 
 - All pages in their order with the title, with notes such as **members only**, **Draft**, **Draft not published yet** or **website only**, and below it when and by whom they were last changed.
 - On the left the **handle** (six dots) for moving.
 - On each page the round **Edit** (pencil) and **Delete** (bin) icons.
-- At the bottom the **New page** form with **Title**, **For whom?**, the **Content** made of blocks, **Create** and **Create as draft**.
+- At the end of the list the **New page** card with a plus. It is hidden while you are editing a page.
 
 ## Step by step
 ### Create a page
-1. Under **New page**, enter the **Title**.
+1. At the end of the list, tap the **New page** card and enter the **Title**.
 2. Under **For whom?**, choose **Members only** or **Everyone, even without logging in**.
 3. Under **Content**, write the text in the first block. With the buttons above the field you format it (e.g. **Bold**, **Bulleted list**, **Link**, **Insert table**). With **Insert image** you insert a picture.
 4. You add more blocks with **+ Insert block** (at the end) or the small **+** above a block, see below.
-5. Tap **Create**. The page is then at the very bottom of the list and appears as its own item in the navigation. With **Create as draft**, only you see it for now, see below.
+5. Tap **Create**. The page is then at the very bottom of the list and appears as its own item in the navigation. With **Create as draft**, only you see it for now, see below. **Cancel** closes the form without creating anything.
 
 ### Edit a page
 1. Tap **Edit** on the page.
@@ -29,7 +29,7 @@ If someone else saved the page while you were editing it, the app doesn’t save
 
 ### Write and publish a draft
 Only people who manage {bereich.pages} see a draft. So you can write at your own pace and look at the result first.
-- **New page**: tap **Create as draft**. The page is in the list with the note **Draft** and is missing from the navigation.
+- **New page**: in the form, tap **Create as draft**. The page is in the list with the note **Draft** and is missing from the navigation.
 - **Existing page**: while editing, tap **Save as draft**. Everyone else still sees the published version. The list shows **Draft not published yet**.
 - **View**: open the page in the app. If there is a draft besides the published version, switch at the top with **View draft** and **View published version**.
 - **Publish**: tap **Edit** and then **Publish**. From then on the draft’s title, **For whom?** and content apply to everyone.

@@ -1,20 +1,29 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { askOk } from '../ask';
 import { test, ADMIN_PASSWORD, adminMenu, login, insertBlock, onlyMembers, shot, PNG } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
+
+/** Karte mit dem Plus am Ende der Liste antippen; gibt das Formular „Neue Seite“ zurück. */
+async function newPage(page: Page) {
+  await page.locator('.page-admin-list').getByRole('button', { name: 'Neue Seite' }).click();
+  return page.locator('form', { has: page.getByRole('heading', { name: 'Neue Seite' }) });
+}
 
 test('Eigene Seiten (Issue #287): anlegen öffentlich und nur für Mitglieder, je Seite ein Punkt der Navigation, Gast sieht nur die öffentliche, löschen', async ({
   page,
 }) => {
   await login(page, 'admin', ADMIN_PASSWORD);
   await adminMenu(page, 'Seiten');
-  const form = page.locator('form', { has: page.getByRole('heading', { name: 'Neue Seite' }) });
+  const form = await newPage(page);
   await form.getByLabel('Titel').fill('Anfahrt');
   await form.getByLabel('Für wen?').selectOption({ label: 'Alle, auch ohne Anmeldung' });
   await form.getByRole('textbox', { name: 'Text', exact: true }).fill('Über die Brücke und dann links.');
   await form.getByRole('button', { name: 'Anlegen', exact: true }).click();
   await expect(page.locator('.toast')).toHaveText('Seite angelegt');
+  // Danach ist das Formular wieder zu, die Karte mit dem Plus öffnet ein leeres
+  await expect(form).toHaveCount(0);
+  await newPage(page);
   await form.getByLabel('Titel').fill('Uniform');
   await expect(form.getByLabel('Für wen?')).toHaveValue('members');
   await form.getByRole('textbox', { name: 'Text', exact: true }).fill('Nur intern.');
@@ -28,6 +37,10 @@ test('Eigene Seiten (Issue #287): anlegen öffentlich und nur für Mitglieder, j
   // Bearbeiten: Titel ändern
   await row('Anfahrt').getByRole('button', { name: 'Bearbeiten' }).click();
   const edit = page.locator('.page-admin-list form');
+  // Beim Bearbeiten steht weder ein zweites Formular noch die Karte „Neue Seite“ darunter, und die Felder haben Abstand zum Rand
+  await expect(page.locator('form', { has: page.getByLabel('Für wen?') })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Neue Seite' })).toHaveCount(0);
+  await expect(edit).toHaveCSS('padding-left', '16px');
   await expect(edit.getByRole('textbox', { name: 'Text', exact: true })).toContainText('Über die Brücke');
   await edit.getByLabel('Titel').fill('Anfahrt und Parken');
   await edit.getByRole('button', { name: 'Speichern', exact: true }).click();
@@ -92,7 +105,7 @@ test('Eigene Seiten (Issue #287): anlegen öffentlich und nur für Mitglieder, j
 test('Block einfügen: Fenster mit allen Blockarten, Zurück und Esc schließen es ohne Block', async ({ page }) => {
   await login(page, 'admin', ADMIN_PASSWORD);
   await adminMenu(page, 'Seiten');
-  const form = page.locator('form', { has: page.getByRole('heading', { name: 'Neue Seite' }) });
+  const form = await newPage(page);
   // Eine neue Seite beginnt mit einem Textblock.
   const blocks = form.locator('.block-item');
   await expect(blocks).toHaveCount(1);
@@ -131,7 +144,7 @@ test('Block einfügen: Fenster mit allen Blockarten, Zurück und Esc schließen 
 test('Eigene Seiten aus Blöcken: Countdown einfügen, Block nur für Mitglieder, Gast sieht Countdown ohne den Block', async ({ page }) => {
   await login(page, 'admin', ADMIN_PASSWORD);
   await adminMenu(page, 'Seiten');
-  const form = page.locator('form', { has: page.getByRole('heading', { name: 'Neue Seite' }) });
+  const form = await newPage(page);
   await form.getByLabel('Titel').fill('Festprogramm');
   await form.getByLabel('Für wen?').selectOption({ label: 'Alle, auch ohne Anmeldung' });
   await form.getByRole('textbox', { name: 'Text', exact: true }).fill('Herzlich willkommen.');
@@ -183,7 +196,7 @@ test('Blöcke als Liste: nur einer offen, per Griff und Tasten verschieben, dazw
 }) => {
   await login(page, 'admin', ADMIN_PASSWORD);
   await adminMenu(page, 'Seiten');
-  const form = page.locator('form', { has: page.getByRole('heading', { name: 'Neue Seite' }) });
+  const form = await newPage(page);
   await form.getByLabel('Titel').fill('Reihenfolge');
   await form.getByRole('textbox', { name: 'Text', exact: true }).fill('Oben.');
   await insertBlock(form, '+ Block einfügen', 'notice');
@@ -230,7 +243,7 @@ test('Blöcke als Liste: nur einer offen, per Griff und Tasten verschieben, dazw
 test('Eigene Seiten: Knopf mit Link und Nächste Termine, Gast sieht beide', async ({ page }) => {
   await login(page, 'admin', ADMIN_PASSWORD);
   await adminMenu(page, 'Seiten');
-  const form = page.locator('form', { has: page.getByRole('heading', { name: 'Neue Seite' }) });
+  const form = await newPage(page);
   const title = `Mitmachen ${Date.now().toString(36)}`;
   await form.getByLabel('Titel').fill(title);
   await form.getByLabel('Für wen?').selectOption({ label: 'Alle, auch ohne Anmeldung' });
@@ -266,7 +279,7 @@ test('Eigene Seiten: Knopf mit Link und Nächste Termine, Gast sieht beide', asy
 test('Eigene Seiten: Hinweis-Kasten, Trennlinie, Ablauf und Zahlen', async ({ page }) => {
   await login(page, 'admin', ADMIN_PASSWORD);
   await adminMenu(page, 'Seiten');
-  const form = page.locator('form', { has: page.getByRole('heading', { name: 'Neue Seite' }) });
+  const form = await newPage(page);
   const title = `Hinweise ${Date.now().toString(36)}`;
   await form.getByLabel('Titel').fill(title);
   await form.getByRole('textbox', { name: 'Text', exact: true }).fill('Oben.');
@@ -313,7 +326,7 @@ test('Eigene Seiten: Block Sponsoren zeigt die Sponsoren mit Link', async ({ pag
   const title = `Dank ${Date.now().toString(36)}`;
   try {
     await adminMenu(page, 'Seiten');
-    const form = page.locator('form', { has: page.getByRole('heading', { name: 'Neue Seite' }) });
+    const form = await newPage(page);
     await form.getByLabel('Titel').fill(title);
     await form.getByRole('textbox', { name: 'Text', exact: true }).fill('Oben.');
     await insertBlock(form, '+ Block einfügen', 'sponsors');
@@ -348,7 +361,7 @@ test('Eigene Seiten: Block Sponsoren zeigt die Sponsoren mit Link', async ({ pag
 test('Eigene Seiten: Karte zur Anfahrt öffnet den Ort in der Karten-App', async ({ page }) => {
   await login(page, 'admin', ADMIN_PASSWORD);
   await adminMenu(page, 'Seiten');
-  const form = page.locator('form', { has: page.getByRole('heading', { name: 'Neue Seite' }) });
+  const form = await newPage(page);
   const title = `Anfahrt ${Date.now().toString(36)}`;
   await form.getByLabel('Titel').fill(title);
   await form.getByRole('textbox', { name: 'Text', exact: true }).fill('Oben.');
@@ -380,7 +393,7 @@ test('Eigene Seiten: Karte zur Anfahrt öffnet den Ort in der Karten-App', async
 test('Eigene Seiten: Block Bild lädt ein eigenes Bild hoch und zeigt es mit Bildunterschrift', async ({ page }) => {
   await login(page, 'admin', ADMIN_PASSWORD);
   await adminMenu(page, 'Seiten');
-  const form = page.locator('form', { has: page.getByRole('heading', { name: 'Neue Seite' }) });
+  const form = await newPage(page);
   const title = `Bild ${Date.now().toString(36)}`;
   await form.getByLabel('Titel').fill(title);
   await form.getByRole('textbox', { name: 'Text', exact: true }).fill('Oben.');
@@ -413,7 +426,7 @@ test('Eigene Seiten: Block Bild lädt ein eigenes Bild hoch und zeigt es mit Bil
 test('Eigene Seiten: Entwurf sieht nur die Pflege, Änderung als Entwurf, veröffentlichen, verwerfen, zurückziehen', async ({ page }) => {
   await login(page, 'admin', ADMIN_PASSWORD);
   await adminMenu(page, 'Seiten');
-  const form = page.locator('form', { has: page.getByRole('heading', { name: 'Neue Seite' }) });
+  const form = await newPage(page);
   await form.getByLabel('Titel').fill('Chronik');
   await form.getByLabel('Für wen?').selectOption({ label: 'Alle, auch ohne Anmeldung' });
   await form.getByRole('textbox', { name: 'Text', exact: true }).fill('Erste Fassung.');

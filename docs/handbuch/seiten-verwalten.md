@@ -13,15 +13,15 @@ Tippe unten auf **Verwaltung**, dann auf **Einrichtungen** und auf den Knopf **{
 - Alle Seiten in ihrer Reihenfolge mit dem Titel, dazu Hinweise wie **nur Mitglieder**, **Entwurf**, **Entwurf noch nicht veröffentlicht** oder **nur Webseite**, und darunter, wann und von wem sie zuletzt geändert wurden.
 - Links der **Griff** (sechs Punkte) zum Verschieben.
 - Bei jeder Seite die runden Symbole **Bearbeiten** (Stift) und **Löschen** (Mülleimer).
-- Unten das Formular **Neue Seite** mit **Titel**, **Für wen?**, dem **Inhalt** aus Blöcken, **Anlegen** und **Als Entwurf anlegen**.
+- Am Ende der Liste die Karte **Neue Seite** mit einem Plus. Solange du eine Seite bearbeitest, ist sie ausgeblendet.
 
 ## So gehst du vor
 ### Eine Seite anlegen
-1. Trage unter **Neue Seite** den **Titel** ein.
+1. Tippe am Ende der Liste auf die Karte **Neue Seite** und trage den **Titel** ein.
 2. Wähle bei **Für wen?** **Nur Mitglieder** oder **Alle, auch ohne Anmeldung**.
 3. Schreibe unter **Inhalt** den Text in den ersten Block. Mit den Knöpfen über dem Feld formatierst du ihn (z. B. **Fett**, **Aufzählung**, **Link**, **Tabelle einfügen**). Mit **Bild einfügen** fügst du ein Bild ein.
 4. Weitere Blöcke fügst du mit **+ Block einfügen** (am Ende) oder dem kleinen **+** über einem Block hinzu, siehe unten.
-5. Tippe auf **Anlegen**. Die Seite steht danach ganz unten in der Liste und erscheint als eigener Punkt in der Navigation. Mit **Als Entwurf anlegen** siehst du sie erst einmal nur selbst, siehe unten.
+5. Tippe auf **Anlegen**. Die Seite steht danach ganz unten in der Liste und erscheint als eigener Punkt in der Navigation. Mit **Als Entwurf anlegen** siehst du sie erst einmal nur selbst, siehe unten. **Abbrechen** schließt das Formular, ohne etwas anzulegen.
 
 ### Eine Seite bearbeiten
 1. Tippe bei der Seite auf **Bearbeiten**.
@@ -32,7 +32,7 @@ Hat jemand anderes die Seite gespeichert, während du sie bearbeitet hast, speic
 
 ### Einen Entwurf schreiben und veröffentlichen
 Einen Entwurf sehen nur Personen, die {bereich.pages} verwalten. So kannst du in Ruhe schreiben und dir das Ergebnis vorher ansehen.
-- **Neue Seite**: Tippe auf **Als Entwurf anlegen**. Die Seite steht mit dem Hinweis **Entwurf** in der Liste und fehlt in der Navigation.
+- **Neue Seite**: Tippe im Formular auf **Als Entwurf anlegen**. Die Seite steht mit dem Hinweis **Entwurf** in der Liste und fehlt in der Navigation.
 - **Bestehende Seite**: Tippe beim Bearbeiten auf **Als Entwurf speichern**. Alle anderen sehen weiter die veröffentlichte Fassung. In der Liste steht **Entwurf noch nicht veröffentlicht**.
 - **Ansehen**: Öffne die Seite in der App. Gibt es neben der veröffentlichten Fassung einen Entwurf, wechselst du oben mit **Entwurf ansehen** und **Veröffentlichte Fassung ansehen**.
 - **Veröffentlichen**: Tippe auf **Bearbeiten** und dann auf **Veröffentlichen**. Titel, **Für wen?** und Inhalt des Entwurfs gelten ab dann für alle.
