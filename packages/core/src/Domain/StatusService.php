@@ -288,6 +288,10 @@ final class StatusService
 
     private function push(): array
     {
+        if ($this->app->testCopy) {
+            // So gewollt (Einstellungen → Testsystem): kein Mangel des Servers, deshalb grün.
+            return $this->item('push', I18n::t('Push-Benachrichtigungen'), 'ok', I18n::t('Diese App ist ein Testsystem und verschickt keine Benachrichtigungen.'));
+        }
         $missing = $this->app->push()->requirements();
         if ($missing !== []) {
             return $this->item('push', I18n::t('Push-Benachrichtigungen'), 'warn', I18n::t('Auf diesem Server nicht möglich, es fehlt: {missing}. Bitte beim Hoster nachfragen.', ['missing' => implode(', ', $missing)]));

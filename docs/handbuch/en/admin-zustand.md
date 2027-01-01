@@ -17,7 +17,7 @@ A traffic light with one row per topic. Each row says in a short text what is go
 - **Backup**: when a backup was last downloaded or stored in Google Drive.
 - **Legal notice and privacy**: yellow as long as the link to the legal notice or privacy policy is missing. See [Legal notice and privacy](seite:admin-rechtliches).
 - **Server**: which PHP version and database are running; yellow if less than 200 MB are free on the web space.
-- **Push notifications**: how many devices are registered, or what the server is missing to send notifications.
+- **Push notifications**: how many devices are registered, or what the server is missing to send notifications. A test system doesn’t send any on purpose; the line is green there and says so.
 - Only without WordPress: **Data protection** (whether the database and login details could be retrieved from the internet; if the row is red, have it fixed by the hosting provider immediately), **Encrypted connection** (yellow if the app runs via `http://` instead of `https://`; then passwords and data travel through the network unencrypted) and **Background tasks** (whether a cron job at the hosting provider does the tasks, with the address for it).
 
 The colours: **green** means everything is fine. **Yellow** means something should be done, e.g. a new backup. **Red** means something isn’t working. **Grey** means switched off, not set up yet or not available in this installation. If a contact address of the maintainers is stored for you, it is shown below under **Help**.

@@ -235,7 +235,15 @@ test('Testsystem: Schalter mit Rückfrage, Hinweis auf jeder Seite und gekennzei
     expect(marked).toContain('/icons/test/icon-192.png');
     expect((await page.request.get(marked)).ok()).toBe(true);
     await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', /icons\/test\/apple-touch-icon\.png$/);
+    // Benachrichtigungen sind absichtlich aus: kein Mangel des Servers, kein Verweis an den Hoster.
+    for (const path of ['zustand', 'benachrichtigungen']) {
+      await page.goto(`/app/#/einstellungen/${path}`);
+      await expect(page.getByText('Diese App ist ein Testsystem und verschickt keine Benachrichtigungen.')).toBeVisible();
+      await expect(page.getByText(/es fehlt: Diese App/i)).toHaveCount(0);
+    }
   } finally {
+    await page.goto('/app/#/einstellungen/testsystem');
+    await expect(toggle).toBeVisible();
     // Die anderen Tests brauchen die App ohne Sperre.
     if (await toggle.isChecked()) {
       await toggle.click();

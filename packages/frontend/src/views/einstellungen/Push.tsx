@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { t, tn } from '../../i18n';
-import { api, type PushAdmin } from '../../api';
+import { api, config, type PushAdmin } from '../../api';
 import { ErrorBox, Loading, useAsync } from '../../ui';
 import { formatUntil } from '../../format';
 import { HourOptions } from './gemeinsam';
@@ -80,6 +80,8 @@ export function PushSettings({ onToast }: { onToast: (msg: string) => void }) {
           })}
           {p.queued > 0 && ` ${tn('{count} Nachricht wartet auf den Versand.', '{count} Nachrichten warten auf den Versand.', p.queued)}`}
         </p>
+      ) : config?.testCopy ? (
+        <p className="small muted">{t('Diese App ist ein Testsystem und verschickt keine Benachrichtigungen.')}</p>
       ) : (
         <p className="small" role="alert">
           {t(

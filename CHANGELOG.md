@@ -39,6 +39,10 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 - **Countdown-Vorschau bei ganztägigen Terminen ohne falsche Uhrzeit**: Zählte ein Countdown bis zu einem ganztägigen
   Termin, zeigte die Vorschau beim Bearbeiten „02:00 Uhr“ (im Winter „01:00 Uhr“). Die fertige Seite war nicht betroffen.
+- **Testsystem: verständlicher Hinweis zu Benachrichtigungen**: Unter [Einstellungen → Zustand und
+  Updates](app:einstellungen/zustand) stand auf einem [Testsystem](app:einstellungen/testsystem), dem Server fehle etwas und
+  der Hoster solle helfen. Jetzt steht dort, dass ein Testsystem absichtlich keine Benachrichtigungen verschickt, und die
+  Zeile ist grün.
 
 ## [0.21.0] – 2027-01-01
 
