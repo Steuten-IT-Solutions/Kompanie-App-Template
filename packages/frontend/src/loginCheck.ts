@@ -28,6 +28,8 @@ export function checkLoginOnStart(): void {
   const step = afterStart(value, !!config.user, !!previewRole());
   if (step === 'ask-login') {
     void askLoginAgain();
+  } else if (step === 'failed') {
+    void askAfterFailure();
   } else if (step === 'check') {
     void checkServer();
   }
@@ -130,6 +132,16 @@ async function askLoginAgain(): Promise<void> {
       'Deine Anmeldung kam auf diesem Gerät nicht an. Die App hat ihre gespeicherten Daten hier deshalb erneuert. Bitte melde dich noch einmal an.',
     ),
     { title: t('Bitte noch einmal anmelden'), okLabel: t('Anmelden') },
+  );
+  if (ok) toLogin();
+}
+
+async function askAfterFailure(): Promise<void> {
+  const ok = await confirmAsk(
+    t(
+      'Die Anmeldung auf der Webseite kam in der App nicht an. Bitte tippe noch einmal auf „Anmelden“. Klappt es wieder nicht, wende dich an die Admins.',
+    ),
+    { title: t('Anmeldung nicht abgeschlossen'), okLabel: t('Anmelden') },
   );
   if (ok) toLogin();
 }

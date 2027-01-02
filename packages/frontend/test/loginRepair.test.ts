@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  AFTER_FAILURE,
   AFTER_LOGIN,
   AFTER_RESET,
   RESET_KEY,
@@ -44,6 +45,9 @@ test('afterStart prüft nur nach einer Anmeldung ohne angemeldete Person, nie in
   assert.equal(afterStart(AFTER_LOGIN, false, true), 'none');
   assert.equal(afterStart(AFTER_RESET, false, false), 'ask-login');
   assert.equal(afterStart(AFTER_RESET, true, false), 'none');
+  assert.equal(afterStart(AFTER_FAILURE, false, false), 'failed');
+  assert.equal(afterStart(AFTER_FAILURE, true, false), 'none');
+  assert.equal(afterStart(AFTER_FAILURE, false, true), 'none');
   assert.equal(afterStart(null, false, false), 'none');
   assert.equal(afterStart('etwas', false, false), 'none');
 });

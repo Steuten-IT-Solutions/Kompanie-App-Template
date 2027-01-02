@@ -22,6 +22,8 @@ export const LOGIN_PARAM = 'anmeldung';
 export const AFTER_LOGIN = '1';
 /** Wert nach dem Zurücksetzen der Daten */
 export const AFTER_RESET = 'zurueckgesetzt';
+/** Wert, wenn die App die Anmeldung der verbundenen Webseite nicht annehmen konnte (eigenständig: WordPressLogin.php) */
+export const AFTER_FAILURE = 'fehlgeschlagen';
 /** Zeitpunkt des letzten Zurücksetzens (localStorage) */
 export const RESET_KEY = 'kompanie-geraet-zurueckgesetzt';
 /** So lange nach einem Zurücksetzen gilt ein erneuter Fehlschlag als „liegt am Gerät“. */
@@ -45,9 +47,10 @@ export function takeLoginParam(href: string): { value: string | null; rest: stri
 }
 
 /** Was nach dem Start mit `?anmeldung=…` zu tun ist. */
-export function afterStart(value: string | null, loggedIn: boolean, preview: boolean): 'none' | 'check' | 'ask-login' {
+export function afterStart(value: string | null, loggedIn: boolean, preview: boolean): 'none' | 'check' | 'ask-login' | 'failed' {
   if (preview) return 'none';
   if (value === AFTER_RESET) return loggedIn ? 'none' : 'ask-login';
+  if (value === AFTER_FAILURE) return loggedIn ? 'none' : 'failed';
   if (value === AFTER_LOGIN && !loggedIn) return 'check';
   return 'none';
 }

@@ -55,9 +55,18 @@ nie.
 
 ## Anmelden und Abmelden
 
-1. Die App legt einen Zufallswert (`state`) in ein Cookie und leitet zu `<Webseite>/?kompanie-verbindung=anmelden` weiter.
+1. Die App legt einen Zufallswert (`state`) für einen Tag in ein Cookie und leitet zu `<Webseite>/?kompanie-verbindung=anmelden` weiter.
 2. WordPress meldet an, falls nötig über die gewohnte Anmeldeseite, und leitet mit einem Einmalcode (120 Sekunden) zurück.
 3. Die App prüft `state` gegen das Cookie und löst den Code direkt beim Server der Webseite ein (`redeem`).
+
+Passt der Code nicht zum Cookie oder gilt er nicht mehr, öffnet sich die App mit `?anmeldung=fehlgeschlagen` und bittet, es noch
+einmal zu versuchen (`loginRepair.ts`).
+
+Muss sich die Person in Schritt 2 anmelden, merkt sich das Plugin das eine Stunde lang in einem Cookie. So führt auch eine
+Anmeldung ohne Ziel zurück in die App, z. B. über den Link „Anmelden“ nach „Passwort vergessen“: über
+`?kompanie-verbindung=app` beginnt die App die Anmeldung neu. Ein neu angefordertes Passwort merkt es sich dazu einen Tag am
+Konto, weil sich der Link aus der Mail in einem anderen Browser öffnen kann. Andere Plugins, die nach der Anmeldung umleiten,
+lenken Anmeldungen für die App nicht um (`Login::redirectAfterLogin`).
 
 Die Sitzung der App merkt sich, zu welcher Sitzung der Webseite sie gehört. Wer sich auf der Webseite abmeldet oder das Passwort
 ändert, ist damit auch in der App abgemeldet. Abmelden in der App führt mit einer signierten Adresse über die Webseite.
