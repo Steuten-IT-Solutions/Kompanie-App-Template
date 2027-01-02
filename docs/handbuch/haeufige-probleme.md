@@ -39,6 +39,8 @@ Das kam vor allem nach einem Handywechsel vor, bei dem alle Daten samt installie
 
 Woran es lag, steht im [Änderungsprotokoll](seite:admin-aenderungen) unter **Anmeldung kam auf einem Gerät nicht an**, z. B. ob das Anmelde-Cookie gar nicht ankam oder die Uhr am Gerät falsch geht.
 
+Meldet ihr euch über die Webseite (WordPress) an, kann auch **Anmeldung nicht abgeschlossen** erscheinen, z. B. wenn die Anmeldeseite sehr lange offen war. Die Person tippt dann noch einmal auf **Anmelden**; meist ist sie danach ohne neue Eingabe angemeldet. Das hilft auch, wenn sie nach der Anmeldung auf der Webseite gelandet ist: die App öffnen und dort auf **Login** tippen.
+
 Erscheint stattdessen **Anmeldung klappt nicht**, liegt es am Gerät selbst. Die Person prüft dann:
 1. In den Einstellungen des Handys, ob Datum und Uhrzeit automatisch gestellt werden.
 2. Im Browser, ob Cookies für die Seite erlaubt sind.

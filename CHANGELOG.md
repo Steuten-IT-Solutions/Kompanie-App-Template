@@ -40,6 +40,14 @@ Pflege (siehe [docs/RELEASE.md](docs/RELEASE.md)):
 
 ### Behoben
 
+- **Anmeldung über die Webseite führt nach „Passwort vergessen“ zurück in die App**: Meldet ihr euch über eure Webseite mit
+  WordPress an, landete man nach dem Festlegen eines neuen Passworts im Profil der Webseite und war in der App nicht
+  angemeldet. Auch Plugins, die nach der Anmeldung auf eine andere Seite umleiten, lenken nicht mehr an der App vorbei. Die
+  Anmeldeseite darf jetzt bis zu einen Tag offen bleiben, und kommt eine Anmeldung nicht an, sagt die App das. Spiele dazu
+  nach dem Update der App in WordPress unter *Plugins* auch das Update von *Kompanie-Verbindung* ein.
+
+### Behoben
+
 - **Abstand zum Rand beim Bearbeiten**: Beim Bearbeiten von Seiten, Sponsoren, Titeln, Dienstgraden, Ämtergruppen und
   Kompanien klebten Felder und Knöpfe am Rand der Karte.
 - **Countdown-Vorschau bei ganztägigen Terminen ohne falsche Uhrzeit**: Zählte ein Countdown bis zu einem ganztägigen

@@ -17,7 +17,8 @@ use KompanieApp\Core\Http\Request;
 final class WordPressLogin
 {
     public const STATE_COOKIE = 'kompanie_login_state';
-    private const STATE_LIFETIME = 900;
+    /** Wie lange die Anmeldeseite der Webseite offen bleiben darf, z. B. während jemand sein Passwort sucht */
+    private const STATE_LIFETIME = 86400;
     private const CODE = '/^[a-f0-9]{64}$/';
     private const MAX_BODY = 5_000_000;
 
@@ -49,7 +50,8 @@ final class WordPressLogin
 
     /**
      * @param array<mixed> $query
-     * @return string Adresse, auf der es weitergeht: die App, bei einem alten oder fremden Einmalcode ohne Anmeldung
+     * @return string Adresse, auf der es weitergeht: die App, bei einem alten oder fremden Einmalcode ohne Anmeldung und mit
+     *         einem Hinweis darauf (loginRepair.ts)
      */
     public function finish(array $query): string
     {
@@ -60,19 +62,32 @@ final class WordPressLogin
         $this->http->setCookie(self::STATE_COOKIE, '', 1);
         // Der Zufallswert bindet die Anmeldung an den Browser, der sie begonnen hat: Sonst ließe sich jemand mit einem
         // fremden Einmalcode in ein fremdes Konto locken.
-        if (!$this->link->active() || !is_string($code) || !is_string($state) || $expected === null
-            || preg_match(self::CODE, $code) !== 1 || preg_match(self::CODE, $state) !== 1 || !hash_equals($expected, $state)) {
+        if (!$this->link->active() || !is_string($code) || !is_string($state)) {
             return $home;
+        }
+        if ($expected === null || preg_match(self::CODE, $code) !== 1 || preg_match(self::CODE, $state) !== 1 || !hash_equals($expected, $state)) {
+            return $this->failed($home);
         }
         $answer = $this->link->call('redeem', ['code' => $code, 'state' => $state]);
         $id = is_array($answer['account'] ?? null) ? $this->sync->store($answer['account']) : null;
         $session = $answer['session'] ?? null;
         if ($id === null || !is_string($session) || preg_match(self::CODE, $session) !== 1) {
-            return $home;
+            return $this->failed($home);
         }
         $this->auth->startLinked($id, ($answer['remember'] ?? false) === true, $session);
         // Fehlt danach die Anmeldung in der App, kam das Cookie auf dem Gerät nicht an (loginRepair.ts).
-        return $home . (str_contains($home, '?') ? '&' : '?') . 'anmeldung=1';
+        return self::withResult($home, '1');
+    }
+
+    /** Ohne Anmeldung zurück: mit Hinweis, außer die Person ist in der App längst angemeldet (z. B. „Zurück“ im Browser). */
+    private function failed(string $home): string
+    {
+        return $this->app->authContext->currentUser() !== null ? $home : self::withResult($home, 'fehlgeschlagen');
+    }
+
+    private static function withResult(string $home, string $result): string
+    {
+        return $home . (str_contains($home, '?') ? '&' : '?') . 'anmeldung=' . $result;
     }
 
     /** @param array<mixed> $query */

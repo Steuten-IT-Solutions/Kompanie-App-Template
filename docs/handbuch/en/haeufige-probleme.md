@@ -37,6 +37,8 @@ This happened mainly after switching phones, when all data including the install
 
 What caused it is shown in the [change log](seite:admin-aenderungen) under **Anmeldung kam auf einem Gerät nicht an** (login did not reach a device), e.g. whether the login cookie did not arrive at all or the device clock is wrong.
 
+If you log in through the website (WordPress), **Login not completed** may also appear, e.g. if the login page was open for a very long time. The person then taps **Log in** once more; usually they are then logged in without entering anything again. This also helps if they ended up on the website after logging in: open the app and tap **Login** there.
+
 If **Login not working** appears instead, the cause is the device itself. The person then checks:
 1. In the phone’s settings, that date and time are set automatically.
 2. In the browser, that cookies are allowed for the site.

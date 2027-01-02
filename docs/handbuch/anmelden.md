@@ -47,7 +47,7 @@ Hat dir jemand einen Link auf einen Bildschirm geschickt, der nur für Angemelde
 ## Gut zu wissen
 - Mit **Angemeldet bleiben** bleibst du auf diesem Gerät rund ein Jahr angemeldet (400 Tage); wenn du die App zwischendurch nutzt, verlängert sich das von selbst. Ohne den Haken endet die Anmeldung, wenn du den Browser schließt, spätestens nach zwei Tagen. Das gilt für die Anmeldung in der App; mit der Anmeldeseite der Webseite gelten deren Regeln.
 - Nach mehreren falschen Versuchen sperrt die App die Anmeldung für eine Weile. Dann steht dort „Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen.“
-- Steht im Anmeldeformular kein **Passwort vergessen?** oder kommt keine Mail an: Ein {rolle.admin} der {kompanie.name} (oder wer Mitglieder anlegen darf) kann dir ein neues Startpasswort geben. Läuft die App über die Webseite (WordPress), nutzt du „Passwort vergessen“ auf deren Anmeldeseite.
+- Steht im Anmeldeformular kein **Passwort vergessen?** oder kommt keine Mail an: Ein {rolle.admin} der {kompanie.name} (oder wer Mitglieder anlegen darf) kann dir ein neues Startpasswort geben. Läuft die App über die Webseite (WordPress), nutzt du „Passwort vergessen“ auf deren Anmeldeseite. Hast du in der App auf **Login** getippt, kommst du nach dem Anmelden mit dem neuen Passwort von selbst in die App zurück.
 - Hast du einen Zugang beantragt und ist er noch nicht freigegeben, sagt dir die App das bei der Anmeldung, z. B. „Deine Anfrage auf einen Zugang wartet noch auf Freigabe.“
 - Abmelden und dein Passwort ändern kannst du unter [Mein Konto](seite:anmelden-und-konto).
 

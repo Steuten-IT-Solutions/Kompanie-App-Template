@@ -45,7 +45,7 @@ If someone has sent you a link to a screen that is only for logged-in users, it 
 ## Good to know
 - With **Stay logged in** you stay logged in on this device for about a year (400 days); if you use the app in the meantime, this extends by itself. Without the tick, the login ends when you close the browser, after two days at the latest. This applies to logging in in the app; with the website’s login page, the website’s rules apply.
 - After several wrong attempts the app blocks logging in for a while. It then says “Too many failed attempts. Please try again in 15 minutes.”
-- If the login form does not show **Forgotten your password?** or no email arrives: an {rolle.admin} of {kompanie.name} (or anyone allowed to create members) can give you a new starting password. If the app runs on the website (WordPress), use the forgotten password link on its login page.
+- If the login form does not show **Forgotten your password?** or no email arrives: an {rolle.admin} of {kompanie.name} (or anyone allowed to create members) can give you a new starting password. If the app runs on the website (WordPress), use the forgotten password link on its login page. If you started by tapping **Login** in the app, you return to the app by itself after logging in with the new password.
 - If you have requested access and it hasn’t been approved yet, the app tells you when you try to log in, e.g. “Your request for access is still waiting for approval. After that, you can log in with these details.”
 - You can log out and change your password under [My account](seite:anmelden-und-konto).
 

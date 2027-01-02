@@ -13,6 +13,11 @@ final class Login
     public const QUERY = 'kompanie-verbindung';
     private const CODE_PREFIX = 'kompanie_verbindung_code_';
     private const CODE_LIFETIME = 120;
+    /** Merkt im Browser, dass die Anmeldung aus der App kommt (rememberStart). */
+    private const START_COOKIE = 'kompanie_verbindung_anmelden';
+    private const START_LIFETIME = HOUR_IN_SECONDS;
+    /** Dasselbe am Konto, wenn aus der App heraus ein neues Passwort angefordert wurde: So lange gilt der Link von WordPress. */
+    private const RESET_PREFIX = 'kompanie_verbindung_app_';
     /** Länger lassen Chrome und Edge Cookies nicht zu. */
     private const LIFETIME = 400 * DAY_IN_SECONDS;
     private const RENEW_AFTER = 30 * DAY_IN_SECONDS;
@@ -20,6 +25,12 @@ final class Login
     public static function init(): void
     {
         add_filter('auth_cookie_expiration', [self::class, 'expiration'], 10, 3);
+        // Erst bei init und mit der letzten Priorität: Plugins zum Umleiten nach der Anmeldung (z. B. auf die vorige Seite)
+        // tragen sich früher ein und schickten die Person sonst an der App vorbei.
+        add_action('init', static function (): void {
+            add_filter('login_redirect', [self::class, 'redirectAfterLogin'], PHP_INT_MAX, 3);
+        }, PHP_INT_MAX);
+        add_action('retrieve_password_key', [self::class, 'rememberReset']);
         add_action('login_footer', [self::class, 'checkRememberMe']);
         add_action('init', [self::class, 'route'], 20);
         add_action('template_redirect', [self::class, 'maybeRenew'], 0);
@@ -34,7 +45,7 @@ final class Login
     public static function checkRememberMe(): void
     {
         $redirect = isset($_REQUEST['redirect_to']) && is_string($_REQUEST['redirect_to']) ? wp_unslash($_REQUEST['redirect_to']) : ''; // phpcs:ignore WordPress.Security.NonceVerification
-        if (str_contains($redirect, self::QUERY . '=')) {
+        if (str_contains($redirect, self::QUERY . '=') || ($redirect === '' && self::started())) {
             echo "<script>(function(){var r=document.getElementById('rememberme');if(r){r.checked=true;}})();</script>\n";
         }
     }
@@ -54,6 +65,9 @@ final class Login
         }
         if ($step === 'anmelden') {
             self::redirect(self::start($link['app']));
+        }
+        if ($step === 'app') {
+            self::redirect(self::appLogin($link['app']));
         }
         if ($step === 'news') {
             News::openEditor();
@@ -78,6 +92,7 @@ final class Login
             return $app;
         }
         if (!is_user_logged_in()) {
+            self::rememberStart(true);
             return wp_login_url(add_query_arg([self::QUERY => 'anmelden', 'state' => $state], home_url('/')));
         }
         $id = get_current_user_id();
@@ -85,7 +100,63 @@ final class Login
             wp_die('Dein Konto gehört nicht zu dieser Webseite.', '', ['response' => 403]);
         }
         self::maybeRenew();
+        self::rememberStart(false);
         return self::issue($id, wp_get_session_token(), $state, self::remembered(), $app);
+    }
+
+    /**
+     * Nach der Anmeldung zurück in die App, wenn sie dort begonnen hat. WordPress verliert das Ziel bei „Passwort vergessen“:
+     * Der Link „Anmelden“ danach führt ins Profil auf der Webseite. Ein ausdrücklich verlangtes anderes Ziel bleibt.
+     */
+    public static function redirectAfterLogin(mixed $to, mixed $requested, mixed $user): mixed
+    {
+        if (Link::current() === null) {
+            return $to;
+        }
+        $requested = is_string($requested) ? $requested : '';
+        // Auch vor dem Anmelden: WordPress schreibt das Ergebnis dann in das Formular.
+        if (str_starts_with($requested, home_url('/')) && str_contains($requested, self::QUERY . '=')) {
+            return $requested;
+        }
+        if (!$user instanceof \WP_User) {
+            return $to;
+        }
+        // Ohne Ziel steht im Formular die Übersicht des Backends. Wollte jemand wirklich dorthin, steht sie in der Adresse der
+        // Anmeldeseite.
+        $none = $requested === '' || ($requested === admin_url() && !str_contains((string) wp_get_raw_referer(), 'redirect_to='));
+        if (!$none || (!self::started() && get_transient(self::RESET_PREFIX . $user->ID) === false)) {
+            return $to;
+        }
+        delete_transient(self::RESET_PREFIX . $user->ID);
+        return add_query_arg(self::QUERY, 'app', home_url('/'));
+    }
+
+    /** Neues Passwort angefordert: Der Link aus der Mail öffnet sich womöglich in einem anderen Browser, ohne das Cookie. */
+    public static function rememberReset(mixed $login): void
+    {
+        $user = self::started() && is_string($login) ? get_user_by('login', $login) : false;
+        if ($user) {
+            set_transient(self::RESET_PREFIX . $user->ID, 1, DAY_IN_SECONDS);
+        }
+    }
+
+    private static function started(): bool
+    {
+        return isset($_COOKIE[self::START_COOKIE]) && Link::current() !== null;
+    }
+
+    private static function rememberStart(bool $on): void
+    {
+        if (headers_sent() || (!$on && !isset($_COOKIE[self::START_COOKIE]))) {
+            return;
+        }
+        setcookie(self::START_COOKIE, $on ? '1' : '', ['expires' => $on ? time() + self::START_LIFETIME : 1, 'path' => '/', 'domain' => (string) COOKIE_DOMAIN, 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax']);
+    }
+
+    /** Anmeldung in der App neu beginnen: Nur sie kann den Zufallswert (state) dafür ausgeben. */
+    private static function appLogin(string $app): string
+    {
+        return $app . (str_contains($app, '?') ? '&' : '?') . http_build_query(['r' => '/wordpress/anmelden']);
     }
 
     /** Einmalcode anlegen; gespeichert wird nur sein Prüfwert. */
